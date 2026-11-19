@@ -295,7 +295,8 @@ func whoOrcaRepos(ctx context.Context, o WhoOptions) (*WhoResult, error) {
 			continue
 		}
 		rctx, cancel := context.WithTimeout(ctx, o.Timeout)
-		entries, _, _, snap, degraded := registryPeers(rctx, r.Path)
+		all, repos, caller, snap, degraded := registryPeers(r.Path)
+		entries := sameRepo(all, repos, caller)
 		merge := mergeBranchOf(r.Path)
 		recs, rdeg := orchestratorRecords(r.Path, merge)
 		rows, _ := whoRows(rctx, r.Path, merge, entries, snap, recs, false) // classification only: no branch task-state, no transcript

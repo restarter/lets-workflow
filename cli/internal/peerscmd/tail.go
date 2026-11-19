@@ -74,7 +74,8 @@ func Tail(ctx context.Context, o TailOptions) (*TailResult, error) {
 	if e != nil {
 		return fail(e)
 	}
-	entries, _, _, _, degraded := registryPeers(ctx, mainRoot)
+	all, repos, caller, _, degraded := registryPeers(mainRoot)
+	entries := sameRepo(all, repos, caller)
 	res.Degraded = append(res.Degraded, degraded...)
 	hits := map[string]ccregistry.Entry{}
 	for _, e := range entries {

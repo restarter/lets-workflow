@@ -113,7 +113,8 @@ type nameView struct {
 // loadNameView builds the view of the repo whose main checkout is mainRoot.
 func loadNameView(ctx context.Context, mainRoot string) *nameView {
 	v := &nameView{mainRoot: mainRoot, merge: mergeBranchOf(mainRoot), degraded: []Degraded{}}
-	entries, _, _, snap, degraded := registryPeers(ctx, mainRoot)
+	all, repos, caller, snap, degraded := registryPeers(mainRoot)
+	entries := sameRepo(all, repos, caller)
 	v.snap = snap
 	v.degraded = append(v.degraded, degraded...)
 	recs, rdeg := orchestratorRecords(mainRoot, v.merge)
