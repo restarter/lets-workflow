@@ -94,6 +94,38 @@ func TestMainCheckoutOf(t *testing.T) {
 	if err := os.Symlink(filepath.Join(nested, ".git"), filepath.Join(symRepo, ".git")); err != nil {
 		t.Fatal(err)
 	}
+	// a real submodule, checked out in the main checkout and in a linked worktree of
+	// the superproject: its gitdir is <super>/.git/modules/sub and
+	// <super>/.git/worktrees/<wt>/modules/sub - both stay the superproject's
+	subSrc := filepath.Join(base, "subsrc")
+	super := filepath.Join(base, "super")
+	superWt := filepath.Join(base, "superwt")
+	for _, d := range []string{subSrc, super} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		git(d, "init", "-q", "-b", "main")
+		git(d, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "--allow-empty", "-m", "i")
+	}
+	git(super, "-c", "protocol.file.allow=always", "submodule", "add", "-q", subSrc, "sub")
+	git(super, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "sub")
+	git(super, "worktree", "add", "-q", "-b", "wt", superWt)
+	git(superWt, "-c", "protocol.file.allow=always", "submodule", "update", "--init", "-q")
+	// a submodule of the bare + pointer superproject, hand-made: its gitdir is
+	// /x/.bare/modules/bm (HEAD + objects/), and /x/.bare holds HEAD
+	bareMod := filepath.Join(bareGit, "modules", "bm")
+	bareSubmod := filepath.Join(bare, "bm")
+	for _, d := range []string{filepath.Join(bareMod, "objects"), bareSubmod} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(bareMod, "HEAD"), []byte("ref: refs/heads/main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bareSubmod, ".git"), []byte("gitdir: ../.bare/modules/bm\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		name, path, want string
 		ok               bool
@@ -112,6 +144,9 @@ func TestMainCheckoutOf(t *testing.T) {
 		{"a subdirectory of that worktree", bareSub, bare, true},
 		{"a submodule stays the superproject's", subRepo, parent, true},
 		{"a symlinked .git directory", symRepo, symRepo, true},
+		{"a real submodule in the main checkout", filepath.Join(super, "sub"), super, true},
+		{"a submodule checked out in a linked worktree", filepath.Join(superWt, "sub"), super, true},
+		{"a submodule of a bare + pointer superproject", bareSubmod, bare, true},
 	} {
 		got, ok := MainCheckoutOf(c.path)
 		if got != c.want || ok != c.ok {

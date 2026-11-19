@@ -63,8 +63,8 @@ func MainCheckoutOf(path string) (string, bool) {
 //
 //  1. the gitdir holds `commondir` -> the main checkout is the parent of the common
 //     dir, for ANY common-dir name (a linked worktree, also of a bare repo);
-//  2. the gitdir lies under `/.git/modules/` -> a submodule: up=true, the caller
-//     keeps walking up from dir's parent;
+//  2. the gitdir is `<git dir>/modules/<name>` under ANY git dir (isSubmoduleGitdir)
+//     -> a submodule: up=true, the caller keeps walking up from dir's parent;
 //  3. the gitdir holds `HEAD` and an `objects` directory -> dir itself is the main
 //     checkout (a bare repo with a `.git` pointer file beside it);
 //  4. otherwise ok=false.
@@ -100,7 +100,7 @@ func gitFileMain(dir string) (main string, ok, up bool) {
 		}
 		return filepath.Dir(filepath.Clean(c)), true, false
 	}
-	if strings.Contains(filepath.ToSlash(gitdir)+"/", "/.git/modules/") {
+	if isSubmoduleGitdir(gitdir) {
 		return "", false, true
 	}
 	if _, err := os.Stat(filepath.Join(gitdir, "HEAD")); err == nil {
@@ -109,4 +109,19 @@ func gitFileMain(dir string) (main string, ok, up bool) {
 		}
 	}
 	return "", false, false
+}
+
+// isSubmoduleGitdir reports a submodule's gitdir: the part before the LAST
+// `/modules/` segment of the cleaned, slash-normalized path is a git dir (it holds a
+// HEAD file). That covers `<main>/.git/modules/<n>`, a submodule checked out in a
+// linked worktree (`<main>/.git/worktrees/<wt>/modules/<n>`), a bare superproject
+// (`/x/.bare/modules/<n>`) and nested submodules (`.git/modules/a/modules/b`).
+func isSubmoduleGitdir(gitdir string) bool {
+	slash := filepath.ToSlash(filepath.Clean(gitdir))
+	i := strings.LastIndex(slash, "/modules/")
+	if i <= 0 {
+		return false
+	}
+	fi, err := os.Stat(filepath.Join(filepath.FromSlash(slash[:i]), "HEAD"))
+	return err == nil && fi.Mode().IsRegular()
 }
