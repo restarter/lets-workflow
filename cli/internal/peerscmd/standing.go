@@ -224,8 +224,9 @@ func Sender(ctx context.Context, cwd string, p StandingProbe) (*SenderResult, er
 	if len(sender.SessionID) >= 6 {
 		res.Session6 = sender.SessionID[:6]
 	}
+	res.Relation = relNone
 	if row := rowOf(v, sender); row != nil {
-		res.InRepo = row.InRepo
+		res.Relation, res.InRepo = row.Relation, row.InRepo
 	}
 	return res, nil
 }
