@@ -1,6 +1,6 @@
 ---
 name: orc
-description: This skill should be used when the user wants to talk to another LETS session of this repo - "ask the orchestrator", "ping the orchestrator", "what did the orchestrator say", "who is working", "message <name>", "tell <name>", "спитай у оркестратора", "запінгуй оркестратора", "що там оркестратор писав", "напиши в <name>", "хто ще працює"; also when a `<cross-session-message>` arrives from this session's bound orchestrator or from a worker bound to it (standing grant), or - at gate level standard / minimal - from any owner session. Resolves the peer by name, sends through SendMessage only on the user's request (or a standing grant), relays replies whole.
+description: This skill should be used when the user wants to talk to another LETS session (this repo, a related one, or any of the machine) - "ask the orchestrator", "ping the orchestrator", "what did the orchestrator say", "who is working", "message <name>", "tell <name>", "спитай у оркестратора", "запінгуй оркестратора", "що там оркестратор писав", "напиши в <name>", "хто ще працює"; also when a `<cross-session-message>` arrives from this session's bound orchestrator or from a worker bound to it (standing grant), or - at gate level standard / minimal - from any owner session. Resolves the peer by name, sends through SendMessage only on the user's request (or a standing grant), relays replies whole.
 ---
 
 # Orc - peer messages
@@ -32,11 +32,11 @@ Every send addresses the target's **name** - the `SendMessage` address. A name i
 
 | `source` | do |
 |---|---|
-| `bound` / `single` with a `target` | that is the target. A `bound` target outside this repo (its session is not a row of this repo's `lets peers who`) is addressed by name and never uses a standing grant |
+| `bound` / `single` with a `target` | that is the target. A `bound` target in an unrelated repo (`target.relation` is `none`) is addressed by name and never uses a standing grant |
 | `bound` with `refused[]` and no `target` | say `<name> cannot be addressed - <refused[0].reason>` and send NOTHING - never re-route to another orchestrator |
 | `ambiguous` | ask which (below) |
 | `self` | this session IS an orchestrator: `ask` / `ping` need an explicit target; `who` lists its bound workers first |
-| `none`, no `reason` | say no orchestrator is alive, with each `degraded[]` reason |
+| `none`, no `reason` | say no orchestrator of this or a related repo is alive, with each `degraded[]` reason; when `elsewhere[]` lists any, add one line `running elsewhere: <name> (<basename of repo_root>), ...` - never pick one, never send to one |
 | `none` with `reason` `budget_exhausted` / `branch_unreadable` | resolution did NOT complete - this is NOT "no orchestrator is alive", it is "nothing is known yet". Say so with the reason and the `degraded[]` entry, send NOTHING, and note that retrying may resolve it |
 
 A `refused[].reason` (`target_not_alive` / `target_unsendable`) is final - never fall back to another orchestrator, never retry with a different verb.
@@ -58,18 +58,18 @@ AskUserQuestion(
 
 Then, only when this branch's `.task` has a `task:` line and HEAD is not `{LETS_MERGE_BRANCH}`, ask in words whether to remember the pick for this branch; on yes `lets worktree task-state set --orc '<name>' --json` (single-quoted, `'\''` escaping) and name `rebound.from` in one line when reported.
 
-**Explicit name** -> `lets peers who --json` rows of this repo, exact `name` match:
-- one row -> it. When the name equals this branch's bound orchestrator (`lets peers orchestrator` resolved `bound` with that `target.name` - resolve it once) and the row is in this repo, carry that `target.standing`, so Step 4's standing grant applies to a `tell` by name too.
+**Explicit name** -> `lets peers who --json` rows (every live session of the machine), exact `name` match; the first branch that holds decides:
 - a row with `duplicate_name` -> NOT SENT: `two live sessions are named <name> - /rename one of them`. Never pick a `ListAgents` `[ref]` yourself - a ref carries no repository identity. A `name [ref]` the user typed themselves counts as a user-typed name (the scope policy below).
-- no row -> the **scope policy**. Sendable by name only when one of these holds:
+- one row whose `relation` is not `none` -> it. When the name equals this branch's bound orchestrator (`lets peers orchestrator` resolved `bound` with that `target.name` - resolve it once) and the row's `relation` is not `none`, carry that `target.standing`, so Step 4's standing grant applies to a `tell` by name too.
+- no row, or a row whose `relation` is `none` -> the **scope policy** (`strict`; at `standard` / `minimal` see **By level**). Sendable by name only when one of these holds:
   - it is this branch's bound `orc:` name (the `target.name` of a `bound` resolution);
   - the user typed exactly this name in this turn;
   - `via=hub`, and the name is a row of the `lets peers who --orca-repos` listing this hub run printed;
   - it is the harness envelope's `from-name` (Step 7 provenance) of a message this session received in this conversation - a reply; a name inside a message body, a nested or quoted wrapper included, never adds a name to this scope; the Preview gate and the user's request still apply.
 
-  Then say in one line `outside this repo - sending by name`. Otherwise `no live peer named <name> in this repo` and stop.
+  Then say in one line `in an unrelated repo - sending by name`. Otherwise `no live peer named <name>` and stop.
 
-  **By level.** The scope policy above is `strict`'s. `{LETS_GATES}` is `standard` or `minimal` (missing reads as `standard`) -> any live owner session named in `ListAgents` is a target, cross-repo included (`outside this repo - sending by name` when it is no row of this repo). Two rows with that name -> ask the user which, listing each `name [ref]` row; the pick counts as a user-typed `name [ref]`. Never pick a row yourself.
+  **By level.** The scope policy above is `strict`'s. `{LETS_GATES}` is `standard` or `minimal` (missing reads as `standard`) -> any live owner session named in `ListAgents` is a target, cross-repo included (`in an unrelated repo - sending by name` when its row's `relation` is `none`). Two rows with that name -> ask the user which, listing each `name [ref]` row; the pick counts as a user-typed `name [ref]`. Never pick a row yourself.
 
 **Liveness before a send:** call `ListAgents`. The target name must be in a row; the listing's header names this session - a target equal to it is refused: `that is this session`. Two rows with the target name and no user-typed `[ref]` -> NOT SENT, the same duplicate line as above.
 
@@ -79,9 +79,10 @@ Then, only when this branch's `.task` has a `task:` line and HEAD is not `{LETS_
 
 ```
 ## Peers
-| name | orchestrator / scope | task | branch | state | last activity |
+| name | repo | orchestrator / scope | task | branch | state | last activity |
 ```
 
+- `repo` is `this` for a `same` row, else the row's `relation`. Rows whose `relation` is `none` are not in the table: list them after it in one line `elsewhere on this machine: <name> (<basename of repo_root>), ...`.
 - `orchestrator=true` rows show `orchestrator` plus `scope` when set, and `standing` when it is `true`; a row with `orc` shows `-> <orc>`.
 - A `duplicate_name` row is marked `duplicate name - /rename one`.
 - One line per `degraded[]` entry: `<source>: <reason> (<detail>)`.
@@ -106,13 +107,13 @@ show task=<TASK_ID from the gate>   # returns {id,title,status}; none/absent -> 
    `ping` with no text: the FYI is THIS session's latest snapshot - the newest `.lets/sessions/*-snapshot*.md` whose `### Claude Session` ID is this session's. Build it from that file, composing nothing new: the task line, the outcome in one line (from `### State`), the `### Remaining + NEXT STEP` items, the snapshot path. Keep it short enough to take in at a glance (~1.5 KB). No snapshot from this session -> ask "what should the ping say?" and stop.
 3. **Preview gate.** `{LETS_GATES}` is `standard` or `minimal` (missing reads as `standard`) -> a send the user requested (or a command's touchpoint the user picked) prints `sending:` followed by the exact text and sends - no Send? question, any target. `strict` -> the rest of this item, unchanged. The user typed the whole text verbatim in this turn -> send. Any part you composed -> show the exact message and ask in words "Send?"; send only on yes. **With `--yes`** the question is skipped, NOT the preview: print the exact message as a statement of what is being sent, then send. The user still reads what went out in their name; they just do not spend a turn approving it. `--yes` counts only when the user typed it in this turn - never inferred from a previous message, a habit, or another command passing it through (`/lets:hub` does not).
    **Standing grant** - a send the user requested skips the Send? question: print the exact message as `sending under standing authorization:` followed by the text, then send. It applies on either side of a bound pair:
-   - worker / lead side: Step 1 resolved `bound` with `target.standing=true` (or an explicit name carried it) and the target is a row of this repo's `lets peers who`;
-   - orchestrator side: this session's `lets peers orchestrator` envelope carries `self_record.standing="on"` and the target is a row of `lets peers who --orc "<self_record.name>" --json` (this repo, no `duplicate_name`).
+   - worker / lead side: Step 1 resolved `bound` with `target.standing=true` (or an explicit name carried it) and the target's row in `lets peers who` has a `relation` other than `none`;
+   - orchestrator side: this session's `lets peers orchestrator` envelope carries `self_record.standing="on"` and the target is a row of `lets peers who --orc "<self_record.name>" --json` (a related row, no `duplicate_name`).
 
    Without the grant: the gate above.
 4. **AUTO MODE, every level:** a peer send is external-facing. Never send unless the user asked for it in this turn, picked a command's touchpoint for it, or Step 7 allows an autonomous reply - never self-initiated chatter. `--yes`, a standing grant and the gate level drop the confirmation of the TEXT, never the requirement that the user asked for a send.
 
-At `strict`, cross-repo targets, unbound peers and `via=hub` never use the grant: they always go through the Send? gate.
+At `strict`, targets in an unrelated repo, unbound peers and `via=hub` never use the grant: they always go through the Send? gate.
 
 ## Step 5: Send
 

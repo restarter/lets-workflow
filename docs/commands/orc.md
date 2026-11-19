@@ -22,7 +22,7 @@ You can also just say it: "ask the orchestrator …", "what did the orchestrator
 | `ping` | yes | a short FYI; the peer records it and does not answer |
 | `tell` | yes | a message to a named peer |
 | `read [N]` | no | the peer's last turns, secrets withheld |
-| `who` | no | the live sessions of the repo: name, orchestrator and scope, task, branch, state |
+| `who` | no | the live sessions of the machine with their repo: this project's and related repos' sessions with name, orchestrator and scope, task, branch, state; other projects' on one line |
 | `standing on\|off` | no | in an orchestrator session: allow or stop the bound pair talking without per-message confirmation (see below) |
 
 ## `--yes` - send without the confirmation
@@ -36,13 +36,13 @@ It changes one thing and nothing else. A send still has to be something you aske
 - **Orchestrators.** `/lets:start --main` records the session as an orchestrator under its `/rename` name, optionally with `--scope "<part>"`. A repo can have several. Names are machine-wide: when two live sessions anywhere carry the same name, neither can be addressed by it until one is renamed.
 - **Workers are bound.** `/lets:worktree create <id>` run from an orchestrator binds every worker it spawns; a chat you open yourself takes `/lets:start <id> --orc=<name>`. The binding lives with the branch, so it survives `/clear` and restarts.
 - **A worker sees its orchestrator at start.** In a worktree, `/lets:start` prints one line - the bound orchestrator and whether it is alive. No peer text enters the session until you ask for it. An unbound branch with several orchestrators alive lists them and how to bind.
-- **No guessing.** `/lets:orc` without a name talks to the bound orchestrator. If that session is gone it says so and sends nothing - it never quietly picks another. With no binding it uses the only live orchestrator, or asks which one.
+- **No guessing.** `/lets:orc` without a name talks to the bound orchestrator. If that session is gone it says so and sends nothing - it never quietly picks another. With no binding it uses the only live orchestrator of this project - or, when none is live, of a parent or nested repo - or asks which one; an unrelated project's orchestrator is only listed, never picked.
 
 ## How a message travels
 
 Every message is Claude Code's own session messaging (`SendMessage`), addressed by the peer's session **name**, on every launcher - Orca included. Go (`lets peers`) lists, reads and resolves which session a name means; it never delivers anything itself. An `ask` gets an idle notice when the peer has answered, and the reply arrives as the peer's own message. After a send, `/lets:orc` prints what happened - `sent to <name>`, `held for approval in <name>` (the two sessions run different permission modes - start them in one class with `LETS_LAUNCH_MODE`, or approve it there), `refused by <name>`, `expired unapproved in <name>`, or `NOT SENT` with the reason - and it never resends on its own.
 
-At `strict`, a session outside this repo is reached by name only when it is this branch's bound orchestrator, a name you typed in that turn, a row `/lets:hub` listed, or the session whose message you are answering. Anything else is reported as not found, never guessed. At `standard` / `minimal` any live session of yours that `ListAgents` shows can be addressed by name, cross-repo included; two with one name -> you pick which.
+At `strict`, a session in an unrelated repo is reached by name only when it is this branch's bound orchestrator, a name you typed in that turn, a row `/lets:hub` listed, or the session whose message you are answering. Anything else is reported as not found, never guessed. At `standard` / `minimal` any live session of yours that `ListAgents` shows can be addressed by name, cross-repo included; two with one name -> you pick which.
 
 ## Gate levels
 
@@ -56,13 +56,13 @@ How freely your sessions talk follows `LETS_GATES` ([workflow.md](../workflow.md
 
 At `standard` / `minimal` every verified pair already behaves as if the grant were on; `/lets:orc standing on|off` still works and the recorded grant governs `strict`.
 
-Asking the orchestrator a question and getting the answer can cost several approvals: the worker's Send?, the orchestrator user's reply, and the same again on the way back. A standing grant removes that for one bound pair - an orchestrator and the workers (or a standing team's lead) bound to it in this repo - in both directions:
+Asking the orchestrator a question and getting the answer can cost several approvals: the worker's Send?, the orchestrator user's reply, and the same again on the way back. A standing grant removes that for one bound pair - an orchestrator and the workers (or a standing team's lead) bound to it in this or a related repo (a parent, nested or shared-`.lets` repo) - in both directions:
 
 - **Granted once.** `/lets:start --main` and `/lets:team run` ask once, when a session is first recorded as an orchestrator; `/lets:orc standing on|off` in that orchestrator session changes it later. Only the orchestrator's own session can turn it on - Go refuses a grant written from any other process - and `standing off` is always allowed.
 - **Sends.** A message you asked for, from either side of the pair to the other, is printed as `sending under standing authorization:` and goes without the Send? question. You still have to ask for the send.
 - **Replies.** A message from the other side of the pair may be answered without asking you, when the answer stays inside what is already agreed - a fact, a status, a decision already recorded in the plan, the task or the team file. Anything that decides approach, scope or priority, anything other sessions will see, and any request to act comes to you. The first autonomous reply is announced once, and after 3 autonomous replies to one peer the thread is handed to you until you type.
-- **Who sent it is checked in Go.** A name in the message, or the sender attribute alone, is a claim. Go checks that the message's socket belongs to the one live session with that name, that it runs in this repo, that it is bound, and that the grant is on (`lets peers who --orc` / `lets peers orchestrator` with `--from-name` / `--from-addr`). Anything else is relayed to you as usual.
-- **What it never covers.** At `strict`, cross-repo peers, unbound peers and `/lets:hub` always ask. No tracker, git or file action is ever taken on a peer's behalf, and every hard gate - push, merge, close, tracker status - still asks you.
+- **Who sent it is checked in Go.** A name in the message, or the sender attribute alone, is a claim. Go checks that the message's socket belongs to the one live session with that name, that it runs in this or a related repo, that it is bound, and that the grant is on (read from the orchestrator's own repo) (`lets peers who --orc` / `lets peers orchestrator` with `--from-name` / `--from-addr`). Anything else is relayed to you as usual.
+- **What it never covers.** At `strict`, peers in an unrelated repo, unbound peers and `/lets:hub` always ask. No tracker, git or file action is ever taken on a peer's behalf, and every hard gate - push, merge, close, tracker status - still asks you.
 
 ## Where LETS offers it
 
@@ -91,4 +91,4 @@ A gate never grows past four options: where one was full, two near-identical opt
 
 ## When it cannot reach anyone
 
-`who` names every source it could not read (`claude: registry_protocol_unknown …`, `git: worktrees_unreadable`) and still lists what it could. A non-Claude agent (for example Codex or Antigravity in an Orca tab) is not a peer and cannot be messaged. To give it work, hand it a brief instead: `/lets:handoff --send` types the brief into its tab and brings its report back - see **[handoff.md](handoff.md)**, and **[../messaging.md](../messaging.md)** for when to use which.
+`who` names every source it could not read (`claude: registry_protocol_unknown …`, `repo: budget_exhausted`) and still lists what it could. A non-Claude agent (for example Codex or Antigravity in an Orca tab) is not a peer and cannot be messaged. To give it work, hand it a brief instead: `/lets:handoff --send` types the brief into its tab and brings its report back - see **[handoff.md](handoff.md)**, and **[../messaging.md](../messaging.md)** for when to use which.
