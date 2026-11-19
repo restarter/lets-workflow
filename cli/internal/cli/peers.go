@@ -19,7 +19,7 @@ import (
 func NewPeersCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "peers",
-		Short:         "List and read the live Claude sessions of this repo; resolve its orchestrator",
+		Short:         "List the live Claude sessions of this machine with their repo, read this repo's; resolve this repo's orchestrator",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
@@ -43,7 +43,7 @@ func newPeersWhoCmd() *cobra.Command {
 	var jsonOut bool
 	var timeoutMs int
 	cmd := &cobra.Command{
-		Use: "who", Short: "List this repo's live Claude sessions (the Claude Code session registry)",
+		Use: "who", Short: "List the machine's live Claude sessions (the Claude Code session registry), each with its repo and relation to this one",
 		Args: cobra.NoArgs, SilenceUsage: true, SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			o.Timeout = time.Duration(timeoutMs) * time.Millisecond
@@ -295,7 +295,7 @@ func newPeersOrchestratorCmd() *cobra.Command {
 	var session, cwd string
 	var probe peerscmd.StandingProbe
 	cmd := &cobra.Command{
-		Use: "orchestrator", Short: "Resolve whom this session's /lets:orc talks to (bound, self, single, ambiguous, none) and its own self_record",
+		Use: "orchestrator", Short: "Resolve whom this session's /lets:orc talks to (bound, self, single, ambiguous, none - this project first, then a parent or nested repo) and its own self_record",
 		Args: cobra.NoArgs, SilenceUsage: true, SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if session == "" {
