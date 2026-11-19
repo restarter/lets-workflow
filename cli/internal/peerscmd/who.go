@@ -94,13 +94,14 @@ func lastOrch(name, scope, sid, pid, source string) LastOrchestrator {
 	return lo
 }
 
-// Who lists the live Claude sessions of the repo from the session registry: one row
-// per session with its name, branch, the branch's task-state task and orc binding,
-// and whether it is an orchestrator - a name recorded in the merge-branch
-// task-state, or (only when no recorded name is live) the <repo>-orc[-scope]
-// convention. No roles, no Orca. Every call refreshes the last-seen file of each
-// orchestrator row it lists. With a Probe it also answers standing_ok for one
-// inbound message (standingFromWorker).
+// Who lists the live Claude sessions of the machine from the session registry, each
+// with its repo and relation to this repo: one row per session with its name, and
+// for a related row its branch, the branch's task-state task and orc binding,
+// and whether it is an orchestrator - a name recorded in its own repo's merge-branch
+// task-state, or (only when none of that repo's recorded names is live) the
+// <repo>-orc[-scope] convention. No roles, no Orca. Every call refreshes the
+// last-seen file of each orchestrator row of this LETS project. With a Probe it also
+// answers standing_ok for one inbound message (standingFromWorker).
 func Who(ctx context.Context, o WhoOptions) (*WhoResult, error) {
 	if o.Timeout <= 0 {
 		o.Timeout = 2500 * time.Millisecond
@@ -131,11 +132,13 @@ func Who(ctx context.Context, o WhoOptions) (*WhoResult, error) {
 	res.RepoSlug = peername.RepoSlug(mainRoot)
 	v := loadNameView(ctx, mainRoot)
 	res.Degraded = append(res.Degraded, v.degraded...)
-	for _, p := range v.rows {
-		if o.Session != "" && p.Session == o.Session {
-			self := p
-			res.Self = &self
+	if o.Session != "" {
+		if self := callerRow(v, o.Session); self != nil {
+			cp := *self
+			res.Self = &cp
 		}
+	}
+	for _, p := range v.rows {
 		if (o.ExcludeSession != "" && p.Session == o.ExcludeSession) || (o.Orc != "" && p.Orc != o.Orc) {
 			continue
 		}
@@ -145,16 +148,88 @@ func Who(ctx context.Context, o WhoOptions) (*WhoResult, error) {
 		caller := nonEmpty(o.Session, o.Caller)
 		res.Standing = standingOf(standingFromWorker(v, caller, o.Orc, o.Probe))
 	}
-	refreshLastSeen(mainRoot, v.rows, v.pids)
+	refreshLastSeen(mainRoot, ownRows(v.rows))
 	res.OK = true
 	return res, nil
 }
 
 // mergeBranchOf is the repo's merge-branch, resolved the way the task-state writer
-// resolves it (LETS_MERGE_BRANCH, else the origin default branch, else main).
-func mergeBranchOf(root string) string {
+// resolves it (LETS_MERGE_BRANCH, else the origin default branch, else main). The
+// git fallback (`symbolic-ref`, one fork) is bounded by what is left of ctx's
+// deadline, never more than 2 s: a foreign repo's fork must not overrun the caller's
+// budget (sender sits on every inbound message). A var: tests count which repos are
+// read.
+var mergeBranchOf = func(ctx context.Context, root string) string {
+	timeout := 2 * time.Second
+	if d, ok := ctx.Deadline(); ok {
+		if left := time.Until(d); left < timeout {
+			timeout = max(left, time.Millisecond) // DefaultBranch treats <= 0 as "no timeout"
+		}
+	}
 	home, _ := os.UserHomeDir()
-	return letsconfig.ResolvedEnv(root, home, func(r string) string { return gitutil.DefaultBranch(r, 2*time.Second) })["LETS_MERGE_BRANCH"]
+	return letsconfig.ResolvedEnv(root, home, func(r string) string { return gitutil.DefaultBranch(r, timeout) })["LETS_MERGE_BRANCH"]
+}
+
+// repoSource is what one repo contributes to classification: its merge-branch and the
+// `orchestrator:` records of that branch's task-state. read=false: not read (a
+// non-LETS repo, or the budget ran out before it).
+type repoSource struct {
+	merge string
+	recs  []taskstate.Orchestrator
+	read  bool
+}
+
+// repoSources reads the caller repo's merge-branch records (always, as before) and
+// those of every other LETS repo an entry runs in - related repos first, then
+// unrelated ones, each repo once. A repo the budget no longer reaches is skipped and
+// named in degraded[] (repo / budget_exhausted): it can never be auto-picked anyway.
+// Orca's repo list is never read here (only `who --orca-repos`).
+func repoSources(ctx context.Context, mainRoot string, caller repoInfo, entries []ccregistry.Entry, repos map[int]repoInfo) (map[string]repoSource, []Degraded) {
+	out := map[string]repoSource{}
+	merge := mergeBranchOf(ctx, mainRoot)
+	recs, degraded := orchestratorRecords(mainRoot, merge)
+	out[caller.main] = repoSource{merge: merge, recs: recs, read: true}
+	var related, others []repoInfo
+	seen := map[string]bool{caller.main: true}
+	for _, e := range entries {
+		ri := repos[e.Pid]
+		if ri.main == "" || ri.lets == "" || seen[ri.main] {
+			continue
+		}
+		seen[ri.main] = true
+		if tierOf(relationOf(caller, ri)) > 0 {
+			related = append(related, ri)
+		} else {
+			others = append(others, ri)
+		}
+	}
+	for _, ri := range append(related, others...) {
+		slug := peername.RepoSlug(ri.main)
+		if ctx.Err() != nil {
+			degraded = append(degraded, Degraded{Source: "repo", Reason: "budget_exhausted", Detail: slug})
+			continue
+		}
+		m := mergeBranchOf(ctx, ri.main)
+		r, d := orchestratorRecords(ri.main, m)
+		for _, x := range d {
+			x.Detail = strings.TrimSpace(slug + " " + x.Detail)
+			degraded = append(degraded, x)
+		}
+		out[ri.main] = repoSource{merge: m, recs: r, read: true}
+	}
+	return out, degraded
+}
+
+// ownRows are the rows of this LETS project (in_repo): the only orchestrators whose
+// last-seen files a call may write - never into another project's .lets.
+func ownRows(rows []Peer) []Peer {
+	var out []Peer
+	for _, p := range rows {
+		if p.InRepo {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // orchestratorRecords reads the `orchestrator:` lines of the merge-branch task-state
@@ -181,16 +256,19 @@ func orchestratorRecords(mainRoot, merge string) ([]taskstate.Orchestrator, []De
 }
 
 // whoRows builds one row per session of entries (the first registry row stands for
-// it). Duplicate is judged over the machine-wide snapshot: SendMessage names are
-// machine-wide.
+// it), each with its repo and its relation to caller. Duplicate is judged over the
+// machine-wide snapshot: SendMessage names are machine-wide.
 //
-// enrich adds what only THIS repo may read: each session's branch, its branch
-// task-state (task, orc) and its transcript mtime. The hub (whoOrcaRepos) passes
-// false: in another repo it classifies orchestrators from the registry and the
-// merge-branch records alone (the hub carve-out, protocol/peers.md).
-func whoRows(ctx context.Context, mainRoot, merge string, entries []ccregistry.Entry, snap ccregistry.Snapshot, recs []taskstate.Orchestrator, enrich bool) ([]Peer, map[string]int) {
-	// name -> the live sessions carrying it, machine-wide (ccregistry.Snapshot.Named:
-	// a parked session and its continuation are one; collapsed rows are skipped below)
+// A repo's `orchestrator:` records classify only that repo's own rows (lets-t5cfa): a
+// session of another project that carries a name recorded here is not our
+// orchestrator. standing is set only on a related row. The <repo>-orc convention
+// counts per repo, only when none of that repo's recorded names is live, and only in
+// the caller's repo or a LETS repo that was read.
+//
+// enrich adds what only a related repo may have read: each related session's branch,
+// its branch task-state (task, orc) from ITS OWN repo's .lets, and its transcript
+// mtime. Unrelated rows are never enriched. The hub (whoOrcaRepos) passes false.
+func whoRows(ctx context.Context, caller repoInfo, entries []ccregistry.Entry, repos map[int]repoInfo, snap ccregistry.Snapshot, src map[string]repoSource, enrich bool) []Peer {
 	sessionsOf := map[string]map[string]bool{}
 	address := map[int]bool{} // pids Named keeps
 	for _, e := range snap.Entries {
@@ -203,39 +281,47 @@ func whoRows(ctx context.Context, mainRoot, merge string, entries []ccregistry.E
 			address[n.Pid] = true
 		}
 	}
-	record := map[string]taskstate.Orchestrator{}
-	for _, r := range recs {
-		if _, dup := record[r.Name]; !dup {
-			record[r.Name] = r
+	record := map[string]map[string]taskstate.Orchestrator{} // repo main -> name -> its record
+	for main, s := range src {
+		record[main] = map[string]taskstate.Orchestrator{}
+		for _, r := range s.recs {
+			if _, dup := record[main][r.Name]; !dup {
+				record[main][r.Name] = r
+			}
 		}
 	}
-	letsDir := filepath.Join(mainRoot, ".lets")
-	seen := map[string]bool{}
-	pids := map[string]int{}
+	seen := map[string]bool{} // session + name + repo: one row per addressable process (lets-t5cfa)
 	rows := []Peer{}
-	recordedLive := false
+	recordedLive := map[string]bool{} // repo main -> one of its recorded names is live there
 	for _, e := range entries {
-		if seen[e.SessionID] || (e.NameOK && !address[e.Pid]) {
-			continue // one row per session; a parked row collapsed into its continuation has none
+		ri := repos[e.Pid]
+		// Machine-wide, two live processes can share a session id under different names
+		// and repos (`claude -r` beside a running original): the key keeps both, so an
+		// unrelated entry listed first never hides a related one. Same session, name and
+		// repo is still one row; a parked row collapsed into its continuation has none.
+		key := e.SessionID + "\x00" + e.Name + "\x00" + ri.main
+		if seen[key] || (e.NameOK && !address[e.Pid]) {
+			continue
 		}
-		seen[e.SessionID] = true
-		pids[e.SessionID] = e.Pid
-		p := Peer{Session: e.SessionID, Session6: session6(e.SessionID), Cwd: e.Cwd, State: e.Status, Alive: "alive"}
+		seen[key] = true
+		rel := relationOf(caller, ri)
+		p := Peer{Session: e.SessionID, Session6: session6(e.SessionID), Cwd: e.Cwd, State: e.Status, Alive: "alive", RepoRoot: ri.main, Relation: rel, InRepo: inRepo(rel), pid: e.Pid}
 		if e.NameOK {
 			p.Name = e.Name
 			p.Duplicate = len(sessionsOf[e.Name]) > 1
-			if r, ok := record[e.Name]; ok {
-				p.Orchestrator, p.Scope, p.Standing = true, r.Scope, r.Standing == "on"
-				recordedLive = true
+			if r, ok := record[ri.main][e.Name]; ok && ri.main != "" {
+				p.Orchestrator, p.Scope = true, r.Scope
+				p.Standing = r.Standing == "on" && rel != relNone
+				recordedLive[ri.main] = true
 			}
 		}
-		if !enrich {
+		if !enrich || rel == relNone {
 			rows = append(rows, p)
 			continue
 		}
 		p.Branch = branchOf(ctx, e.Cwd)
-		if slug, ok := taskstate.Slug(p.Branch); ok && p.Branch != merge {
-			if st, err := taskstate.Read(letsDir, slug); err == nil {
+		if slug, ok := taskstate.Slug(p.Branch); ok && ri.lets != "" && p.Branch != src[ri.main].merge {
+			if st, err := taskstate.Read(ri.lets, slug); err == nil {
 				if taskid.Valid(st.Task) {
 					p.Task = st.Task
 				}
@@ -251,21 +337,29 @@ func whoRows(ctx context.Context, mainRoot, merge string, entries []ccregistry.E
 		}
 		rows = append(rows, p)
 	}
-	if !recordedLive { // the convention counts only when no recorded name is live
-		repo := peername.RepoSlug(mainRoot)
-		for i := range rows {
-			if scope, ok := peername.ParseOrchestrator(repo, rows[i].Name); ok && rows[i].Name != "" {
-				rows[i].Orchestrator, rows[i].Scope = true, scope
-			}
+	for i := range rows {
+		main := rows[i].RepoRoot
+		if main == "" || rows[i].Name == "" || rows[i].Orchestrator || recordedLive[main] {
+			continue
+		}
+		if main != caller.main && !src[main].read {
+			continue // the convention is a LETS naming: never in a repo LETS did not read
+		}
+		if scope, ok := peername.ParseOrchestrator(peername.RepoSlug(main), rows[i].Name); ok {
+			rows[i].Orchestrator, rows[i].Scope = true, scope
 		}
 	}
 	sort.SliceStable(rows, func(i, j int) bool {
+		ui, uj := rows[i].Relation == relNone, rows[j].Relation == relNone
+		if ui != uj {
+			return !ui // related rows first
+		}
 		if rows[i].Orchestrator != rows[j].Orchestrator {
 			return rows[i].Orchestrator
 		}
 		return rows[i].Name < rows[j].Name
 	})
-	return rows, pids
+	return rows
 }
 
 // whoOrcaRepos is the hub's view: for every repo Orca knows (validated in Go), its
@@ -295,13 +389,10 @@ func whoOrcaRepos(ctx context.Context, o WhoOptions) (*WhoResult, error) {
 			continue
 		}
 		rctx, cancel := context.WithTimeout(ctx, o.Timeout)
-		all, repos, caller, snap, degraded := registryPeers(r.Path)
-		entries := sameRepo(all, repos, caller)
-		merge := mergeBranchOf(r.Path)
-		recs, rdeg := orchestratorRecords(r.Path, merge)
-		rows, _ := whoRows(rctx, r.Path, merge, entries, snap, recs, false) // classification only: no branch task-state, no transcript
+		v := loadView(rctx, r.Path, viewOpts{sameOnly: true}) // classification only: no branch task-state, no transcript
 		cancel()
-		for _, d := range append(degraded, rdeg...) {
+		rows, recs, degraded := v.rows, v.recs, v.degraded
+		for _, d := range degraded {
 			d.Detail = strings.TrimSpace(name + " " + d.Detail)
 			res.Degraded = append(res.Degraded, d)
 		}

@@ -64,10 +64,10 @@ func writeLastSeen(peers string, l lastSeen) error {
 	return os.Rename(tmp.Name(), lastSeenFile(peers, l.Name))
 }
 
-// refreshLastSeen writes one last-seen file per orchestrator row of this repo
-// (best-effort: a missing .lets, a busy lock or a failed write is silent). pids maps
-// a row's session to its registry pid.
-func refreshLastSeen(mainRoot string, rows []Peer, pids map[string]int) {
+// refreshLastSeen writes one last-seen file per orchestrator row of rows - the
+// caller passes this LETS project's rows only (ownRows) - each with its own registry
+// pid (best-effort: a missing .lets, a busy lock or a failed write is silent).
+func refreshLastSeen(mainRoot string, rows []Peer) {
 	var orch []Peer
 	for _, p := range rows {
 		if p.Orchestrator && ccregistry.ValidName(p.Name) && ccregistry.ValidSession(p.Session) {
@@ -87,7 +87,7 @@ func refreshLastSeen(mainRoot string, rows []Peer, pids map[string]int) {
 	defer unlock()
 	set := now().UTC().Format(time.RFC3339)
 	for _, p := range orch {
-		_ = writeLastSeen(peersDir(mainRoot), lastSeen{Session: p.Session, Pid: pids[p.Session], Name: p.Name, Scope: p.Scope, Cwd: p.Cwd, Set: set})
+		_ = writeLastSeen(peersDir(mainRoot), lastSeen{Session: p.Session, Pid: p.pid, Name: p.Name, Scope: p.Scope, Cwd: p.Cwd, Set: set})
 	}
 }
 

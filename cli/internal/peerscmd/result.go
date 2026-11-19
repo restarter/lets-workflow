@@ -137,6 +137,7 @@ type OrchestratorResult struct {
 	Scope       string      `json:"scope"`
 	Target      *Peer       `json:"target,omitempty"`
 	Candidates  []Candidate `json:"candidates"`
+	Elsewhere   []Candidate `json:"elsewhere"` // live orchestrators outside the deciding tier, unrelated ones included - informational, never picked
 	Reason      string      `json:"reason,omitempty"`
 	Remediation string      `json:"remediation,omitempty"` // the exact line to show the user; set with every Reason
 	Refused     []Refused   `json:"refused,omitempty"`

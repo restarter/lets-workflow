@@ -63,10 +63,10 @@ func RoleClear(_ context.Context, _ string, session string) (*RoleResult, error)
 	return res, nil
 }
 
-// Orchestrator is `lets peers orchestrator`: ResolveOrchestrator over this repo's
-// registry rows and merge-branch records (no roles, no Orca), on the hot path of
-// every session start, done, end and Orchestrator offer. It refreshes the last-seen
-// file of each live orchestrator row it sees.
+// Orchestrator is `lets peers orchestrator`: ResolveOrchestrator over the machine's
+// registry rows (related repos first) and merge-branch records (no roles, no Orca),
+// on the hot path of every session start, done, end and Orchestrator offer. It
+// refreshes the last-seen file of each live orchestrator row of this LETS project.
 func Orchestrator(ctx context.Context, cwd, session string) (*OrchestratorResult, error) {
 	return OrchestratorWith(ctx, cwd, session, StandingProbe{})
 }
@@ -75,7 +75,7 @@ func Orchestrator(ctx context.Context, cwd, session string) (*OrchestratorResult
 // message this worker or lead received), whether its bound orchestrator sent it under
 // a standing grant: standing_ok / standing_reason (standingFromOrchestrator).
 func OrchestratorWith(ctx context.Context, cwd, session string, probe StandingProbe) (*OrchestratorResult, error) {
-	res := &OrchestratorResult{Envelope: newEnvelope("orchestrator"), Candidates: []Candidate{}}
+	res := &OrchestratorResult{Envelope: newEnvelope("orchestrator"), Candidates: []Candidate{}, Elsewhere: []Candidate{}}
 	if probe.given() {
 		// every return carries the answer once the probe was passed: an error is false
 		defer func() { standingOnError(&res.Standing, res.Error) }()
@@ -101,10 +101,11 @@ func OrchestratorWith(ctx context.Context, cwd, session string, probe StandingPr
 	}
 	v := loadNameView(ctx, mainRoot)
 	r := ResolveOrchestrator(ctx, v, ResolveOptions{Session: session, Cwd: cwd, Branch: branch})
-	refreshLastSeen(mainRoot, v.rows, v.pids)
+	refreshLastSeen(mainRoot, ownRows(v.rows))
 	res.OK = true
 	res.Source, res.Scope, res.Target, res.Candidates, res.Reason, res.Refused, res.Degraded = r.Source, r.Scope, r.Target, r.Candidates, r.Reason, r.Refused, r.Degraded
 	res.Remediation, res.SelfRecord = r.Remediation, r.SelfRecord
+	res.Elsewhere = r.Elsewhere
 	if probe.given() {
 		res.Standing = standingOf(standingFromOrchestrator(v, r, probe))
 	}

@@ -101,13 +101,22 @@ func standingSender(v *nameView, p StandingProbe) (ccregistry.Entry, string) {
 	return hits[0], ""
 }
 
-// repoRowOf is this repo's row of process e: same session, same name, and the row was
-// built from that very pid. nil for a process outside this repo.
-func repoRowOf(v *nameView, e ccregistry.Entry) *Peer {
+// rowOf is v's row of process e: same session, same name, and the row was built from
+// that very pid. nil when e has no row (a view that keeps one repo's sessions only).
+func rowOf(v *nameView, e ccregistry.Entry) *Peer {
 	for i := range v.rows {
-		if p := &v.rows[i]; p.Session == e.SessionID && p.Name == e.Name && v.pids[e.SessionID] == e.Pid {
+		if p := &v.rows[i]; p.Session == e.SessionID && p.Name == e.Name && p.pid == e.Pid {
 			return p
 		}
+	}
+	return nil
+}
+
+// relatedRowOf is rowOf for a process of this or a related repo - nil for an
+// unrelated one: a standing grant never crosses to an unrelated project (lets-t5cfa).
+func relatedRowOf(v *nameView, e ccregistry.Entry) *Peer {
+	if p := rowOf(v, e); p != nil && p.Relation != relNone {
+		return p
 	}
 	return nil
 }
@@ -115,7 +124,8 @@ func repoRowOf(v *nameView, e ccregistry.Entry) *Peer {
 // standingFromWorker is the orchestrator side (`who --orc <own>`): may this session,
 // holding a standing grant, answer the message without asking its user? Only when the
 // sender is the process it claims to be, the caller is the unique holder of a
-// standing=on record named own, and the sender is a row of this repo bound to own.
+// standing=on record named own, and the sender is a row of this or a related repo
+// whose branch (read from the sender's own repo) is bound to own.
 func standingFromWorker(v *nameView, self, own string, p StandingProbe) (bool, string) {
 	sender, why := standingSender(v, p)
 	if why != "" {
@@ -123,7 +133,7 @@ func standingFromWorker(v *nameView, self, own string, p StandingProbe) (bool, s
 	}
 	// the caller's identity and record first, so the reason names the real cause;
 	// the grant itself last
-	e, ok := v.snap.Find(self)
+	e, ok := callerEntry(v, self)
 	if !ok || !e.NameOK {
 		return false, "no_self_record" // a caller without a registry name holds no record
 	}
@@ -146,7 +156,7 @@ func standingFromWorker(v *nameView, self, own string, p StandingProbe) (bool, s
 	case rec.Standing != "on":
 		return false, "standing_off"
 	}
-	if row := repoRowOf(v, sender); row == nil || row.Orc != own {
+	if row := relatedRowOf(v, sender); row == nil || row.Orc != own {
 		return false, "not_bound_here"
 	}
 	return true, ""
@@ -155,7 +165,8 @@ func standingFromWorker(v *nameView, self, own string, p StandingProbe) (bool, s
 // standingFromOrchestrator is the worker / lead side (`orchestrator`): may this
 // session act on its bound orchestrator's message without asking its user? Only when
 // the sender is the process it claims to be, it is this branch's bound target, it runs
-// in this repo (cross-repo is never standing), and its record has standing=on.
+// in this or a related repo (an unrelated repo is never standing - `cross_repo`), and
+// its record - read from ITS OWN repo - has standing=on.
 func standingFromOrchestrator(v *nameView, r *Resolution, p StandingProbe) (bool, string) {
 	sender, why := standingSender(v, p)
 	if why != "" {
@@ -167,7 +178,7 @@ func standingFromOrchestrator(v *nameView, r *Resolution, p StandingProbe) (bool
 	if p.FromName != r.Target.Name {
 		return false, "not_bound_target"
 	}
-	row := repoRowOf(v, sender)
+	row := relatedRowOf(v, sender)
 	if row == nil {
 		return false, "cross_repo"
 	}
@@ -213,6 +224,8 @@ func Sender(ctx context.Context, cwd string, p StandingProbe) (*SenderResult, er
 	if len(sender.SessionID) >= 6 {
 		res.Session6 = sender.SessionID[:6]
 	}
-	res.InRepo = repoRowOf(v, sender) != nil
+	if row := rowOf(v, sender); row != nil {
+		res.InRepo = row.InRepo
+	}
 	return res, nil
 }
