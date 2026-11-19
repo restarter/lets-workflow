@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -47,6 +48,52 @@ func TestMainCheckoutOf(t *testing.T) {
 	if err := os.Symlink(nested, link); err != nil {
 		t.Fatal(err)
 	}
+	// the bare + worktrees layout: /x/.bare is a bare repo, /x/.git a pointer file,
+	// /x/main a worktree of it (c2-F1)
+	bare := filepath.Join(base, "x")
+	if err := os.MkdirAll(bare, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	git(bare, "init", "-q", "--bare", "-b", "main", ".bare")
+	bareGit := filepath.Join(bare, ".bare")
+	out, err := exec.Command("git", "-C", bareGit, "mktree").Output()
+	if err != nil {
+		t.Fatalf("mktree: %v", err)
+	}
+	commit, err := exec.Command("git", "-C", bareGit, "-c", "user.name=t", "-c", "user.email=t@e", "commit-tree", strings.TrimSpace(string(out)), "-m", "i").Output()
+	if err != nil {
+		t.Fatalf("commit-tree: %v", err)
+	}
+	git(bareGit, "update-ref", "refs/heads/main", strings.TrimSpace(string(commit)))
+	if err := os.WriteFile(filepath.Join(bare, ".git"), []byte("gitdir: ./.bare\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bareWt := filepath.Join(bare, "main")
+	git(bareGit, "worktree", "add", "-q", "-b", "main2", bareWt)
+	bareSub := filepath.Join(bareWt, "src")
+	// a submodule-shaped .git file whose gitdir lies under the superproject's
+	// .git/modules: the session stays the superproject's (c2-F2)
+	modDir := filepath.Join(parent, ".git", "modules", "sub")
+	subRepo := filepath.Join(parent, "sub")
+	for _, d := range []string{bareSub, filepath.Join(modDir, "objects"), subRepo} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(modDir, "HEAD"), []byte("ref: refs/heads/main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(subRepo, ".git"), []byte("gitdir: ../.git/modules/sub\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// a .git that is a symlink to a repo's real .git directory (c2-F3)
+	symRepo := filepath.Join(base, "symgit")
+	if err := os.MkdirAll(symRepo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(nested, ".git"), filepath.Join(symRepo, ".git")); err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		name, path, want string
 		ok               bool
@@ -60,6 +107,11 @@ func TestMainCheckoutOf(t *testing.T) {
 		{"outside any repo", plain, "", false},
 		{"a submodule-shaped .git file", submod, "", false},
 		{"a missing path", filepath.Join(base, "missing"), "", false},
+		{"the root of a bare repo with a .git pointer file", bare, bare, true},
+		{"a worktree of that bare repo", bareWt, bare, true},
+		{"a subdirectory of that worktree", bareSub, bare, true},
+		{"a submodule stays the superproject's", subRepo, parent, true},
+		{"a symlinked .git directory", symRepo, symRepo, true},
 	} {
 		got, ok := MainCheckoutOf(c.path)
 		if got != c.want || ok != c.ok {

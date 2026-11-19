@@ -373,7 +373,7 @@ func TestWho_NestedSeesParent(t *testing.T) {
 	t.Cleanup(func() { branchOf = old })
 	merges := map[string]int{}
 	oldMerge := mergeBranchOf
-	mergeBranchOf = func(ctx context.Context, root string) string { merges[root]++; return oldMerge(ctx, root) }
+	mergeBranchOf = func(ctx context.Context, root string) (string, bool) { merges[root]++; return oldMerge(ctx, root) }
 	t.Cleanup(func() { mergeBranchOf = oldMerge })
 	claudeHome(t, []regRow{{1, sidM, "MAIN-P", f.P}, {2, sidN, "MAIN-U", f.U}, {3, sidO, "PLAIN", f.Z}, {4, sidW, "LEAD", f.N}, {5, sidFable, "MAIN-N", f.N}})
 
@@ -449,6 +449,9 @@ func TestWho_CallerSharesSessionWithForeignOrchestrator(t *testing.T) {
 	// pid 9 sorts last in the registry glob ("9.json" after "1.json", "2.json"): the
 	// caller W comes first, the foreign process with the caller's session id last
 	claudeHome(t, []regRow{{1, sidM, "MAIN-P", f.P}, {2, sidW, "W", f.N}, {9, sidW, "FOREIGN", f.U}})
+	// N records FOREIGN too (c3-F2): a foreign identity WOULD then yield a
+	// self_record named FOREIGN, so the self_record assertions below can fail
+	writeRecords(t, f.N, "dev", "orchestrator: FOREIGN standing=on\n")
 	res := who(t, WhoOptions{Cwd: f.N, Session: sidW})
 	if res.Self == nil || res.Self.Name != "W" || res.Self.Relation != "same" {
 		t.Fatalf("self: %+v", res.Self)
@@ -476,6 +479,13 @@ func TestWho_CallerSharesSessionWithForeignOrchestrator(t *testing.T) {
 	if sr := env["self_record"]; sr != nil {
 		t.Errorf("caller row absent: no self_record: %v", sr)
 	}
+	// standingFromWorker's caller identity is callerEntry too: the foreign process's
+	// name and N's record of it never make this session the orchestrator FOREIGN.
+	w, err := Who(context.Background(), WhoOptions{Cwd: f.N, Orc: "FOREIGN", Session: sidW, Probe: StandingProbe{FromName: "MAIN-P", FromAddr: sock(1)}})
+	if err != nil || !w.OK {
+		t.Fatalf("who --orc FOREIGN: %+v %v", w, err)
+	}
+	checkStanding(t, "caller row absent", standingEnv(t, w), false, "no_self_record")
 }
 
 // A repo's records classify only its own rows: an unrelated session carrying a
@@ -526,5 +536,47 @@ func TestWho_BudgetSkipsOtherRepos(t *testing.T) {
 	}
 	if !found || len(v.rows) != 2 {
 		t.Errorf("degraded %+v, rows %+v", v.degraded, v.rows)
+	}
+}
+
+// c3-F1: the caller's own merge-branch is resolved outside the budget; a foreign LETS
+// repo whose merge-branch fallback the deadline cut is skipped with
+// repo/budget_exhausted, its orchestrator unclassified - never read from a guessed
+// `main`.
+func TestWho_ForeignMergeBranchCutIsSkipped(t *testing.T) {
+	f := nestedRepos(t)
+	recordOrchestrators(t, f.U, "orchestrator: MAIN-U\n")
+	writeRecords(t, f.N, "dev", "orchestrator: MAIN-N\n")
+	callerDeadline := true
+	old := mergeBranchOf
+	mergeBranchOf = func(ctx context.Context, root string) (string, bool) {
+		if root == f.U {
+			return "", false
+		}
+		if root == f.N {
+			_, callerDeadline = ctx.Deadline()
+		}
+		return old(ctx, root)
+	}
+	t.Cleanup(func() { mergeBranchOf = old })
+	claudeHome(t, []regRow{{2, sidN, "MAIN-U", f.U}, {5, sidFable, "MAIN-N", f.N}, {4, sidW, "LEAD", f.N}})
+	res := who(t, WhoOptions{Cwd: f.N})
+	found := false
+	for _, d := range res.Degraded {
+		if d.Source == "repo" && d.Reason == "budget_exhausted" && d.Detail == peername.RepoSlug(f.U) {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("a cut foreign merge-branch is named in degraded[]: %+v", res.Degraded)
+	}
+	if u := peerBySession(res.Peers, sidN); u == nil || u.Orchestrator {
+		t.Errorf("the skipped repo's orchestrator is not classified: %+v", u)
+	}
+	if n := peerBySession(res.Peers, sidFable); n == nil || !n.Orchestrator {
+		t.Errorf("the caller's own records are still read: %+v", n)
+	}
+	if callerDeadline {
+		t.Error("the caller's own merge-branch must be resolved without a deadline")
 	}
 }

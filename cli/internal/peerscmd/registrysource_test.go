@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/restarter/lets-workflow/cli/internal/ccregistry"
@@ -96,5 +97,55 @@ func TestRegistry_ResolvesEachCwdOnce(t *testing.T) {
 	registryPeers(repo)
 	if calls != 1 {
 		t.Errorf("one distinct cwd, %d resolutions", calls)
+	}
+}
+
+// c2-F1: the bare + worktrees layout (/x/.bare a bare repo, /x/.git a pointer file,
+// worktrees /x/main and /x/feat). A caller in /x/main and a session in /x/feat are
+// the same repo, as mainRootOf (git's common dir) says.
+func TestRegistry_BareLayout(t *testing.T) {
+	base, _ := filepath.EvalSymlinks(t.TempDir())
+	x := filepath.Join(base, "x")
+	bare := filepath.Join(x, ".bare")
+	run := func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command("git", args...).Output()
+		if err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	if err := os.MkdirAll(x, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run("init", "-q", "--bare", "-b", "main", bare)
+	tree := run("-C", bare, "mktree")
+	commit := run("-C", bare, "-c", "user.name=t", "-c", "user.email=t@e", "commit-tree", tree, "-m", "i")
+	run("-C", bare, "update-ref", "refs/heads/main", commit)
+	if err := os.WriteFile(filepath.Join(x, ".git"), []byte("gitdir: ./.bare\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	main, feat := filepath.Join(x, "main"), filepath.Join(x, "feat")
+	run("-C", bare, "worktree", "add", "-q", "-b", "main2", main)
+	run("-C", bare, "worktree", "add", "-q", "-b", "feat", feat)
+	fakeRegistry(t, map[int]map[string]any{
+		2001: {"sessionId": "11111111-1111-4111-8111-111111111111", "cwd": main, "peerProtocol": 1, "name": "MAIN"},
+		2002: {"sessionId": "22222222-2222-4222-8222-222222222222", "cwd": feat, "peerProtocol": 1, "name": "FEAT"},
+	})
+	mainRoot, e := mainRootOf(main)
+	if e != nil {
+		t.Fatalf("mainRootOf: %+v", e)
+	}
+	entries, repos, caller, _, _ := registryPeers(mainRoot)
+	if caller.main != x {
+		t.Errorf("caller repo: %+v, want %s", caller, x)
+	}
+	for _, pid := range []int{2001, 2002} {
+		if got := relationOf(caller, repos[pid]); got != relSame {
+			t.Errorf("pid %d: relation %s (%+v)", pid, got, repos[pid])
+		}
+	}
+	if kept := sameRepo(entries, repos, caller); len(kept) != 2 {
+		t.Errorf("both worktrees' sessions are this repo's: %+v", kept)
 	}
 }

@@ -157,17 +157,29 @@ func Who(ctx context.Context, o WhoOptions) (*WhoResult, error) {
 // resolves it (LETS_MERGE_BRANCH, else the origin default branch, else main). The
 // git fallback (`symbolic-ref`, one fork) is bounded by what is left of ctx's
 // deadline, never more than 2 s: a foreign repo's fork must not overrun the caller's
-// budget (sender sits on every inbound message). A var: tests count which repos are
-// read.
-var mergeBranchOf = func(ctx context.Context, root string) string {
+// budget (sender sits on every inbound message). ok=false only when that fallback
+// ran and came back empty because the deadline cut it - the `main` the resolver
+// would then fall back to is a guess, never trusted for a foreign repo. The caller's
+// own repo passes context.Background() (a fixed 2 s, as before lets-t5cfa). A var:
+// tests count which repos are read.
+var mergeBranchOf = func(ctx context.Context, root string) (string, bool) {
 	timeout := 2 * time.Second
-	if d, ok := ctx.Deadline(); ok {
+	d, hasDeadline := ctx.Deadline()
+	if hasDeadline {
 		if left := time.Until(d); left < timeout {
 			timeout = max(left, time.Millisecond) // DefaultBranch treats <= 0 as "no timeout"
 		}
 	}
+	cut := false
 	home, _ := os.UserHomeDir()
-	return letsconfig.ResolvedEnv(root, home, func(r string) string { return gitutil.DefaultBranch(r, timeout) })["LETS_MERGE_BRANCH"]
+	merge := letsconfig.ResolvedEnv(root, home, func(r string) string {
+		b := gitutil.DefaultBranch(r, timeout)
+		if b == "" && (ctx.Err() != nil || (hasDeadline && !time.Now().Before(d))) {
+			cut = true
+		}
+		return b
+	})["LETS_MERGE_BRANCH"]
+	return merge, !cut
 }
 
 // repoSource is what one repo contributes to classification: its merge-branch and the
@@ -183,10 +195,12 @@ type repoSource struct {
 // those of every other LETS repo an entry runs in - related repos first, then
 // unrelated ones, each repo once. A repo the budget no longer reaches is skipped and
 // named in degraded[] (repo / budget_exhausted): it can never be auto-picked anyway.
+// So is a repo whose merge-branch fallback the deadline cut (mergeBranchOf ok=false).
+// The caller's own merge-branch is resolved outside the budget.
 // Orca's repo list is never read here (only `who --orca-repos`).
 func repoSources(ctx context.Context, mainRoot string, caller repoInfo, entries []ccregistry.Entry, repos map[int]repoInfo) (map[string]repoSource, []Degraded) {
 	out := map[string]repoSource{}
-	merge := mergeBranchOf(ctx, mainRoot)
+	merge, _ := mergeBranchOf(context.Background(), mainRoot) // the caller's own: never cut short
 	recs, degraded := orchestratorRecords(mainRoot, merge)
 	out[caller.main] = repoSource{merge: merge, recs: recs, read: true}
 	var related, others []repoInfo
@@ -209,7 +223,11 @@ func repoSources(ctx context.Context, mainRoot string, caller repoInfo, entries 
 			degraded = append(degraded, Degraded{Source: "repo", Reason: "budget_exhausted", Detail: slug})
 			continue
 		}
-		m := mergeBranchOf(ctx, ri.main)
+		m, ok := mergeBranchOf(ctx, ri.main)
+		if !ok { // the fallback was cut by the deadline: its `main` would be a guess
+			degraded = append(degraded, Degraded{Source: "repo", Reason: "budget_exhausted", Detail: slug})
+			continue
+		}
 		r, d := orchestratorRecords(ri.main, m)
 		for _, x := range d {
 			x.Detail = strings.TrimSpace(slug + " " + x.Detail)
