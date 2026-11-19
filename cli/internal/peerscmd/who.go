@@ -58,16 +58,27 @@ func repoByIndex(ctx context.Context, idx int) (string, *orcacmd.Failure) {
 }
 
 // mainRootOf is the main checkout of cwd (the current directory when empty), or a
-// not_in_repo error.
+// not_in_repo error. The repository check is git's (ProjectRoot); the main checkout
+// comes from gitutil.MainCheckoutOf - the SAME resolver every registry row goes
+// through - so the caller and its rows always agree: a caller inside a submodule is
+// the superproject's, as its peers there are, not `<super>/.git/modules` (lets-t5cfa,
+// Codex branch review r1). Only when that resolver finds nothing does it fall back
+// to DetectInsideWorktreeAt's main root.
 func mainRootOf(cwd string) (string, *Error) {
 	if cwd == "" {
 		cwd, _ = os.Getwd()
 	}
-	_, mainRoot := gitutil.DetectInsideWorktreeAt(cwd)
-	if gitutil.ProjectRoot(cwd, 2*time.Second) == "" || mainRoot == "" {
-		return "", &Error{Code: ExitNotInRepo, Kind: "not_in_repo", Message: "not inside a git repository"}
+	notInRepo := &Error{Code: ExitNotInRepo, Kind: "not_in_repo", Message: "not inside a git repository"}
+	if gitutil.ProjectRoot(cwd, 2*time.Second) == "" {
+		return "", notInRepo
 	}
-	return mainRoot, nil
+	if main, ok := gitutil.MainCheckoutOf(cwd); ok {
+		return main, nil
+	}
+	if _, mainRoot := gitutil.DetectInsideWorktreeAt(cwd); mainRoot != "" {
+		return mainRoot, nil
+	}
+	return "", notInRepo
 }
 
 func nonEmpty(s, def string) string {

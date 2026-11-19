@@ -580,3 +580,40 @@ func TestWho_ForeignMergeBranchCutIsSkipped(t *testing.T) {
 		t.Error("the caller's own merge-branch must be resolved without a deadline")
 	}
 }
+
+// Codex branch review r1: a caller inside a submodule resolves like its peers - the
+// superproject - so its own row is `same`, Self is found, the sender check sees
+// this project and Tail keeps the superproject's sessions. Real git.
+func TestWho_SubmoduleCaller(t *testing.T) {
+	super := repoWithLets(t, "")
+	subSrc := gitRepo(t)
+	for _, args := range [][]string{
+		{"-c", "protocol.file.allow=always", "submodule", "add", "-q", subSrc, "sub"},
+		{"-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "sub"},
+	} {
+		if out, err := exec.Command("git", append([]string{"-C", super}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	sub := filepath.Join(super, "sub")
+	claudeHome(t, []regRow{{1, sidM, "MAIN", super}, {3, sidW, "W", sub}})
+
+	if root, e := mainRootOf(sub); e != nil || root != super {
+		t.Fatalf("mainRootOf(%s) = %q %+v, want %s", sub, root, e, super)
+	}
+	res := who(t, WhoOptions{Cwd: sub, Session: sidW})
+	if res.Self == nil || res.Self.Name != "W" || res.Self.Relation != "same" || !res.Self.InRepo {
+		t.Errorf("self: %+v", res.Self)
+	}
+	if m := peerBySession(res.Peers, sidM); m == nil || m.Relation != "same" {
+		t.Errorf("the superproject's session: %+v", m)
+	}
+	s, err := Sender(context.Background(), sub, StandingProbe{FromName: "MAIN", FromAddr: sock(1)})
+	if err != nil || !s.SenderOK || !s.InRepo || s.Relation != "same" {
+		t.Errorf("sender: %+v %v", s, err)
+	}
+	tr, err := Tail(context.Background(), TailOptions{Cwd: sub, Name: "MAIN"})
+	if tr.Error != nil && tr.Error.Kind == "peer_not_found" {
+		t.Errorf("tail must find the superproject's session: %+v %v", tr, err)
+	}
+}
