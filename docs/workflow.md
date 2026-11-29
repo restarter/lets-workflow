@@ -108,14 +108,14 @@ The rules file (`.claude/rules/lets-rules.md`) is the source of truth; this is t
 
 ## What asks you first - gate levels
 
-LETS asks you only where an action cannot be undone or leaves this machine for shared state; everything local and reversible runs and is reported in one line. A command you type is the approval for what it names - `/lets:done` pushes and opens the PR (or merges locally) because you typed it. How much asks is one setting, `LETS_GATES` in `.lets/.env` (`/lets:init` asks; empty or unknown counts as `standard`, never lower):
+LETS asks you only where an action cannot be undone or leaves this machine for shared state; everything local and reversible runs and is reported in one line. A command you type is the approval for what it names - `/lets:done` pushes and opens the PR because you typed it; a merge into the merge branch still asks, at every level. How much asks is one setting, `LETS_GATES` in `.lets/.env` (`/lets:init` asks; empty or unknown counts as `standard`, never lower):
 
 | asks you first | `strict` | `standard` (default) | `minimal` |
 |---|---|---|---|
 | Force-push or rewriting pushed history; deleting files, `git reset --hard`, `git branch -D`, removing a worktree with uncommitted or unpushed work | asks | asks | asks |
 | Posting outside this repo's flow (Slack, email, other people's PRs / issues), a release or tag, acting in another project (`/lets:hub` wake, read-only ask) | asks | asks | asks |
 | `git push` or opening a PR outside a typed `/lets:done` (or `/lets:end`'s Push pick) | asks | asks | asks for a push to the merge branch or to another task's branch |
-| Merging a PR into the merge branch | asks | asks | asks, except the task's own PR with all checks green, inside `/lets:done` |
+| Merging into the merge branch (a PR, a local merge, a trunk push) | asks | asks | asks |
 | Closing a task outside `/lets:done`; `bd dolt push` | asks | asks | asks |
 | A commit, `/lets:done`'s confirm cards, creating a task, status changes and comments, cost and "Proceed?" panels, messages between your sessions | asks | runs, reported | runs, reported |
 

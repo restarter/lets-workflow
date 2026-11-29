@@ -224,15 +224,15 @@ AskUserQuestion(
     question: "Which actions should ask you first?",
     header: "Gates",
     options: [
-      { label: "Standard (Recommended)", description: "PR merge, force-push, destructive, pushes outside /lets:done, outward and other-project actions ask" },
+      { label: "Standard (Recommended)", description: "Merges, force-push, destructive, shared-branch and outward actions ask" },
       { label: "Strict", description: "Every commit and confirmation asks, as before" },
-      { label: "Minimal", description: "As Standard, but /lets:done merges your own green PR; fewer push questions" }
+      { label: "Minimal", description: "As Standard, fewer questions on your own branch; merges still ask" }
     ],
     multiSelect: false
   }]
 )
 
-Bind the label's first word, lowercased, to `$GATES`: "Standard"→"standard", "Strict"→"strict", "Minimal"→"minimal". The level lands in `.lets/.env` as `LETS_GATES` and applies from the next session.
+Bind the label's first word, lowercased, to `$GATES`: "Standard"→"standard", "Strict"→"strict", "Minimal"→"minimal". The level lands in `.lets/.env` as `LETS_GATES` and applies from the next session. What each level asks, per action: the core rules' `## Gates` table - never restate its cells here.
 
 ### 2c-quater. Task tracker adapter
 

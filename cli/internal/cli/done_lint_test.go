@@ -493,7 +493,7 @@ func TestDoneKeepOpenLint(t *testing.T) {
 		{"local worktree path closes a kept-open task", "After merge - when Step 3 chose **PR only, keep open**, skip the `close` and say the task stays open (the merge was the user's pick; only the close is skipped):\n```lets-tracker\nclose task=<task-id> reason=\"Merged locally from worktree.", "AND in worktree:"},
 		{"local path closes a kept-open task", "After merge - when Step 3 chose **PR only, keep open**, skip the `close` and say the task stays open (the merge was the user's pick; only the close is skipped):\n```lets-tracker\nclose task=<task-id> reason=\"Merged locally. Commits", "AND NOT in worktree:"},
 		{"trunk closes a kept-open task", "When Step 3 chose **PR only, keep open**, skip the `close` (and the task-state cleanup that follows it) and say the task stays open.\n\n", "(trunk-mode):"},
-		{"minimal merge ignores keep-open", "When Step 3 chose **PR only, keep open**, nothing here runs: the PR stays open, the task stays open, and one line says so. ", "Merge by level"},
+		{"Merge question ignores keep-open", "When Step 3 chose **PR only, keep open**, nothing here runs: the PR stays open, the task stays open, and one line says so. ", "Merge by level"},
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			if !strings.Contains(done, m.old) {
@@ -515,20 +515,33 @@ func TestDoneKeepOpenLint(t *testing.T) {
 }
 
 // lets-wu2xl (Codex round 1): a `gh pr merge` can queue a PR, arm auto-merge or
-// fail, and CI may have checked another head than the one that merges. Every
-// squash merge in Step 8 / Step 9 must be followed by the MERGED state check
-// before the task is closed, and the minimal automatic merge must be bound to the
-// checked head with --match-head-commit.
+// fail. Every squash merge in Step 8 / Step 9 must be followed by the MERGED
+// state check before the task is closed.
+//
+// lets-x2z9a: merging into the merge branch is owner-only at every level (the
+// core `merge` row is yes / yes / yes). "Merge by level" runs no merge command
+// of its own - standard and minimal both get the Merge question, strict the
+// variant's card - and the local merge and the trunk push go through Step 6's
+// card at every level; Step 8 runs them only after that answer.
 
 const (
-	doneMergeCmd    = "gh pr merge {number} --squash"
-	doneMergedCheck = "`state` is `MERGED`"
-	doneMinimalCmd  = "gh pr merge {number} --squash --delete-branch --match-head-commit <checked-sha>"
+	doneMergeCmd     = "gh pr merge {number} --squash"
+	doneMergedCheck  = "`state` is `MERGED`"
+	doneMergeTag     = "Ask: gate merge\n```\nAskUserQuestion("
+	doneMergeAskAll  = "- `standard` / `minimal` -> \"Merge & close\" is its own question (`merge` asks at every level)"
+	doneStep6Head    = "\n## Step 6: Confirm with User\n"
+	doneStep7Head    = "\n## Step 7: "
+	doneStep6Merge   = "Trunk-mode and local merge put commits into `{LETS_MERGE_BRANCH}`, so their card below is the Merge question and asks at every level"
+	doneStep8Guard   = "Runs only after the owner answered Step 6's Merge question with **Finish**"
+	doneStep6Trunk   = "\n### If HEAD == `$LETS_MERGE_BRANCH` (trunk-mode):"
+	doneStep6Local   = "\n### If $LETS_PR_FLOW == local (or any unrecognized value):"
+	doneStep8Trunk   = "\n### If HEAD == `$LETS_MERGE_BRANCH` (trunk-mode):"
+	doneStep8Local   = "\n### If $LETS_PR_FLOW == local / fallback (local merge) AND NOT in worktree:"
+	doneStep8LocalWt = "\n### If $LETS_PR_FLOW == local / fallback (local merge) AND in worktree:"
 )
 
 // doneMergeMust are the sections that merge today; each must still be found merging.
 var doneMergeMust = []string{
-	doneMergeLevel,
 	"### After PR ($LETS_PR_FLOW == github), NOT in worktree:",
 	"### After PR ($LETS_PR_FLOW == github), IN worktree:",
 }
@@ -567,8 +580,38 @@ func doneMergeProblems(done string) []string {
 			bad = append(bad, f+"merge coverage: "+h+" no longer merges - renamed? update doneMergeMust")
 		}
 	}
-	if !strings.Contains(region(done, "\n"+doneMergeLevel, "\n### "), doneMinimalCmd) {
-		bad = append(bad, f+"head binding: the minimal merge must run "+doneMinimalCmd)
+	level := region(done, "\n"+doneMergeLevel, "\n### ")
+	if strings.Contains(level, doneMergeCmd) {
+		bad = append(bad, f+"merge owner-only: "+doneMergeLevel+" runs a `gh pr merge` of its own - a merge runs only in the variant's handler, after the owner's answer")
+	}
+	if !strings.Contains(level, doneMergeAskAll) || !strings.Contains(level, doneMergeTag) {
+		bad = append(bad, f+"merge owner-only: "+doneMergeLevel+" must ask the Merge question (tagged `Ask: gate merge`) at standard and minimal")
+	}
+	if strings.Contains(level, "- `minimal` -> no question") {
+		bad = append(bad, f+"merge owner-only: "+doneMergeLevel+" merges at minimal without a question")
+	}
+	step6 := region(done, doneStep6Head, doneStep7Head)
+	byLevel := doneParagraph(step6, "**By level.**")
+	if !strings.Contains(byLevel, doneStep6Merge) {
+		bad = append(bad, f+"merge owner-only: Step 6 must ask the trunk / local card at every level")
+	}
+	if i := strings.Index(byLevel, "`{LETS_GATES}` is `strict`"); i >= 0 {
+		for _, n := range []string{"local merge + close", "Merging locally", "Pushing to {LETS_MERGE_BRANCH}"} {
+			if strings.Contains(byLevel[:i], n) {
+				bad = append(bad, f+"merge owner-only: Step 6 lets standard / minimal run the trunk push or local merge without a question ("+n+")")
+			}
+		}
+	}
+	for _, h := range []string{doneStep6Trunk, doneStep6Local} {
+		if !strings.Contains(region(step6, h, "\n### "), doneMergeTag) {
+			bad = append(bad, f+"merge owner-only: Step 6"+h+" card must be tagged `Ask: gate merge`")
+		}
+	}
+	step8 := region(done, doneStep8Head, doneStep9Head)
+	for _, h := range []string{doneStep8Trunk, doneStep8Local, doneStep8LocalWt} {
+		if !strings.Contains(region(step8, h, "\n### "), doneStep8Guard) {
+			bad = append(bad, f+"merge owner-only: Step 8"+h+" must run only after Step 6's Merge question")
+		}
 	}
 	return bad
 }
@@ -583,7 +626,14 @@ func TestDoneMergeLint(t *testing.T) {
 		t.Error(p)
 	}
 	for _, m := range []struct{ name, old, repl, want string }{
-		{"minimal merges an unchecked head", " --match-head-commit <checked-sha>`", "`", "head binding"},
+		{"minimal auto-merge restored", doneMergeAskAll, "- `minimal` -> no question: run `gh pr merge {number} --squash --delete-branch --match-head-commit <checked-sha>` once CI is green.\n- `standard` -> \"Merge & close\" is its own question", "merge owner-only"},
+		{"the Merge question untagged", "\nAsk: gate merge\n```\nAskUserQuestion(\n  questions=[{\n    question: \"Merge PR #{number}", "\n```\nAskUserQuestion(\n  questions=[{\n    question: \"Merge PR #{number}", "Merge question (tagged"},
+		{"Step 6 local merge free at standard", doneStep6Merge, "Local merge needs no question", "trunk / local card at every level"},
+		{"Step 6 no-question line merges locally", "the typed `/lets:done` is the approval for the push + PR.", "the typed `/lets:done` is the approval for the push + PR, or the local merge + close.", "without a question (local merge + close)"},
+		{"trunk card untagged", "### If HEAD == `$LETS_MERGE_BRANCH` (trunk-mode):\n\nAsk: gate merge\n", "### If HEAD == `$LETS_MERGE_BRANCH` (trunk-mode):\n\n", "(trunk-mode): card must be tagged"},
+		{"local card untagged", "### If $LETS_PR_FLOW == local (or any unrecognized value):\n\nAsk: gate merge\n", "### If $LETS_PR_FLOW == local (or any unrecognized value):\n\n", "unrecognized value): card must be tagged"},
+		{"Step 8 local merge without the answer", "AND NOT in worktree:\n\n" + doneStep8Guard, "AND NOT in worktree:\n\n", "AND NOT in worktree: must run only after"},
+		{"Step 8 trunk push without the answer", "No PR, no merge, no branch deletion. " + doneStep8Guard, "No PR, no merge, no branch deletion. ", "(trunk-mode): must run only after"},
 		{"github handler closes without the MERGED check", "only when `state` is `MERGED` go on to step 3. Queued or not merged -> say so (`queued in the merge queue` / `merge did not complete`), the task stays open, no checkout", "go on to step 3", "NOT in worktree:"},
 		{"worktree handler closes without the MERGED check", "only when `state` is `MERGED` go on to step 3. Queued or not merged -> say so (`queued in the merge queue` / `merge did not complete`), the task stays open, no cleanup reminder", "go on to step 3", "IN worktree:"},
 	} {
