@@ -47,6 +47,7 @@ var grantsNewFileCases = []struct{ name, needle string }{
 	{"an owner-named file", "the owner's own message in this conversation asking to create it"},
 	{"a card-approved file", "`/lets:done` Step 2's **Commit first** card that listed it"},
 	{"a review-accepted file", "a chunk accepted through `approved=review-accept`"},
+	{"a team-accepted file is named only by the plan or an architect / owner addendum", "under team acceptance only the plan's `Create:` paths and allowlist addenda `by: architect` / `by: owner`"},
 	{"a genuinely unnamed file", "Any other new file asks at every level (`gate commit-new-file`), whatever the grant"},
 }
 
@@ -56,6 +57,8 @@ var grantsExecuteCases = []struct{ name, section, needle string }{
 	{"straight-through passes run", "**Handle response (sets the mode that Step 5 obeys):**", "- **Straight-through** -> Step 5 (native plan mode); after the plan-mode approval, implement all tasks with NO per-task pause and commit at each plan commit point through `Skill(skill: \"lets:commit\", args: \"approved=run\")`"},
 	{"step-by-step passes plan-files", "**Handle response (sets the mode that Step 5 obeys):**", "- **Step-by-step** -> Step 5 (native plan mode); after the plan-mode approval, implement one task, pause for user review before the next, and commit through `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")`"},
 	{"fallback straight-through / auto (strict too) passes run", "**Fallback:**", "straight-through or auto -> `Skill(skill: \"lets:commit\", args: \"approved=run\")` (the `run` grant: no commit question at any level, `strict` included)"},
+	{"a team-accepted deviation test file still asks", "", "Under `accepted_by: team`, a new path of the chunk (untracked, or a staged addition) that is neither in the plan's `Create:` lines nor an allowlist addendum `by: architect` / `by: owner` - a `by: deviation` test file included - was named by nobody: before staging, Ask: gate commit-new-file"},
+	{"an owner-accepted file does not ask", "", "Under `accepted_by: owner` the owner's Accept saw the patch, so its new files are named."},
 	{"fallback step-by-step passes plan-files", "**Fallback:**", "step-by-step -> `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")` (no grant: it confirms each commit at `strict`)"},
 }
 
@@ -252,6 +255,10 @@ func TestGrants(t *testing.T) {
 		{"the closed list opened", "skills/commit/SKILL.md", "These are the four accepted values", "These are some accepted values", "closed list"},
 		{"straight-through loses the run grant", "commands/execute.md", "with NO per-task pause and commit at each plan commit point through `Skill(skill: \"lets:commit\", args: \"approved=run\")`", "with NO per-task pause and commit at each plan commit point through `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")`", "straight-through passes run"},
 		{"step-by-step gets the run grant", "commands/execute.md", "pause for user review before the next, and commit through `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")`", "pause for user review before the next, and commit through `Skill(skill: \"lets:commit\", args: \"approved=run\")`", "step-by-step passes plan-files"},
+		{"a team-accepted deviation file commits unasked", "commands/execute.md", " - a `by: deviation` test file included - was named by nobody: before staging, Ask: gate commit-new-file", " - a `by: deviation` test file included - is committed", "a team-accepted deviation test file still asks"},
+		{"a plan Create file asks", "commands/execute.md", "that is neither in the plan's `Create:` lines nor an allowlist addendum", "that is not an allowlist addendum", "a team-accepted deviation test file still asks"},
+		{"an owner-accepted file asks again", "commands/execute.md", "Under `accepted_by: owner` the owner's Accept saw the patch, so its new files are named.", "Under `accepted_by: owner` its new files ask too.", "an owner-accepted file does not ask"},
+		{"review-accept names every team-accepted file", "skills/commit/SKILL.md", "under team acceptance only the plan's `Create:` paths and allowlist addenda `by: architect` / `by: owner`", "under team acceptance every file", "a team-accepted file is named only"},
 		{"fallback strict auto asks again", "commands/execute.md", "no commit question at any level, `strict` included", "no commit question below `strict`", "fallback straight-through / auto"},
 		{"fallback step-by-step gets the run grant", "commands/execute.md", "step-by-step -> `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")` (no grant", "step-by-step -> `Skill(skill: \"lets:commit\", args: \"approved=run\")` (no grant", "fallback step-by-step passes plan-files"},
 	}

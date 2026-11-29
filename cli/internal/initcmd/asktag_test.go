@@ -215,17 +215,24 @@ func askTagRunToEndProblems(files map[string]string, rules string, allow map[str
 				s = strings.Replace(s, askTagBetween(exec, d.from, d.to), "", 1)
 			}
 		}
-		for _, m := range askTagRe.FindAllStringSubmatch(s, -1) {
-			kind := m[1]
-			if askTagRunToEndKept[kind] {
-				continue
-			}
-			id := kind
-			if m[2] != "" {
-				id = m[2]
-			}
-			if minimal[id] != "no" {
-				bad = append(bad, "run-to-end: "+region.file+" tags `"+kind+"` on the normal path, a row that still asks at minimal")
+		for _, l := range strings.Split(s, "\n") {
+			for _, m := range askTagRe.FindAllStringSubmatch(l, -1) {
+				kind := m[1]
+				if askTagRunToEndKept[kind] {
+					continue
+				}
+				// the run-to-end promise is the task's own PR: `outward` beside
+				// `own-pr-reply` on one tag line is the other-PR branch of that card
+				if kind == "gate outward" && strings.Contains(l, "Ask: gate own-pr-reply") {
+					continue
+				}
+				id := kind
+				if m[2] != "" {
+					id = m[2]
+				}
+				if minimal[id] != "no" {
+					bad = append(bad, "run-to-end: "+region.file+" tags `"+kind+"` on the normal path, a row that still asks at minimal")
+				}
 			}
 		}
 	}
@@ -364,7 +371,7 @@ func TestAskTagRunToEnd_Mutants(t *testing.T) {
 		"commands/execute.md":      exec,
 		"skills/commit/SKILL.md":   "Ask: gate commit\nAsk: gate commit-new-file\n",
 		"commands/done.md":         "## Step 1: x\nAsk: gate destroy\n## Step 2: y\nAsk: gate merge\n## Step 9: z\nAsk: gate outward\n",
-		"commands/review-round.md": "Ask: choice\nAsk: gate own-pr-reply\n",
+		"commands/review-round.md": "Ask: choice\nAsk: gate own-pr-reply / Ask: gate outward\n",
 	}
 	if p := askTagRunToEndProblems(files, rules, none); len(p) != 0 {
 		t.Fatalf("the clean run-to-end fixture must pass, got %v", p)
@@ -372,6 +379,7 @@ func TestAskTagRunToEnd_Mutants(t *testing.T) {
 	for _, m := range []struct{ name, file, old, repl, want string }{
 		{"a shared push on the commit path", "skills/commit/SKILL.md", "Ask: gate commit\n", "Ask: gate push-shared\nAsk: gate commit\n", "skills/commit/SKILL.md tags `gate push-shared`"},
 		{"an outward ask in done Steps 2-8", "commands/done.md", "Ask: gate merge", "Ask: gate outward", "commands/done.md tags `gate outward`"},
+		{"an outward ask alone on the review-round path", "commands/review-round.md", "Ask: gate own-pr-reply / Ask: gate outward", "Ask: gate outward", "commands/review-round.md tags `gate outward`"},
 		{"a destroy ask on the review-round path", "commands/review-round.md", "Ask: choice", "Ask: gate destroy", "commands/review-round.md tags `gate destroy`"},
 		{"the Discard recovery untagged", "commands/execute.md", "-> Ask: gate destroy - ask in words.", "-> ask in words.", "the Discard recovery asks at every level"},
 		{"the cleanup untagged", "commands/execute.md", "Equal -> Ask: gate destroy - it asks", "Equal -> it asks", "the isolated cleanup asks at strict / standard"},

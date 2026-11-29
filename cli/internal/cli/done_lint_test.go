@@ -526,6 +526,7 @@ func TestDoneKeepOpenLint(t *testing.T) {
 
 const (
 	doneCommentsFirst = "**Comments first (the task's own PR).**"
+	doneCommentsSet   = "every comment whose id is not in the last review round's recorded `indexed:` set"
 	doneMergeCmd      = "gh pr merge {number} --squash"
 	doneMergedCheck   = "`state` is `MERGED`"
 	doneMergeTag      = "Ask: gate merge\n```\nAskUserQuestion("
@@ -595,6 +596,9 @@ func doneMergeProblems(done string) []string {
 	if c, m := strings.Index(done, doneCommentsFirst), strings.Index(done, "\n"+doneMergeLevel); c < 0 || m < 0 || c > m {
 		bad = append(bad, f+"comments first: "+doneCommentsFirst+" must come before "+doneMergeLevel)
 	}
+	if !strings.Contains(doneParagraph(done, doneCommentsFirst), doneCommentsSet) {
+		bad = append(bad, f+"comments first: new comments are those outside the last round's recorded set - "+doneCommentsSet)
+	}
 	step6 := region(done, doneStep6Head, doneStep7Head)
 	byLevel := doneParagraph(step6, "**By level.**")
 	if !strings.Contains(byLevel, doneStep6Merge) {
@@ -632,6 +636,7 @@ func TestDoneMergeLint(t *testing.T) {
 	}
 	for _, m := range []struct{ name, old, repl, want string }{
 		{"comments no longer read first", doneCommentsFirst, "**Comments later.**", "comments first"},
+		{"comments first uses the push time", doneCommentsSet, "every comment newer than the push", "outside the last round's recorded set"},
 		{"minimal auto-merge restored", doneMergeAskAll, "- `minimal` -> no question: run `gh pr merge {number} --squash --delete-branch --match-head-commit <checked-sha>` once CI is green.\n- `standard` -> \"Merge & close\" is its own question", "merge owner-only"},
 		{"the Merge question untagged", "\nAsk: gate merge\n```\nAskUserQuestion(\n  questions=[{\n    question: \"Merge PR #{number}", "\n```\nAskUserQuestion(\n  questions=[{\n    question: \"Merge PR #{number}", "Merge question (tagged"},
 		{"Step 6 local merge free at standard", doneStep6Merge, "Local merge needs no question", "trunk / local card at every level"},
