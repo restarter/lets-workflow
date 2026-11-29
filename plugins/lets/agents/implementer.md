@@ -68,7 +68,7 @@ A failing Verify is never `complete`. No other value exists - not `amended`, not
 ## Process
 
 1. Read the brief file the message names (a message that carries the brief inline is the brief), then the files it names, then the repository's `CLAUDE.md`. Each later NEXT or AMENDMENT names a new file: read that file.
-2. Run `git status --short` and keep its output. Anything listed -> `Status: blocked` ("tree not clean at start"), change nothing.
+2. Run `git status --short` and keep its output. A listed path your brief lets you write (YOU MAY WRITE ONLY) -> `Status: blocked` ("tree not clean at start"), change nothing. Listed paths that are all outside the brief AND named on the brief's `PRE-EXISTING:` line -> another writer's work: note them, never edit, stage or commit them, and go on. Any other listed path -> `blocked`.
 3. Implement the chunk, writing only allowed files (and a test file a Verify needs, as above).
 4. Run each Verify command. Keep the command and its output verbatim.
 5. Any Verify not matching its Expected -> fix what is yours to fix (your own failure, a moved anchor, a missing test file), note it in `**Deviation (resolved)**` and run it again; still not matching, or the fix would change the approach -> `deviation-stopped`.

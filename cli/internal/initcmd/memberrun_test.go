@@ -1050,3 +1050,87 @@ func TestMemberRunDeviation(t *testing.T) {
 		})
 	}
 }
+
+// lets-x2z9a Task 8: a typed delegated run turns Start into a printed statement;
+// member-run documents its fallbacks; a solo implementer goes on over a tree
+// dirty only outside its brief. The interactive Start question stays pinned by
+// delegatedContractProblems and gatePolicyProblems.
+var typedStartNeedles = []struct{ key, section, name, needle string }{
+	{"execute", "### 5-D.2 Start - the one code-write approval", "a typed --implementers asks no Start question", "The owner typed `--implementers` / `--team` in this `/lets:execute`, or the owner's own words in this turn name the delegated run (\"go\" naming it): no Start question."},
+	{"execute", "### 5-D.2 Start - the one code-write approval", "the launch plan is printed with the resolved gate policy", "Print the Step 4.7 launch plan, the Step 4.6 split table and its warnings, then one line `Start: {the typed command} - launching as shown, gate policy {gate_policy} ({fixed by --gate | the level's default})`"},
+	{"execute", "### 5-D.2 Start - the one code-write approval", "the record names the typed command as the approval", "The run record's `approval` holds that typed command (or the owner's words, quoted): it is the recorded approval for the lead's commits"},
+	{"execute", "### 5-D.2 Start - the one code-write approval", "a typed --gate per-commit still reviews each commit", "A typed `--gate per-commit` still shows the Review gate before every commit (5-D.5)."},
+	{"execute", "### 5-D.2 Start - the one code-write approval", "untyped runs keep the Start question", "Otherwise - Implementers picked from the run-mode question, or the team worktree's default - the Start question below, as today."},
+	{"execute", "### 5-D.3 Run record", "the record carries approval", `"approval": "start",`},
+	{"execute", "### 5-D.3 Run record", "approval holds the typed command", "`approval` is `start` (the owner's Start pick) or, for a typed delegated run (5-D.2), the typed command verbatim"},
+	{"skill", "## Fallbacks", "a member that ignores its brief falls back to a background implementer", "run the SAME brief through an unnamed background implementer"},
+	{"skill", "## Fallbacks", "a background agent resumes by its id", "**Resume a background agent** by `SendMessage` to the id its `Task` call returned"},
+	{"skill", "## Fallbacks", "planted defects have one owner per file", "one owner per file - two members never plant into or fix the same file at once; plants in a shared file run one after another"},
+	{"agent", "## Process", "a tree dirty with brief files still blocks", "A listed path your brief lets you write (YOU MAY WRITE ONLY) -> `Status: blocked` (\"tree not clean at start\")"},
+	{"agent", "## Process", "a tree dirty only outside the brief goes on", "Listed paths that are all outside the brief AND named on the brief's `PRE-EXISTING:` line -> another writer's work: note them, never edit, stage or commit them, and go on."},
+}
+
+func typedStartProblems(f map[string]string) []string {
+	var bad []string
+	for _, n := range typedStartNeedles {
+		if !strings.Contains(sectionSpan(f[n.key], n.section), n.needle) {
+			bad = append(bad, "typed start / members: "+n.name)
+		}
+	}
+	// the typed path is a statement: it holds no question of its own, and the
+	// interactive Start question follows it
+	start := sectionSpan(f["execute"], "### 5-D.2 Start - the one code-write approval")
+	typed, ask := strings.Index(start, "**Typed delegated run - Start is a statement.**"), strings.Index(start, "AskUserQuestion(")
+	if typed < 0 || ask < 0 || typed > ask || strings.Count(start, "AskUserQuestion(") != 1 || !strings.Contains(start[ask:], `header: "Start work"`) {
+		bad = append(bad, "typed start / members: the typed statement must precede the Start question and ask nothing")
+	}
+	return bad
+}
+
+func TestExecuteTypedStart(t *testing.T) {
+	read := func(parts ...string) string {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(append([]string{pluginDir(t)}, parts...)...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	files := map[string]string{
+		"execute": read("commands", "execute.md"),
+		"skill":   read("skills", "member-run", "SKILL.md"),
+		"agent":   read("agents", "implementer.md"),
+	}
+	for _, p := range typedStartProblems(files) {
+		t.Error(p)
+	}
+	mutants := []struct{ name, key, old, repl, want string }{
+		{"typed run still asks Start", "execute", "(\"go\" naming it): no Start question.", "(\"go\" naming it): the Start question below.", "asks no Start question"},
+		{"typed run prints nothing", "execute", "Print the Step 4.7 launch plan, the Step 4.6 split table and its warnings, then one line", "Then one line", "the launch plan is printed"},
+		{"record forgets the typed approval", "execute", "The run record's `approval` holds that typed command", "The run record keeps no approval", "names the typed command"},
+		{"typed per-commit skips reviews", "execute", "A typed `--gate per-commit` still shows the Review gate before every commit (5-D.5).", "A typed `--gate per-commit` commits without review.", "per-commit still reviews"},
+		{"the typed path asks a card", "execute", "and go on as **Start** below.", "and go on as **Start** below.\n\n```\nAskUserQuestion(\n```\n", "ask nothing"},
+		{"no background fallback", "skill", "run the SAME brief through an unnamed background implementer", "give up", "background implementer"},
+		{"two planters share a file", "skill", "one owner per file - two members never plant into or fix the same file at once", "any member may plant into any file", "one owner per file"},
+		{"brief files no longer block", "agent", "A listed path your brief lets you write (YOU MAY WRITE ONLY) -> `Status: blocked`", "A listed path your brief lets you write -> note it", "brief files still blocks"},
+		{"any dirt is fine", "agent", "Listed paths that are all outside the brief AND named on the brief's `PRE-EXISTING:` line", "Any listed path", "only outside the brief goes on"},
+	}
+	for _, m := range mutants {
+		t.Run(m.name, func(t *testing.T) {
+			if !strings.Contains(files[m.key], m.old) {
+				t.Fatalf("mutant cannot apply: %q is not in %s - update the mutant with the text it guards", m.old, m.key)
+			}
+			mutated := map[string]string{}
+			for k, v := range files {
+				mutated[k] = v
+			}
+			mutated[m.key] = strings.Replace(files[m.key], m.old, m.repl, 1)
+			for _, p := range typedStartProblems(mutated) {
+				if strings.Contains(p, m.want) {
+					return
+				}
+			}
+			t.Errorf("mutant %q was not caught (want a problem naming %q)", m.name, m.want)
+		})
+	}
+}
