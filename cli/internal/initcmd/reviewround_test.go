@@ -43,6 +43,9 @@ var reviewRoundGrant = []struct{ section, name, needle string }{
 	{"## Review-loop grant", "standard with no grant stops before the commit", "At `strict` / `standard` with no live grant the round stops before the commit"},
 	{"## Step 6: Final edit pass - ONE batch, at the very end", "the final pass skips its card only at minimal or under a grant", "with no live review-loop grant -> the card below; `minimal`, or a live review-loop grant -> no card"},
 	{"## Step 6: Final edit pass - ONE batch, at the very end", "the continuation commits with the grant", "`Skill(skill: \"lets:commit\", args: \"approved=review-loop\")` under the grant, `Skill(skill: \"lets:commit\")` at `minimal` without one"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "the continuation commits only the final-pass files (staged B stops it)", "**The commit set is exactly the final-pass files:** `git diff --cached --name-only` lists a path outside them -> stop the continuation and name those staged paths - nothing is unstaged or committed"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "the continuation pushes only after every final-pass file is committed (unstaged A stops it)", "`git status --porcelain -- <the final-pass files>` must print nothing (every final-pass file is committed) - otherwise stop before the push"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "a plan-only final pass checks the plan and commits nothing", "A plan-only final pass (`mode=plan`, a gitignored plan file) -> `Skill(skill: \"lets:check\", args: \"--plan <the plan>\")`, no commit and no push"},
 	{"## Step 6: Final edit pass - ONE batch, at the very end", "the continuation pushes only the task's own PR", "on the task's own PR `git push` to its branch, never `--force` (any other branch is `push-shared` and asks)"},
 	{"## Step 7: Respond to the reviewer", "a grant skips the reply question", "Under a live review-loop grant no question either, at any level."},
 	{"## Step 0: Locate & index the review", "a resumed round re-indexes comments outside the recorded set", "every comment whose id is not in the note's recorded `indexed:` set, from every author, is a new item of this round, a resumed round included"},
@@ -106,6 +109,9 @@ func TestReviewRound(t *testing.T) {
 		{"the reread after the push uses the push time", "any comment whose id is not in the recorded `indexed:` set (one posted between the index and the push included) is a new item", "one newer than the push is a new item", "the reread after the push compares"},
 		{"round closed uses the last reply", "any comment whose id is not in the round's recorded `indexed:` set is an item, and the round is not closed", "one newer than our last reply is an item, and the round is not closed", "round closed compares against the recorded set"},
 		{"round closed without a re-read", "- **Before `round closed`**", "- **After `round closed`**", "the comments are re-read before round closed"},
+		{"staged B is committed with the fix", "**The commit set is exactly the final-pass files:** `git diff --cached --name-only` lists a path outside them -> stop the continuation", "**The commit set is whatever is staged:** go on", "staged B stops it"},
+		{"the push runs with A uncommitted", "`git status --porcelain -- <the final-pass files>` must print nothing (every final-pass file is committed) - otherwise stop before the push", "the push follows the commit", "unstaged A stops it"},
+		{"a plan final pass is committed and pushed", "-> `Skill(skill: \"lets:check\", args: \"--plan <the plan>\")`, no commit and no push", "-> the code path", "a plan-only final pass checks the plan"},
 		{"the grant covers another PR's push", "(any other branch is `push-shared` and asks)", "(any branch)", "pushes only the task's own PR"},
 	}
 	for _, m := range mutants {

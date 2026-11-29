@@ -32,7 +32,7 @@ Quick consultation with a single expert agent. Like pinging a colleague on Slack
 
 **Parse the argument:** strip a `--solo` token if present (team mode off - `protocol/agents.md` `## Team mode`; route gets `solo`); the rest names the expert and the question.
 
-If specified in arguments - use it. Otherwise Ask: input - use **AskUserQuestion** to pick.
+If specified in arguments - use it. Otherwise Ask: choice - the expert card below ("If no expert specified").
 
 Available experts (map to `lets:*` agents):
 
