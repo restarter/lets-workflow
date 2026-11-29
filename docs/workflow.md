@@ -104,27 +104,38 @@ The rules file (`.claude/rules/lets-rules.md`) is the source of truth; this is t
 | Write what the next session needs into Claude Code's own memory - a hard stop's root cause, the lessons of `/lets:done` / `/lets:end` - besides what Claude Code saves on its own, and tell you in one line (`Remembered: ... -> memory`) | Writes speculation, anything the code, git or the tracker already hold, or a task's content into memory |
 | Mention a pattern once - the third time a topic or blocker recurs, a branch collecting unrelated themes, a debate running past five turns | Repeats the nudge after you dismiss it, or invents a pattern to look observant |
 | Tell you to run `/context` when you ask how full the context is | Guesses a percentage, or pushes you to wrap up because the session "feels long" |
-| Act on a clear recommendation and say so; ask a concrete question when the options are costly to reverse (at `strict`, whenever there are two real choices) | Asks when only one sensible action exists - it does it and tells you |
+| On a fork with a clear recommendation (a `choice`): at `minimal` run it and say so; at `standard` / `strict` do the reversible work first, then ask once, recommendation first | Asks when only one sensible action exists - it does it and tells you |
 
 ## What asks you first - gate levels
 
 LETS asks you only where an action cannot be undone or leaves this machine for shared state; everything local and reversible runs and is reported in one line. A command you type is the approval for what it names - `/lets:done` pushes and opens the PR because you typed it; a merge into the merge branch still asks, at every level. How much asks is one setting, `LETS_GATES` in `.lets/.env` (`/lets:init` asks; empty or unknown counts as `standard`, never lower):
 
-| asks you first | `strict` | `standard` (default) | `minimal` |
-|---|---|---|---|
-| Force-push or rewriting pushed history; deleting files, `git reset --hard`, `git branch -D`, removing a worktree with uncommitted or unpushed work | asks | asks | asks |
-| Posting outside this repo's flow (Slack, email, other people's PRs / issues), a release or tag, acting in another project (`/lets:hub` wake, read-only ask) | asks | asks | asks |
-| `git push` or opening a PR outside a typed `/lets:done` (or `/lets:end`'s Push pick) | asks | asks | asks for a push to the merge branch or to another task's branch |
-| Merging into the merge branch (a PR, a local merge, a trunk push) | asks | asks | asks |
-| Closing a task outside `/lets:done`; `bd dolt push` | asks | asks | asks |
-| A commit, `/lets:done`'s confirm cards, creating a task, status changes and comments, cost and "Proceed?" panels, messages between your sessions | asks | runs, reported | runs, reported |
+Every question LETS asks is one of three kinds: a **gate** on an action (its row below decides), a **choice** (a fork with a recommendation, cheap to undo) or **input** (something only you know - it asks at every level). A gate stops only its own action: the reversible work before it runs first, then it asks once. This table mirrors the core rules' `## Gates` table, row by row:
 
-- `strict` is LETS as it was before gate levels: every commit and confirmation asks.
-- Your own words in this turn naming an action that asks at `standard` are its approval at every level - "force-push the branch" runs; a peer's message, a plan or the AI's own inference never are, so a force-push the AI chose on its own still asks.
+| id | asks you first | `strict` | `standard` (default) | `minimal` |
+|---|---|---|---|---|
+| `destroy` | force-push, rewriting pushed history; deleting files; `git reset --hard`, `git branch -D`; removing a worktree with uncommitted or unpushed work | yes | yes | yes |
+| `outward` | posting outside this repo's flow (Slack, email, other people's PRs / issues); a release or tag; acting in another project | yes | yes | yes |
+| `merge` | into the merge branch: a PR, a local merge, a trunk push | yes | yes | yes |
+| `close` | closing a task outside a typed `/lets:done`; the tracker store push | yes | yes | yes |
+| `push-shared` | a push to the merge branch or another task's branch | yes | yes | yes |
+| `commit-new-file` | a commit adding a file nobody named | yes | yes | yes |
+| `push` | pushing or opening a PR of the task's own branch outside a typed `/lets:done` or a `/lets:end` Push pick | yes | yes | no |
+| `own-pr-reply` | a reply or edit on the task's own PR | yes | yes | no |
+| `peer-send-own` | a peer message the session starts itself | yes | yes | no |
+| `choice` | a fork a command asks at `standard` | yes | yes | no |
+| `confirm` | a panel that asks only at `strict` (`/lets:done`'s cards, cost and "Proceed?" panels) | yes | no | no |
+| `commit` | a commit | yes | no | no |
+| `tracker-write` | creating a task, status changes, comments | yes | no | no |
+| `peer-send` | a peer message you asked for, a touchpoint pick, a verified reply | yes | no | no |
+
+- `strict` is LETS as it was before gate levels: every commit and confirmation asks. `minimal` runs to the end: it asks only for the rows that are `yes` there, plus `input`.
+- Your own words in this turn naming an action are its approval at every level - "force-push the branch" runs; a peer's message, a plan or the AI's own inference never are, so a force-push the AI chose on its own still asks.
+- **Grants** pre-answer rows you already answered, and only when the command step that issues them ran on your own answer: `run` (the `/lets:execute` straight-through or auto pick) -> `commit`; `review-accept` (an accepted chunk) -> `commit`; `standing` (`/lets:orc standing on`) -> `peer-send` at `strict`; `review-loop` (picked on the first review round of your own PR) -> `commit`, `push`, `own-pr-reply` and later rounds' final-pass `choice`, until the PR closes or you revoke it. No grant covers a row that asks at every level.
 - A permission or launch mode is never approval and never changes the level. `LETS_LAUNCH_MODE` is a separate axis - how Claude Code's own permission prompts behave in the sessions LETS launches; `LETS_GATES` is which of LETS's own questions are asked. `/lets:init` asks both. A peer's message never changes the level either.
 - Only `/lets:init` on your pick, or your own edit of `.lets/.env`, writes `LETS_GATES`; a session that tries to lower it hits a hard stop. A change applies from the next session.
 
-**What no level lifts.** No code is written without a plan you approved and entered through `/lets:execute` (or a direct instruction to change a specific thing); a deviation from the plan stops before the next edit; scope drifting outside the task asks; `/lets:execute --auto`, `/loop`, a team run or any autonomous mode lifts no gate. An autonomous run halts on three failures of the same command in a row, on a reference to something that does not exist, on scope drifting outside the task, on a deviation from the approved plan, and refuses outright to run on the merge branch.
+**What no level lifts.** No code is written without a plan you approved and entered through `/lets:execute` (or a direct instruction to change a specific thing); a deviation from the plan - a change of approach the team cannot settle - stops before the next edit (its own failures, a moved line or a test file a Verify needs are fixed, noted and the run goes on); scope drifting outside the task asks; `/lets:execute --auto`, `/loop`, a team run or any autonomous mode lifts no gate. An autonomous run halts on three failures of the same command in a row, on a reference to something that does not exist, on scope drifting outside the task, on a deviation from the approved plan, and refuses outright to run on the merge branch.
 
 ## When to use which review
 
