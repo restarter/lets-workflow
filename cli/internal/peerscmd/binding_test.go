@@ -352,3 +352,106 @@ func TestResolveByName_BoundTargetIsTheSameProcess(t *testing.T) {
 		t.Error("the local row's standing must never be substituted")
 	}
 }
+
+// writeRecords writes the orchestrator records of root's merge-branch file.
+func writeRecords(t *testing.T, root, merge, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(root, ".lets", "sessions", ".task-"+merge), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Acceptance (lets-t5cfa): an unbound lead in a nested repo resolves the parent's
+// orchestrator; an unrelated project's orchestrator is only listed in elsewhere[].
+func TestResolve_NestedLeadFindsParent(t *testing.T) {
+	f := nestedRepos(t)
+	withBranch(t, "feature/x")
+	recordOrchestrators(t, f.P, "orchestrator: MAIN-P\n")
+	recordOrchestrators(t, f.U, "orchestrator: MAIN-U\n")
+	claudeHome(t, []regRow{{1, sidM, "MAIN-P", f.P}, {2, sidN, "MAIN-U", f.U}, {3, sidW, "LEAD", f.N}})
+	res, env := orcEnv(t, f.N, sidW)
+	if res.Source != "single" || res.Target == nil || res.Target.Name != "MAIN-P" || res.Target.Relation != "parent" {
+		t.Fatalf("nested lead: %+v", res)
+	}
+	if len(res.Candidates) != 1 || len(res.Elsewhere) != 1 || res.Elsewhere[0].Name != "MAIN-U" || res.Elsewhere[0].Relation != "none" || res.Elsewhere[0].RepoRoot != f.U {
+		t.Errorf("candidates %+v elsewhere %+v", res.Candidates, res.Elsewhere)
+	}
+	if _, ok := env["elsewhere"].([]any); !ok {
+		t.Errorf("elsewhere is always an array in the envelope: %v", env["elsewhere"])
+	}
+}
+
+// Acceptance: with no related orchestrator, an unrelated one is never auto-picked.
+func TestResolve_UnrelatedNeverPicked(t *testing.T) {
+	f := nestedRepos(t)
+	withBranch(t, "feature/x")
+	recordOrchestrators(t, f.U, "orchestrator: MAIN-U\n")
+	conv := peername.Orchestrator(peername.RepoSlug(f.N), "")
+	claudeHome(t, []regRow{{2, sidN, "MAIN-U", f.U}, {5, sidO, conv, f.Z}, {3, sidW, "LEAD", f.N}})
+	res, _ := orcEnv(t, f.N, sidW)
+	if res.Source != "none" || res.Target != nil || len(res.Candidates) != 0 {
+		t.Fatalf("unrelated only: %+v", res)
+	}
+	if len(res.Elsewhere) != 1 || res.Elsewhere[0].Name != "MAIN-U" {
+		t.Errorf("elsewhere %+v - the plain repo's session named like N's convention is no orchestrator at all", res.Elsewhere)
+	}
+}
+
+// Tier 1 decides before tier 2: two orchestrators of this project are ambiguous,
+// the parent's waits in elsewhere[].
+func TestResolve_TierOrder(t *testing.T) {
+	f := nestedRepos(t)
+	withBranch(t, "feature/x")
+	recordOrchestrators(t, f.P, "orchestrator: MAIN-P\n")
+	writeRecords(t, f.N, "dev", "orchestrator: MAIN-N1 scope=a\norchestrator: MAIN-N2 scope=b\n")
+	claudeHome(t, []regRow{{1, sidM, "MAIN-P", f.P}, {6, sidN, "MAIN-N1", f.N}, {7, sidO, "MAIN-N2", f.N}, {3, sidW, "LEAD", f.N}})
+	res, _ := orcEnv(t, f.N, sidW)
+	if res.Source != "ambiguous" || len(res.Candidates) != 2 || len(res.Elsewhere) != 1 || res.Elsewhere[0].Name != "MAIN-P" {
+		t.Fatalf("tiers: %+v", res)
+	}
+	writeRecords(t, f.N, "dev", "orchestrator: MAIN-N1 scope=a\n")
+	res, _ = orcEnv(t, f.N, sidW)
+	if res.Source != "single" || res.Target.Name != "MAIN-N1" {
+		t.Errorf("one in tier 1 wins over the parent: %+v", res)
+	}
+}
+
+// A nested repo whose .lets is the parent's (symlink) is this LETS project: tier 1.
+func TestResolve_SharedLets(t *testing.T) {
+	f := nestedRepos(t)
+	withBranch(t, "feature/x")
+	if err := os.RemoveAll(filepath.Join(f.N, ".lets")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(f.P, ".lets"), filepath.Join(f.N, ".lets")); err != nil {
+		t.Fatal(err)
+	}
+	other := siblingRepo(t)
+	recordOrchestrators(t, f.P, "orchestrator: MAIN-P\n")
+	recordOrchestrators(t, other, "orchestrator: MAIN-O\n")
+	claudeHome(t, []regRow{{1, sidM, "MAIN-P", f.P}, {2, sidN, "MAIN-O", other}, {3, sidW, "LEAD", f.N}})
+	res, _ := orcEnv(t, f.N, sidW)
+	// relationOf tests shared_lets before parent: a parent sharing the .lets is this
+	// LETS project - tier 1, in_repo
+	if res.Source != "single" || res.Target == nil || res.Target.Relation != "shared_lets" || !res.Target.InRepo {
+		t.Fatalf("a repo sharing this .lets is this project: %+v", res)
+	}
+}
+
+// Codex r4: the bound name is carried by two processes of one session id - pid 1 in
+// an unrelated repo (the one Named keeps), pid 2 in the parent, recorded standing=on.
+// The target is pid 1's own row: unrelated, bare, never standing.
+func TestResolve_BoundTargetByPid(t *testing.T) {
+	f := nestedRepos(t)
+	withBranch(t, "feature/x")
+	bindBranch(t, f.N, "feature/x", "X")
+	recordOrchestrators(t, f.P, "orchestrator: X standing=on\n")
+	claudeHome(t, []regRow{{1, sidM, "X", f.U}, {2, sidM, "X", f.P}, {3, sidW, "LEAD", f.N}})
+	res, env := orcEnv(t, f.N, sidW)
+	if res.Source != "bound" || res.Target == nil || res.Target.RepoRoot != f.U || res.Target.Relation != "none" || res.Target.Branch != "" {
+		t.Fatalf("bound target: %+v", res.Target)
+	}
+	if skillStanding(env) {
+		t.Error("an unrelated bound process never carries standing")
+	}
+}

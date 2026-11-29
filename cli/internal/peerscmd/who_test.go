@@ -55,6 +55,40 @@ func taskState(t *testing.T, repo, branch, content string) {
 	}
 }
 
+// nestedFixture is the lets-v936k shape: a parent LETS repo P (merge main), a LETS
+// repo N nested at P/code/n (merge dev, its own .lets, no .task-dev), an unrelated
+// LETS repo U and an unrelated plain repo Z. HOME is a temp dir (repoWithLets).
+type nestedFixture struct{ P, N, U, Z string }
+
+func nestedRepos(t *testing.T) nestedFixture {
+	t.Helper()
+	f := nestedFixture{P: repoWithLets(t, "")}
+	f.N = filepath.Join(f.P, "code", "n")
+	if err := os.MkdirAll(f.N, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"init", "-q", "-b", "dev"}, {"-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "--allow-empty", "-m", "i"}} {
+		if out, err := exec.Command("git", append([]string{"-C", f.N}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(f.N, ".lets", "sessions"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f.N, ".lets", ".env"), []byte("LETS_MERGE_BRANCH=dev\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.U = siblingRepo(t)
+	f.Z = gitRepo(t)
+	return f
+}
+
+// lastSeenWritten reports whether root's last-seen directory holds any file.
+func lastSeenWritten(root string) bool {
+	files, _ := filepath.Glob(filepath.Join(peersDir(root), "last", "*.last"))
+	return len(files) > 0
+}
+
 func who(t *testing.T, o WhoOptions) *WhoResult {
 	t.Helper()
 	res, err := Who(context.Background(), o)
@@ -64,9 +98,9 @@ func who(t *testing.T, o WhoOptions) *WhoResult {
 	return res
 }
 
-// One row per session of this repo (worktrees included, other repos left out), with
-// the branch's task and orc binding - never the merge-branch file's - and none of the
-// old role / Orca fields.
+// One row per live session of the machine; this repo's rows (worktrees included)
+// carry the branch's task and orc binding - never the merge-branch file's - and none
+// of the old role / Orca fields.
 func TestWho_RowsFromRegistry(t *testing.T) {
 	repo := repoWithLets(t, "orca") // the launcher no longer matters: who never consults Orca
 	wt := linkedWorktree(t, repo, "feature/w1")
@@ -76,7 +110,7 @@ func TestWho_RowsFromRegistry(t *testing.T) {
 	claudeHome(t, []regRow{{101, sidMain, "MAIN-LETS", repo}, {102, sidWork, "W1", wt}, {103, sidWork, "W1", wt}, {104, sidFable, "OTHER", elsewhere}})
 
 	res := who(t, WhoOptions{Cwd: wt})
-	if len(res.Peers) != 2 || res.RepoSlug != peername.RepoSlug(repo) || res.RepoSlug == "" {
+	if len(res.Peers) != 3 || res.RepoSlug != peername.RepoSlug(repo) || res.RepoSlug == "" {
 		t.Fatalf("rows: %+v slug=%q", res.Peers, res.RepoSlug)
 	}
 	w := peerBySession(res.Peers, sidWork)
@@ -85,6 +119,12 @@ func TestWho_RowsFromRegistry(t *testing.T) {
 	}
 	if m := peerBySession(res.Peers, sidMain); m == nil || m.Branch != "main" || m.Task != "" || m.Orc != "" {
 		t.Errorf("the merge-branch file is never a row's binding: %+v", m)
+	}
+	if o := peerBySession(res.Peers, sidFable); o == nil || o.Relation != "none" || o.InRepo || o.RepoRoot != elsewhere || o.Branch != "" || o.Task != "" || o.LastActivity != "" {
+		t.Errorf("another repo's session is listed, never enriched: %+v", o)
+	}
+	if w.RepoRoot != repo || w.Relation != "same" || !w.InRepo {
+		t.Errorf("a worktree session belongs to this repo: %+v", w)
 	}
 	b, _ := json.Marshal(res.Peers)
 	for _, gone := range []string{`"role"`, `"send"`, `"via"`, `"terminal_id"`, `"reason"`, `"repo"`} {
@@ -313,5 +353,267 @@ func TestWho_OrcaReposReadOnly(t *testing.T) {
 	t.Cleanup(func() { listOrcaRepos = old })
 	if res := who(t, WhoOptions{OrcaRepos: true}); len(res.Degraded) != 1 || res.Degraded[0].Reason != "orca_unavailable" {
 		t.Errorf("Orca unavailable: %+v", res.Degraded)
+	}
+}
+
+// The lets-v936k case from the nested repo: the parent's orchestrator is listed as a
+// related, enriched row; an unrelated project's orchestrator is listed bare; a
+// session in a plain repo is listed; nothing of the unrelated repos is read beyond
+// their merge-branch records.
+func TestWho_NestedSeesParent(t *testing.T) {
+	f := nestedRepos(t)
+	recordOrchestrators(t, f.P, "orchestrator: MAIN-P standing=on\n")
+	recordOrchestrators(t, f.U, "orchestrator: MAIN-U standing=on\n")
+	if err := os.WriteFile(filepath.Join(f.N, ".lets", "sessions", ".task-dev"), []byte("orchestrator: MAIN-N\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var branchCalls []string
+	old := branchOf
+	branchOf = func(_ context.Context, cwd string) string { branchCalls = append(branchCalls, cwd); return "feature/x" }
+	t.Cleanup(func() { branchOf = old })
+	merges := map[string]int{}
+	oldMerge := mergeBranchOf
+	mergeBranchOf = func(ctx context.Context, root string) (string, bool) { merges[root]++; return oldMerge(ctx, root) }
+	t.Cleanup(func() { mergeBranchOf = oldMerge })
+	claudeHome(t, []regRow{{1, sidM, "MAIN-P", f.P}, {2, sidN, "MAIN-U", f.U}, {3, sidO, "PLAIN", f.Z}, {4, sidW, "LEAD", f.N}, {5, sidFable, "MAIN-N", f.N}})
+
+	res := who(t, WhoOptions{Cwd: f.N})
+	p, u, z := peerBySession(res.Peers, sidM), peerBySession(res.Peers, sidN), peerBySession(res.Peers, sidO)
+	if p == nil || !p.Orchestrator || p.Relation != "parent" || p.InRepo || !p.Standing || p.Branch != "feature/x" {
+		t.Errorf("the parent's orchestrator: %+v", p)
+	}
+	if u == nil || !u.Orchestrator || u.Relation != "none" || u.Standing || u.Branch != "" {
+		t.Errorf("an unrelated orchestrator is listed bare, never standing: %+v", u)
+	}
+	if z == nil || z.Orchestrator || z.Relation != "none" {
+		t.Errorf("a plain repo's session: %+v", z)
+	}
+	for _, c := range branchCalls {
+		if c == f.U || c == f.Z {
+			t.Errorf("an unrelated row was enriched: branchOf(%s)", c)
+		}
+	}
+	if merges[f.Z] != 0 || merges[f.U] != 1 {
+		t.Errorf("records read only from LETS repos, each once: %v", merges)
+	}
+	if lastSeenWritten(f.P) || lastSeenWritten(f.U) {
+		t.Errorf("a call from N wrote another project's last-seen files")
+	}
+	// K10 in the caller's own directory: only N's orchestrator, never MAIN-P / MAIN-U
+	var names []string
+	for _, lo := range readLastSeen(peersDir(f.N)) {
+		names = append(names, lo.Name)
+	}
+	if len(names) != 1 || names[0] != "MAIN-N" {
+		t.Errorf("N's last-seen files hold only its own orchestrator: %v", names)
+	}
+}
+
+// Codex r1: two live processes share one session id (`claude -r` beside a running
+// original) under different names and repos. Machine-wide, the unrelated entry listed
+// first must not hide the related orchestrator - from who, from resolution, or from
+// the sender check.
+func TestWho_SharedSessionAcrossRepos(t *testing.T) {
+	f := nestedRepos(t)
+	withBranch(t, "feature/x")
+	recordOrchestrators(t, f.P, "orchestrator: MAIN-P\n")
+	// pid 1 sorts first in the registry glob: the unrelated process comes first
+	claudeHome(t, []regRow{{1, sidM, "STRAY", f.U}, {2, sidM, "MAIN-P", f.P}, {3, sidW, "LEAD", f.N}})
+	res := who(t, WhoOptions{Cwd: f.N})
+	var stray, mainP bool
+	for _, p := range res.Peers {
+		stray = stray || (p.Name == "STRAY" && p.Relation == "none")
+		mainP = mainP || (p.Name == "MAIN-P" && p.Orchestrator && p.Relation == "parent")
+	}
+	if !stray || !mainP {
+		t.Fatalf("both processes of one session id are rows: %+v", res.Peers)
+	}
+	r, _ := orcEnv(t, f.N, sidW)
+	if r.Source != "single" || r.Target == nil || r.Target.Name != "MAIN-P" {
+		t.Errorf("resolution: %+v", r)
+	}
+	s, err := Sender(context.Background(), f.N, StandingProbe{FromName: "MAIN-P", FromAddr: "uds:/tmp/cc-socks/2.sock"})
+	if err != nil || !s.SenderOK || s.Name != "MAIN-P" {
+		t.Errorf("sender: %+v %v", s, err)
+	}
+}
+
+// Codex r2: the CALLER shares its session id with an unrelated recorded orchestrator.
+// The caller's identity is its own row in its own repo: never source=self toward the
+// foreign process, never its record; the parent still resolves.
+func TestWho_CallerSharesSessionWithForeignOrchestrator(t *testing.T) {
+	f := nestedRepos(t)
+	withBranch(t, "feature/x")
+	recordOrchestrators(t, f.P, "orchestrator: MAIN-P\n")
+	recordOrchestrators(t, f.U, "orchestrator: FOREIGN standing=on\n")
+	// pid 9 sorts last in the registry glob ("9.json" after "1.json", "2.json"): the
+	// caller W comes first, the foreign process with the caller's session id last
+	claudeHome(t, []regRow{{1, sidM, "MAIN-P", f.P}, {2, sidW, "W", f.N}, {9, sidW, "FOREIGN", f.U}})
+	// N records FOREIGN too (c3-F2): a foreign identity WOULD then yield a
+	// self_record named FOREIGN, so the self_record assertions below can fail
+	writeRecords(t, f.N, "dev", "orchestrator: FOREIGN standing=on\n")
+	res := who(t, WhoOptions{Cwd: f.N, Session: sidW})
+	if res.Self == nil || res.Self.Name != "W" || res.Self.Relation != "same" {
+		t.Fatalf("self: %+v", res.Self)
+	}
+	r, env := orcEnv(t, f.N, sidW)
+	if r.Source != "single" || r.Target == nil || r.Target.Name != "MAIN-P" {
+		t.Errorf("resolution: %+v", r)
+	}
+	if sr := env["self_record"]; sr != nil {
+		t.Errorf("the foreign process's record is not the caller's: %v", sr)
+	}
+
+	// Codex r3: the caller's own row is absent, a foreign orchestrator holds its session
+	// id - fail closed: no foreign Self, no SelfRecord, no source=self; the parent still
+	// resolves through the tiers.
+	claudeHome(t, []regRow{{1, sidM, "MAIN-P", f.P}, {9, sidW, "FOREIGN", f.U}})
+	res = who(t, WhoOptions{Cwd: f.N, Session: sidW})
+	if res.Self != nil {
+		t.Errorf("no caller row - no Self: %+v", res.Self)
+	}
+	r, env = orcEnv(t, f.N, sidW)
+	if r.Source != "single" || r.Target == nil || r.Target.Name != "MAIN-P" {
+		t.Errorf("caller row absent: %+v", r)
+	}
+	if sr := env["self_record"]; sr != nil {
+		t.Errorf("caller row absent: no self_record: %v", sr)
+	}
+	// standingFromWorker's caller identity is callerEntry too: the foreign process's
+	// name and N's record of it never make this session the orchestrator FOREIGN.
+	w, err := Who(context.Background(), WhoOptions{Cwd: f.N, Orc: "FOREIGN", Session: sidW, Probe: StandingProbe{FromName: "MAIN-P", FromAddr: sock(1)}})
+	if err != nil || !w.OK {
+		t.Fatalf("who --orc FOREIGN: %+v %v", w, err)
+	}
+	checkStanding(t, "caller row absent", standingEnv(t, w), false, "no_self_record")
+}
+
+// A repo's records classify only its own rows: an unrelated session carrying a
+// recorded name of ours, or our convention name, is not our orchestrator.
+func TestWho_RecordsClassifyOwnRepoOnly(t *testing.T) {
+	f := nestedRepos(t)
+	recordOrchestrators(t, f.P, "orchestrator: MAIN-P\n")
+	conv := peername.Orchestrator(peername.RepoSlug(f.P), "")
+	claudeHome(t, []regRow{{1, sidM, "MAIN-P", f.U}, {2, sidN, conv, f.Z}})
+	res := who(t, WhoOptions{Cwd: f.P})
+	for _, sid := range []string{sidM, sidN} {
+		if r := peerBySession(res.Peers, sid); r == nil || r.Orchestrator {
+			t.Errorf("an unrelated session classified as ours: %+v", r)
+		}
+	}
+}
+
+// From the parent, `who --orc MAIN-P` lists the nested lead bound to it: the lead's
+// orc: is read from the NESTED repo's .lets, not the caller's.
+func TestWho_OrcFindsNestedLead(t *testing.T) {
+	f := nestedRepos(t)
+	recordOrchestrators(t, f.P, "orchestrator: MAIN-P\n")
+	wt := linkedWorktree(t, f.N, "feature/x")
+	taskState(t, f.N, "feature/x", "task: lets-abc\norc: MAIN-P\n")
+	claudeHome(t, []regRow{{1, sidM, "MAIN-P", f.P}, {4, sidW, "LEAD", wt}})
+	res := who(t, WhoOptions{Cwd: f.P, Orc: "MAIN-P"})
+	if len(res.Peers) != 1 || res.Peers[0].Name != "LEAD" || res.Peers[0].Relation != "nested" || res.Peers[0].Task != "lets-abc" {
+		t.Fatalf("bound rows: %+v", res.Peers)
+	}
+	if !lastSeenWritten(f.P) {
+		t.Errorf("the caller's own orchestrator row still refreshes its last-seen file")
+	}
+}
+
+// An exhausted budget skips other repos' records loudly and keeps every row.
+func TestWho_BudgetSkipsOtherRepos(t *testing.T) {
+	f := nestedRepos(t)
+	recordOrchestrators(t, f.U, "orchestrator: MAIN-U\n")
+	claudeHome(t, []regRow{{2, sidN, "MAIN-U", f.U}, {4, sidW, "LEAD", f.N}})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	v := loadNameView(ctx, f.N)
+	found := false
+	for _, d := range v.degraded {
+		if d.Source == "repo" && d.Reason == "budget_exhausted" {
+			found = true
+		}
+	}
+	if !found || len(v.rows) != 2 {
+		t.Errorf("degraded %+v, rows %+v", v.degraded, v.rows)
+	}
+}
+
+// c3-F1: the caller's own merge-branch is resolved outside the budget; a foreign LETS
+// repo whose merge-branch fallback the deadline cut is skipped with
+// repo/budget_exhausted, its orchestrator unclassified - never read from a guessed
+// `main`.
+func TestWho_ForeignMergeBranchCutIsSkipped(t *testing.T) {
+	f := nestedRepos(t)
+	recordOrchestrators(t, f.U, "orchestrator: MAIN-U\n")
+	writeRecords(t, f.N, "dev", "orchestrator: MAIN-N\n")
+	callerDeadline := true
+	old := mergeBranchOf
+	mergeBranchOf = func(ctx context.Context, root string) (string, bool) {
+		if root == f.U {
+			return "", false
+		}
+		if root == f.N {
+			_, callerDeadline = ctx.Deadline()
+		}
+		return old(ctx, root)
+	}
+	t.Cleanup(func() { mergeBranchOf = old })
+	claudeHome(t, []regRow{{2, sidN, "MAIN-U", f.U}, {5, sidFable, "MAIN-N", f.N}, {4, sidW, "LEAD", f.N}})
+	res := who(t, WhoOptions{Cwd: f.N})
+	found := false
+	for _, d := range res.Degraded {
+		if d.Source == "repo" && d.Reason == "budget_exhausted" && d.Detail == peername.RepoSlug(f.U) {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("a cut foreign merge-branch is named in degraded[]: %+v", res.Degraded)
+	}
+	if u := peerBySession(res.Peers, sidN); u == nil || u.Orchestrator {
+		t.Errorf("the skipped repo's orchestrator is not classified: %+v", u)
+	}
+	if n := peerBySession(res.Peers, sidFable); n == nil || !n.Orchestrator {
+		t.Errorf("the caller's own records are still read: %+v", n)
+	}
+	if callerDeadline {
+		t.Error("the caller's own merge-branch must be resolved without a deadline")
+	}
+}
+
+// Codex branch review r1: a caller inside a submodule resolves like its peers - the
+// superproject - so its own row is `same`, Self is found, the sender check sees
+// this project and Tail keeps the superproject's sessions. Real git.
+func TestWho_SubmoduleCaller(t *testing.T) {
+	super := repoWithLets(t, "")
+	subSrc := gitRepo(t)
+	for _, args := range [][]string{
+		{"-c", "protocol.file.allow=always", "submodule", "add", "-q", subSrc, "sub"},
+		{"-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "sub"},
+	} {
+		if out, err := exec.Command("git", append([]string{"-C", super}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	sub := filepath.Join(super, "sub")
+	claudeHome(t, []regRow{{1, sidM, "MAIN", super}, {3, sidW, "W", sub}})
+
+	if root, e := mainRootOf(sub); e != nil || root != super {
+		t.Fatalf("mainRootOf(%s) = %q %+v, want %s", sub, root, e, super)
+	}
+	res := who(t, WhoOptions{Cwd: sub, Session: sidW})
+	if res.Self == nil || res.Self.Name != "W" || res.Self.Relation != "same" || !res.Self.InRepo {
+		t.Errorf("self: %+v", res.Self)
+	}
+	if m := peerBySession(res.Peers, sidM); m == nil || m.Relation != "same" {
+		t.Errorf("the superproject's session: %+v", m)
+	}
+	s, err := Sender(context.Background(), sub, StandingProbe{FromName: "MAIN", FromAddr: sock(1)})
+	if err != nil || !s.SenderOK || !s.InRepo || s.Relation != "same" {
+		t.Errorf("sender: %+v %v", s, err)
+	}
+	tr, err := Tail(context.Background(), TailOptions{Cwd: sub, Name: "MAIN"})
+	if tr.Error != nil && tr.Error.Kind == "peer_not_found" {
+		t.Errorf("tail must find the superproject's session: %+v %v", tr, err)
 	}
 }

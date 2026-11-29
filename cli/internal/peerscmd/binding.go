@@ -28,10 +28,12 @@ type ResolveOptions struct {
 
 // Candidate is one orchestrator an unbound caller could mean.
 type Candidate struct {
-	Name    string `json:"name"`
-	Scope   string `json:"scope,omitempty"`
-	Alive   string `json:"alive"`
-	Session string `json:"session"`
+	Name     string `json:"name"`
+	Scope    string `json:"scope,omitempty"`
+	Alive    string `json:"alive"`
+	Session  string `json:"session"`
+	RepoRoot string `json:"repo_root"`
+	Relation string `json:"relation,omitempty"`
 }
 
 // Resolution is which orchestrator a caller's /lets:orc talks to. It never writes.
@@ -42,6 +44,7 @@ type Resolution struct {
 	Scope       string      `json:"scope"`  // branch: the binding belongs to the branch
 	Target      *Peer       `json:"target,omitempty"`
 	Candidates  []Candidate `json:"candidates"`
+	Elsewhere   []Candidate `json:"elsewhere"` // live orchestrators outside the deciding tier, unrelated ones included - informational, never picked
 	Reason      string      `json:"reason,omitempty"`
 	Remediation string      `json:"remediation,omitempty"` // the exact line to show the user; set with every Reason
 	Refused     []Refused   `json:"refused,omitempty"`
@@ -98,29 +101,65 @@ var branchOf = func(ctx context.Context, cwd string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// nameView is what the name resolution reads: this repo's rows (as `who` builds
-// them), the machine-wide registry snapshot, the merge-branch `orchestrator:`
-// records, and the merge-branch name.
+// nameView is what the name resolution reads: every live session of the machine (as
+// `who` builds them, each with its relation), the machine-wide registry snapshot, the
+// caller repo's merge-branch `orchestrator:` records, and the merge-branch name.
+// caller is the caller's repo; repos maps each registry pid to its repo.
 type nameView struct {
 	mainRoot, merge string
+	caller          repoInfo
+	repos           map[int]repoInfo
 	rows            []Peer
-	pids            map[string]int
 	snap            ccregistry.Snapshot
 	recs            []taskstate.Orchestrator
 	degraded        []Degraded
 }
 
-// loadNameView builds the view of the repo whose main checkout is mainRoot.
+// viewOpts selects what a view reads.
+type viewOpts struct {
+	enrich   bool // read related rows' branch, branch task-state and transcript mtime
+	sameOnly bool // keep only the caller repo's sessions (the hub: one Orca repo at a time)
+}
+
+// loadNameView is the machine-wide view of the caller whose main checkout is
+// mainRoot: every live session, each with its relation to this repo.
 func loadNameView(ctx context.Context, mainRoot string) *nameView {
-	v := &nameView{mainRoot: mainRoot, merge: mergeBranchOf(mainRoot), degraded: []Degraded{}}
-	entries, _, _, snap, degraded := registryPeers(ctx, mainRoot)
-	v.snap = snap
-	v.degraded = append(v.degraded, degraded...)
-	recs, rdeg := orchestratorRecords(mainRoot, v.merge)
-	v.recs = recs
-	v.degraded = append(v.degraded, rdeg...)
-	v.rows, v.pids = whoRows(ctx, mainRoot, v.merge, entries, snap, recs, true)
+	return loadView(ctx, mainRoot, viewOpts{enrich: true})
+}
+
+func loadView(ctx context.Context, mainRoot string, o viewOpts) *nameView {
+	entries, repos, caller, snap, degraded := registryPeers(mainRoot)
+	if o.sameOnly {
+		entries = sameRepo(entries, repos, caller)
+	}
+	v := &nameView{mainRoot: mainRoot, caller: caller, repos: repos, snap: snap, degraded: append([]Degraded{}, degraded...)}
+	src, sdeg := repoSources(ctx, mainRoot, caller, entries, repos)
+	v.degraded = append(v.degraded, sdeg...)
+	v.merge, v.recs = src[caller.main].merge, src[caller.main].recs
+	v.rows = whoRows(ctx, caller, entries, repos, snap, src, o.enrich)
 	return v
+}
+
+// callerEntry is the caller's own registry entry: among the live entries with session
+// sid, the one running in the caller's repo. None there -> no entry (fail closed):
+// another process carrying the same session id - an unrelated repo's, or one whose
+// cwd does not resolve - is never the caller's identity, its record or its self row
+// (lets-t5cfa; Codex plan review r3). Every self lookup goes through it.
+func callerEntry(v *nameView, sid string) (ccregistry.Entry, bool) {
+	for _, e := range v.snap.Entries {
+		if e.SessionID == sid && relationOf(v.caller, v.repos[e.Pid]) == relSame {
+			return e, true
+		}
+	}
+	return ccregistry.Entry{}, false
+}
+
+// callerRow is the caller's own row (nil when it has none).
+func callerRow(v *nameView, sid string) *Peer {
+	if e, ok := callerEntry(v, sid); ok {
+		return rowOf(v, e)
+	}
+	return nil
 }
 
 // boundName is the `orc:` binding of branch in mainRoot's task-state; the
@@ -144,16 +183,20 @@ func boundName(mainRoot, merge, branch string) (string, bool) {
 //     The target is the one live registry entry with that name anywhere on the
 //     machine; none is refused target_not_alive, several target_unsendable.
 //   - self: the caller's own row is an orchestrator row of this repo.
-//   - single / ambiguous: one / several orchestrator rows of this repo.
+//   - single / ambiguous: one / several orchestrator rows of the first non-empty
+//     tier - this LETS project (same repo or shared .lets), then a parent or nested
+//     repo; an unrelated project's orchestrator is never picked and is listed in
+//     elsewhere[].
 //   - none.
 //
-// An orchestrator row is a name recorded in the merge-branch task-state, or (only
-// when no recorded name is live) a <repo>-orc[-scope] name. SelfRecord is always
+// An orchestrator row is a name recorded in ITS OWN repo's merge-branch task-state,
+// or (only when none of that repo's recorded names is live) that repo's
+// <repo>-orc[-scope] name. SelfRecord is always
 // the caller's own record, whatever the source - and only while the caller's name is
 // carried by one live session machine-wide (else nil, and degraded[] names
 // self_name_not_unique). It never writes.
 func ResolveOrchestrator(ctx context.Context, v *nameView, o ResolveOptions) *Resolution {
-	res := &Resolution{Scope: "branch", Candidates: []Candidate{}, Refused: []Refused{}, Degraded: append([]Degraded{}, v.degraded...)}
+	res := &Resolution{Scope: "branch", Candidates: []Candidate{}, Elsewhere: []Candidate{}, Refused: []Refused{}, Degraded: append([]Degraded{}, v.degraded...)}
 	defer func() {
 		if res.Reason != "" && res.Remediation == "" {
 			name, detail := "", ""
@@ -163,13 +206,8 @@ func ResolveOrchestrator(ctx context.Context, v *nameView, o ResolveOptions) *Re
 			res.Remediation = remedy(res.Reason, detail, name)
 		}
 	}()
-	var self *Peer
-	for i := range v.rows {
-		if v.rows[i].Session == o.Session {
-			self = &v.rows[i]
-		}
-	}
-	if e, ok := v.snap.Find(o.Session); ok && e.NameOK {
+	self := callerRow(v, o.Session)
+	if e, ok := callerEntry(v, o.Session); ok && e.NameOK {
 		for _, r := range v.recs {
 			if r.Name != e.Name {
 				continue
@@ -232,39 +270,57 @@ func ResolveOrchestrator(ctx context.Context, v *nameView, o ResolveOptions) *Re
 		}
 		return res
 	}
-	var orchs []Peer
+	// Unbound: the first non-empty tier decides - this LETS project, then a parent or
+	// nested repo (lets-t5cfa). An unrelated project's orchestrator is never picked: it
+	// lands in elsewhere[] with every other orchestrator outside the deciding tier.
+	// Only the caller's own row is excluded; a foreign process under the same session
+	// id stays a (tier 0) orchestrator.
+	byTier := map[int][]Peer{}
 	for _, p := range v.rows {
-		if p.Orchestrator && p.Session != o.Session {
-			orchs = append(orchs, p)
-			res.Candidates = append(res.Candidates, Candidate{Name: p.Name, Scope: p.Scope, Alive: p.Alive, Session: p.Session})
+		if p.Orchestrator && (self == nil || p.Session != self.Session || p.Name != self.Name || p.RepoRoot != self.RepoRoot) {
+			byTier[tierOf(p.Relation)] = append(byTier[tierOf(p.Relation)], p)
 		}
 	}
-	switch {
-	case len(orchs) == 0:
+	decide := 0
+	for _, t := range []int{1, 2} {
+		if len(byTier[t]) > 0 {
+			decide = t
+			break
+		}
+	}
+	for _, t := range []int{1, 2, 0} {
+		for _, p := range byTier[t] {
+			c := Candidate{Name: p.Name, Scope: p.Scope, Alive: p.Alive, Session: p.Session, RepoRoot: p.RepoRoot, Relation: p.Relation}
+			if decide != 0 && t == decide {
+				res.Candidates = append(res.Candidates, c)
+			} else {
+				res.Elsewhere = append(res.Elsewhere, c)
+			}
+		}
+	}
+	switch orchs := byTier[decide]; {
+	case decide == 0:
 		res.Source = "none"
 	case len(orchs) == 1 && v.snap.Degraded == nil:
 		t := orchs[0]
 		res.Source, res.Target = "single", &t
 	default:
-		// several, or one beside a live registry entry that could not be read (it may
-		// be another orchestrator): never let one candidate outrank the unknown
+		// several in the deciding tier, or one beside a live registry entry that could
+		// not be read (it may be another orchestrator): never let one outrank the unknown
 		res.Source = "ambiguous"
 	}
 	return res
 }
 
-// boundTarget is the Peer a bound name resolves to: this repo's row when the SAME
-// process runs here (row session AND row name equal the registry entry's), else a
-// bare row with its cwd - another repo, reached by name and always without standing
-// (cross-repo stays per-message). Two live processes can share one session id
-// (`claude -r` beside a running original) under different names and repos, so a
-// session match alone would hand back another process's name and standing.
+// boundTarget is the Peer a bound name resolves to: the row built from that very
+// registry entry (rowOf: session, name AND pid) - related rows enriched and standing-
+// capable, an unrelated row bare and never standing - else a bare row with its cwd.
+// Two live processes can share a session id, and machine-wide also a name, across
+// repos, so anything short of the pid would hand back another process's row.
 func boundTarget(v *nameView, e ccregistry.Entry) *Peer {
-	for _, p := range v.rows {
-		if p.Session == e.SessionID && p.Name == e.Name {
-			t := p
-			return &t
-		}
+	if p := rowOf(v, e); p != nil {
+		t := *p
+		return &t
 	}
 	return &Peer{Name: e.Name, Session: e.SessionID, Session6: session6(e.SessionID), Cwd: e.Cwd, State: e.Status, Alive: "alive"}
 }

@@ -20,9 +20,13 @@ type Peer struct {
 	State        string `json:"state,omitempty"` // registry status
 	LastActivity string `json:"last_activity,omitempty"`
 	Alive        string `json:"alive"`                    // alive (a live registry row)
-	Standing     bool   `json:"standing"`                 // its record's standing=on (unset, off and cross-repo are all false)
+	Standing     bool   `json:"standing"`                 // its own repo's record has standing=on, and the row is related (unset, off and unrelated are all false)
 	Duplicate    bool   `json:"duplicate_name,omitempty"` // another live session anywhere has this name
-	RepoIndex    *int   `json:"repo_index,omitempty"`     // who --orca-repos: which Orca repo this row belongs to
+	RepoRoot     string `json:"repo_root"`                // the main checkout the session runs in ("" outside any repo; lets-t5cfa)
+	Relation     string `json:"relation,omitempty"`       // same | shared_lets | parent | nested | none - its repo to the caller's
+	InRepo       bool   `json:"in_repo"`                  // relation same or shared_lets: this LETS project
+	pid          int    // the registry pid this row was built from (unexported: never in the JSON)
+	RepoIndex    *int   `json:"repo_index,omitempty"` // who --orca-repos: which Orca repo this row belongs to
 }
 
 // LastOrchestrator is an orchestrator that is not running, as the hub needs it to

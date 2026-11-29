@@ -184,7 +184,7 @@ Each worker session is named `<worker_name>` = `<repo>-<task-id>`, the address t
 - `<repo>` = the basename of the main checkout, lowercased, every character outside `[a-z0-9-]` mapped to `-`, truncated to 64 runes.
 - `<worker_name>` must pass the peer-name grammar (`peername.Valid`: starts with a letter or digit, then letters, digits, `.`, `_`, `-`; at most 64 runes).
 - An empty `<repo>` or a name that fails the grammar -> refuse THAT task, one line naming it; the others go on.
-- `lets peers who --json` lists a live session already named `<worker_name>` -> skip that task, naming the clash (the session and its task).
+- `lets peers who --json` lists a live session already named `<worker_name>` (any repo - names are machine-wide) -> skip that task, naming the clash (the session and its task).
 
 ### Step R4.5: Launch Mode
 
@@ -659,7 +659,7 @@ The lead is the session NAMED by the team file's `lead_name` - never counted or 
 lets peers who --json
 ```
 
-Its rows named `{lead_name}`:
+Its rows named `{lead_name}` whose `in_repo` is true (another project's session with that name is not this team's lead):
 
 - One or more rows whose `alive` is not `dead` -> ask the owner, `{state}` = the row's `alive`. `who` failed or degraded -> the same gate with `{state}` = `unknown`: an unknown lead is asked about like a live one, never treated as gone.
 

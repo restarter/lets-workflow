@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"github.com/restarter/lets-workflow/cli/internal/peername"
 )
 
 // RenderWho prints the peer table for a human.
 func RenderWho(w io.Writer, res *WhoResult) {
 	if len(res.Peers) == 0 {
-		fmt.Fprintln(w, "no live peers in this repo")
+		fmt.Fprintln(w, "no live peers")
 	}
 	for _, p := range res.Peers {
 		kind := "-"
@@ -30,6 +32,12 @@ func RenderWho(w io.Writer, res *WhoResult) {
 		}
 		if p.Duplicate {
 			marks = append(marks, "duplicate_name")
+		}
+		if p.Relation != "" && p.Relation != relSame {
+			marks = append(marks, "relation="+p.Relation)
+		}
+		if !p.InRepo && p.RepoRoot != "" {
+			marks = append(marks, "repo="+peername.RepoSlug(p.RepoRoot))
 		}
 		fmt.Fprintf(w, "%-12s %-24s %-8s %-8s %s\n", kind, nonEmpty(p.Name, "(no name)"), p.Session6, p.Alive, strings.Join(nonEmptyList(append([]string{p.Task, p.Branch}, marks...)...), " "))
 	}
