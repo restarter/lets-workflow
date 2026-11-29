@@ -9,7 +9,7 @@ argument-hint: "[goal] [--fast]"
 
 Autonomous whole-command planning: you give a GOAL + a RUBRIC up front; the workflow explores, proposes approaches, architects each, judges them against your rubric, evaluates the winner, and writes a plan - all off-context. You approve the plan at the end. **Steer-by-rubric + approve-at-end**, not gate-each-step.
 
-> **IMPORTANT:** Deferred tools (e.g. `AskUserQuestion`) must be loaded and called as specified.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Step 0: Resolve & claim (spawn entry)
 
@@ -90,6 +90,7 @@ Defaults for THIS run, from the Step 2 selection:
 - Render a table `stage | count | min-max`, then `total ~N-M agents` and `model: session model` (or the chosen id).
 - `{LETS_GATES}` is not `strict` (missing reads as `standard`) -> the panel is a statement: print it with `Budget: launching as shown`, pass no `budget` / `model`, and go to Step 3 (the user can still say "adjust" or "cancel" before the run lands). `strict` -> the question below.
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -106,8 +107,8 @@ AskUserQuestion(
 )
 ```
 
-- **Adjust counts** -> ask in words for `stage=N` pairs; clamp each to min..default, name any clamp in one line, re-render the panel, ask again.
-- **Change model** -> ask in words for a model id matching `^[A-Za-z0-9.\[\]_-]{1,64}$` (`opus`, `sonnet`, a full id); re-ask on anything else. Warn in one line: a weaker model on judges or plan reviewers weakens the verdict they produce. Re-render, ask again.
+- **Adjust counts** -> Ask: input - ask in words for `stage=N` pairs; clamp each to min..default, name any clamp in one line, re-render the panel, ask again.
+- **Change model** -> Ask: input - ask in words for a model id matching `^[A-Za-z0-9.\[\]_-]{1,64}$` (`opus`, `sonnet`, a full id); re-ask on anything else. Warn in one line: a weaker model on judges or plan reviewers weakens the verdict they produce. Re-render, ask again.
 - **Cancel** -> stop.
 
 ## Step 3: Preflight + invoke
@@ -151,7 +152,7 @@ Aggregate: `{ plan_markdown, delivered_approach, diverged_from_winner, divergenc
   ```
 - Spawn-claimed run: after the plan file is saved, write the `gate-approve` pipeline-state marker and fire the GATE 2 notify (see the gate-notification block) - the plan is ready for human approval.
 - Show the **decision log** (winner + judge votes/totals + rationale), the approach list, the eval findings, and the plan summary.
-- User approves -> reply "Plan accepted - run `/lets:execute` when ready." and STOP - approval of the plan is not a go for code; this command never implements. Wants changes -> adjust the rubric and re-run (`Workflow` `resumeFromRunId` caches completed stages while you iterate the script).
+- Ask: input - User approves -> reply "Plan accepted - run `/lets:execute` when ready." and STOP - approval of the plan is not a go for code; this command never implements. Wants changes -> adjust the rubric and re-run (`Workflow` `resumeFromRunId` caches completed stages while you iterate the script).
 - **Orchestrator offer (Nav)** -> per the Orchestrator offer protocol (load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer): with the approve prompt add one prose line "Want the orchestrator's view on this plan? `/lets:orc ask`". An offer only - the answer informs, approval stays the user's.
 
 ## Fast mode (`--fast`)

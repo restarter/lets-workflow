@@ -11,7 +11,7 @@ Full GitHub PR review lifecycle: analyze code, discuss findings with user, post 
 
 **Requires:** `gh` CLI installed and authenticated.
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Usage
 
@@ -108,8 +108,8 @@ ls -d "$LETS_PROJECT_ROOT/.lets/execution/pr-"[0-9]*/ 2>/dev/null
 For each found folder, check which state files exist:
 - `review.json` only -> resume review (Phase 2/3/4)
 - `response.json` only -> resume respond (Phase R)
-- Both exist -> AskUserQuestion: "PR #{number} has both review and response state. Resume as reviewer or author?"
-- Multiple PR folders -> AskUserQuestion which PR to resume
+- Both exist -> Ask: input - AskUserQuestion: "PR #{number} has both review and response state. Resume as reviewer or author?"
+- Multiple PR folders -> Ask: input - AskUserQuestion which PR to resume
 - None -> ask user for PR number
 
 ## Step 2: Phase 1 - Analyze
@@ -124,6 +124,7 @@ Skip if: closed or draft. Warn if trivial (< 10 lines changed).
 
 PR size check - if additions + deletions > 5000 or changedFiles > 50:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -178,6 +179,7 @@ git status --short
 
 If uncommitted changes exist:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -310,8 +312,9 @@ Agent: {agent}
 **Suggestion:** {suggestion}
 ```
 
-Then AskUserQuestion:
+Then Ask: input - AskUserQuestion:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -353,6 +356,7 @@ After all findings discussed, save updated state.
 1. {title}
 ```
 
+Ask: gate outward
 ```
 AskUserQuestion(
   questions=[{
@@ -619,6 +623,7 @@ Summary: {X}/{Y} findings addressed
 
 Show the follow-up table from 4.4, then ask once:
 
+Ask: gate outward
 ```
 AskUserQuestion(
   questions=[{
@@ -675,6 +680,7 @@ Summary: {X}/{Y} BLOCKER fixed, {A}/{B} SUGGESTION fixed
 
 ### 5.2 User decides
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -734,6 +740,7 @@ Save verdict to state.
 
 After approval (or if --merge flag):
 
+Ask: gate merge
 ```
 AskUserQuestion(
   questions=[{
@@ -798,6 +805,7 @@ PR_BRANCH=$(gh pr view <PR> --json headRefName -q .headRefName)
 
 If not on PR branch:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -936,6 +944,7 @@ Comments to triage: {N} inline, {M} general
 
 Then offer bulk vs individual triage:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -979,6 +988,7 @@ File: `{path}:{line}`
 > {comment body}
 ```
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -1074,6 +1084,7 @@ Show reply plan (skip entries with `decision: "skip"`):
 | 3 | general | Agree | "Agreed, good catch." |
 ```
 
+Ask: gate own-pr-reply
 ```
 AskUserQuestion(
   questions=[{
@@ -1089,7 +1100,7 @@ AskUserQuestion(
 )
 ```
 
-If "Review individually": show each reply, allow editing via AskUserQuestion (Other option) before posting.
+If "Review individually": show each reply, Ask: input - allow editing via AskUserQuestion (Other option) before posting.
 
 If "Save for later": save state, exit with resume LETS box.
 

@@ -9,7 +9,7 @@ Run several independent tasks at once: each task gets its own worktree and its o
 
 **This is for parallel implementation of independent tasks.** For analysis (review, opinion, plan) - use their dedicated commands.
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Step 1: Determine Subcommand
 
@@ -24,8 +24,9 @@ Run several independent tasks at once: each task gets its own worktree and its o
 - `disband <callsign>` -> go to Disband
 - `members [roles=<r,...>]` / `members restore [lean]` -> go to Step M6 (internal: member-run `op=route` calls `members roles=`, `/lets:start` calls `members restore`; not offered in the picker below)
 
-**If no argument**, use **AskUserQuestion**:
+**If no argument**, Ask: input - use **AskUserQuestion**:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -89,6 +90,7 @@ lets worktree task-state set --self-orchestrator --json
 - Any failure - no `lets` binary, `error.kind=orchestrator_needs_name` (this session has no name), another failed write, or `self_record` still null -> **Refused:** "This session cannot be the team's orchestrator ({reason}) - name this session with /rename <name>, or run from /lets:start --main." Stop.
 - **Standing** - with `<lead>` set, read `self_record.standing` from the last `lets peers orchestrator` envelope (the same question as `/lets:start --main`). `{LETS_GATES}` is not `strict` (missing reads as `standard`) -> one line `Gate level {LETS_GATES}: sessions talk without per-message confirmation`, and no question (the recorded grant governs `strict` only). `{LETS_GATES}` is `strict` -> `on` / `off` (an existing record keeps its grant) -> one line `Standing authorization between {self_record.name} and the sessions bound to it: {on|off} (/lets:orc standing on|off changes it)`; `""` (a new record, never asked) -> ONE question:
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -116,6 +118,7 @@ AskUserQuestion(
 - A live record that lists a selected task id -> STOP, naming the record path and the task: that task already has a worker.
 - A stale record never blocks. List each one (path, created, tasks). `{LETS_GATES}` is `strict` -> offer to close it (below); otherwise (missing reads as `standard`) -> print `Marking {N} stale legacy record(s) stopped` and do **Mark stopped**:
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -144,12 +147,13 @@ Two input modes:
 ready limit=10
 ```
 
-Present as multiSelect AskUserQuestion - user picks tasks.
+Ask: input - Present as multiSelect AskUserQuestion - user picks tasks.
 
 **2. Manual (`--tasks A,B,C`):** Parse comma-separated task IDs from argument.
 
 **Confirmation gate:** If more than 10 selected: `{LETS_GATES}` is `strict` -> the question below; otherwise (missing reads as `standard`) -> print `Launching {N} worker sessions` and launch all.
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -400,6 +404,7 @@ The lead, from the same envelope's `team_lead`: `match` `lead` -> nothing; `othe
 3. **Model.** The roster row's `model`; else none, and member-run uses the role's default.
 4. **Same name reachable -> refused.** The name is reachable (Step M0), or a surviving peer pane carries it -> spawn nothing under it. This gate is the only guard: member-run does not refuse a duplicate name. The question names which case it is: a member, or a peer pane.
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -433,6 +438,7 @@ Skill(skill: "lets:member-run", args: "op=spawn scope=<c> name=<name> role=lets:
 2. A **surviving pane**: a candidate whose `<c>-<name>` session still runs (Step M0's `lets peers who` test). It may be re-used only when exactly one live session carries that name.
 3. One confirm, naming the count and each `name (model)`. `{LETS_GATES}` is not `strict` (missing reads as `standard`) and Step 2 found no re-usable pane -> no question: print `Respawning {N} members of {c}: {name (model), ...}` and do **Respawn all**. Otherwise (`strict`, or a re-usable pane - a real choice) -> ask:
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -520,6 +526,7 @@ After Step M0 (its lead line only when called directly, not from `/lets:start` o
 
 The options, at most 4, in this order: **Team file's roster** - only when the team file's `## 3. Roster` holds a row besides `lead`, and then `(Recommended)`; **Architect + skeptic + explorer** - `(Recommended)` when the roster has no such row; **Skeptic + explorer**; **None**. A preset with exactly the roster's member roles is not shown a second time.
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -594,6 +601,7 @@ Same as Status S1. No active run -> "No team run to stop. To end the standing te
 
 `{LETS_GATES}` is not `strict` (missing reads as `standard`) -> no question: the typed `/lets:team stop` is the approval; print `Asking {N} workers to commit and end` and go to Step T3. `strict` -> ask:
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -666,6 +674,7 @@ Its rows named `{lead_name}` whose `in_repo` is true (another project's session 
 
 - One or more rows whose `alive` is not `dead` -> ask the owner, `{state}` = the row's `alive`. `who` failed or degraded -> the same gate with `{state}` = `unknown`: an unknown lead is asked about like a live one, never treated as gone.
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -686,6 +695,7 @@ AskUserQuestion(
 - **Cancel** -> stop.
 - No row, or only `dead` ones -> list every live session whose cwd is `<path>` (`lets peers who --json`, rows by `cwd`). None -> go on. Any -> the owner closes them, or confirms continuing with them open:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -750,7 +760,7 @@ The route is decided by WHERE the worktree lives - the team file's `worktree:` p
 
 ### Step D5: Teardown hook
 
-`.lets/hooks/team-teardown` in the main checkout, present and executable -> show it whole (a longer one: its first 20 lines and "{N} more lines", with a way to see the rest), then run it only on the user's yes, from the main checkout with `TEAM_CALLSIGN`, `TEAM_WORKTREE`, `TEAM_FILE`. Absent -> one line naming the hook point.
+`.lets/hooks/team-teardown` in the main checkout, present and executable -> show it whole (a longer one: its first 20 lines and "{N} more lines", with a way to see the rest), then Ask: input - run it only on the user's yes, from the main checkout with `TEAM_CALLSIGN`, `TEAM_WORKTREE`, `TEAM_FILE`. Absent -> one line naming the hook point.
 
 ### Step D6: Retire
 

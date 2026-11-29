@@ -52,32 +52,28 @@ var askTagToolLines = []string{
 	"When a step says ask, load the deferred tool", // the reworded deferred-tool header
 	"no AskUserQuestion, no",                       // end.md Output: a step that asks nothing
 	"AskUserQuestion follow-through rule",          // start.md: a pointer to core's Rule 7
+	"cannot answer an `AskUserQuestion`",           // execute.md: why --auto refuses the trunk soft-gate
+	"captures user intent via `AskUserQuestion`",   // worktree.md: what the command is
 }
 
 // askTagAllow is the ratchet: files not yet tagged. It only shrinks.
 var askTagAllow = map[string]bool{
 	"commands/ask.md":                             true,
 	"commands/check.md":                           true,
-	"commands/execute.md":                         true,
-	"commands/github-pr.md":                       true,
 	"commands/handoff.md":                         true,
 	"commands/hub.md":                             true,
 	"commands/init.md":                            true,
 	"commands/note.md":                            true,
 	"commands/opinion.md":                         true,
-	"commands/plan-workflow.md":                   true,
 	"commands/research.md":                        true,
 	"commands/review-round.md":                    true,
 	"commands/review.md":                          true,
 	"commands/statusline.md":                      true,
-	"commands/team.md":                            true,
 	"commands/update.md":                          true,
-	"commands/worktree.md":                        true,
 	"protocol/peers.md":                           true,
 	"protocol/worktrees.md":                       true,
 	"skills/actor-fetch-personality/SKILL.md":     true,
 	"skills/detect-task/SKILL.md":                 true,
-	"skills/member-run/SKILL.md":                  true,
 	"skills/orc/SKILL.md":                         true,
 	"skills/orient/SKILL.md":                      true,
 	"skills/protocol-orchestrator-offer/SKILL.md": true,
