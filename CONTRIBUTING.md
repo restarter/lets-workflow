@@ -68,11 +68,11 @@ The load condition is the context, not the session: after `/compact` or `/clear`
 
 | file | budget |
 |---|---|
-| core `lets-rules.md` | 16,384 B |
+| core `lets-rules.md` | 18,432 B |
 | tracker adapter `tracker-<name>.md` | 8,192 B |
 | board profile `tracker-<name>.board.md` | 4,096 B |
 
-**Why the core is 16k, not the 10k first targeted.** The first target (8-10 KB) assumed the response footer and the AskUserQuestion conventions could leave core. They cannot: both apply to every response, including free conversation outside any command. A complete dense draft of the always-on rows then measured 15,779 B: the safety and approval sections (boundaries, slash-command discipline, development-workflow gates, AUTO MODE, peer trust, tracker and worktree essentials) alone are 8,478 B, and the always-on non-safety sections (preamble, language, notice, agents and search, discovery, patterns, architecture, flow table + footer, AskUserQuestion, context window) 7,301 B. Dropping Discovery / Pattern / Architecture entirely would have saved only 1,318 B, and safety wording is never compressed to meet a number - so the owner raised the pin to 16,384 B. The core is still a quarter of the old 62 KB. Raising it again is an owner decision recorded here.
+**Why the core is 16k, not the 10k first targeted.** The first target (8-10 KB) assumed the response footer and the AskUserQuestion conventions could leave core. They cannot: both apply to every response, including free conversation outside any command. A complete dense draft of the always-on rows then measured 15,779 B: the safety and approval sections (boundaries, slash-command discipline, development-workflow gates, AUTO MODE, peer trust, tracker and worktree essentials) alone are 8,478 B, and the always-on non-safety sections (preamble, language, notice, agents and search, discovery, patterns, architecture, flow table + footer, AskUserQuestion, context window) 7,301 B. Dropping Discovery / Pattern / Architecture entirely would have saved only 1,318 B, and safety wording is never compressed to meet a number - so the owner raised the pin to 16,384 B. The core is still a quarter of the old 62 KB. **Why 18k (lets-x2z9a, 2026-11-29):** the action-class `## Gates` table, its grants and the rules it requires in free conversation (choice handling, hand-off, in-scope gaps, the narrowed deviation stop) land about 2,000 B over 16,384 even after every honest cut, and moving them to protocol files would stop them working outside commands - so the owner raised the pin to 18,432 B; the real ceiling is Claude Code's 150,000-character total across all instruction files, of which 16,384 B was only LETS's own share. Raising it again is an owner decision recorded here.
 
 ### Where does a new rule go?
 

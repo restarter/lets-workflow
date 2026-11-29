@@ -17,9 +17,10 @@ import (
 //
 // Raising a number below is a design decision, not a fix for a red test: it is
 // the owner's call and is recorded in CONTRIBUTING "Rules layers" -> Budgets
-// (the core went 12,288 -> 16,384 B that way, 2026-09-27).
+// (the core went 12,288 -> 16,384 B that way, 2026-09-27, and 16,384 ->
+// 18,432 B for the action-class gate table, lets-x2z9a, 2026-11-29).
 const (
-	coreRulesBudget = 16384 // rules/lets-rules.md
+	coreRulesBudget = 18432 // rules/lets-rules.md
 	adapterBudget   = 8192  // rules/tracker-*.md, the TEMPLATE included
 	boardBudget     = 4096  // rules/tracker-*.board.md
 )
