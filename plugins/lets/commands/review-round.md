@@ -124,8 +124,9 @@ comment-add task=<task-id> body="## RESUME {date} - {round}
 Only after EVERY item and reframe is decided, on a claimed task branch - on `{LETS_MERGE_BRANCH}` with no task, stop: "The final pass needs a task branch - /lets:start <id> first; the decisions are recorded." A PR source also needs this checkout to hold the PR's head commit (`git merge-base --is-ancestor <pr-head> HEAD`); otherwise say why in one line and stop before any edit - the edits land on this branch, and `apply-fixes` Step 2 re-reads every cited line anyway.
 
 1. **Compose the rows.** One row per region an accepted item changes: two accepted items on the same lines are ONE row with ONE remedy - the cascade is decided here, never in the fix pass. The artifact's canonical or normative part (a decisions log, a spec's normative register, an API contract) first, then the prose that depends on it. Then the consistency sweep, as a read: grep the terms the accepted changes rename or drop and the cross-ref ids or phase numbers they move - each hit is a row too. An entry in the artifact's deferral table is a row.
-2. **Show the final-pass list** - per file: what changes, in what order, and which items each change answers - then ask (the plan-visibility gate of the core rules, at every level):
+2. **Show the final-pass list** - per file: what changes, in what order, and which items each change answers - then ask. The question is a `choice` (core `## Gates`): `{LETS_GATES}` is `strict` or `standard` (or missing - reads as `standard`) -> the card below; `minimal` -> no card: apply the list as shown and name it in one line.
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -149,8 +150,9 @@ AskUserQuestion(
 Runs once the final pass is committed - a later `/lets:review-round` reaches it through the resume note; check first that the final-pass files show no uncommitted change AND that commits after the FROZEN sha hold the applied rows (read `git log -p <frozen sha>..HEAD -- <the final-pass files>` against them; a file git does not track, such as a plan under `.lets/`, is read directly instead), note those commits on the resume note, otherwise say "commit the final pass first" and stop - a row the commits lack is an incomplete final pass (Step 6) - or right after Step 5 when the round changes no file.
 - Summarize accepted / rejected (reasons) / deferred (triggers) so each item is traceable; a reply may cite the commit that answers it.
 - **Audience boundary:** in an external or team channel (PR thread, issue tracker, chat) NEVER expose internal tracker task ids or absolute repo paths - reference the artifact by bare filename and in-doc ids. Each reply follows the language of the thread it answers (lets-rules `## Language & Communication`); the conversation stays in the user's language.
-- **PR threads:** draft one reply per thread, show every draft - its thread and its exact text - as one preview, then ask:
+- **PR threads:** draft one reply per thread (or one summary reply for the round), show every draft - its thread and its exact text - as one preview, then ask:
 
+Ask: gate own-pr-reply
 ```
 AskUserQuestion(
   questions=[{
@@ -166,7 +168,7 @@ AskUserQuestion(
 )
 ```
 
-  This asks at every level: a reply is a public post in the owner's name, published at once. **Post all** -> post each reply with its body in a file, never re-typed into the shell: github - a reply to the inline comment's own id (e.g. `gh api repos/<owner>/<repo>/pulls/<n>/comments --method POST --field body=@<file> -F in_reply_to=<id>`), a general comment with `gh pr comment <n> --body-file <file>`; bitbucket - `bbb pr comment` or `bbb pr inline`, per `bbb help pr`. Read each one back (the PR's comments; `bbb pr comments <n>`). A reply that fails is reported and the rest go on; a posted reply is never posted again. Replies only - never resolve a thread, approve or request changes. Then update the resume note: each thread with its posted reply's id, or failed; every thread answered -> `round closed`. A later run posts only to threads still unanswered - a thread whose last comment is the owner's reply is answered, recorded or not.
+  A reply is a public post in the owner's name, published at once. On the task's own PR it is `own-pr-reply`: it asks at `strict` / `standard`; at `minimal` no question - post as below and name the replies in one line. On any other PR it is `outward` and asks at every level. **Post all** -> post each reply with its body in a file, never re-typed into the shell: github - a reply to the inline comment's own id (e.g. `gh api repos/<owner>/<repo>/pulls/<n>/comments --method POST --field body=@<file> -F in_reply_to=<id>`), a general comment with `gh pr comment <n> --body-file <file>`; bitbucket - `bbb pr comment` or `bbb pr inline`, per `bbb help pr`. Read each one back (the PR's comments; `bbb pr comments <n>`). A reply that fails is reported and the rest go on; a posted reply is never posted again. Replies only - never resolve a thread, approve or request changes. Then update the resume note: each thread with its posted reply's id, or failed; every thread answered -> `round closed`. A later run posts only to threads still unanswered - a thread whose last comment is the owner's reply is answered, recorded or not.
 - Any other channel (a review file, an attachment, a chat): hand the summary to the user; re-share the updated artifact if it was delivered as an attachment; then, with no PR thread left unanswered, update the resume note: `round closed`.
 
 ## Rules
