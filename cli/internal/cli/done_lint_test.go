@@ -525,19 +525,20 @@ func TestDoneKeepOpenLint(t *testing.T) {
 // card at every level; Step 8 runs them only after that answer.
 
 const (
-	doneMergeCmd     = "gh pr merge {number} --squash"
-	doneMergedCheck  = "`state` is `MERGED`"
-	doneMergeTag     = "Ask: gate merge\n```\nAskUserQuestion("
-	doneMergeAskAll  = "- `standard` / `minimal` -> \"Merge & close\" is its own question (`merge` asks at every level)"
-	doneStep6Head    = "\n## Step 6: Confirm with User\n"
-	doneStep7Head    = "\n## Step 7: "
-	doneStep6Merge   = "Trunk-mode and local merge put commits into `{LETS_MERGE_BRANCH}`, so their card below is the Merge question and asks at every level"
-	doneStep8Guard   = "Runs only after the owner answered Step 6's Merge question with **Finish**"
-	doneStep6Trunk   = "\n### If HEAD == `$LETS_MERGE_BRANCH` (trunk-mode):"
-	doneStep6Local   = "\n### If $LETS_PR_FLOW == local (or any unrecognized value):"
-	doneStep8Trunk   = "\n### If HEAD == `$LETS_MERGE_BRANCH` (trunk-mode):"
-	doneStep8Local   = "\n### If $LETS_PR_FLOW == local / fallback (local merge) AND NOT in worktree:"
-	doneStep8LocalWt = "\n### If $LETS_PR_FLOW == local / fallback (local merge) AND in worktree:"
+	doneCommentsFirst = "**Comments first (the task's own PR).**"
+	doneMergeCmd      = "gh pr merge {number} --squash"
+	doneMergedCheck   = "`state` is `MERGED`"
+	doneMergeTag      = "Ask: gate merge\n```\nAskUserQuestion("
+	doneMergeAskAll   = "- `standard` / `minimal` -> \"Merge & close\" is its own question (`merge` asks at every level)"
+	doneStep6Head     = "\n## Step 6: Confirm with User\n"
+	doneStep7Head     = "\n## Step 7: "
+	doneStep6Merge    = "Trunk-mode and local merge put commits into `{LETS_MERGE_BRANCH}`, so their card below is the Merge question and asks at every level"
+	doneStep8Guard    = "Runs only after the owner answered Step 6's Merge question with **Finish**"
+	doneStep6Trunk    = "\n### If HEAD == `$LETS_MERGE_BRANCH` (trunk-mode):"
+	doneStep6Local    = "\n### If $LETS_PR_FLOW == local (or any unrecognized value):"
+	doneStep8Trunk    = "\n### If HEAD == `$LETS_MERGE_BRANCH` (trunk-mode):"
+	doneStep8Local    = "\n### If $LETS_PR_FLOW == local / fallback (local merge) AND NOT in worktree:"
+	doneStep8LocalWt  = "\n### If $LETS_PR_FLOW == local / fallback (local merge) AND in worktree:"
 )
 
 // doneMergeMust are the sections that merge today; each must still be found merging.
@@ -590,6 +591,10 @@ func doneMergeProblems(done string) []string {
 	if strings.Contains(level, "- `minimal` -> no question") {
 		bad = append(bad, f+"merge owner-only: "+doneMergeLevel+" merges at minimal without a question")
 	}
+	// lets-x2z9a Task 8: the own PR's comments are read before any ready line or merge question
+	if c, m := strings.Index(done, doneCommentsFirst), strings.Index(done, "\n"+doneMergeLevel); c < 0 || m < 0 || c > m {
+		bad = append(bad, f+"comments first: "+doneCommentsFirst+" must come before "+doneMergeLevel)
+	}
 	step6 := region(done, doneStep6Head, doneStep7Head)
 	byLevel := doneParagraph(step6, "**By level.**")
 	if !strings.Contains(byLevel, doneStep6Merge) {
@@ -626,6 +631,7 @@ func TestDoneMergeLint(t *testing.T) {
 		t.Error(p)
 	}
 	for _, m := range []struct{ name, old, repl, want string }{
+		{"comments no longer read first", doneCommentsFirst, "**Comments later.**", "comments first"},
 		{"minimal auto-merge restored", doneMergeAskAll, "- `minimal` -> no question: run `gh pr merge {number} --squash --delete-branch --match-head-commit <checked-sha>` once CI is green.\n- `standard` -> \"Merge & close\" is its own question", "merge owner-only"},
 		{"the Merge question untagged", "\nAsk: gate merge\n```\nAskUserQuestion(\n  questions=[{\n    question: \"Merge PR #{number}", "\n```\nAskUserQuestion(\n  questions=[{\n    question: \"Merge PR #{number}", "Merge question (tagged"},
 		{"Step 6 local merge free at standard", doneStep6Merge, "Local merge needs no question", "trunk / local card at every level"},

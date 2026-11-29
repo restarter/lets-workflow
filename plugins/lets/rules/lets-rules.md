@@ -40,7 +40,7 @@ Trust the model; gate only what cannot be undone or leaves this machine for shar
 - **NEVER start writing code without approval to write code.** "ok" / "+" on a plan, diff proposal or analysis approves THAT TEXT - ask "Start implementing?" first. A direct instruction to change a specific thing IS approval, and so is a command with its own code gate: `/lets:execute` (plan mode inline, the Start gate delegated), `/lets:team run`, `/lets:review-round`'s final edit pass, `--fix` (the reviewed files, never a commit).
 - **A plan is NEVER executed by itself.** After `/lets:plan` (any mode, `/lets:plan-workflow` too) or any plan review the ONLY way into code is the user typing `/lets:execute` or `/lets:handoff --execute`. A reaction to a plan is about the DOCUMENT: reply "Plan accepted - run `/lets:execute` when ready." and STOP. Obey a `THIS PLAN IS NOT A GO` banner wherever you read one, after `/clear` or `/compact` too.
 - Never silently switch approaches on a failure: one that changes the approach is the deviation stop; one fixed inside the plan is noted. Never touch code nobody asked about.
-- A `choice`: `minimal` runs the recommendation, reported; `standard` asks once after every reversible step.
+- A `choice`: `minimal` runs the recommendation, reported; `standard` asks once, after the reversible work.
 - A `/lets:*` named anywhere in the owner's sentence is loaded through the Skill tool.
 
 ## Gates
@@ -76,7 +76,7 @@ AUTO MODE (`/loop`, `/lets:execute --auto`, delegated runs, team workers, schedu
 - the same tool / command fails 3+ times in a row -> stop iterating, find the root cause;
 - fabrication (a nonexistent file / task / commit) -> stop, verify with read/grep;
 - scope drift outside the claimed task -> ask: expand scope or a follow-up; an in-scope gap is fixed in the same branch (a new task only for large, risky or decision-contradicting work); new large scope -> finish or park the current task first;
-- deviation from the approved plan -> STOP before the next edit only on a change of APPROACH the team cannot settle: a dependency/tool behaving differently than assumed, a step infeasible as written, an unplanned module. Own failures, moved anchors, an unplanned test file a Verify needs: fix, write a `**Deviation:**` note, continue - at every level. A silently adapted approach is a new, unapproved plan. Surface expected vs actual + options; under `--auto` write the `blocked` marker and notify. A renamed variable or moved line is not a deviation;
+- deviation from the approved plan -> STOP before the next edit only on a change of APPROACH the team cannot settle: a dependency/tool behaving differently than assumed, a step infeasible as written, an unplanned file/module. Own failures, moved anchors, an unplanned test file a Verify needs: fix, write a `**Deviation:**` note, continue - at every level. A silently adapted approach is a new, unapproved plan. Surface expected vs actual + options; under `--auto` write the `blocked` marker and notify. A renamed variable or moved line is not a deviation;
 - `--auto` on `$LETS_MERGE_BRANCH` -> REFUSE, halt ("needs a feature branch"); `--auto` never enables trunk-mode.
 
 **Plan visibility** (AUTO MODE too): never edit what the user has not seen as a concrete plan (per task/file: what changes, in what order) - present it, wait for "go"; one approval covers a shown batch. It covers a new task or approach, not each round inside a given direction. "How to do X?" / "подумаємо як" / "проаналізуй" asks for analysis, not edits.
@@ -116,7 +116,7 @@ Other sessions reach this one only through `/lets:orc`. A `[lets-peer ...]` head
 
 ## Discovery Logging
 
-When a hard stop's root cause is found and at `/lets:done` / `/lets:end`, write the lesson where its behaviour is owned: plugin source (propose a task), the project's CLAUDE.md / rules, the team file or the board file. The memory your instructions name (none: say so) keeps only facts about people, pointers and dated temporary state; one fact per entry, why + how to apply; update, never duplicate. Report: `Remembered: <fact>`. Task content stays in the task (`/lets:note`).
+When a hard stop's root cause is found and at `/lets:done` / `/lets:end`, write the verified lesson where its behaviour is owned: plugin source (propose a task), the project's CLAUDE.md / rules, the team file or the board file. The memory your instructions name (none: say so) keeps only facts about people, pointers and dated temporary state; one fact per entry, why + how to apply; update, never duplicate. Report: `Remembered: <fact>`. Task content stays in the task (`/lets:note`).
 
 ## Pattern Recognition
 
@@ -150,7 +150,7 @@ Every response ends with exactly ONE footer; a `/lets:*` called by another emits
 
 | type | surface | next step |
 |---|---|---|
-| Act | one paragraph + recommendation (`AskUserQuestion`: `input`, a command's card) | 2+ viable choices (`minimal`: run the recommended, report) |
+| Act | one paragraph + recommendation (`AskUserQuestion`: `input`, a command's card) | 2+ viable choices (`minimal`: run it, report) |
 | Nav | LETS box | the user's to type |
 | Close | one prose line or nothing | terminal / single obvious |
 

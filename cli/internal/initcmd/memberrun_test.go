@@ -1064,7 +1064,7 @@ var typedStartNeedles = []struct{ key, section, name, needle string }{
 	{"execute", "### 5-D.3 Run record", "the record carries approval", `"approval": "start",`},
 	{"execute", "### 5-D.3 Run record", "approval holds the typed command", "`approval` is `start` (the owner's Start pick) or, for a typed delegated run (5-D.2), the typed command verbatim"},
 	{"skill", "## Fallbacks", "a member that ignores its brief falls back to a background implementer", "run the SAME brief through an unnamed background implementer"},
-	{"skill", "## Fallbacks", "a background agent resumes by its id", "**Resume a background agent** by `SendMessage` to the id its `Task` call returned"},
+	{"skill", "## Fallbacks", "a background agent resumes by its id", "**Resume a background agent** by `SendMessage` to the id its `Agent` call returned"},
 	{"skill", "## Fallbacks", "planted defects have one owner per file", "one owner per file - two members never plant into or fix the same file at once; plants in a shared file run one after another"},
 	{"agent", "## Process", "a tree dirty with brief files still blocks", "A listed path your brief lets you write (YOU MAY WRITE ONLY) -> `Status: blocked` (\"tree not clean at start\")"},
 	{"agent", "## Process", "a tree dirty only outside the brief goes on", "Listed paths that are all outside the brief AND named on the brief's `PRE-EXISTING:` line -> another writer's work: note them, never edit, stage or commit them, and go on."},

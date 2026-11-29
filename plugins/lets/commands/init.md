@@ -224,7 +224,7 @@ AskUserQuestion( /* Ask: input */
     question: "Which actions should ask you first?",
     header: "Gates",
     options: [
-      { label: "Standard (Recommended)", description: "Merges, force-push, destructive, shared-branch and outward actions ask" },
+      { label: "Standard (Recommended)", description: "Merges, force-push, destructive, pushes outside /lets:done, outward actions ask" },
       { label: "Strict", description: "Every commit and confirmation asks, as before" },
       { label: "Minimal", description: "As Standard, fewer questions on your own branch; merges still ask" }
     ],

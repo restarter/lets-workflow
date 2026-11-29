@@ -158,8 +158,8 @@ The caller renders a GAP by its own rule. `GAP ... gone` here, or `agent_gone` f
 
 The caller's, when a member does not serve - each said in one line, never silent:
 
-- **A member that ignores its brief** (its report is not the brief's work, or no report after the one nudge) **or whose pane fails** -> run the SAME brief through an unnamed background implementer: `Task(subagent_type="lets:implementer", run_in_background=true, prompt="<the NEXT pointer: brief-file and REPORT_FILE lines>")`, with a NEW report-file for that round; read its report the same way (`agent-report` `op=peek` / `op=collect`), attributed as `implementer (background)`, never as the member. The member is recorded gone by the caller's rule before the background run starts - one writer per tree.
-- **Resume a background agent** by `SendMessage` to the id its `Task` call returned - as Step 3 does for a member: the harness resumes it with its full history.
+- **A member that ignores its brief** (its report is not the brief's work, or no report after the one nudge) **or whose pane fails** -> First `op=dismiss` the member (Step 4) and wait for its stop to be confirmed - a member that cannot be confirmed stopped gets no fallback: say so and stop. Then record it gone by the caller's rule (one writer per tree). Then run the SAME brief through an unnamed background implementer, spawned through this file's own Step 2 item 3 `Agent(` call (`subagent_type="lets:implementer"`, the same brief / routes prompt) with `run_in_background=true` - never `Task(` - and a NEW report-file for that round; read its report the same way (`agent-report` `op=peek` / `op=collect`), attributed as `implementer (background)`, never as the member.
+- **Resume a background agent** by `SendMessage` to the id its `Agent` call returned - as Step 3 does for a member: the harness resumes it with its full history.
 - **Planted-defect checks** (a check that plants known defects to test a reviewer): one owner per file - two members never plant into or fix the same file at once; plants in a shared file run one after another, each reported before the next.
 
 ## Rules

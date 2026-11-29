@@ -45,6 +45,8 @@ var reviewRoundGrant = []struct{ section, name, needle string }{
 	{"## Step 6: Final edit pass - ONE batch, at the very end", "the continuation commits with the grant", "`Skill(skill: \"lets:commit\", args: \"approved=review-loop\")` under the grant, `Skill(skill: \"lets:commit\")` at `minimal` without one"},
 	{"## Step 6: Final edit pass - ONE batch, at the very end", "the continuation pushes only the task's own PR", "on the task's own PR `git push` to its branch, never `--force` (any other branch is `push-shared` and asks)"},
 	{"## Step 7: Respond to the reviewer", "a grant skips the reply question", "Under a live review-loop grant no question either, at any level."},
+	{"## Step 0: Locate & index the review", "a resumed round re-indexes newer comments", "every comment newer than our last reply, from every author, is a new item of this round, a resumed round included"},
+	{"## Step 7: Respond to the reviewer", "the comments are re-read before round closed", "**Before `round closed`**"},
 }
 
 func reviewRoundProblems(rr string) []string {
@@ -89,6 +91,8 @@ func TestReviewRound(t *testing.T) {
 		{"a grant answers a product decision", "A finding that needs a product decision is `input` and still goes to the owner", "A finding that needs a product decision is decided by the grant", "a product decision still asks"},
 		{"standard runs on with no grant", "At `strict` / `standard` with no live grant the round stops before the commit", "At `strict` / `standard` with no live grant the round commits too", "standard with no grant stops before the commit"},
 		{"minimal stops with no grant", "**`minimal` with no grant** runs a round the same way", "**`minimal` with no grant** stops before the commit", "minimal continues with no grant"},
+		{"a resumed round skips newer comments", "every comment newer than our last reply, from every author, is a new item of this round, a resumed round included", "the comments already indexed are the round", "a resumed round re-indexes newer comments"},
+		{"round closed without a re-read", "- **Before `round closed`**", "- **After `round closed`**", "the comments are re-read before round closed"},
 		{"the grant covers another PR's push", "(any other branch is `push-shared` and asks)", "(any branch)", "pushes only the task's own PR"},
 	}
 	for _, m := range mutants {

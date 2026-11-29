@@ -81,7 +81,7 @@ GIT_DIR=$(git rev-parse --git-dir 2>/dev/null); echo "GIT_DIR=$GIT_DIR"
 
 If the actionable set (S1/S2/S3/S5) is **empty**, write nothing here and continue - a tidy session produces ZERO prompts.
 
-**By level** (the card is a `choice` in the core `## Gates` table). `{LETS_GATES}` is `strict` or `standard` (or missing - reads as `standard`) -> present ONE consolidated prompt with only the actionable options, below. `{LETS_GATES}` is `minimal` -> no card: run the actionable **Commit**, **Push** and **Post progress** in the execution order below and name each in one line; **Finish task** is never picked for you - when S3 is actionable, the Output's `Settled:` line ends with `task still open - /lets:done`.
+**By level** (the card is a `choice` in the core `## Gates` table). `{LETS_GATES}` is `strict` or `standard` (or missing - reads as `standard`) -> present ONE consolidated prompt with only the actionable options, below. `{LETS_GATES}` is `minimal` -> no card: run the actionable **Commit** and **Post progress**, and **Push** only when the branch is the active task's own branch, in the execution order below, and name each in one line - on `{LETS_MERGE_BRANCH}` or another task's branch the card is shown with the **Push** option alone (`push-shared` / `merge`: asks at every level); **Finish task** is never picked for you - when S3 is actionable, the Output's `Settled:` line ends with `task still open - /lets:done`.
 
 Ask: choice
 ```
