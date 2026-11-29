@@ -125,6 +125,7 @@ type SenderResult struct {
 	Session6     string `json:"session6,omitempty"`
 	Cwd          string `json:"cwd,omitempty"`
 	InRepo       bool   `json:"in_repo"`
+	Relation     string `json:"relation,omitempty"` // the sender's repo to this one (same | shared_lets | parent | nested | none); in_repo stays same / shared_lets
 }
 
 // OrchestratorResult is the resolver's answer. SelfRecord ("is this session an
@@ -137,6 +138,7 @@ type OrchestratorResult struct {
 	Scope       string      `json:"scope"`
 	Target      *Peer       `json:"target,omitempty"`
 	Candidates  []Candidate `json:"candidates"`
+	Elsewhere   []Candidate `json:"elsewhere"` // live orchestrators outside the deciding tier, unrelated ones included - informational, never picked
 	Reason      string      `json:"reason,omitempty"`
 	Remediation string      `json:"remediation,omitempty"` // the exact line to show the user; set with every Reason
 	Refused     []Refused   `json:"refused,omitempty"`

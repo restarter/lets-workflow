@@ -74,7 +74,7 @@ Write `$SNAP_FILE` (the echoed path) via the Write tool with the template below,
     - verified vs code: {claim -> file:line}
 
     ### Peers
-    - {name} ({orchestrator scope | task}) (sid {session6}, {state})   - one line per `lets peers who` row, or `- (none)`
+    - {name} ({orchestrator scope | task}) (sid {session6}, {state})   - one line per `lets peers who` row whose `relation` is not `none`, or `- (none)`; then, when any row's `relation` is `none`, one line `- {N} sessions in other projects`
     - this chat: {bound to <orc> | not bound}
 
     ### Remaining + NEXT STEP

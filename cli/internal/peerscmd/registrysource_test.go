@@ -3,11 +3,11 @@
 package peerscmd
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/restarter/lets-workflow/cli/internal/ccregistry"
@@ -51,53 +51,101 @@ func gitRepo(t *testing.T) string {
 	return repo
 }
 
-func TestRegistry_RepoFilter(t *testing.T) {
+// Every live entry is returned, each with its repo: the caller's root and a
+// subdirectory map to the caller's repo, an unrelated directory to no repo.
+func TestRegistry_MachineWide(t *testing.T) {
 	repo := gitRepo(t)
 	sub := filepath.Join(repo, "cli")
 	_ = os.Mkdir(sub, 0o755)
-	outside := t.TempDir()
+	outside, _ := filepath.EvalSymlinks(t.TempDir())
 	fakeRegistry(t, map[int]map[string]any{
 		2001: {"sessionId": "11111111-1111-4111-8111-111111111111", "cwd": repo, "peerProtocol": 1, "name": "MAIN"},
 		2002: {"sessionId": "22222222-2222-4222-8222-222222222222", "cwd": sub, "peerProtocol": 1, "name": "SUB"},
 		2003: {"sessionId": "33333333-3333-4333-8333-333333333333", "cwd": outside, "peerProtocol": 1, "name": "ELSEWHERE"},
 	})
-	kept, rootOf, roots, _, degraded := registryPeers(context.Background(), repo)
-	if len(degraded) != 0 || len(kept) != 2 {
-		t.Fatalf("kept %d (%+v), degraded %+v", len(kept), kept, degraded)
+	entries, repos, caller, _, degraded := registryPeers(repo)
+	if len(degraded) != 0 || len(entries) != 3 {
+		t.Fatalf("entries %d (%+v), degraded %+v", len(entries), entries, degraded)
 	}
-	if len(roots) != 1 || roots[0] != repo {
-		t.Errorf("a single-worktree repo has one root: %+v", roots)
+	if caller.main != repo {
+		t.Errorf("caller repo: %+v", caller)
 	}
-	if rootOf["22222222-2222-4222-8222-222222222222"] != repo {
-		t.Errorf("a session in a subdirectory must map to the worktree root: %q", rootOf["22222222-2222-4222-8222-222222222222"])
+	for pid, want := range map[int]string{2001: relSame, 2002: relSame, 2003: relNone} {
+		if got := relationOf(caller, repos[pid]); got != want {
+			t.Errorf("pid %d: relation %s, want %s (%+v)", pid, got, want, repos[pid])
+		}
+	}
+	if repos[2003].main != "" {
+		t.Errorf("a directory outside any repo has no main checkout: %+v", repos[2003])
+	}
+	if kept := sameRepo(entries, repos, caller); len(kept) != 2 {
+		t.Errorf("sameRepo keeps the caller's two sessions: %+v", kept)
 	}
 }
 
-// TestRegistryPeers_WorktreesFailureSurfacesDegraded is FIX D: a failed `git
-// worktree list` must never silently narrow the peer set to [mainRoot] - it names
-// itself in degraded[], and the row still reachable under the fallback root stays.
-func TestRegistryPeers_WorktreesFailureSurfacesDegraded(t *testing.T) {
-	notAGitRepo, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
+// Each distinct cwd is resolved once per call.
+func TestRegistry_ResolvesEachCwdOnce(t *testing.T) {
+	repo := gitRepo(t)
+	fakeRegistry(t, map[int]map[string]any{
+		2001: {"sessionId": "11111111-1111-4111-8111-111111111111", "cwd": repo, "peerProtocol": 1, "name": "A"},
+		2002: {"sessionId": "22222222-2222-4222-8222-222222222222", "cwd": repo, "peerProtocol": 1, "name": "B"},
+	})
+	calls := 0
+	old := mainCheckoutOf
+	mainCheckoutOf = func(p string) (string, bool) { calls++; return old(p) }
+	t.Cleanup(func() { mainCheckoutOf = old })
+	registryPeers(repo)
+	if calls != 1 {
+		t.Errorf("one distinct cwd, %d resolutions", calls)
+	}
+}
+
+// c2-F1: the bare + worktrees layout (/x/.bare a bare repo, /x/.git a pointer file,
+// worktrees /x/main and /x/feat). A caller in /x/main and a session in /x/feat are
+// the same repo, as mainRootOf (git's common dir) says.
+func TestRegistry_BareLayout(t *testing.T) {
+	base, _ := filepath.EvalSymlinks(t.TempDir())
+	x := filepath.Join(base, "x")
+	bare := filepath.Join(x, ".bare")
+	run := func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command("git", args...).Output()
+		if err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	if err := os.MkdirAll(x, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	run("init", "-q", "--bare", "-b", "main", bare)
+	tree := run("-C", bare, "mktree")
+	commit := run("-C", bare, "-c", "user.name=t", "-c", "user.email=t@e", "commit-tree", tree, "-m", "i")
+	run("-C", bare, "update-ref", "refs/heads/main", commit)
+	if err := os.WriteFile(filepath.Join(x, ".git"), []byte("gitdir: ./.bare\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	main, feat := filepath.Join(x, "main"), filepath.Join(x, "feat")
+	run("-C", bare, "worktree", "add", "-q", "-b", "main2", main)
+	run("-C", bare, "worktree", "add", "-q", "-b", "feat", feat)
 	fakeRegistry(t, map[int]map[string]any{
-		3001: {"sessionId": "44444444-4444-4444-8444-444444444444", "cwd": notAGitRepo, "peerProtocol": 1, "name": "SOLO"},
+		2001: {"sessionId": "11111111-1111-4111-8111-111111111111", "cwd": main, "peerProtocol": 1, "name": "MAIN"},
+		2002: {"sessionId": "22222222-2222-4222-8222-222222222222", "cwd": feat, "peerProtocol": 1, "name": "FEAT"},
 	})
-	kept, _, roots, _, degraded := registryPeers(context.Background(), notAGitRepo)
-	found := false
-	for _, d := range degraded {
-		if d.Source == "git" && d.Reason == "worktrees_unreadable" {
-			found = true
+	mainRoot, e := mainRootOf(main)
+	if e != nil {
+		t.Fatalf("mainRootOf: %+v", e)
+	}
+	entries, repos, caller, _, _ := registryPeers(mainRoot)
+	if caller.main != x {
+		t.Errorf("caller repo: %+v, want %s", caller, x)
+	}
+	for _, pid := range []int{2001, 2002} {
+		if got := relationOf(caller, repos[pid]); got != relSame {
+			t.Errorf("pid %d: relation %s (%+v)", pid, got, repos[pid])
 		}
 	}
-	if !found {
-		t.Fatalf("a failed worktree list must surface worktrees_unreadable in degraded[], not silence: %+v", degraded)
-	}
-	if len(roots) != 1 || roots[0] != notAGitRepo {
-		t.Errorf("the [mainRoot] fallback must still be usable: %+v", roots)
-	}
-	if len(kept) != 1 {
-		t.Errorf("the row still under the fallback root must still be kept, not dropped: %+v", kept)
+	if kept := sameRepo(entries, repos, caller); len(kept) != 2 {
+		t.Errorf("both worktrees' sessions are this repo's: %+v", kept)
 	}
 }

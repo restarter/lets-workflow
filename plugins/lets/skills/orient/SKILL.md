@@ -46,7 +46,7 @@ LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
 lets peers who --exclude-session "$CLAUDE_CODE_SESSION_ID" --timeout-ms 2500 --json 2>/dev/null || echo '{"ok":false}'
 ```
 
-Evidence = at least one row in `peers`. With evidence: render `## Peers` (Step 6) plus one line per `degraded[]` entry. Without evidence: caller `status` prints only the degraded line(s) (nothing when every source is healthy); callers `start` / `backlog` omit the block. `{"ok":false}` (no binary, a stub) counts as no evidence and no degraded line.
+Evidence = at least one row in `peers` whose `relation` is not `none`. The `## Peers` block (Step 6) lists those rows; the rest collapse to one line `{N} sessions in other projects` under it (nothing when N is 0). With evidence: render `## Peers` (Step 6) plus one line per `degraded[]` entry. Without evidence: caller `status` prints only the degraded line(s) (nothing when every source is healthy); callers `start` / `backlog` omit the block. `{"ok":false}` (no binary, a stub) counts as no evidence and no degraded line.
 
 ## Step 3: In flight
 

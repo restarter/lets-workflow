@@ -356,3 +356,69 @@ func TestSender_FailsClosed(t *testing.T) {
 	}
 	checkSender(t, "outside a repo", standingEnv(t, res), false, res.Error.Kind, false)
 }
+
+// K8: a nested lead bound to the parent's orchestrator may act on its message under
+// the parent's standing grant (read from the PARENT's record); an unrelated bound
+// orchestrator stays cross_repo. Both directions, and the sender's relation.
+func TestStanding_RelatedRepos(t *testing.T) {
+	for _, c := range []struct {
+		name, records, reason string
+		ok                    bool
+	}{
+		{"parent standing on", "orchestrator: MAIN-P standing=on\n", "", true},
+		{"parent standing off", "orchestrator: MAIN-P standing=off\n", "standing_off", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := nestedRepos(t)
+			recordOrchestrators(t, f.P, c.records)
+			wt := linkedWorktree(t, f.N, "feature/x")
+			taskState(t, f.N, "feature/x", "task: lets-abc\norc: MAIN-P\n")
+			claudeHome(t, []regRow{{pidOrc, sidM, "MAIN-P", f.P}, {pidW, sidW, "LEAD", wt}})
+			res, err := OrchestratorWith(context.Background(), wt, sidW, StandingProbe{FromName: "MAIN-P", FromAddr: sock(pidOrc)})
+			if err != nil || !res.OK || res.Source != "bound" {
+				t.Fatalf("lead side: %+v %v", res, err)
+			}
+			checkStanding(t, c.name+" lead side", standingEnv(t, res), c.ok, c.reason)
+			if !c.ok {
+				return
+			}
+			w, err := Who(context.Background(), WhoOptions{Cwd: f.P, Orc: "MAIN-P", Session: sidM, Probe: StandingProbe{FromName: "LEAD", FromAddr: sock(pidW)}})
+			if err != nil || !w.OK {
+				t.Fatalf("orchestrator side: %+v %v", w, err)
+			}
+			checkStanding(t, c.name+" orchestrator side", standingEnv(t, w), true, "")
+		})
+	}
+	t.Run("unrelated bound orchestrator", func(t *testing.T) {
+		f := nestedRepos(t)
+		recordOrchestrators(t, f.U, "orchestrator: MAIN-U standing=on\n")
+		wt := linkedWorktree(t, f.N, "feature/x")
+		taskState(t, f.N, "feature/x", "task: lets-abc\norc: MAIN-U\n")
+		claudeHome(t, []regRow{{pidOrc, sidM, "MAIN-U", f.U}, {pidW, sidW, "LEAD", wt}})
+		res, err := OrchestratorWith(context.Background(), wt, sidW, StandingProbe{FromName: "MAIN-U", FromAddr: sock(pidOrc)})
+		if err != nil || !res.OK {
+			t.Fatalf("%+v %v", res, err)
+		}
+		checkStanding(t, "unrelated", standingEnv(t, res), false, "cross_repo")
+	})
+}
+
+// sender: in_repo stays this LETS project only; relation names the rest.
+func TestSender_Relation(t *testing.T) {
+	f := nestedRepos(t)
+	claudeHome(t, []regRow{{pidOrc, sidM, "MAIN-P", f.P}, {pidU, sidN, "MAIN-U", f.U}, {pidW, sidW, "LEAD", f.N}})
+	for _, c := range []struct {
+		name, from, rel string
+		pid             int
+		inRepo          bool
+	}{
+		{"same", "LEAD", "same", pidW, true},
+		{"parent", "MAIN-P", "parent", pidOrc, false},
+		{"unrelated", "MAIN-U", "none", pidU, false},
+	} {
+		res, err := Sender(context.Background(), f.N, StandingProbe{FromName: c.from, FromAddr: sock(c.pid)})
+		if err != nil || !res.OK || !res.SenderOK || res.Relation != c.rel || res.InRepo != c.inRepo {
+			t.Errorf("%s: %+v %v", c.name, res, err)
+		}
+	}
+}
