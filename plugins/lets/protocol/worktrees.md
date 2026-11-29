@@ -51,7 +51,7 @@ A worktree may live anywhere: `lets worktree create` puts it in `.worktrees/`, O
 
 ## Remove safety nets
 
-`/lets:worktree remove` blocks on two distinct `error.kind` values - never treat them as the same problem. The skill walks the user through an `AskUserQuestion` for each; follow that prompt, never fall through to generic error handling.
+`/lets:worktree remove` blocks on two distinct `error.kind` values - never treat them as the same problem. Ask: gate destroy - The skill walks the user through an `AskUserQuestion` for each; follow that prompt, never fall through to generic error handling.
 
 | kind | exit | cause | fix |
 |---|---|---|---|

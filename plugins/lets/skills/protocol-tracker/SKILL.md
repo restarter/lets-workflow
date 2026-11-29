@@ -6,7 +6,7 @@ user-invocable: false
 
 # Protocol: tracker verb resolution
 
-Load this before the first step that runs a ` ```lets-tracker ` block, unless its text is in your current context. Core rules keep the always-on part: never run a `lets-tracker` body as shell; never report a tracker change that did not happen; state-changing verbs stay gated under AUTO MODE; never append by overwriting a field.
+Load this before the first step that runs a ` ```lets-tracker ` block, unless its text is in your current context. Core rules keep the always-on part: never run a `lets-tracker` body as shell; never report a tracker change that did not happen; a tracker write asks as its core `## Gates` row says (`tracker-write`, `close`); never append by overwriting a field.
 
 ## 1. Find the adapter (first, every time)
 

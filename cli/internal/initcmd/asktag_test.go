@@ -65,13 +65,8 @@ var askTagToolLines = []string{
 var askTagAllow = map[string]bool{
 	"commands/update.md":                          true,
 	"protocol/peers.md":                           true,
-	"protocol/worktrees.md":                       true,
-	"skills/actor-fetch-personality/SKILL.md":     true,
-	"skills/detect-task/SKILL.md":                 true,
 	"skills/orc/SKILL.md":                         true,
-	"skills/orient/SKILL.md":                      true,
 	"skills/protocol-orchestrator-offer/SKILL.md": true,
-	"skills/protocol-tracker/SKILL.md":            true,
 }
 
 // askTagPermanent are the lets-taero files: on the allowlist for good.
