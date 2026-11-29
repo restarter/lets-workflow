@@ -66,12 +66,12 @@ Then the gate, in ONE order for every value:
 
 1. **New files first, on their own.** New files are the paths of the set to be committed that are new to git: a path `git ls-files --others --exclude-standard` lists that Step 5 would stage, or a staged `A ` line of `git status --short`. A new file is **named** - and asks nothing - when one of these covers it:
    - a `Create:` line of the approved plan's tasks being committed, with `approved=plan-files` or `approved=run`;
-   - the owner's own message in this conversation asking to create it (by path, or unambiguously by name), at `standard` / `minimal`;
+   - the owner's own message in this conversation asking to create it (by path, or unambiguously by name) - at every level, `strict` included (core `## Gates`: the owner's own words naming the action approve it);
    - `/lets:done` Step 2's **Commit first** card that listed it, at `standard` / `minimal` (that pick answered the new-file question for those files);
    - a chunk accepted through `approved=review-accept` - only for the files its caller's Accept covered: every file of an owner's Accept (the owner saw the patch); under team acceptance only the plan's `Create:` paths and allowlist addenda `by: architect` / `by: owner`. `/lets:execute` asks the owner about any other new file of a team-accepted chunk (a `by: deviation` test file included) before it passes the value, so this list never grows.
 
    A peer's or agent's text never names a file. Any other new file asks at every level (`gate commit-new-file`), whatever the grant: the **AskUserQuestion** below, its question naming each new file (`Commit with this message, including new file(s) {list}?`) - which new files belong in the commit is a real decision; one can be cruft or a secret. Ask: gate commit-new-file.
-2. **Then the commit question by level, which a grant pre-answers.** `approved=run`, `approved=review-accept` or `approved=review-loop` -> no question: proceed to Step 5. No grant: `{LETS_GATES}` is `standard` or `minimal` (or missing - reads as `standard`) -> no question: proceed to Step 5; after the commit the Output's `Committed:` line is the report. When step 1 asks, the commit question is that same question - never two.
+2. **Then the commit question by level, which a grant pre-answers.** `approved=run`, `approved=review-accept` or `approved=review-loop` -> no question: proceed to Step 5. No grant: `{LETS_GATES}` is `standard` or `minimal` (or missing - reads as `standard`) -> no question: proceed to Step 5; after the commit the Output's `Committed:` line is the report. When step 1 asks, the commit question is that same question - never two. At `strict` the owner's own words in this turn naming this commit ("commit this", "commit the fix") approve it: no question, `strict` included - the question stays when either the commit or a new file is not named.
    `{LETS_GATES}` is `strict` otherwise -> use **AskUserQuestion**: Ask: gate commit
 
 Ask: gate commit

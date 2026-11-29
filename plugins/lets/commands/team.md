@@ -223,7 +223,9 @@ Command: {agent_command}
 
 The card is a `choice`: `{LETS_GATES}` is `strict` or `standard` (or missing) -> the card below; `minimal` -> no card: **Launch**, named in one line - except a launch mode of `all-in (bypass)`, which keeps the card at every level (its yes is the launch mode's approval).
 
-Ask: choice
+The card declares both branches: the routine launch is a `choice`; an `all-in (bypass)` launch mode is `input` (its yes approves the launch mode - it asks at every level).
+
+Ask: choice / Ask: input
 ```
 AskUserQuestion(
   questions=[{

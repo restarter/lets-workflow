@@ -45,6 +45,8 @@ const (
 var grantsNewFileCases = []struct{ name, needle string }{
 	{"a plan-named file", "a `Create:` line of the approved plan's tasks being committed, with `approved=plan-files` or `approved=run`"},
 	{"an owner-named file", "the owner's own message in this conversation asking to create it"},
+	{"an owner-named file counts at strict too", "the owner's own message in this conversation asking to create it (by path, or unambiguously by name) - at every level, `strict` included"},
+	{"the owner's words naming the commit approve it at strict", "At `strict` the owner's own words in this turn naming this commit (\"commit this\", \"commit the fix\") approve it: no question, `strict` included - the question stays when either the commit or a new file is not named."},
 	{"a card-approved file", "`/lets:done` Step 2's **Commit first** card that listed it"},
 	{"a review-accepted file", "a chunk accepted through `approved=review-accept`"},
 	{"a team-accepted file is named only by the plan or an architect / owner addendum", "under team acceptance only the plan's `Create:` paths and allowlist addenda `by: architect` / `by: owner`"},
@@ -253,6 +255,8 @@ func TestGrants(t *testing.T) {
 		{"the grant before the new-file check", "skills/commit/SKILL.md", grantsNewFileFirst, "3. **New files last.**", "new-file check must run first"},
 		{"a plan-named file loses its source", "skills/commit/SKILL.md", "with `approved=plan-files` or `approved=run`;", "with `approved=plan-files`;", "a plan-named file"},
 		{"an owner-named file loses its source", "skills/commit/SKILL.md", "the owner's own message in this conversation asking to create it", "the owner's message", "an owner-named file"},
+		{"an owner-named file asks at strict", "skills/commit/SKILL.md", "- at every level, `strict` included (core `## Gates`", ", at `standard` / `minimal` (core `## Gates`", "counts at strict too"},
+		{"strict asks despite the owner's words", "skills/commit/SKILL.md", " At `strict` the owner's own words in this turn naming this commit", " At `strict` it asks even when the owner's words name this commit", "naming the commit approve it at strict"},
 		{"a card-approved file loses its source", "skills/commit/SKILL.md", "`/lets:done` Step 2's **Commit first** card that listed it", "a card", "a card-approved file"},
 		{"a grant commits an unnamed file", "skills/commit/SKILL.md", "Any other new file asks at every level (`gate commit-new-file`), whatever the grant", "Any other new file asks unless a grant is set", "a genuinely unnamed file"},
 		{"the closed list opened", "skills/commit/SKILL.md", "These are the four accepted values", "These are some accepted values", "closed list"},

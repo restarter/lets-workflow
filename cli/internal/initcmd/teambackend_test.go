@@ -870,8 +870,19 @@ const (
 	teamRespawnKinds = "the routine respawn at `strict` is `gate confirm` (asks only at `strict`); a re-usable surviving pane is `input`"
 )
 
+const (
+	teamLaunchTag   = "Ask: choice / Ask: input\n```\nAskUserQuestion(\n  questions=[{\n    question: \"Open {N} worker sessions?\""
+	teamLaunchKinds = "the routine launch is a `choice`; an `all-in (bypass)` launch mode is `input`"
+)
+
 func teamRespawnProblems(team string) []string {
 	var bad []string
+	if !strings.Contains(team, teamLaunchTag) {
+		bad = append(bad, "team.md launch card must carry `Ask: choice / Ask: input`")
+	}
+	if !strings.Contains(team, teamLaunchKinds) {
+		bad = append(bad, "team.md launch card must say which branch is which kind")
+	}
 	if !strings.Contains(team, teamRespawnTag) {
 		bad = append(bad, "team.md M2 respawn card must carry `Ask: gate confirm / Ask: input`")
 	}
@@ -892,7 +903,9 @@ func TestTeamBackend_RespawnTags(t *testing.T) {
 	}
 	for _, m := range []struct{ name, old, repl, want string }{
 		{"the pane branch loses its input tag", "Ask: gate confirm / Ask: input\n", "Ask: gate confirm\n", "Ask: gate confirm / Ask: input"},
-		{"the branches are not named", teamRespawnKinds, "both branches confirm", "which branch is which"},
+		{"the branches are not named", teamRespawnKinds, "both branches confirm", "respawn card must say which branch"},
+		{"the bypass launch branch untagged", "Ask: choice / Ask: input\n```\nAskUserQuestion(\n  questions=[{\n    question: \"Open {N}", "Ask: choice\n```\nAskUserQuestion(\n  questions=[{\n    question: \"Open {N}", "launch card must carry"},
+		{"the launch branches are not named", teamLaunchKinds, "the launch is a choice", "launch card must say which branch"},
 	} {
 		if !strings.Contains(team, m.old) {
 			t.Fatalf("mutant %q cannot apply: %q is not in team.md", m.name, m.old)

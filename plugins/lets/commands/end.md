@@ -83,7 +83,9 @@ If the actionable set (S1/S2/S3/S5) is **empty**, write nothing here and continu
 
 **By level** (the card is a `choice` in the core `## Gates` table). `{LETS_GATES}` is `strict` or `standard` (or missing - reads as `standard`) -> present ONE consolidated prompt with only the actionable options, below. `{LETS_GATES}` is `minimal` -> no card: run the actionable **Commit** and **Post progress**, and **Push** only when the branch is the active task's own branch, in the execution order below, and name each in one line - on `{LETS_MERGE_BRANCH}` or another task's branch the card is shown with the **Push** option alone (`push-shared` / `merge`: asks at every level); **Finish task** is never picked for you - when S3 is actionable, the Output's `Settled:` line ends with `task still open - /lets:done`.
 
-Ask: choice
+The card declares both branches: the routine Settle picks are a `choice`; its Push option on `{LETS_MERGE_BRANCH}` or another task's branch is `gate push-shared` (asks at every level).
+
+Ask: choice / Ask: gate push-shared
 ```
 AskUserQuestion(
   questions=[{
