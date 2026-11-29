@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **`lets peers who` / `orchestrator` see every live session of the machine, as `ListAgents` does (lets-t5cfa).** Each row carries `repo_root`, `relation` (`same` / `shared_lets` / `parent` / `nested` / `none`, between main checkouts, resolved from the filesystem with no git) and `in_repo`, so a lead in a nested repo now sees the parent repo's orchestrator. An unbound session auto-picks only this project's orchestrator, else a parent or nested repo's; an unrelated project's orchestrator is never picked and is listed in a new `elsewhere[]`. Each repo's records classify only its own sessions; unrelated rows are never enriched, never granted standing (`cross_repo` now means an unrelated repo; at `strict` standing reaches related repos) and their `.lets` is never written. Name matches in `/lets:start` and `/lets:team` stay in this repo; `tail` and the hub are unchanged.
+
 ## [0.11.3] - 2026-11-14
 
 ### Added
