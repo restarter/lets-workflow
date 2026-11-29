@@ -217,6 +217,9 @@ Command: {agent_command}
 
 `Gates` is this session's level from LETS Config (missing reads as `standard`); the workers read their own at session start. `Launch` and `Command` are Step R4.5's: `{mode}` = the resolved mode (from the team file: its class, `bypass` shown as `all-in (bypass)`), `{source}` = where it came from, `{agent_command}` verbatim - so the existing yes approves the launch mode too. The warning lines of R4.5 print right under the plan.
 
+The card is a `choice`: `{LETS_GATES}` is `strict` or `standard` (or missing) -> the card below; `minimal` -> no card: **Launch**, named in one line - except a launch mode of `all-in (bypass)`, which keeps the card at every level (its yes is the launch mode's approval).
+
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -706,7 +709,7 @@ Read the team branch's task-state (`lets worktree task-state show --json`, run w
 show task=<task>
 ```
 
-`status` is `in_progress` -> **Refused:** "team <c> still holds <task> in progress". Offer, owner-gated: `/lets:done` in the team session (told to the lead through the orc skill when it is live, as in Step D1), or reopen the task (tracker `set-status task=<task> status=open`, only on the owner's yes). Stop until it is resolved.
+`status` is `in_progress` -> **Refused:** "team <c> still holds <task> in progress". Offer, owner-gated: `/lets:done` in the team session (told to the lead through the orc skill when it is live, as in Step D1), or reopen the task (tracker `set-status task=<task> status=open` - `tracker-write`: its own question only at `strict`). Stop until it is resolved.
 
 ### Step D3: Parked tasks
 
@@ -714,7 +717,7 @@ show task=<task>
 lets worktree parked --team '<c>' --json
 ```
 
-- `owned[]` - branches this team parked (`park_team` == `<c>`). Each one is listed and the owner picks, per branch: resolve it first (unpark through `/lets:start <task>` in the team session, then `/lets:done`), reopen the task (tracker `set-status open`, only on the owner's yes), or leave it - then say that it will surface in `/lets:start --main`'s orphan pass and that its `wip(<id>): park` commit stays on that local branch (`/lets:done` warns before any push of it).
+- `owned[]` - branches this team parked (`park_team` == `<c>`). Each one is listed and the owner picks, per branch: resolve it first (unpark through `/lets:start <task>` in the team session, then `/lets:done`), reopen the task (tracker `set-status open` - `tracker-write`: the owner's pick here is enough, no further question below `strict`), or leave it - then say that it will surface in `/lets:start --main`'s orphan pass and that its `wip(<id>): park` commit stays on that local branch (`/lets:done` warns before any push of it).
 - `unowned[]` - parks that name no team, plus any local branch whose tip subject is `wip(<id>): park` with no task-state at all (`git for-each-ref --format='%(refname:short) %(contents:subject)' refs/heads/`): listed separately as **UNOWNED** - shown, never resolved or counted as this team's.
 - Parks of another callsign are not listed; repo-wide orphan discovery stays in `/lets:start --main`.
 

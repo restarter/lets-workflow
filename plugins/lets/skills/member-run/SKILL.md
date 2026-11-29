@@ -34,8 +34,9 @@ Every operation returns as soon as its call is issued. The member runs in the ba
 
 ## Step 1: Model panel (role=lets:implementer, no model, first spawn of the scope)
 
-The caller has already passed its Start gate - delegation is approved; this only picks the model.
+The caller has already passed its Start gate - delegation is approved; this only picks the model. A `choice`: `{LETS_GATES}` is `strict` or `standard` (or missing) -> the panel below; `minimal` -> no panel: return `opus` (the recommended option) and say `Model: opus (recommended)` in one line.
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{

@@ -81,8 +81,9 @@ GIT_DIR=$(git rev-parse --git-dir 2>/dev/null); echo "GIT_DIR=$GIT_DIR"
 
 If the actionable set (S1/S2/S3/S5) is **empty**, write nothing here and continue - a tidy session produces ZERO prompts.
 
-Otherwise present ONE consolidated prompt with only the actionable options:
+**By level** (the card is a `choice` in the core `## Gates` table). `{LETS_GATES}` is `strict` or `standard` (or missing - reads as `standard`) -> present ONE consolidated prompt with only the actionable options, below. `{LETS_GATES}` is `minimal` -> no card: run the actionable **Commit**, **Push** and **Post progress** in the execution order below and name each in one line; **Finish task** is never picked for you - when S3 is actionable, the Output's `Settled:` line ends with `task still open - /lets:done`.
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -103,7 +104,7 @@ AskUserQuestion(
 
 1. **Commit** -> `Skill(skill: "lets:commit")`. (If both Commit and Finish task are picked, commit runs first, then hand off.)
 2. **Finish task** -> **RECORD, then REFER + STOP.** First run **Step 3a only** with `pointer=off` - the session file, no task pointer. Right here the branch, HEAD and the task are still this session's, which is the state the snapshot exists to capture; the stop below is about writing AFTER the hand-off, and loses none of its force by letting the record land before it. Skipping it cost a real session its record (lets-fkm0n), on the longest kind of session there is. Step 3b does NOT run: it is a task-side record and `done` writes its own. Then say "Handing off to /lets:done" and name any other picks being dropped with it (`multiSelect` lets the user select alongside it, and silently discarding a pick is worse than declining it). Then `Skill(skill: "lets:done")` and **STOP the entire /lets:end flow** (do NOT run Step 3b, Step 4, or Output). That is the whole rule, and it is deliberately the whole rule: `end` does not enumerate what `done` will redo, because once `end` stops there is nothing left for it to reason about. `done` owns the task lifecycle from here - its own scope check, its commit/push/PR/close, and its terminal menu, which may switch branches or call `/lets:end` again. That re-entry is safe BECAUSE S3 gates on `open`/`in_progress`: `done` leaves the task `closed` or `in_review`, neither of which re-arms this offer. Stopping is what keeps any FURTHER branch-slugged write off a branch `done` may have moved away from - the one that mattered was already written, above, while the branch was still ours.
-3. **Push** (only reached when Finish task was NOT picked) -> upstream-aware push of the current branch, NO PR, never `--force`: `git push` when upstream exists and ahead; `git push -u origin <branch>` on first push. The explicit multiSelect pick IS the approval (same as picking "Commit" authorizes the commit - satisfies the git.md / AUTO MODE "push needs explicit approval" rule, which is why the option label always names the concrete target).
+3. **Push** (only reached when Finish task was NOT picked) -> upstream-aware push of the current branch, NO PR, never `--force`: `git push` when upstream exists and ahead; `git push -u origin <branch>` on first push. At `strict` / `standard` the explicit multiSelect pick IS the approval - the core `push` row's `/lets:end` Push pick, which is why the option label always names the concrete target; at `minimal` the `push` row does not ask for the task's own branch.
 4. **Post progress** (only reached when Finish task was NOT picked) -> remember this pick; the progress comment is written in Step 3b, AFTER Step 3a produces the snapshot file it references. Do NOT write it here.
 
 ## Step 3: Write artifacts
@@ -226,7 +227,7 @@ Then STOP - no AskUserQuestion, no settlement, no push, no `git checkout`. The s
 
 - **end never writes the `.task-<slug>` boundary** - it only reads `session:` (take-task + the hook own writes).
 - **Tidy session = silent wrap** - when nothing is actionable, end produces zero prompts.
-- **NEVER push without explicit user approval** - the Step 2 multiSelect pick is that approval.
+- **NEVER push without the approval the core `push` row asks for** - at `strict` / `standard` the Step 2 multiSelect pick is that approval; at `minimal` the task's own branch is pushed without one. Never `--force`.
 - **Always write the session snapshot** via the shared `session-snapshot` primitive - on EVERY path that reaches Step 2, the Finish-task referral included, where 3a runs before the hand-off while the branch is still this session's. No exceptions: a session that ends by finishing a task is the one whose record is worth the most. The snapshot is file-primary; the task gets at most a one-line pointer, and none on the referral, where `/lets:done` writes the task-side record.
 - **`--session` runs NO settlement** (snapshot-only; it early-exits at the top of Step 1). Its aliases are spellings of the same path, not variants - the snapshot states what happened, never what the caller planned to do next.
 - **3c writes only what memory does not hold yet** - silent when there is nothing; never on `--session` or the Finish-task referral (`/lets:done`'s Remember owns that).

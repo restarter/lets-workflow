@@ -51,8 +51,9 @@ If invoked with an explicit `<task-id>` argument and it is not already the activ
 
 **Under `--auto`: REFUSE, do NOT show the soft-gate.** Autonomous editing of the merge-branch must never be auto-authorized — trunk-mode is a deliberate human opt-in (via the take-task picker), and an unattended session cannot answer an `AskUserQuestion`. Write the `blocked` marker, fire the execute-blocked notify ("Execute blocked — needs a feature branch"), and stop. A human re-runs on a feature branch, or opts into trunk-mode interactively (without `--auto`). `--auto` speeds an *authorized* path; it is not authorization to start editing `$LETS_MERGE_BRANCH`.
 
-Without `--auto`, soft-gate before proceeding:
+Without `--auto`, soft-gate before proceeding - a `choice`: `{LETS_GATES}` is `strict` or `standard` (or missing) -> the card below; `minimal` -> no card: take the recommendation (**Take a branch**) and say so in one line.
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -392,7 +393,7 @@ AskUserQuestion(
 **Fallback:** If `EnterPlanMode` tool is not available or returns an error, skip plan mode tools entirely. Instead:
 1. Present the plan summary, then ask in words "Start implementing?" and WAIT - no edit before an explicit yes (this replaces the plan-mode approval as the one code-write approval)
 2. Present each plan task one by one with files to change and expected outcome
-3. Implement the task, then ask user to review before moving on
+3. Implement the task; pause for the user's review before the next one only in the step-by-step mode the owner picked in Step 4.5 - straight-through and `--auto` go on without a pause
 4. Commit at the commit points the plan indicates through `Skill(skill: "lets:commit", args: "approved=plan-files")`
 5. Track completed tasks by appending `[DONE]` markers in the plan file
 
@@ -414,8 +415,9 @@ git status --porcelain
 
 A run record exists -> **5-D.7 Recovery** first.
 
-The tree must be clean - otherwise an implementer's diff cannot be told apart from what was already there:
+The tree must be clean - otherwise an implementer's diff cannot be told apart from what was already there. Whose those changes are is something only the owner knows, so this asks at every level:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -853,7 +855,7 @@ Every chunk `accepted`, every caller task `done`, and - under `at-end` / `high-o
 0. `git rev-list --merges {start}..HEAD` must print nothing: a merge in the range (the lead merged the merge-branch mid-run) brings commits that are already on a remote, and a rebase would re-create them under new shas where the empty-diff check cannot see it. A merge -> stop, no rewrite (the same rule as `lets integrate`), and say why.
 1. `lets worktree pushed --branch {branch} --commit {oldest} --json` (every configured remote) must return `state: not_pushed`. `pushed` or `unverified` -> stop: no rewrite, the fixups stay as commits; say why (`head` / `reason`).
 2. `git version` must be 2.44 or newer (a non-interactive autosquash); older -> stop the same way.
-3. Ask in words, naming `{start}..HEAD` and its fixups; only on the owner's yes: record `pre_rebase_head` = `git rev-parse HEAD`, then `git rebase --autosquash --no-autostash {start}` - non-interactive, never with an editor or a todo list, and never stashing (a `rebase.autoStash` would push onto the stash stack every worktree shares).
+3. Ask: choice - at `strict` / `standard` ask in words, naming `{start}..HEAD` and its fixups, and go on only on the owner's yes; at `minimal` name them in one line and go on (steps 0-1 proved the history local). Then record `pre_rebase_head` = `git rev-parse HEAD`, then `git rebase --autosquash --no-autostash {start}` - non-interactive, never with an editor or a todo list, and never stashing (a `rebase.autoStash` would push onto the stash stack every worktree shares).
 4. `git diff {pre_rebase_head} HEAD` must print nothing.
 
 A rebase conflict -> `git rebase --abort`, stop and report it. A non-empty diff in step 4 -> stop and show it; `pre_rebase_head` is recorded, and nothing is reset.
@@ -926,7 +928,7 @@ comment-add task=<task-id> body-file=.lets/cache/exec-complete-<task-id>.md
 - **NEVER edit before the code-write approval** - inline: `ExitPlanMode` approved by the user (the fallback path with no plan mode asks "Start implementing?" in words first); delegated: the Step 5-D Start gate, before which nothing is spawned
 - **Delegated: the code-write approval is Step 5-D's Start gate** - nothing is spawned before it, and every commit waits for the Accept its gate policy names (5-D.5): the owner's, or the team check's under the `high-only` / `at-end` policy the owner picked at Start. The one exception is `--pipelined`: Start approves the implementer's local commits (the lead's integration commits for an isolated group), and Accept then records `accepted_sha` instead of committing
 - **Delegated: one writer per tree** - a run starts only on a clean tree, this session writes no code while an implementer is running, and a stop is confirmed before anything else writes
-- **Delegated: implementers never push or touch the tracker, and commit only in their own isolated worktree or, under `--pipelined`, locally in the task worktree** - otherwise the task branch gets its commits from this session, after review; a history rewrite (the autosquash) needs `lets worktree pushed` = `not_pushed` and the owner's yes
+- **Delegated: implementers never push or touch the tracker, and commit only in their own isolated worktree or, under `--pipelined`, locally in the task worktree** - otherwise the task branch gets its commits from this session, after review; a history rewrite (the autosquash) needs `lets worktree pushed` = `not_pushed` and the owner's yes (a `choice`: reported, not asked, at `minimal`)
 - **Delegated runs are interactive only** - `--auto` with `--implementers` / `--team` is refused
 - Respond in user's language
 

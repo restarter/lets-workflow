@@ -732,8 +732,9 @@ LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
 command -v lets >/dev/null 2>&1 && lets peers orchestrator --session "$CLAUDE_CODE_SESSION_ID" --cwd "$LETS_PROJECT_ROOT" --json 2>/dev/null
 ```
 
-When `source` is `bound` or `single` and `target.alive` is `alive`, ask the variant's question and this one in the SAME call - at `standard` / `minimal` the variant's question is the Merge question of "Merge by level" when one is asked, else the variant's "Next step" card while the PR stays open, else (a Nav box) the Ping question is asked alone (for `ambiguous`, `none`, `self`, a dead target or no binary: no Ping question - the orc skill's own ping asks which):
+When `source` is `bound` or `single` and `target.alive` is `alive`, ask the variant's question and this one in the SAME call - at `standard` / `minimal` the variant's question is the Merge question of "Merge by level" when one is asked, else the variant's "Next step" card while the PR stays open, else (a Nav box) the Ping question is asked alone (for `ambiguous`, `none`, `self`, a dead target or no binary: no Ping question - the orc skill's own ping asks which). The Ping question is a self-started peer send (`peer-send-own`): it asks at `strict` / `standard`; at `minimal` there is no Ping question - run the **Ping orchestrator** handler below and say so in one line.
 
+Ask: gate peer-send-own
 ```
 AskUserQuestion(
   questions=[

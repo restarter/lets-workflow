@@ -1029,8 +1029,9 @@ For each "fix" comment:
   - **Mechanical (AI fixes):** typo, null check, missing import, variable rename, add error handling, fix off-by-one, add missing validation
   - **Too complex (decline):** redesign module, change architecture, refactor approach, "consider using X instead", performance optimization
 
-After all fixes:
+After all fixes - the push decides this card (`push` for the task's own PR; another task's or another author's PR is `push-shared` / `outward` and asks at every level). `{LETS_GATES}` is `minimal` and the PR is the task's own -> no card: **Commit & push**, named in one line. Otherwise the card:
 
+Ask: gate push
 ```
 AskUserQuestion(
   questions=[{
@@ -1048,11 +1049,7 @@ AskUserQuestion(
 
 If "Review first": show `git diff`, then ask again.
 
-If "Commit & push" or "Commit only":
-```bash
-git add -A
-git commit -m "fix: Address PR review comments"
-```
+If "Commit & push" or "Commit only": `Skill(skill: "lets:commit")` for the fixed files - it stages the reviewed files by name (never `git add -A`), writes the project's convention with the task footer, and asks only as its level says; the subject reads like `fix: address PR review comments`.
 
 If "Commit & push": `git push`
 
