@@ -184,9 +184,23 @@ func askTagProblems(files map[string]string, rules string) []string {
 			bad = append(bad, "asktag allowlist: "+n+" holds no ask any more - drop it from the allowlist")
 		}
 	}
+	return append(bad, askTagAllowProblems(askTagAllow)...)
+}
+
+// askTagAllowProblems pins the finished ratchet: the allowlist is exactly the
+// four lets-taero files - a fifth entry, or a missing one, fails.
+func askTagAllowProblems(allow map[string]bool) []string {
+	var bad []string
+	perm := map[string]bool{}
 	for _, n := range askTagPermanent {
-		if !askTagAllow[n] {
+		perm[n] = true
+		if !allow[n] {
 			bad = append(bad, "asktag allowlist: "+n+" is a lets-taero file - it stays on the allowlist")
+		}
+	}
+	for _, n := range sortedKeys(allow) {
+		if !perm[n] {
+			bad = append(bad, "asktag allowlist: "+n+" is not a lets-taero file - the migration is done, the allowlist holds exactly the four permanent files; tag the file instead")
 		}
 	}
 	return bad
@@ -354,6 +368,21 @@ func TestAskTagLint_Mutants(t *testing.T) {
 	// an unknown id is caught in an allowlisted file too
 	if p := askTagFileProblems("commands/done.md", "Ask: gate shove\n", gatesIDs(rules), true); len(p) != 1 {
 		t.Errorf("an unknown gate id in an allowlisted file must fail, got %v", p)
+	}
+	// the finished ratchet: a fifth entry fails, so does a dropped permanent one
+	grown := map[string]bool{"commands/done.md": true}
+	for _, n := range askTagPermanent {
+		grown[n] = true
+	}
+	if !askTagContains(askTagAllowProblems(grown), "commands/done.md is not a lets-taero file") {
+		t.Error("a fifth allowlist entry must fail")
+	}
+	shrunk := map[string]bool{}
+	for _, n := range askTagPermanent[1:] {
+		shrunk[n] = true
+	}
+	if !askTagContains(askTagAllowProblems(shrunk), askTagPermanent[0]+" is a lets-taero file") {
+		t.Error("a dropped permanent allowlist entry must fail")
 	}
 	// a listed file with no ask must leave the allowlist
 	if p := askTagProblems(map[string]string{"commands/update.md": "no asks here"}, rules); !askTagContains(p, "commands/update.md holds no ask any more") {
