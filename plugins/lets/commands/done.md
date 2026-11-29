@@ -12,7 +12,7 @@ Complete the current task. Document work, create PR or merge locally, close in t
 > - `{LETS_FOO}` placeholder inside ` ```bash ` snippets AND AskUserQuestion strings - the orchestrator substitutes the literal value before running / before the tool call. Required because Bash tool calls are fresh shells (`$LETS_FOO` unset) and AskUserQuestion renders strings literally.
 > - `$LETS_FOO` in prose and section headings only - read-only reference to the LETS Config inject. Do NOT use `$LETS_FOO` in bash blocks or AskUserQuestion strings - it silently produces wrong commands or a literal `$LETS_FOO` in the rendered question.
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Step 1: Active Task Detection
 
@@ -48,8 +48,9 @@ git status --short
 
 If uncommitted changes exist, by level (a **new file** is a `??` line or a staged `A ` line; it is **named** when the owner's own message in this conversation asked to create it - by path, or unambiguously by name):
 - `{LETS_GATES}` is `standard` or `minimal` (or missing - reads as `standard`) and every new file is named (or there is none) -> `Skill(skill: "lets:commit")` (it commits without asking at this level), then one line naming what was committed, and continue. A commit failure stops `/lets:done`.
-- A new file nobody named, or `{LETS_GATES}` is `strict` -> **AskUserQuestion** below, its question naming each new file when there are any (`You have uncommitted changes, including new file(s) {list}. What to do?`): which new files belong to the task is a real decision - a swept-in file can be cruft or a secret.
+- A new file nobody named, or `{LETS_GATES}` is `strict` -> Ask: gate commit-new-file - **AskUserQuestion** below, its question naming each new file when there are any (`You have uncommitted changes, including new file(s) {list}. What to do?`): which new files belong to the task is a real decision - a swept-in file can be cruft or a secret.
 
+Ask: gate commit-new-file
 ```
 AskUserQuestion(
   questions=[{
@@ -130,8 +131,9 @@ All requirements met. Proceeding.
 Missing: {list}. Fix first or update task scope?
 ```
 
-**If any requirement is missing**, use **AskUserQuestion**. Add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer).
+**If any requirement is missing**, Ask: input - use **AskUserQuestion**. Add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer).
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -151,7 +153,7 @@ AskUserQuestion(
 **Handle response:**
 - **Fix first** -> stop, do NOT proceed to closing
 - **Update scope** -> update the task description via the tracker's `set-field` verb, then proceed
-- **PR only, keep open** -> proceed to Step 4. In Step 8, create the PR (or push to the open one the Existing-PR Guard found; on its `shipped` outcome nothing is pushed) but do NOT close the task. In Step 9, skip "Merge & close" and the Merge question - user explicitly chose to keep the task open for remaining work. This question asks at every level.
+- **PR only, keep open** -> proceed to Step 4. In Step 8, create the PR (or push to the open one the Existing-PR Guard found; on its `shipped` outcome nothing is pushed) but do NOT close the task. In Step 9, skip "Merge & close" and the Merge question - user explicitly chose to keep the task open for remaining work. This question is `input` (core `## Gates`): it asks at every level.
 - **Ask orchestrator** -> `Skill(skill: "lets:orc", args: "verb=ask footer=none text=Closing {task-id} with requirements missing: {list}. Fix first, update the scope, or PR and keep open?")`. After the reply is relayed, show this gate again without that option - the user picks.
 
 **Only continue to Step 4 when all requirements are verified OR user chose "PR only, keep open".**
@@ -193,6 +195,7 @@ git diff --stat ${RANGE}
 
 **Park commits.** A `wip(<id>): park` (or `wip: park`) subject in `git log --format='%h %s' ${RANGE}` is a commit `lets worktree switch --park` made and never unparked. It is a WARNING, never a refusal - name each one (`<sha> <subject>`). A pushed park commit can only be removed by a force push, so pushing or merging it is the owner's explicit call, asked once, before Step 6:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -207,7 +210,7 @@ AskUserQuestion(
 )
 ```
 
-This card asks at every level. **Keep working** -> stop, return to work. **Push them anyway** -> continue to Step 6 (which runs by its level). No park commit -> nothing here.
+This card is `input` (core `## Gates`): it asks at every level. **Keep working** -> stop, return to work. **Push them anyway** -> continue to Step 6 (which runs by its level). No park commit -> nothing here.
 
 Show summary:
 ```
@@ -239,8 +242,9 @@ test -f "$LETS_PROJECT_ROOT/CHANGELOG.md" && echo "has-changelog" || echo "no-ch
 
 **Otherwise** — draft a one-line entry from the task title + commit subjects, pick the right Keep-a-Changelog section (`Added` / `Changed` / `Fixed` / `Removed`), and prepare to insert it under `[Unreleased]` following the file's existing conventions (section headers, task-id link style). Then by level:
 - `{LETS_GATES}` is `standard` or `minimal` (or missing) -> no question: write the drafted entry under `[Unreleased]`, commit it via `/lets:commit` (`docs(<task-id>): update CHANGELOG`), print the entry, and proceed to Step 6.
-- `{LETS_GATES}` is `strict` -> **AskUserQuestion**:
+- `{LETS_GATES}` is `strict` -> Ask: gate confirm - **AskUserQuestion**:
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -294,6 +298,7 @@ AskUserQuestion(
 
 ### If $LETS_PR_FLOW == github:
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -310,6 +315,7 @@ AskUserQuestion(
 
 ### If $LETS_PR_FLOW == bitbucket:
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -393,6 +399,7 @@ comment-add task=<task-id> body-file=.lets/cache/comment-<task-id>.md
 
 Only when `lets worktree info --json` reports a `team`; otherwise skip this subsection. Before the close in Step 8, list the candidate facts - from the team file's `## 8. Decisions` and this task's notes and comments - that a future task of this team should know. A candidate `## 9. Standing knowledge` already holds - one `/lets:note --team` wrote mid-task - is skipped, not promoted again. `{LETS_GATES}` is `standard` or `minimal` (or missing) -> no question: the lead appends the strongest (at most 3) to `## 9. Standing knowledge` as `- {YYYY-MM-DD} ({task-id}) - {fact} - {why}` and names them in one line; no candidate -> nothing. `{LETS_GATES}` is `strict` -> one separate question - at most 3 candidates (more -> the 3 strongest, the rest named in the question text) and a last "None" option:
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -502,7 +509,7 @@ Read the status `close` returned exactly as the local-merge block below does (`c
 gh auth status 2>&1
 ```
 
-If gh is not installed or not authenticated, use **AskUserQuestion** - a **Local merge** pick is the Merge question's answer:
+If gh is not installed or not authenticated, Ask: gate merge - use **AskUserQuestion**; a **Local merge** pick is the Merge question's answer:
 
 Ask: gate merge
 ```
@@ -695,7 +702,7 @@ Do NOT delete the branch or remove the worktree here - `/lets:worktree remove` h
 
 **Which PR.** In every "After PR" variant below, `#{number}` / `{PR URL}` is the PR Step 8 created - or, on the Existing-PR Guard's `open` outcome, the open PR it pushed to (the number the Step 8 re-check confirmed); never a second one. Its `PR:` line then reads `#{number} - {PR URL} (existing PR)`, and "Merge & close" merges that PR. On the `shipped` outcome there is no "After PR" variant: use the matching `### After local merge` one, and replace its `Merged to ...` and `Branch ... deleted` lines with `PR: #{number} - {PR URL} (already merged)` - this path merged and deleted nothing. When Step 3 chose "PR only, keep open", no close ran: its Task line reads `- kept open (PR only, keep open)` instead of a close status.
 
-**By level.** `{LETS_GATES}` is `strict` -> every variant's AskUserQuestion as written. Otherwise (missing reads as `standard`), the github variants first run "Merge by level" below, then:
+**By level.** `{LETS_GATES}` is `strict` -> every variant's AskUserQuestion as written (Ask: choice - the Next step cards below). Otherwise (missing reads as `standard`), the github variants first run "Merge by level" below, then:
 - **the task was closed** (trunk or a local merge WITHOUT **PR only, keep open**, or a PR merged by "Merge by level") -> the variant's status lines, then its remaining "Next step" options as a Nav box, never a card: `Next task?  /lets:start` where the variant offers Next task, `End?  /lets:end`, and in a worktree the line `/lets:worktree remove {name}` from the main repo. "Stay on branch" / "Stay here" / "Keep working" is the default and needs no line.
 - **the task is still open** (Bitbucket, **PR only, keep open** - trunk and local merge included -, the Merge question's **Not now**) -> the variant's "Next step" card as written, without "Merge & close": the task is still active and its handlers carry the checkout to the merge branch, so it stays a real choice.
 
@@ -707,6 +714,7 @@ Branch: {LETS_MERGE_BRANCH} (trunk-mode, no PR)
 Pushed: {N} commits to origin/{LETS_MERGE_BRANCH}
 ```
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -793,10 +801,11 @@ Mergeable: {the read-back line from Step 8 - CONFLICTING also says CI will not r
 Status: {in_review if the advance ran, else open} (close after PR merge)
 ```
 
-**If user chose "PR only, keep open" in Step 3**, skip "Merge & close" - task has remaining work. Use same AskUserQuestion below but WITHOUT the "Merge & close" option.
+**If user chose "PR only, keep open" in Step 3**, skip "Merge & close" - task has remaining work. Ask: choice - use the same AskUserQuestion below but WITHOUT the "Merge & close" option.
 
-**Normal flow** - use **AskUserQuestion**:
+**Normal flow** - Ask: choice - use **AskUserQuestion**:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -834,10 +843,11 @@ Status: {in_review if the advance ran, else open} (close after PR merge)
 Worktree: {worktree path}
 ```
 
-**If user chose "PR only, keep open" in Step 3**, skip "Merge & close" - task has remaining work. Use same AskUserQuestion below but WITHOUT the "Merge & close" option.
+**If user chose "PR only, keep open" in Step 3**, skip "Merge & close" - task has remaining work. Ask: choice - use the same AskUserQuestion below but WITHOUT the "Merge & close" option.
 
-**Normal flow** - use **AskUserQuestion**:
+**Normal flow** - Ask: choice - use **AskUserQuestion**:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -876,6 +886,7 @@ Status: {in_review if the advance ran, else open} (the reviewer merges on Bitbuc
 
 No "Merge & close" - a Bitbucket PR is merged on the platform by the reviewer, not by `/lets:done`; that is the whole point (don't bypass team review).
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -907,6 +918,7 @@ Worktree: {worktree path}
 
 No "Merge & close" (reviewer merges on Bitbucket), no "Next task" (can't switch branches in a worktree).
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -934,8 +946,9 @@ Merged to {LETS_MERGE_BRANCH}
 Branch {feature-branch} deleted
 ```
 
-Already on `$LETS_MERGE_BRANCH` after merge. Use **AskUserQuestion**:
+Already on `$LETS_MERGE_BRANCH` after merge. Ask: choice - use **AskUserQuestion**:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -961,8 +974,9 @@ Task: **{title}** ({task-id}) - {CLOSED, or "advanced to {status}" when close re
 Merged to {LETS_MERGE_BRANCH} (from worktree via git -C)
 ```
 
-Then use **AskUserQuestion**:
+Then Ask: choice - use **AskUserQuestion**:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{

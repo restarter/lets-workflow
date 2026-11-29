@@ -7,7 +7,7 @@ argument-hint: '[task-id|--continue|--main|--assistant] [--scope "<part>"] [--or
 
 Restore context and prepare for work. **User MUST select a task before working.**
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 > **LETS Notice — surface it.** If a `## LETS Notice` block is present in the injected context (a one-time message the SessionStart hook emits — e.g. workflow rules outdated/missing, a migration result), it MUST be the **first line of your output** for `/lets:start` (`⚠️ <notice text>`), before the session summary. Don't omit it — it tells the user a `/lets:update` or `/lets:init` is needed. Mention it once, then continue with the steps below; don't repeat it in later turns.
 
@@ -200,8 +200,9 @@ Runs once a task is known and BEFORE take-task - Step 5's pick, the `<task-id>` 
 - this checkout already holds a claim on the task - `.lets/sessions/` and local branches are shared by every worktree, so ownership is NOT "a task-state file names it": the claim is this checkout's only when this checkout's current branch is the task's branch (its task-state `task:` names the task, or the branch is the task's branch by the tracker convention), or the task-state file naming the task carries this session's id on its `session:` line. Such a task's branch or `session:` line belongs here: a lead's `lets worktree switch` would refuse (`session_held`, or git's checked-out branch) and no Go verb releases another branch's `session:` line - finish it here or `/lets:done`. A task-state naming the task with neither - another worktree's or a stale one - is held elsewhere (item 1 below), not a skip;
 - no standing team: no `.lets/teams/*.md` whose frontmatter `worktree` exists on disk and whose `## 8. Decisions` holds no `Retired` entry.
 
-**Teams.** For each standing team take `team`, `area` and `lead_name` from its frontmatter, and run ONE `lets peers who --json`: the row whose `name` is `lead_name` and whose `in_repo` is true gives `state` (`busy` / `idle`); no such row -> the lead is not running (a same-named session of another project is not our lead). A team whose lead is not running cannot receive a hand-off: name it in the question (`{team}: lead not running`), never as an option. Order the live teams idle before busy, a team whose `area` matches the task's labels or title first; at most two become options, a third is named in the question (the user types its callsign in Other). `(Recommended)` goes on the first team only when it is idle and its area matches - that team's option then comes FIRST and **Here** follows without the tag (the core AskUserQuestion rule: recommended first); otherwise **Here** is first and carries it.
+**Teams.** For each standing team take `team`, `area` and `lead_name` from its frontmatter, and run ONE `lets peers who --json`: the row whose `name` is `lead_name` and whose `in_repo` is true gives `state` (`busy` / `idle`); no such row -> the lead is not running (a same-named session of another project is not our lead). A team whose lead is not running cannot receive a hand-off: name it in the question (`{team}: lead not running`), never as an option. Order the live teams idle before busy, a team whose `area` matches the task's labels or title first; at most two become options, a third is named in the question (the user types its callsign in Other). `(Recommended)` goes on the first team only when it is idle and its area matches - that team's option then comes FIRST and **Here** follows without the tag (the core AskUserQuestion rule: recommended first); otherwise **Here** is first and carries it. Ask: choice.
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -278,6 +279,7 @@ Once task is selected, assess complexity:
 
 **For Medium/Large tasks, offer the plan-family picker** (skip for Quick/Small - just start working):
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -363,6 +365,7 @@ lets peers orchestrator --session "$CLAUDE_CODE_SESSION_ID" --cwd "$LETS_PROJECT
 
   `{LETS_GATES}` is not `strict` (missing reads as `standard`) -> one line `Gate level {LETS_GATES}: sessions talk without per-message confirmation`, and no Standing question (the recorded grant governs `strict` only). `{LETS_GATES}` is `strict` -> `self_record.standing` is `on` or `off` (an existing record keeps its grant): one line - `Standing authorization between {self_record.name} and the sessions bound to it: {on|off} (/lets:orc standing on|off changes it)`. `self_record.standing` is `""` (a new record, never asked) - ONE question:
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -410,6 +413,7 @@ A row with `orphan=true` is a candidate too: in progress, a local trace (a task-
 
 No candidates -> ask nothing. Otherwise ask, offering at most 3 ids (the rest keep their markers; orphans past the cap are offered next time):
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -463,7 +467,7 @@ Stay non-pushy; one suggestion at a time. The session continues in this stance u
 When the user signals concrete implementation ("let's build / fix / edit X"):
 
 - **STOP** - main mode does not edit code. Per the merge-branch boundary, a task + branch are required first.
-- Offer via `AskUserQuestion` (header `Start work`):
+- Ask: choice - offer via `AskUserQuestion` (header `Start work`):
   - **Claim a task** -> ask which, then Step 5.5 (Where to run); **Here** -> `Skill(skill: "lets:take-task", args: "<id>")`.
   - **Create a task** -> `create-task` skill, then Step 5.5; **Here** -> `take-task`.
   - **Stay in main mode** -> not ready to code yet; continue triage.

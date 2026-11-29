@@ -47,17 +47,17 @@ var askTagPhrases = regexp.MustCompile(`(?i)only on the (owner|user)'s yes|ask i
 
 // askTagToolLines are lines that only talk about the tool, never an ask.
 var askTagToolLines = []string{
-	"If the spec below invokes any deferred tool", // the deferred-tool header
-	"AskUserQuestion strings",                     // the {LETS_FOO} / $LETS_FOO substitution note
+	"If the spec below invokes any deferred tool",  // the deferred-tool header
+	"AskUserQuestion strings",                      // the {LETS_FOO} / $LETS_FOO substitution note
+	"When a step says ask, load the deferred tool", // the reworded deferred-tool header
+	"no AskUserQuestion, no",                       // end.md Output: a step that asks nothing
+	"AskUserQuestion follow-through rule",          // start.md: a pointer to core's Rule 7
 }
 
 // askTagAllow is the ratchet: files not yet tagged. It only shrinks.
 var askTagAllow = map[string]bool{
 	"commands/ask.md":                             true,
-	"commands/backlog.md":                         true,
 	"commands/check.md":                           true,
-	"commands/done.md":                            true,
-	"commands/end.md":                             true,
 	"commands/execute.md":                         true,
 	"commands/github-pr.md":                       true,
 	"commands/handoff.md":                         true,
@@ -66,11 +66,9 @@ var askTagAllow = map[string]bool{
 	"commands/note.md":                            true,
 	"commands/opinion.md":                         true,
 	"commands/plan-workflow.md":                   true,
-	"commands/plan.md":                            true,
 	"commands/research.md":                        true,
 	"commands/review-round.md":                    true,
 	"commands/review.md":                          true,
-	"commands/start.md":                           true,
 	"commands/statusline.md":                      true,
 	"commands/team.md":                            true,
 	"commands/update.md":                          true,
@@ -78,8 +76,6 @@ var askTagAllow = map[string]bool{
 	"protocol/peers.md":                           true,
 	"protocol/worktrees.md":                       true,
 	"skills/actor-fetch-personality/SKILL.md":     true,
-	"skills/commit/SKILL.md":                      true,
-	"skills/create-task/SKILL.md":                 true,
 	"skills/detect-task/SKILL.md":                 true,
 	"skills/member-run/SKILL.md":                  true,
 	"skills/orc/SKILL.md":                         true,

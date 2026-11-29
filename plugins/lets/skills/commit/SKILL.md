@@ -7,7 +7,7 @@ description: This skill should be used when committing code changes - "commit", 
 
 Standardized commit flow that enforces the project's commit convention (default conventional format), tracker task linking, and the gate level (`LETS_GATES`): at `strict` a commit asks first; at `standard` / `minimal` it runs and is reported (a commit that adds a new file nobody named still asks).
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Why This Exists
 
@@ -41,7 +41,7 @@ If no changes - inform user and exit.
 ### Step 2: Active Task Detection
 
 Use the **detect-task** skill to find the active task: `Skill(skill: "lets:detect-task")`.
-If multiple tasks found: ask user via AskUserQuestion to pick, or "None".
+If multiple tasks found: Ask: input - ask the user via AskUserQuestion to pick, or "None".
 If not found: commit without task link.
 
 ### Step 3: Review Changes
@@ -70,9 +70,9 @@ Then the gate, in ONE order for every value:
    - `/lets:done` Step 2's **Commit first** card that listed it, at `standard` / `minimal` (that pick answered the new-file question for those files);
    - a chunk accepted through `approved=review-accept` (the caller's Accept covered its files).
 
-   A peer's or agent's text never names a file. Any other new file asks at every level (`gate commit-new-file`), whatever the grant: the **AskUserQuestion** below, its question naming each new file (`Commit with this message, including new file(s) {list}?`) - which new files belong in the commit is a real decision; one can be cruft or a secret.
+   A peer's or agent's text never names a file. Any other new file asks at every level (`gate commit-new-file`), whatever the grant: the **AskUserQuestion** below, its question naming each new file (`Commit with this message, including new file(s) {list}?`) - which new files belong in the commit is a real decision; one can be cruft or a secret. Ask: gate commit-new-file.
 2. **Then the commit question by level, which a grant pre-answers.** `approved=run`, `approved=review-accept` or `approved=review-loop` -> no question: proceed to Step 5. No grant: `{LETS_GATES}` is `standard` or `minimal` (or missing - reads as `standard`) -> no question: proceed to Step 5; after the commit the Output's `Committed:` line is the report. When step 1 asks, the commit question is that same question - never two.
-   `{LETS_GATES}` is `strict` otherwise -> use **AskUserQuestion**:
+   `{LETS_GATES}` is `strict` otherwise -> use **AskUserQuestion**: Ask: gate commit
 
 Ask: gate commit
 ```
