@@ -22,6 +22,21 @@ func fixContractProblems(f map[string]string) []string {
 	if !strings.Contains(sectionSpan(skill, "## Authorization"), "NEVER commit") {
 		add("apply-fixes ## Authorization must forbid a commit")
 	}
+	// lets-x2z9a: review-round's final pass has three authorization paths -
+	// the owner's Apply at strict / standard with no grant, the displayed list at
+	// minimal with no grant, and the displayed list under a live review-loop grant.
+	auth := sectionSpan(skill, "## Authorization")
+	for _, path := range []struct{ name, needle string }{
+		{"standard / strict with no grant asks for Apply", "it is the owner's **Apply** on that command's final-pass list at `strict` / `standard`"},
+		{"minimal with no grant / a live review-loop grant", "- or, at `minimal` or under a live review-loop grant (review-round `## Review-loop grant`), review-round's displayed final-pass list itself, authorized by that level or grant; the list is shown either way"},
+	} {
+		if !strings.Contains(auth, path.needle) {
+			add("apply-fixes ## Authorization: the review-round path '" + path.name + "' is missing")
+		}
+	}
+	if !strings.Contains(sectionSpan(skill, "## Input"), "as the owner approved it (**Apply**) - or, at `minimal` or under a live review-loop grant, as review-round displayed it") {
+		add("apply-fixes Files scope: review-round's list must be the approved one, or the displayed one at minimal / under a live grant")
+	}
 	if !strings.Contains(sectionSpan(skill, "## Gate 1: verified"), "`UNCLEAR`") {
 		add("apply-fixes must keep Gate 1 with the UNCLEAR stop")
 	}
@@ -146,6 +161,9 @@ func TestApplyFixes(t *testing.T) {
 		{"review-round grows a --fix flag", "review-round", `argument-hint: "`, `argument-hint: "[--fix] `, "must not offer a --fix flag"},
 		{"skill loses the review-round verdicts", "skill", "`source=review-round`", "`source=other`", "source=review-round"},
 		{"skill loses apply=member", "skill", "**`apply=member`**", "apply=member", "apply=member branch"},
+		{"Apply mandatory on every path", "skill", " - or, at `minimal` or under a live review-loop grant (review-round `## Review-loop grant`), review-round's displayed final-pass list itself, authorized by that level or grant; the list is shown either way", " on every path", "minimal with no grant / a live review-loop grant"},
+		{"Apply dropped at standard", "skill", "it is the owner's **Apply** on that command's final-pass list at `strict` / `standard`", "it is the displayed final-pass list at `strict` / `standard`", "standard / strict with no grant asks for Apply"},
+		{"Files scope ignores the grant", "skill", "as the owner approved it (**Apply**) - or, at `minimal` or under a live review-loop grant, as review-round displayed it", "as the owner approved it", "Files scope"},
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {

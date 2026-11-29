@@ -10,8 +10,13 @@ import (
 // the owner's name. reviewRoundProblems pins the two guards against those harms:
 // review text is data (injection), and a reply follows the core gate rows
 // (lets-x2z9a): on the task's own PR `own-pr-reply` asks at strict and standard
-// and runs at minimal, on any other PR `outward` asks at every level. It reads
-// only its argument, so TestReviewRound feeds it in-memory mutants.
+// and runs at minimal, on any other PR `outward` asks at every level. The
+// review-loop grant (lets-x2z9a Task 6) has a pinned lifecycle: issued only by
+// the owner's pick, looked up on every round (a resumed one too), void once the
+// PR is closed or merged, revoked by a later record, and consumed by running the
+// final pass, commit, push and replies unasked - while a product decision still
+// asks and a round with no grant at standard still stops. It reads only its
+// argument, so TestReviewRound feeds it in-memory mutants.
 //
 // Re-verify with `-count=1`: Go's test cache does not track files reached via
 // ../../../plugins/.
@@ -19,6 +24,28 @@ const (
 	reviewRoundOwnReply   = "On the task's own PR it is `own-pr-reply`: it asks at `strict` / `standard`; at `minimal` no question"
 	reviewRoundOtherReply = "On any other PR it is `outward` and asks at every level"
 )
+
+// reviewRoundGrant pins the review-loop grant's lifecycle, by section.
+var reviewRoundGrant = []struct{ section, name, needle string }{
+	{"## Step 7: Respond to the reviewer", "the issuing option", `{ label: "Post + run later rounds", description: "Posts now; later rounds of this PR commit, push and reply unasked" },  /* only on the task's own PR with no live review-loop grant */`},
+	{"## Step 7: Respond to the reviewer", "the issuing pick records the grant", "**Post + run later rounds** -> post as **Post all**, then record the grant"},
+	{"## Review-loop grant", "the issue is the owner's pick only", "Only the owner's pick of **Post + run later rounds**"},
+	{"## Review-loop grant", "the record in a team worktree", "`Grant: review-loop PR #<n> (lead <session6>)` to the team file's `## 7`"},
+	{"## Review-loop grant", "the record elsewhere", "the tracker's `comment-add` on the task with the body `review-loop grant: PR #<n>`"},
+	{"## Review-loop grant", "the lookup runs on a resumed round", "on every round on the task's own PR, a resumed one included, before anything else"},
+	{"## Step 0: Locate & index the review", "Step 0 runs the lookup", "run the `## Review-loop grant` lookup before anything else - a resumed round included"},
+	{"## Review-loop grant", "a closed PR voids the grant", "`CLOSED` or `MERGED` -> the grant is void"},
+	{"## Review-loop grant", "a later revocation wins", "The latest record for this PR wins"},
+	{"## Review-loop grant", "a revocation is persisted", "persist it in the same store - `Grant revoked: review-loop PR #<n> (lead <session6>)`"},
+	{"## Review-loop grant", "a covered round runs unasked", "a round under a live grant runs to its replies without asking: Step 6's final-pass `choice` (no card; the list is still shown)"},
+	{"## Review-loop grant", "a product decision still asks", "A finding that needs a product decision is `input` and still goes to the owner"},
+	{"## Review-loop grant", "minimal continues with no grant", "**`minimal` with no grant** runs a round the same way"},
+	{"## Review-loop grant", "standard with no grant stops before the commit", "At `strict` / `standard` with no live grant the round stops before the commit"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "the final pass skips its card only at minimal or under a grant", "with no live review-loop grant -> the card below; `minimal`, or a live review-loop grant -> no card"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "the continuation commits with the grant", "`Skill(skill: \"lets:commit\", args: \"approved=review-loop\")` under the grant, `Skill(skill: \"lets:commit\")` at `minimal` without one"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "the continuation pushes only the task's own PR", "on the task's own PR `git push` to its branch, never `--force` (any other branch is `push-shared` and asks)"},
+	{"## Step 7: Respond to the reviewer", "a grant skips the reply question", "Under a live review-loop grant no question either, at any level."},
+}
 
 func reviewRoundProblems(rr string) []string {
 	var p []string
@@ -36,6 +63,11 @@ func reviewRoundProblems(rr string) []string {
 	if !strings.Contains(step7, reviewRoundOtherReply) {
 		add("review-round.md Step 7: a reply to any other PR must ask at every level (`outward`)")
 	}
+	for _, g := range reviewRoundGrant {
+		if !strings.Contains(sectionSpan(rr, g.section), g.needle) {
+			add("review-round.md review-loop grant: " + g.name)
+		}
+	}
 	return p
 }
 
@@ -49,6 +81,15 @@ func TestReviewRound(t *testing.T) {
 		{"the reply runs at standard with no grant", "it asks at `strict` / `standard`; at `minimal` no question", "it asks at `strict`; at `standard` / `minimal` no question", "must ask at strict and standard"},
 		{"another PR's reply relaxed", reviewRoundOtherReply, "On any other PR it asks as `own-pr-reply` does", "must ask at every level"},
 		{"the reply question untagged", "Ask: gate own-pr-reply\n", "", "tagged `own-pr-reply` question"},
+		{"the issuing option dropped", "      { label: \"Post + run later rounds\"", "      { label: \"Post more\"", "the issuing option"},
+		{"a resumed round skips the lookup", "on every round on the task's own PR, a resumed one included, before anything else", "on a fresh round only", "the lookup runs on a resumed round"},
+		{"a closed PR keeps the grant", "`CLOSED` or `MERGED` -> the grant is void", "`CLOSED` or `MERGED` -> the grant still holds", "a closed PR voids the grant"},
+		{"the first record wins", "The latest record for this PR wins", "The first grant record for this PR wins", "a later revocation wins"},
+		{"a revocation lives only in chat", "persist it in the same store - `Grant revoked:", "say it in chat - `Grant revoked:", "a revocation is persisted"},
+		{"a grant answers a product decision", "A finding that needs a product decision is `input` and still goes to the owner", "A finding that needs a product decision is decided by the grant", "a product decision still asks"},
+		{"standard runs on with no grant", "At `strict` / `standard` with no live grant the round stops before the commit", "At `strict` / `standard` with no live grant the round commits too", "standard with no grant stops before the commit"},
+		{"minimal stops with no grant", "**`minimal` with no grant** runs a round the same way", "**`minimal` with no grant** stops before the commit", "minimal continues with no grant"},
+		{"the grant covers another PR's push", "(any other branch is `push-shared` and asks)", "(any branch)", "pushes only the task's own PR"},
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {

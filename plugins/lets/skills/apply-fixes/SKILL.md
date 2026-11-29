@@ -10,7 +10,7 @@ The ONE definition of `--fix`. `/lets:check`, `/lets:review` and `/lets:handoff`
 
 ## Authorization
 
-The user typing `--fix` IS the write authorization for this run - the same standing as `/lets:execute`'s plan-mode approval; for `/lets:review-round` it is the owner's **Apply** on that command's final-pass list. It covers editing the files in scope, nothing more: NEVER commit, stage, push, open or update a pull request, or touch the tracker. No test runs here - `/lets:check` is the next step.
+The user typing `--fix` IS the write authorization for this run - the same standing as `/lets:execute`'s plan-mode approval; for `/lets:review-round` it is the owner's **Apply** on that command's final-pass list at `strict` / `standard` - or, at `minimal` or under a live review-loop grant (review-round `## Review-loop grant`), review-round's displayed final-pass list itself, authorized by that level or grant; the list is shown either way. It covers editing the files in scope, nothing more: NEVER commit, stage, push, open or update a pull request, or touch the tracker. No test runs here - `/lets:check` is the next step.
 
 ## Input
 
@@ -18,7 +18,7 @@ Args: `source=<check|review|handoff|review-round> mode=<local|staged|last-commit
 
 **PR scope** (`mode=pr`) - the caller lists, in this conversation, the changed files of the PR diff it reviewed, taken from that diff itself: never a new fetch (the PR may have moved) and never a local merge-base (it may be stale). No file is written for it.
 
-**Files scope** (`mode=files`) - the caller lists the files in this conversation: `/lets:review-round`'s final-pass list, as the owner approved it. As for a PR, no command runs and no file is written for it.
+**Files scope** (`mode=files`) - the caller lists the files in this conversation: `/lets:review-round`'s final-pass list, as the owner approved it (**Apply**) - or, at `minimal` or under a live review-loop grant, as review-round displayed it. As for a PR, no command runs and no file is written for it.
 
 **The findings table** is already in this conversation, built by the caller - one row per reported finding:
 
