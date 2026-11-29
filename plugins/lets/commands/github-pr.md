@@ -1084,7 +1084,9 @@ Show reply plan (skip entries with `decision: "skip"`):
 | 3 | general | Agree | "Agreed, good catch." |
 ```
 
-Ask: gate own-pr-reply
+A reply is a public post in the owner's name, published at once. On the task's own PR it is `own-pr-reply`: it asks at `strict` / `standard`; at `minimal` no question - post as below and name the replies in one line. On any other PR it is `outward` and asks at every level.
+
+Ask: gate own-pr-reply / Ask: gate outward
 ```
 AskUserQuestion(
   questions=[{

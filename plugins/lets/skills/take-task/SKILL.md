@@ -148,7 +148,7 @@ Check current state:
 - Branch exists elsewhere -> `git checkout <branch>`
 - Branch doesn't exist -> offer choice:
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{

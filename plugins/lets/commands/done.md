@@ -702,7 +702,7 @@ Do NOT delete the branch or remove the worktree here - `/lets:worktree remove` h
 
 **Which PR.** In every "After PR" variant below, `#{number}` / `{PR URL}` is the PR Step 8 created - or, on the Existing-PR Guard's `open` outcome, the open PR it pushed to (the number the Step 8 re-check confirmed); never a second one. Its `PR:` line then reads `#{number} - {PR URL} (existing PR)`, and "Merge & close" merges that PR. On the `shipped` outcome there is no "After PR" variant: use the matching `### After local merge` one, and replace its `Merged to ...` and `Branch ... deleted` lines with `PR: #{number} - {PR URL} (already merged)` - this path merged and deleted nothing. When Step 3 chose "PR only, keep open", no close ran: its Task line reads `- kept open (PR only, keep open)` instead of a close status.
 
-**By level.** `{LETS_GATES}` is `strict` -> every variant's AskUserQuestion as written (Ask: choice - the Next step cards below). Otherwise (missing reads as `standard`), the github variants first run "Merge by level" below, then:
+**By level.** `{LETS_GATES}` is `strict` -> every variant's AskUserQuestion as written (Ask: input - the Next step cards below). Otherwise (missing reads as `standard`), the github variants first run "Merge by level" below, then:
 - **the task was closed** (trunk or a local merge WITHOUT **PR only, keep open**, or a PR merged by "Merge by level") -> the variant's status lines, then its remaining "Next step" options as a Nav box, never a card: `Next task?  /lets:start` where the variant offers Next task, `End?  /lets:end`, and in a worktree the line `/lets:worktree remove {name}` from the main repo. "Stay on branch" / "Stay here" / "Keep working" is the default and needs no line.
 - **the task is still open** (Bitbucket, **PR only, keep open** - trunk and local merge included -, the Merge question's **Not now**) -> the variant's "Next step" card as written, without "Merge & close": the task is still active and its handlers carry the checkout to the merge branch, so it stays a real choice.
 
@@ -714,7 +714,7 @@ Branch: {LETS_MERGE_BRANCH} (trunk-mode, no PR)
 Pushed: {N} commits to origin/{LETS_MERGE_BRANCH}
 ```
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -801,11 +801,11 @@ Mergeable: {the read-back line from Step 8 - CONFLICTING also says CI will not r
 Status: {in_review if the advance ran, else open} (close after PR merge)
 ```
 
-**If user chose "PR only, keep open" in Step 3**, skip "Merge & close" - task has remaining work. Ask: choice - use the same AskUserQuestion below but WITHOUT the "Merge & close" option.
+**If user chose "PR only, keep open" in Step 3**, skip "Merge & close" - task has remaining work. Ask: input - use the same AskUserQuestion below but WITHOUT the "Merge & close" option.
 
-**Normal flow** - Ask: choice - use **AskUserQuestion**:
+**Normal flow** - Ask: input - use **AskUserQuestion**:
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -843,11 +843,11 @@ Status: {in_review if the advance ran, else open} (close after PR merge)
 Worktree: {worktree path}
 ```
 
-**If user chose "PR only, keep open" in Step 3**, skip "Merge & close" - task has remaining work. Ask: choice - use the same AskUserQuestion below but WITHOUT the "Merge & close" option.
+**If user chose "PR only, keep open" in Step 3**, skip "Merge & close" - task has remaining work. Ask: input - use the same AskUserQuestion below but WITHOUT the "Merge & close" option.
 
-**Normal flow** - Ask: choice - use **AskUserQuestion**:
+**Normal flow** - Ask: input - use **AskUserQuestion**:
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -886,7 +886,7 @@ Status: {in_review if the advance ran, else open} (the reviewer merges on Bitbuc
 
 No "Merge & close" - a Bitbucket PR is merged on the platform by the reviewer, not by `/lets:done`; that is the whole point (don't bypass team review).
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -918,7 +918,7 @@ Worktree: {worktree path}
 
 No "Merge & close" (reviewer merges on Bitbucket), no "Next task" (can't switch branches in a worktree).
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -946,9 +946,9 @@ Merged to {LETS_MERGE_BRANCH}
 Branch {feature-branch} deleted
 ```
 
-Already on `$LETS_MERGE_BRANCH` after merge. Ask: choice - use **AskUserQuestion**:
+Already on `$LETS_MERGE_BRANCH` after merge. Ask: input - use **AskUserQuestion**:
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -974,9 +974,9 @@ Task: **{title}** ({task-id}) - {CLOSED, or "advanced to {status}" when close re
 Merged to {LETS_MERGE_BRANCH} (from worktree via git -C)
 ```
 
-Then Ask: choice - use **AskUserQuestion**:
+Then Ask: input - use **AskUserQuestion**:
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{

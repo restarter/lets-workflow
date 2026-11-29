@@ -219,7 +219,7 @@ How the approved plan runs is ONE up-front choice. **A mode flag pre-answers it 
 
 **Bare `/lets:execute` (no mode flag) outside a team worktree - ask exactly once:**
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -278,7 +278,7 @@ Only a FULL path a step's text touches that is still missing from Files after th
 
 **2. File-sharing sets.** A caller task is a barrier: nothing before it may still be open when it runs, and nothing after it starts before it is done. Within each stretch between barriers, two chunks share a set when their allowlists share a path, directly or through another chunk of the stretch. Sets keep plan order; groups (step 4) are built from them.
 
-**3. Show the split** - in the Start gate itself, in the `preview` of its Start option after the Step 4.7 launch plan (5-D.2), so the user approves the split they are looking at (a table printed as prose before a gate is skipped in practice). Every task exactly once, then the warnings: Ask: choice.
+**3. Show the split** - in the Start gate itself, in the `preview` of its Start option after the Step 4.7 launch plan (5-D.2), so the user approves the split they are looking at (a table printed as prose before a gate is skipped in practice). Every task exactly once, then the warnings: Ask: input.
 
 ```
 ### Plan split
@@ -440,7 +440,7 @@ AskUserQuestion(
 
 **Typed delegated run - Start is a statement.** The owner typed `--implementers` / `--team` in this `/lets:execute`, or the owner's own words in this turn name the delegated run ("go" naming it): no Start question. Print the Step 4.7 launch plan, the Step 4.6 split table and its warnings, then one line `Start: {the typed command} - launching as shown, gate policy {gate_policy} ({fixed by --gate | the level's default})`, and go on as **Start** below. The run record's `approval` holds that typed command (or the owner's words, quoted): it is the recorded approval for the lead's commits under `high-only` / `at-end` and, with `--pipelined`, for the implementer's local commits. A typed `--gate per-commit` still shows the Review gate before every commit (5-D.5). A flag that cannot hold for this plan (Step 4.7 **Owner overrides**) still stops the run before anything starts. Otherwise - Implementers picked from the run-mode question, or the team worktree's default - the Start question below, as today.
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -645,9 +645,9 @@ The stat is validation; the patch is what the user reviews. Record `patch_sha` -
 
 - **Orchestrator offer** - when it applies (the Orchestrator offer protocol, Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer), add as the last option `{ label: "Ask orchestrator", description: "Stay at this gate; /lets:orc ask with the report and the patch" }`
 
-**`complete`, every Verify `pass`, diff check clean:**
+**`complete`, every Verify `pass`, diff check clean:** The gate policy the owner picked at Start decides - this asks at every level.
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -663,7 +663,7 @@ AskUserQuestion(
 )
 ```
 
-**`deviation-stopped`:**
+**`deviation-stopped`:** The gate policy the owner picked at Start decides - this asks at every level.
 
 Ask: input
 ```
@@ -681,7 +681,7 @@ AskUserQuestion(
 )
 ```
 
-**`blocked`, or a failed diff check:**
+**`blocked`, or a failed diff check:** The gate policy the owner picked at Start decides - this asks at every level.
 
 Ask: input
 ```
@@ -718,7 +718,7 @@ AskUserQuestion(
 
   **Yes** -> Ask: input - ask in words for the path and why. Route it to an architect by the same rule as the team check - `Skill(skill: "lets:member-run", args: "op=route command=execute roles=architect fallback=run")`: the first `member` line -> the standing team's architect (`op=next scope=<callsign> name=<name> id=<agentId>`; further `member` lines get nothing and are not messaged); otherwise - a `run` line, `TEAM off` or `member_busy` - the run's own `architect-{RUN}` (`op=spawn scope=run-{RUN} role=lets:architect` the first time, recording its id in `analysts`; `Skill(skill: "lets:member-run", args: "op=next scope=run-{RUN} name=architect-{RUN} id={agent_id} brief-file=<brief> report-file=<path>")` after; no model passed; `agent_gone` on it -> a fresh `architect-{RUN}-r2` (then `-r3`, ...), as Who checks says; `member_busy` on `architect-{RUN}` itself -> wait for its current round's `RECEIVED` / `GAP` (`op=receive`), then send, as Who checks does for a busy run analyst) - with a brief naming the chunk, the path and the reason and a `REPORT_FILE:` line (`report-file=` the absolute `.lets/cache/run-{TASK_ID}-{RUN}-{chunk}-architect-n{round}.md`, read with `op=receive` as the team check reads its members, never retried by agent-report; a `GAP` is shown as "no verdict", never as a yes), then show its answer and confirm:
 
-  Ask: choice
+  Ask: input
   ```
   AskUserQuestion(
     questions=[{
@@ -843,7 +843,9 @@ A chunk `accepted` with any of its `### Task` headings not yet `[DONE]` -> mark 
 
 Every chunk `accepted` and every caller task `done`, under `gate_policy` `at-end` or `high-only` - before completion the owner sees the finished run (under `per-commit` every chunk was already reviewed: go to 5-D.9). The order is Run review -> Completion. Show, as the preview of the first option, the commits in `{start}..HEAD` (`{start}` = the first chunk's `base`: `git log --format='%h %s' {start}..HEAD`), each with its chunk's report file, `risk`, `check`, `skeptic`, `accepted_by`, `committed_by` and any deviation it went through - a chunk with a `GAP` check or a `missing-report` is listed first and never shown as clean:
 
-Ask: choice
+The gate policy the owner picked at Start decides - this asks at every level.
+
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
