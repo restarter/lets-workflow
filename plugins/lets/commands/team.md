@@ -436,9 +436,9 @@ Skill(skill: "lets:member-run", args: "op=spawn scope=<c> name=<name> role=lets:
 
 1. Every roster row except `lead` that is not reachable (Step M0) and has no `Dismissed: <name>` line by this lead session is a candidate - a surviving peer pane (`lets peers who`) stays a candidate, for item 2's re-use check. No candidate -> spawn nothing and ask nothing: called directly, one line `Nothing to respawn - every roster member of {c} is reachable or dismissed`; called from Step M6 `restore`, no line (its caller shows the roster).
 2. A **surviving pane**: a candidate whose `<c>-<name>` session still runs (Step M0's `lets peers who` test). It may be re-used only when exactly one live session carries that name.
-3. One confirm, naming the count and each `name (model)`. `{LETS_GATES}` is not `strict` (missing reads as `standard`) and Step 2 found no re-usable pane -> no question: print `Respawning {N} members of {c}: {name (model), ...}` and do **Respawn all**. Otherwise (`strict`, or a re-usable pane - a real choice) -> ask:
+3. One confirm, naming the count and each `name (model)`. `{LETS_GATES}` is not `strict` (missing reads as `standard`) and Step 2 found no re-usable pane -> no question: print `Respawning {N} members of {c}: {name (model), ...}` and do **Respawn all**. Otherwise (`strict`, or a re-usable pane - a real choice) -> ask. The card declares both branches: the routine respawn at `strict` is `gate confirm` (asks only at `strict`); a re-usable surviving pane is `input` (whether to keep its old context only the owner knows - it asks at every level).
 
-Ask: gate confirm
+Ask: gate confirm / Ask: input
 ```
 AskUserQuestion(
   questions=[{
