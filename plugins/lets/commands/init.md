@@ -6,7 +6,7 @@ description: Initialize LETS in current project - creates .lets/ structure, conf
 
 Per-project LETS setup. Bridges to `lets init --json` (Go binary) for all filesystem mutation. Slash command captures user prefs via AskUserQuestion, exec's the binary, parses JSON stdout, renders to user.
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 > **MANDATORY:** Execute every Step's bash block **literally as written**. Do not substitute output from earlier `ls`/`cat`/`bd show` in this conversation — `.env` and other dotfiles are invisible to plain `ls`. The `test -f` / `test -d` checks below ARE the contract for branching first-time-vs-re-run paths; shortcutting them produces wrong branches.
 
@@ -23,13 +23,13 @@ fi
 
 Branch on output:
 - `NO_LETS_BINARY` → tell user "`lets` binary not found on `$PATH`. Install it — `! curl -fsSL https://raw.githubusercontent.com/restarter/lets-workflow/main/scripts/install.sh | bash` (the leading `!` runs it in this session; or the same command without `!` in a terminal). See the README → Quick Start." NO LETS box. STOP.
-- `NOT_GIT_REPO` → ask user via AskUserQuestion (Step 1a below). If user picks "Init git" → run `git init`, recompute LETS_PROJECT_ROOT, ENV_ABSENT/BEADS_ABSENT (both will be absent for fresh repo). If "Cancel" → stop, NO LETS box.
+- `NOT_GIT_REPO` → Ask: input - ask user via AskUserQuestion (Step 1a below). If user picks "Init git" → run `git init`, recompute LETS_PROJECT_ROOT, ENV_ABSENT/BEADS_ABSENT (both will be absent for fresh repo). If "Cancel" → stop, NO LETS box.
 - `ENV_ABSENT` → first-time path (Step 2). Use `BEADS_ABSENT`/`BEADS_EXISTS` to decide whether to ask about beads init in Step 2c-bis.
 - `ENV_EXISTS` → re-run path (Step 3). Don't re-ask about beads — `lets init` self-heals (StepSkip if already inited; StepWarn if bd not on PATH).
 
 ### 1a. Git init prompt (only if NOT_GIT_REPO)
 
-AskUserQuestion(
+AskUserQuestion( /* Ask: input */
   questions=[{
     question: "This directory is not a git repository. Initialize git here?",
     header: "Git init",
@@ -81,7 +81,7 @@ Additionally:
   ```
 
   - `GLOBAL_RULES_PRESENT` → one line: "ℹ️ User-scope install detected — global rules active (`~/.claude/rules/lets-rules.md`); `/lets:update` keeps them current." Continue.
-  - `GLOBAL_RULES_ABSENT` → offer the install (AskUserQuestion, header `User scope`):
+  - `GLOBAL_RULES_ABSENT` → Ask: input - offer the install (AskUserQuestion, header `User scope`):
     - "Install global rules (Recommended)" - description: "Writes ~/.claude/rules + ~/.lets/.env defaults; every project gets LETS rules without per-project init"
     - "Project-only" - description: "Skip global install; this project gets its own rules copy below"
 
@@ -104,7 +104,7 @@ These are informational, not blockers. Continue with Step 2/3 regardless.
 
 Detect from user's most recent message language. If unclear, ask:
 
-AskUserQuestion(
+AskUserQuestion( /* Ask: input */
   questions=[{
     question: "Response language for this project?",
     header: "Language",
@@ -136,7 +136,7 @@ Pick the GitHub option's `description` from the four cases below — branch on (
 
 Then:
 
-AskUserQuestion(
+AskUserQuestion( /* Ask: input */
   questions=[{
     question: "PR workflow for this project?",
     header: "PR flow",
@@ -155,7 +155,7 @@ Bind label (lowercased) to `$FLOW`: "GitHub"→"github", "Bitbucket"→"bitbucke
 
 ### 2c. Merge branch
 
-AskUserQuestion(
+AskUserQuestion( /* Ask: input */
   questions=[{
     question: "Target branch for merges and PRs?",
     header: "Merge branch",
@@ -187,7 +187,7 @@ Build the options from the probe:
 - **cmux** — offer ONLY when `uname -s` is `Darwin`. Append ` (detected)` when `CMUX_PRESENT`. **Omit the option entirely on Linux** — cmux is macOS-only.
 - **Orca** — offer on any unix. Append ` (detected)` when `lets orca status --json` reports `status.bin` (the one detector: it also finds `~/Applications/Orca.app` and rejects a non-Orca `orca` on PATH, such as the GNOME screen reader). Description: `"Worktrees open in Orca; also enables card status, /lets:hub and the team orca backend"`. Orca is an opt-in addon: without this choice LETS never looks up an Orca binary.
 
-AskUserQuestion(
+AskUserQuestion( /* Ask: input */
   questions=[{
     question: "How should LETS open new worktree sessions?",
     header: "Launcher",
@@ -202,7 +202,7 @@ Bind label (lowercased, first word, drop a trailing ` (detected)`) to `$LAUNCHER
 
 How the sessions LETS launches (workers, a team's lead) start (lets-d3wu3). The harness holds a message between two sessions when exactly ONE of them runs with `--permission-mode bypassPermissions`, so pick the class your orchestrator sessions run in; a session cannot detect its own mode.
 
-AskUserQuestion(
+AskUserQuestion( /* Ask: input */
   questions=[{
     question: "How should the sessions LETS launches start?",
     header: "Launch mode",
@@ -219,7 +219,7 @@ Bind the label to `$LAUNCH_MODE`: "Default"→"default", "Auto"→"auto", "All-i
 
 ### 2c-ter-c. Gate level
 
-AskUserQuestion(
+AskUserQuestion( /* Ask: input */
   questions=[{
     question: "Which actions should ask you first?",
     header: "Gates",
@@ -236,7 +236,7 @@ Bind the label's first word, lowercased, to `$GATES`: "Standard"→"standard", "
 
 ### 2c-quater. Task tracker adapter
 
-AskUserQuestion(
+AskUserQuestion( /* Ask: input */
   questions=[{
     question: "Which task tracker should this project use?",
     header: "Tracker",
@@ -254,7 +254,7 @@ Bind the label's first word to `$TRACKER`: "beads"→"beads", "none"→"none". T
 
 If `BEADS_ABSENT`:
 
-AskUserQuestion(
+AskUserQuestion( /* Ask: choice */
   questions=[{
     question: "Initialize beads (cross-session task tracking)?",
     header: "Beads",
@@ -284,7 +284,7 @@ echo "SCOPE=${SCOPE:-unset} GLOBAL=$GLOBAL PROJECT=$PROJECT"
 ```
 
 - `SCOPE` already `project`/`user` → no question, `$RULES_SCOPE_FLAG=""` (the persisted value rules; the binary reads it from `.env`).
-- `SCOPE=unset` AND `GLOBAL=PRESENT` AND `PROJECT=ABSENT` → ask (AskUserQuestion, header `Rules scope`):
+- `SCOPE=unset` AND `GLOBAL=PRESENT` AND `PROJECT=ABSENT` → Ask: input - ask (AskUserQuestion, header `Rules scope`):
   - "Rely on global (Recommended)" - description: "Persisted choice - your ~/.claude/rules copy covers this project; /lets:update won't re-create a project copy" → set `$RULES_SCOPE_FLAG="--rules-scope=user"`.
   - "Copy to project" - description: "Git-trackable team copy; right call for shared repos" → set `$RULES_SCOPE_FLAG="--rules-scope=project"`.
 - Any other combination → no question, `$RULES_SCOPE_FLAG=""` (project copy present syncs as usual; no global rules = nothing to rely on).
@@ -343,7 +343,7 @@ Show user a one-line summary: "Current: $CURRENT_LANG / $CURRENT_BRANCH / $CURRE
 
 ### 3b. Confirm intent
 
-AskUserQuestion(
+AskUserQuestion( /* Ask: input */
   questions=[{
     question: "Re-run /lets:init - what to do?",
     header: "Re-init",
@@ -382,9 +382,9 @@ Render per Step 2e.
 
 ### 3d. Change config exec
 
-For each of Language / MergeBranch / PRFlow ask AskUserQuestion. First option is "Keep current" with description showing the actual current value:
+For each of Language / MergeBranch / PRFlow Ask: input - ask AskUserQuestion. First option is "Keep current" with description showing the actual current value:
 
-AskUserQuestion(
+AskUserQuestion( /* Ask: input */
   questions=[{
     question: "Response language for this project?",
     header: "Language",
@@ -406,7 +406,7 @@ Repeat for MergeBranch (`$BRANCH`), PRFlow (`$FLOW`), and Launcher (`$LAUNCHER` 
 
 **Rules scope** — first run the **Global-rules check** from Step 2d (it computes `SCOPE`/`GLOBAL`/`PROJECT`; the change-config path does not otherwise set them). Then only ask when `GLOBAL=PRESENT` (otherwise there's nothing to rely on; bind `$RULES_SCOPE_FLAG=""`):
 
-AskUserQuestion(
+AskUserQuestion( /* Ask: input */
   questions=[{
     question: "Where should this project's rules come from?",
     header: "Rules scope",

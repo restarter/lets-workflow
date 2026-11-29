@@ -54,21 +54,15 @@ var askTagToolLines = []string{
 	"AskUserQuestion follow-through rule",          // start.md: a pointer to core's Rule 7
 	"cannot answer an `AskUserQuestion`",           // execute.md: why --auto refuses the trunk soft-gate
 	"captures user intent via `AskUserQuestion`",   // worktree.md: what the command is
+	"asks no AskUserQuestion gate",                 // check.md: what the command is not
+	"captures intent via `AskUserQuestion`",        // statusline.md: what the command is
+	"captures user prefs via AskUserQuestion",      // init.md: what the command is
+	"## AskUserQuestion Conventions`",              // init.md: a pointer to core's label rule
+	"`AskUserQuestion` needs 2-4 options",          // review.md: how the tool takes options
 }
 
 // askTagAllow is the ratchet: files not yet tagged. It only shrinks.
 var askTagAllow = map[string]bool{
-	"commands/ask.md":                             true,
-	"commands/check.md":                           true,
-	"commands/handoff.md":                         true,
-	"commands/hub.md":                             true,
-	"commands/init.md":                            true,
-	"commands/note.md":                            true,
-	"commands/opinion.md":                         true,
-	"commands/research.md":                        true,
-	"commands/review-round.md":                    true,
-	"commands/review.md":                          true,
-	"commands/statusline.md":                      true,
 	"commands/update.md":                          true,
 	"protocol/peers.md":                           true,
 	"protocol/worktrees.md":                       true,
@@ -78,7 +72,6 @@ var askTagAllow = map[string]bool{
 	"skills/orient/SKILL.md":                      true,
 	"skills/protocol-orchestrator-offer/SKILL.md": true,
 	"skills/protocol-tracker/SKILL.md":            true,
-	"skills/take-task/SKILL.md":                   true,
 }
 
 // askTagPermanent are the lets-taero files: on the allowlist for good.
@@ -361,7 +354,7 @@ func TestAskTagLint_Mutants(t *testing.T) {
 		t.Errorf("an unknown gate id in an allowlisted file must fail, got %v", p)
 	}
 	// a listed file with no ask must leave the allowlist
-	if p := askTagProblems(map[string]string{"commands/ask.md": "no asks here"}, rules); !askTagContains(p, "commands/ask.md holds no ask any more") {
+	if p := askTagProblems(map[string]string{"commands/update.md": "no asks here"}, rules); !askTagContains(p, "commands/update.md holds no ask any more") {
 		t.Errorf("an allowlisted file with no ask must be reported, got %v", p)
 	}
 }

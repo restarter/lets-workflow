@@ -7,7 +7,7 @@ argument-hint: "[expert] [question] [--solo]"
 
 Quick consultation with a single expert agent. Like pinging a colleague on Slack.
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Usage
 
@@ -32,7 +32,7 @@ Quick consultation with a single expert agent. Like pinging a colleague on Slack
 
 **Parse the argument:** strip a `--solo` token if present (team mode off - `protocol/agents.md` `## Team mode`; route gets `solo`); the rest names the expert and the question.
 
-If specified in arguments - use it. Otherwise use **AskUserQuestion** to pick.
+If specified in arguments - use it. Otherwise Ask: input - use **AskUserQuestion** to pick.
 
 Available experts (map to `lets:*` agents):
 
@@ -53,10 +53,11 @@ Available experts (map to `lets:*` agents):
 
 **Shorthand mapping:** User can type short names like "security" or "sec" - map to the correct agent subagent_type.
 
-**Actor handling:** If expert is `actor`, the remaining argument should contain a personality source (URL or file path) followed by the question. Example: `/lets:ask actor https://example.com/persona.md "question"`. Invoke `Skill(skill: "lets:actor-fetch-personality", args: "<personality-source-from-user>")` to fetch and validate the personality. If no source provided, ask via AskUserQuestion: "Personality source? (URL or file path)". Pass fetched content as `PERSONALITY:` block in the Task prompt (see Step 4).
+**Actor handling:** If expert is `actor`, the remaining argument should contain a personality source (URL or file path) followed by the question. Example: `/lets:ask actor https://example.com/persona.md "question"`. Invoke `Skill(skill: "lets:actor-fetch-personality", args: "<personality-source-from-user>")` to fetch and validate the personality. If no source provided, Ask: input - ask via AskUserQuestion: "Personality source? (URL or file path)". Pass fetched content as `PERSONALITY:` block in the Task prompt (see Step 4).
 
-**If no expert specified**, select top 4 most relevant based on conversation context and use **AskUserQuestion**:
+**If no expert specified**, select top 4 most relevant based on conversation context and Ask: choice - use **AskUserQuestion**:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{

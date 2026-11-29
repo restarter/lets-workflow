@@ -9,7 +9,7 @@ Analyze technical decisions by launching expert agents in parallel. Each agent p
 
 **DO NOT ask the user which option to choose.** Analyze and recommend.
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Usage
 
@@ -39,8 +39,9 @@ If `--workflow` is present, run the expert fan-out + challenge + synthesis insid
 When `--workflow` was NOT explicitly passed:
 
 - If the `Workflow` tool is **not** available this session -> silently use the standard Task-based path. Do NOT show the option.
-- If the `Workflow` tool **is** available -> ask via `AskUserQuestion`:
+- If the `Workflow` tool **is** available -> Ask: choice - ask via `AskUserQuestion`:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -83,6 +84,7 @@ Adjust based on decision complexity - add more experts for cross-cutting decisio
 
 **Confirmation gate:** If planning to launch more than 10 experts: `{LETS_GATES}` is `strict` -> the question below; otherwise (missing reads as `standard`) -> print `Launching {N} experts` and launch all.
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -323,6 +325,7 @@ comment-add task=<task-id> body="Decision: {topic}. Chose: {recommended option}.
 
 After presenting the recommendation, offer to explore it deeper. When there is no clear answer (workflow `outcome` is `no_clear_winner` or `challenge_failed`, or the standard panel has no majority), add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer):
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
