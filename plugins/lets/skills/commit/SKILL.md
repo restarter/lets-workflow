@@ -74,7 +74,7 @@ Then the gate, in ONE order for every value:
 2. **Then the commit question by level, which a grant pre-answers.** `approved=run`, `approved=review-accept` or `approved=review-loop` -> no question: proceed to Step 5. No grant: `{LETS_GATES}` is `standard` or `minimal` (or missing - reads as `standard`) -> no question: proceed to Step 5; after the commit the Output's `Committed:` line is the report. When step 1 asks, the commit question is that same question - never two. At `strict` the owner's own words in this turn naming this commit ("commit this", "commit the fix") approve it: no question, `strict` included - the question stays when either the commit or a new file is not named.
    `{LETS_GATES}` is `strict` otherwise -> use **AskUserQuestion**: Ask: gate commit
 
-Ask: gate commit
+Ask: gate commit / Ask: gate commit-new-file
 ```
 AskUserQuestion(
   questions=[{

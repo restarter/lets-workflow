@@ -439,3 +439,46 @@ func askTagContains(ps []string, want string) bool {
 	}
 	return false
 }
+
+// askTagSharedCards are the cards one fence serves for several kinds: the tag
+// line declares every branch, so a reader that resolves the gate from the tag
+// alone never skips the branch that asks at more levels.
+var askTagSharedCards = []struct{ file, tags, question string }{
+	{"commands/github-pr.md", "Ask: gate push / Ask: gate push-shared / Ask: gate outward", "Fixes ready. How to proceed?"},
+	{"commands/done.md", "Ask: gate confirm / Ask: gate commit-new-file", "You have uncommitted changes. What to do?"},
+	{"skills/commit/SKILL.md", "Ask: gate commit / Ask: gate commit-new-file", "Commit with this message?"},
+}
+
+func askTagSharedCardProblems(files map[string]string) []string {
+	var bad []string
+	for _, c := range askTagSharedCards {
+		if !strings.Contains(files[c.file], "\n"+c.tags+"\n```\nAskUserQuestion(\n  questions=[{\n    question: \""+c.question+"\"") {
+			bad = append(bad, c.file+": the card \""+c.question+"\" must carry `"+c.tags+"`")
+		}
+	}
+	return bad
+}
+
+func TestAskTagSharedCards(t *testing.T) {
+	files, _ := askTagScope(t)
+	for _, p := range askTagSharedCardProblems(files) {
+		t.Error(p)
+	}
+	for _, c := range askTagSharedCards {
+		tags := strings.Split(c.tags, " / ")
+		for i, tag := range tags {
+			rest := append(append([]string{}, tags[:i]...), tags[i+1:]...)
+			mutated := map[string]string{}
+			for k, v := range files {
+				mutated[k] = v
+			}
+			mutated[c.file] = strings.Replace(files[c.file], "\n"+c.tags+"\n```", "\n"+strings.Join(rest, " / ")+"\n```", 1)
+			if mutated[c.file] == files[c.file] {
+				t.Fatalf("mutant cannot apply: %s has no `%s` line", c.file, c.tags)
+			}
+			if !askTagContains(askTagSharedCardProblems(mutated), c.question) {
+				t.Errorf("%s: dropping `%s` was not caught", c.file, tag)
+			}
+		}
+	}
+}

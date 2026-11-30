@@ -1041,7 +1041,7 @@ For each "fix" comment:
 
 After all fixes - the push decides this card (`push` for the task's own PR; another task's or another author's PR is `push-shared` / `outward` and asks at every level). `{LETS_GATES}` is `minimal` and the PR is the task's own -> no card: **Commit & push**, named in one line. Otherwise the card:
 
-Ask: gate push
+Ask: gate push / Ask: gate push-shared / Ask: gate outward
 ```
 AskUserQuestion(
   questions=[{
