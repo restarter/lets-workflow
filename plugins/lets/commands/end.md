@@ -168,7 +168,7 @@ comment-add task=<task-id> body-file=.lets/cache/progress-<task-id>.md
 
 ### 3c. Record lessons (only what their owner does not hold yet)
 
-What this session learned that meets the core rules' `## Discovery Logging` criteria and its owner does not hold yet - at most 3, each where its behaviour is owned. A flow correction or a rule-shaped lesson: the team file (the lead writes it) -> `Recorded in <file>: <lesson>`; plugin source, the project's CLAUDE.md / `.claude/rules`, or the tracker board file -> `Proposed for <file>: <lesson>` (not edited at session end - the owner takes the proposal). A fact about people, a pointer or dated temporary state: Claude Code's memory, typed and written the way its own memory instructions say -> `Remembered: <fact> -> memory (<type>)`. Task content is 3a's and 3b's. An existing entry on the same point is updated, never duplicated - re-read it (and the memory index) right before the write, since every session of this repository writes the same places. Each lesson adds its one line to the Output; nothing new -> silent. No memory directory in this session's instructions (auto memory off, or a session run as a custom agent such as `lets:lead`) -> one line, nothing written. It asks nothing at any level.
+What this session learned that meets the core rules' `## Discovery Logging` criteria and its owner does not hold yet - at most 3, each where its behaviour is owned. A flow correction or a rule-shaped lesson - how the owner wants work done included - is proposed, never written: `Proposed for <file>: <lesson>` naming the file that owns it - plugin source, the project's CLAUDE.md / `.claude/rules`, the team file, or the tracker board file. No owning file is edited at session end: the owner takes the wording (the lead writes a team-file one on the owner's yes). A fact about people, a pointer or dated temporary state: Claude Code's memory, typed and written the way its own memory instructions say -> `Remembered: <fact> -> memory (<type>)`. Task content is 3a's and 3b's. An existing entry on the same point is updated, never duplicated - re-read it (and the memory index) right before the write, since every session of this repository writes the same places. Each lesson adds its one line to the Output; nothing new -> silent. No memory directory in this session's instructions (auto memory off, or a session run as a custom agent such as `lets:lead`) -> one line, nothing written. It asks nothing at any level.
 
 ## Step 4: Worktree hint
 
@@ -202,7 +202,7 @@ Settled: {e.g. "committed; pushed 3" / "nothing - tidy session"}
 Snapshot: .lets/sessions/{date}-{HHMM}-{task-id}-snapshot.md
 ```
 
-If in a worktree, append the resume line (`cd {LETS_PROJECT_ROOT from LETS Config} && claude -> /lets:start`). Each `Recorded in` / `Proposed for` / `Remembered:` line from 3c follows `Snapshot:`; when Step 5 applies, its one line comes after them.
+If in a worktree, append the resume line (`cd {LETS_PROJECT_ROOT from LETS Config} && claude -> /lets:start`). Each `Proposed for` / `Remembered:` line from 3c follows `Snapshot:`; when Step 5 applies, its one line comes after them.
 
 Then a SINGLE prose line (no AskUserQuestion, no wrap-up card):
 

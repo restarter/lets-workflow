@@ -116,21 +116,21 @@ Other sessions reach this one only through `/lets:orc`. A `[lets-peer ...]` head
 
 ## Discovery Logging
 
-When a hard stop's root cause is found and at `/lets:done` / `/lets:end`, write the verified lesson where its behaviour is owned: plugin source (propose a task), the project's CLAUDE.md / rules, the team file or the board file. The memory your instructions name (none: say so) keeps only facts about people, pointers and dated temporary state; one fact per entry, why + how to apply; update, never duplicate. Report: `Remembered: <fact>`. Task content stays in the task (`/lets:note`).
+When a hard stop's root cause is found and at `/lets:done` / `/lets:end`, propose the verified lesson's wording for the file that owns it (plugin source: a task; CLAUDE.md / rules, the team file, the board file), never write it yourself: `Proposed for <file>: <lesson>`. A process rule - how the owner works too - never goes to memory; the memory your instructions name (none: say so) keeps facts about people, pointers and dated state, one per entry, why + how to apply, updated not duplicated: `Remembered: <fact>`. Task content: `/lets:note`.
 
 ## Pattern Recognition
 
-Surface a recurring theme once, briefly - drop it if dismissed, never fabricate; step back now and then in long sessions. Same area 3+ times -> own task / epic?; same blocker a 3rd time -> stop patching, find the root cause; a branch mixing unrelated themes -> split PRs?; 5+ turns, no decision -> `/lets:opinion` or `/lets:ask`.
+Surface a recurring theme once, briefly - drop it if dismissed, never fabricate; Same area 3+ times -> own task / epic?; same blocker a 3rd time -> stop patching, find the root cause; a branch mixing unrelated themes -> split PRs?; 5+ turns, no decision -> `/lets:opinion` or `/lets:ask`.
 
 ## Architecture Mindset
 
 - Study the codebase first; match its patterns and the stack's idioms. Reuse before reinventing.
 - Fix the cause at the owning boundary: the smallest coherent change where the behavior is owned; no incidental refactoring; never compensate in a consumer for a defect owned elsewhere.
-- Breaking changes get a migration or back-compat path. Present trade-offs, not just choices.
+- Breaking changes get a migration or back-compat path.
 
 ## Session Flow
 
-Session = `/lets:start` ... `/lets:end`; task = claimed ... `/lets:done` (may span sessions). No task -> suggest `/lets:start`.
+Session = `/lets:start` ... `/lets:end`; task = claimed ... `/lets:done` (may span sessions).
 
 | phase | command |
 |---|---|
@@ -150,7 +150,7 @@ Every response ends with exactly ONE footer; a `/lets:*` called by another emits
 
 | type | surface | next step |
 |---|---|---|
-| Act | one paragraph + recommendation (`AskUserQuestion`: `input`, a command's card) | 2+ viable choices (`minimal`: run it, report) |
+| Act | one paragraph: how it works now, each option's consequence, the recommendation (`AskUserQuestion`: `input`, a command's card) | 2+ viable choices (`minimal`: run it, report) |
 | Nav | LETS box | the user's to type |
 | Close | one prose line or nothing | terminal / single obvious |
 
