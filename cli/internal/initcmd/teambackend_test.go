@@ -77,8 +77,11 @@ func TestTeamBackend(t *testing.T) {
 		if strings.Contains(l, "--command") && !strings.Contains(l, "--name") {
 			t.Errorf("every --command carries --name: %s", strings.TrimSpace(l))
 		}
-		// a route to /lets:worktree create --team is not a create; a bare create on the same line still is
-		if bare := strings.ReplaceAll(l, "/lets:worktree create --team", ""); strings.Contains(bare, "worktree create") && !strings.Contains(bare, "--base '<base_resolution.sha from N1>'") {
+		// a route to /lets:worktree create --team is not a create, nor is D4's "Who created
+		// it?" answer label (lets-t5nom); a bare create on the same line still is
+		bare := strings.ReplaceAll(l, "/lets:worktree create --team", "")
+		bare = strings.ReplaceAll(bare, `label: "Go (lets worktree create)"`, "")
+		if strings.Contains(bare, "worktree create") && !strings.Contains(bare, "--base '<base_resolution.sha from N1>'") {
 			t.Errorf("a worker worktree is cut from the run's one base, N1's lets worktree base: %s", strings.TrimSpace(l))
 		}
 	}
@@ -593,22 +596,26 @@ func TestTeamBackend_CreateDisband(t *testing.T) {
 	}
 	parked := strings.Index(disband, "### Step D3: Parked tasks")
 	d4 := between(disband, "### Step D4: Remove the worktree", "### Step D5")
-	goRoute := between(d4, "**Under `<main checkout>/.worktrees/`**", "- **Anywhere else**")
-	orcaRoute := between(d4, "- **Anywhere else**", "### Step D5")
-	if orcaRoute == "" {
-		orcaRoute = d4[strings.Index(d4, "- **Anywhere else**"):]
-	}
-	if parked < 0 || strings.Index(disband, "### Step D4") < parked || !strings.Contains(d4, "decided by WHERE the worktree lives") || !strings.Contains(d4, "never by an Orca answer") {
-		t.Error("D4 routes by the worktree's location, after the parked check")
+	goRoute := between(d4, "- **`go`**", "- **`orca`**")
+	orcaRoute := between(d4, "- **`orca`**", "- **`unknown`**")
+	unknownRoute := d4[max(strings.Index(d4, "- **`unknown`**"), 0):]
+	if parked < 0 || strings.Index(disband, "### Step D4") < parked || !strings.Contains(d4, "decided by WHO created the worktree") || !strings.Contains(d4, "never by where it lives") || !strings.Contains(d4, "lets worktree creator --path") {
+		t.Error("D4 routes by the worktree's creator record, after the parked check")
 	}
 	if !strings.Contains(goRoute, `Skill(skill: "lets:worktree", args: "remove team_<c>")`) || !strings.Contains(goRoute, "no Orca call") || strings.Contains(goRoute, "lets orca") {
-		t.Error("a worktree under .worktrees/ goes to /lets:worktree remove with no Orca call")
+		t.Error("a go-recorded worktree goes to /lets:worktree remove with no Orca call")
 	}
 	if !strings.Contains(orcaRoute, `lets orca team-remove --name "team_<c>" --json`) || strings.Contains(orcaRoute, `Skill(skill: "lets:worktree"`) {
-		t.Error("a worktree outside .worktrees/ goes to lets orca team-remove, never to the Go remove")
+		t.Error("an orca-recorded worktree goes to lets orca team-remove, never to the Go remove")
 	}
-	if !strings.Contains(orcaRoute, "- `not_attempted` (Orca absent or not running) -> stop") || !strings.Contains(orcaRoute, "- `not_listed` (19) -> stop") {
-		t.Error("team-remove's not_attempted and not_listed are named stops")
+	if !strings.Contains(orcaRoute, "- `not_attempted` (Orca absent or not running) -> stop") || !strings.Contains(orcaRoute, "- `not_listed` (19) -> stop") || !strings.Contains(orcaRoute, "- `team_file_stale` (20) -> stop") {
+		t.Error("team-remove's not_attempted, not_listed and team_file_stale are named stops")
+	}
+	if !strings.Contains(unknownRoute, "lets worktree creator --path") || !strings.Contains(unknownRoute, "--set") || !strings.Contains(unknownRoute, `label: "Cancel"`) || !strings.Contains(d4, "- **`unknown`**") {
+		t.Error("an unknown creator asks the owner, records the answer with --set, and can cancel")
+	}
+	if failed := "The read fails (`not_a_linked_worktree`, `not_in_repo`, no `lets` binary) -> stop and show the error"; !strings.Contains(d4, failed) || strings.Index(d4, failed) > strings.Index(d4, "- **`go`**") || !strings.Contains(d4, "so nothing is removed - the owner checks `.lets/teams/<c>.md` and `git worktree list`") {
+		t.Error("D4 stops on a failed creator read, before the go / orca / unknown routes, and removes nothing")
 	}
 	if n := strings.Count(d4, "`git worktree list` no longer shows the path"); n < 2 {
 		t.Errorf("both removal paths end with the git worktree list check, found %d", n)
