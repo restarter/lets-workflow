@@ -41,8 +41,9 @@ TRANSCRIPT_PATH=${TRANSCRIPT_PATH:-"(not found)"}
 # ECHO both - a bash var is invisible to the Write tool; the model needs the printed values for the template.
 echo "SID=$SID"
 echo "TRANSCRIPT_PATH=$TRANSCRIPT_PATH"
-# Peers of this repo + this chat's own binding (names only, never another session's full id).
-command -v lets >/dev/null 2>&1 && lets peers who --json 2>/dev/null
+# Peers of this repo + this chat's own binding (names only, never another session's full id);
+# `self.name` is this session's registry name - the snapshot's `- Name:` line (lets-3ksb6).
+command -v lets >/dev/null 2>&1 && lets peers who --session "$CLAUDE_CODE_SESSION_ID" --json 2>/dev/null
 TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$(git rev-parse --show-toplevel)/.lets/sessions/.task-$(git branch --show-current | tr '/' '-')"
 sed -n 's/^orc: //p' "$TASK_FILE" 2>/dev/null | head -1
 ```
@@ -55,12 +56,13 @@ If `range` was NOT passed, invoke `Skill(skill: "lets:session-boundary")` and us
 
 Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=snapshot ext=md")` for both kinds; pass `task=<id>` when the caller already resolved one. The echoed `ARTIFACT_FILE` is `$SNAP_FILE` and its basename is `$SNAP_BASENAME` - reuse both VERBATIM in Step 4 + the Return, never recompute (a second `date` drifts the pointer off the file actually written). Shape: `.lets/sessions/{date}-{HHMM}-{task-id|branch-slug-6hex}-snapshot[-vN].md` - task-scoped, `-vN` on collision, so parallel worktrees sharing `.lets/` never overwrite each other (lets-05c4s).
 
-Write `$SNAP_FILE` (the echoed path) via the Write tool with the template below, substituting the bash-captured `$SID` / `$TRANSCRIPT_PATH` from Step 2 - and reuse `$SNAP_BASENAME` verbatim in Step 4 + the Return, never recomputing the minute-precise timestamp. Use ONLY that single bash session-id channel (`$CLAUDE_CODE_SESSION_ID`, captured as `$SID`) - do NOT use the command-load-time template channel (the `CLAUDE_SESSION_ID` template variable in `${...}` form), which is fragile inside a multiline Write arg (lets-bdkvd QA #13) and would itself be substituted here if written literally. English; one continuous line per paragraph - no hard wrap. For any section with nothing to record, write a single `- (none)` stub, never a blank block - EXCEPT `### Range`, which is OMITTED ENTIRELY (not stubbed) when no RANGE_DESC was passed or resolved: when one exists, insert a `### Range` block (`- {RANGE_DESC}`) between `### Remaining + NEXT STEP` and `### Record`. So the literal template below has no Range section. If a plan file exists for the task and `/lets:execute` has not approved implementation in this session, the `NEXT:` line MUST be `/lets:execute <plan or task>` - never "implement Task N" / "continue with the code"; a resumed session re-reads the plan, whose banner says the same. The `- head:` line is read by `lets worktree record` (Go, `headLineRe` in `cli/internal/worktreecmd/record.go` - keep in sync): write it exactly as `- head: <full object id, 40 or 64 lowercase hex>`, nothing else on the line.
+Write `$SNAP_FILE` (the echoed path) via the Write tool with the template below, substituting the bash-captured `$SID` / `$TRANSCRIPT_PATH` from Step 2 - and reuse `$SNAP_BASENAME` verbatim in Step 4 + the Return, never recomputing the minute-precise timestamp. Use ONLY that single bash session-id channel (`$CLAUDE_CODE_SESSION_ID`, captured as `$SID`) - do NOT use the command-load-time template channel (the `CLAUDE_SESSION_ID` template variable in `${...}` form), which is fragile inside a multiline Write arg (lets-bdkvd QA #13) and would itself be substituted here if written literally. English; one continuous line per paragraph - no hard wrap. For any section with nothing to record, write a single `- (none)` stub, never a blank block - EXCEPT `### Range`, which is OMITTED ENTIRELY (not stubbed) when no RANGE_DESC was passed or resolved: when one exists, insert a `### Range` block (`- {RANGE_DESC}`) between `### Remaining + NEXT STEP` and `### Record`. So the literal template below has no Range section. If a plan file exists for the task and `/lets:execute` has not approved implementation in this session, the `NEXT:` line MUST be `/lets:execute <plan or task>` - never "implement Task N" / "continue with the code"; a resumed session re-reads the plan, whose banner says the same. The `- Name:` line is `self.name` from Step 2's `lets peers who --session` envelope, verbatim - `/lets:start --main` restores only the snapshots its own orchestrator wrote by this line (lets-3ksb6); leave the line out when `self.name` is empty or the binary is absent, and never guess the name from the conversation. The `- head:` line is read by `lets worktree record` (Go, `headLineRe` in `cli/internal/worktreecmd/record.go` - keep in sync): write it exactly as `- head: <full object id, 40 or 64 lowercase hex>`, nothing else on the line.
 
     ## RESUME {YYYY-MM-DD HH:MM} - {short label}
 
     ### Claude Session
     - ID: `{SID}`
+    - Name: `{SELF_NAME}`
     - Transcript: `{TRANSCRIPT_PATH}`
 
     ### Where things live
