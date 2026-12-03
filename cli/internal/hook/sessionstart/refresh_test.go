@@ -135,7 +135,9 @@ func TestRefreshSessionBoundary_ThroughLetsSymlink(t *testing.T) {
 	if err := os.Symlink(realLets, filepath.Join(dir, ".lets")); err != nil {
 		t.Fatalf("symlink: %v", err)
 	}
-	p := filepath.Join(dir, ".lets", "sessions", ".task-"+strings.ReplaceAll(branch, "/", "-"))
+	// realLets belongs to no repository, so this store is keyed by dir's repository
+	// (lets-pvqlo K10): taskstate.Path names the file RefreshSessionBoundary writes.
+	p := taskstate.Path(filepath.Join(dir, ".lets"), strings.ReplaceAll(branch, "/", "-"))
 	if err := os.WriteFile(p, []byte("task: lets-y\nstart: s2\nsession: oldsha oldsid\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -148,6 +150,35 @@ func TestRefreshSessionBoundary_ThroughLetsSymlink(t *testing.T) {
 	}
 	if !strings.Contains(s, "task: lets-y") || !strings.Contains(s, "start: s2") {
 		t.Errorf("preserved lines lost through symlink:\n%s", s)
+	}
+}
+
+// A linked worktree whose .lets symlinks to its own main checkout's .lets keeps the
+// plain .task-<slug> name through the symlink (lets-pvqlo K10: the owner's store).
+func TestRefreshSessionBoundary_ThroughOwnerLetsSymlinkPlain(t *testing.T) {
+	owner, _ := gitInitRepo(t)
+	if err := os.MkdirAll(filepath.Join(owner, ".lets", "sessions"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	wt := filepath.Join(t.TempDir(), "wt")
+	if out, err := exec.Command("git", "-C", owner, "worktree", "add", "-q", "-b", "feature/x", wt).CombinedOutput(); err != nil {
+		t.Fatalf("worktree add: %v\n%s", err, out)
+	}
+	if err := os.Symlink(filepath.Join(owner, ".lets"), filepath.Join(wt, ".lets")); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(owner, ".lets", "sessions", ".task-feature-x")
+	if got := taskstate.Path(filepath.Join(wt, ".lets"), "feature-x"); filepath.Base(got) != ".task-feature-x" {
+		t.Fatalf("the owner's worktree must keep the plain name: %s", got)
+	}
+	if err := os.WriteFile(p, []byte("task: lets-y\nstart: s2\nsession: oldsha oldsid\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if o, _ := RefreshSessionBoundary(wt, newSID, taskstate.SessionGuard{}); o != OutcomeWritten {
+		t.Fatalf("outcome = %v, want OutcomeWritten", o)
+	}
+	if s := readFile(t, p); !strings.Contains(s, newSID) || !strings.Contains(s, "task: lets-y") {
+		t.Errorf("refresh through the owner's .lets symlink:\n%s", s)
 	}
 }
 

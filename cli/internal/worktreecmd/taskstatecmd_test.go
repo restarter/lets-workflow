@@ -619,3 +619,41 @@ func TestTaskStateSet_OrchestratorUsage(t *testing.T) {
 		t.Error("a refused call must write nothing")
 	}
 }
+
+// lets-pvqlo K11: `task-state path` prints the store-keyed path for HEAD (or a ref
+// file's ref), and refuses an unsafe ref with nothing printed.
+func TestTaskStatePath(t *testing.T) {
+	ctx := context.Background()
+	a := initRepo(t)
+	mustMkdir(t, filepath.Join(a, ".lets", "sessions"))
+	runIn(t, a, "git", "checkout", "-q", "-b", "feature/x")
+	if got, e := worktreecmd.TaskStatePath(ctx, a, ""); e != nil || got != filepath.Join(a, ".lets", "sessions", ".task-feature-x") {
+		t.Errorf("owner HEAD: %q, %v", got, e)
+	}
+
+	// B shares A's store: B's path carries B's repository key.
+	b := initRepo(t)
+	if err := os.Symlink(filepath.Join(a, ".lets"), filepath.Join(b, ".lets")); err != nil {
+		t.Fatal(err)
+	}
+	runIn(t, b, "git", "checkout", "-q", "-b", "feature/x")
+	want := filepath.Join(b, ".lets", "sessions", ".task-"+taskstate.RepoKey(b)+"~feature-x")
+	if got, e := worktreecmd.TaskStatePath(ctx, b, ""); e != nil || got != want {
+		t.Errorf("non-owner HEAD: %q, %v; want %q", got, e, want)
+	}
+
+	refFile := filepath.Join(t.TempDir(), "ref.txt")
+	mustWrite(t, refFile, "feature/pr-7\nignored\n", 0o600)
+	if got, e := worktreecmd.TaskStatePath(ctx, a, refFile); e != nil || got != filepath.Join(a, ".lets", "sessions", ".task-feature-pr-7") {
+		t.Errorf("ref file: %q, %v", got, e)
+	}
+	for _, bad := range []string{"", "\n", "x;rm -rf ~\n", "feat$(id)\n", "a b\n"} {
+		mustWrite(t, refFile, bad, 0o600)
+		if got, e := worktreecmd.TaskStatePath(ctx, a, refFile); e == nil || e.Code != worktreecmd.ExitUsage || got != "" {
+			t.Errorf("ref %q: %q, %v - want usage and no path", bad, got, e)
+		}
+	}
+	if got, e := worktreecmd.TaskStatePath(ctx, realTempDir(t), ""); e == nil || e.Code != worktreecmd.ExitNotInRepo || got != "" {
+		t.Errorf("outside a repo: %q, %v", got, e)
+	}
+}

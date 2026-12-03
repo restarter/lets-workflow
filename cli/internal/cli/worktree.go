@@ -484,7 +484,26 @@ func newWorktreeTaskStateCmd() *cobra.Command {
 		},
 	}
 	show.Flags().BoolVar(&showJSON, "json", false, "Emit JSON envelope")
-	for _, c := range []*cobra.Command{set, show} {
+	var refFile string
+	path := &cobra.Command{
+		Use:   "path",
+		Short: "Print the absolute task-state path for this branch (or --ref-file's ref), keyed for a shared store; nothing on stdout on failure",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			cwd, err := os.Getwd()
+			if err != nil {
+				return &worktreecmd.Error{Code: worktreecmd.ExitFilesystem, Kind: "getwd_failed", Message: err.Error(), Cause: err}
+			}
+			p, e := worktreecmd.TaskStatePath(cmd.Context(), cwd, refFile)
+			if e != nil {
+				return e
+			}
+			fmt.Fprintln(cmd.OutOrStdout(), p)
+			return nil
+		},
+	}
+	path.Flags().StringVar(&refFile, "ref-file", "", "Read the branch ref from this file's first line instead of HEAD (an untrusted ref is never typed into a shell)")
+	for _, c := range []*cobra.Command{set, show, path} {
 		c.SilenceUsage, c.SilenceErrors = true, true
 		root.AddCommand(c)
 	}
