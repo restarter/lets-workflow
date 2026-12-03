@@ -131,7 +131,7 @@ AskUserQuestion(
     question: "Large PR ({additions}+ {deletions}- across {files} files). How to proceed?",
     header: "Large PR",
     options: [
-      { label: "Full review", description: "Review everything" },
+      { label: "Full review (Recommended)", description: "Review everything" },
       { label: "Focus", description: "Pick specific files or areas" },
       { label: "Cancel", description: "Too large, skip" }
     ],
@@ -805,7 +805,7 @@ PR_BRANCH=$(gh pr view <PR> --json headRefName -q .headRefName)
 
 If not on PR branch:
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -951,8 +951,8 @@ AskUserQuestion(
     question: "{N} review comments. How to triage?",
     header: "PR Response",
     options: [
+      { label: "Triage individually (Recommended)", description: "Decide per comment (fix/agree/disagree/skip)" },
       { label: "Agree to all", description: "Mark all as 'Agree' - will fix everything" },
-      { label: "Triage individually", description: "Decide per comment (fix/agree/disagree/skip)" },
       { label: "Skip all", description: "No replies needed" }
     ],
     multiSelect: false

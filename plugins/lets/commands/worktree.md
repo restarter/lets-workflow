@@ -164,7 +164,7 @@ AskUserQuestion(
     question: "Worktree created. Where do you want to continue?",
     header: "Continue",
     options: [
-      { label: "Stay on current branch", description: "Keep working here. Open worktree in a new terminal." },
+      { label: "Stay on current branch (Recommended)", description: "Keep working here. Open worktree in a new terminal." },
       { label: "Switch to worktree", description: "Continue in this session inside the worktree" }
     ],
     multiSelect: false

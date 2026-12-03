@@ -324,7 +324,7 @@ Based on exploration, I see {N} approaches:
 
 Then ask which to develop into full architecture designs:
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -444,7 +444,9 @@ After all architects return, present results.
 - Key trade-off: {main pro vs con}
 ```
 
-Ask: choice
+Then one paragraph (core `### Response Footer`, Act): how it works now, each approach's consequence, the recommendation - its option first, `(Recommended)` in the label.
+
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -597,7 +599,7 @@ After all experts respond, present findings:
 
 Then (add the "Ask orchestrator" option per the Orchestrator offer protocol - Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer):
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{

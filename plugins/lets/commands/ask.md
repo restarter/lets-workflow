@@ -64,7 +64,7 @@ AskUserQuestion(
     question: "Which expert to ask?",
     header: "Expert",
     options: [
-      { label: "{expert 1}", description: "{expertise}" },
+      { label: "{expert 1} (Recommended)", description: "{expertise} - the closest match" },
       { label: "{expert 2}", description: "{expertise}" },
       { label: "{expert 3}", description: "{expertise}" },
       { label: "{expert 4}", description: "{expertise}" }

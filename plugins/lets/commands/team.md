@@ -232,7 +232,7 @@ AskUserQuestion(
     question: "Open {N} worker sessions?",
     header: "Team",
     options: [
-      { label: "Launch", description: "Create each worktree and open its session" },
+      { label: "Launch (Recommended)", description: "Create each worktree and open its session" },
       { label: "Adjust", description: "Change task selection" },
       { label: "Cancel", description: "Don't launch" }
     ],
@@ -524,7 +524,7 @@ After Step M0 (its lead line only when called directly, not from `/lets:start` o
 
 1. `## 7` holds a `Members asked: (lead <session6>)` line -> one line `Members already asked in this lead session - /lets:team spawn <role> starts one`, ask nothing; `MEMBERS skipped asked`.
 2. Unattended turn - the current turn is a `/loop` iteration or a scheduled agent's turn, whichever command led here - nobody answers: ask nothing, spawn nothing, write NO marker, and print one line `no member of {team} is live - /lets:team spawn <role> or spawn --roster starts them; an interactive /lets:start asks`; `MEMBERS skipped unattended`. Every other turn asks - a permission mode (`auto`, `bypassPermissions`) or a `.lets/cache/pipeline-state-*` marker is not unattended.
-3. Ask. `roles=` given -> the question names them: "{roles} of {team} not reachable. Which members should I spawn?"; none given -> "No member of {team} is reachable. Which members should I spawn?". After the answer - None included - append `Members asked: (lead <session6>)` to `## 7`, then `MEMBERS spawned <roles>` or `MEMBERS none`.
+3. Ask. A `choice`: at `minimal` the `(Recommended)` option below is the answer - no question, say so in one line. `roles=` given -> the question names them: "{roles} of {team} not reachable. Which members should I spawn?"; none given -> "No member of {team} is reachable. Which members should I spawn?". After the answer - None included - append `Members asked: (lead <session6>)` to `## 7`, then `MEMBERS spawned <roles>` or `MEMBERS none`.
 
 The options, at most 4, in this order: **Team file's roster** - only when the team file's `## 3. Roster` holds a row besides `lead`, and then `(Recommended)`; **Architect + skeptic + explorer** - `(Recommended)` when the roster has no such row; **Skeptic + explorer**; **None**. A preset with exactly the roster's member roles is not shown a second time.
 

@@ -467,7 +467,7 @@ Stay non-pushy; one suggestion at a time. The session continues in this stance u
 When the user signals concrete implementation ("let's build / fix / edit X"):
 
 - **STOP** - main mode does not edit code. Per the merge-branch boundary, a task + branch are required first.
-- Ask: choice - offer via `AskUserQuestion` (header `Start work`):
+- Ask: input - offer via `AskUserQuestion` (header `Start work`):
   - **Claim a task** -> ask which, then Step 5.5 (Where to run); **Here** -> `Skill(skill: "lets:take-task", args: "<id>")`.
   - **Create a task** -> `create-task` skill, then Step 5.5; **Here** -> `take-task`.
   - **Stay in main mode** -> not ready to code yet; continue triage.

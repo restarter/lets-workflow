@@ -1073,6 +1073,8 @@ When any `GAP` exists, the Coverage line and the gaps appear in the output (PR m
 
 ### For PR Mode (github or bitbucket):
 
+Ask: gate own-pr-reply / Ask: gate outward - the comment is a public post in the owner's name, published at once. On the task's own PR (its head is this task's branch) it is `own-pr-reply`: it asks at `strict` / `standard`; at `minimal` no question - post it and name it in one line. On any other PR it is `outward` and asks at every level. Asking = show the verdict and the finding count and ask in words whether to post; no -> nothing is posted, the Step 8 file is the review.
+
 Post the summary comment with the host's comment verb - the body below is identical for both. **github:** `gh pr comment`. **bitbucket:** `bbb pr comment` (it takes the body directly; it has no body-file flag, so for a very large body fall back to the raw comment endpoint). `--json` mode posts nothing on either host (Step 8.5 already stopped).
 
 github:

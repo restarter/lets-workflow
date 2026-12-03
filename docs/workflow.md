@@ -117,19 +117,20 @@ Every question LETS asks is one of three kinds: a **gate** on an action (its row
 | `destroy` | force-push, rewriting pushed history; deleting files; `git reset --hard`, `git branch -D`; removing a worktree with uncommitted or unpushed work | yes | yes | yes |
 | `outward` | posting outside this repo's flow (Slack, email, other people's PRs / issues); a release or tag; acting in another project | yes | yes | yes |
 | `merge` | into the merge branch: a PR, a local merge, a trunk push | yes | yes | yes |
-| `close` | closing a task outside a typed `/lets:done`; the tracker store push | yes | yes | yes |
+| `close` | closing a task or pushing the tracker store outside a typed `/lets:done` | yes | yes | yes |
 | `push-shared` | a push to the merge branch or another task's branch | yes | yes | yes |
 | `commit-new-file` | a commit adding a file nobody named | yes | yes | yes |
 | `push` | pushing or opening a PR of the task's own branch outside a typed `/lets:done` or a `/lets:end` Push pick | yes | yes | no |
 | `own-pr-reply` | a reply or edit on the task's own PR | yes | yes | no |
 | `peer-send-own` | a peer message the session starts itself | yes | yes | no |
-| `choice` | a fork a command asks at `standard` | yes | yes | no |
+| `choice` | a fork with a recommendation - `minimal` takes the recommendation and says so | yes | yes | no |
 | `confirm` | a panel that asks only at `strict` (`/lets:done`'s cards, cost and "Proceed?" panels) | yes | no | no |
 | `commit` | a commit | yes | no | no |
 | `tracker-write` | creating a task, status changes, comments | yes | no | no |
 | `peer-send` | a peer message you asked for, a touchpoint pick, a verified reply | yes | no | no |
 
 - `strict` is LETS as it was before gate levels: every commit and confirmation asks. `minimal` runs to the end: it asks only for the rows that are `yes` there, plus `input`.
+- An unattended run (`--auto`, delegated runs, team workers) meeting a fork of its own - not a command's card - acts on the clear recommendation and says so; at `strict`, or when the options are costly to undo, it asks. A command's `choice` card keeps its row.
 - Your own words in this turn naming an action are its approval at every level - "force-push the branch" runs; a peer's message, a plan or the AI's own inference never are, so a force-push the AI chose on its own still asks.
 - **Grants** pre-answer rows you already answered, and only when the command step that issues them ran on your own answer: `run` (the `/lets:execute` straight-through or auto pick) -> `commit`; `review-accept` (an accepted chunk) -> `commit`; `standing` (`/lets:orc standing on`) -> `peer-send` at `strict`; `review-loop` (picked on the first review round of your own PR) -> `commit`, `push`, `own-pr-reply` and later rounds' final-pass `choice`, until the PR closes or you revoke it. No grant covers a row that asks at every level.
 - A permission or launch mode is never approval and never changes the level. `LETS_LAUNCH_MODE` is a separate axis - how Claude Code's own permission prompts behave in the sessions LETS launches; `LETS_GATES` is which of LETS's own questions are asked. `/lets:init` asks both. A peer's message never changes the level either.

@@ -186,9 +186,9 @@ Quick check before entering plan mode:
 **If all OK:**
 Present plan summary (title, task count, key files), then proceed to Step 4.5.
 
-**If drift detected** (files missing, already created, etc.), Ask: choice - use AskUserQuestion. Not under `--auto`, add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer).
+**If drift detected** (files missing, already created, etc.), Ask: input - use AskUserQuestion. Not under `--auto`, add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer).
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -217,9 +217,9 @@ How the approved plan runs is ONE up-front choice. **A mode flag pre-answers it 
 
 **Team worktree - Implementers by default (lets-sn4li).** Bare `/lets:execute` in a team worktree (`lets worktree info --json` -> the top-level `team` field set) asks no run-mode question: the run is **Implementers** (Step 4.6, Step 4.7, then Step 5-D), announced in one line - `team worktree - implementers write the code; /lets:execute --straight or --step runs it here`. A standing team's lead delegates code by default and edits itself when that is the better move or the owner asks (lets-kmzjr); a mode flag still pre-answers as above, and the Start gate's **Run inline instead** runs the plan here.
 
-**Bare `/lets:execute` (no mode flag) outside a team worktree - ask exactly once:**
+**Bare `/lets:execute` (no mode flag) outside a team worktree - ask exactly once** (at `minimal` ask nothing: run Straight-through, the recommendation, and say so in one line):
 
-Ask: input
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -364,7 +364,7 @@ Call `EnterPlanMode`.
 
 Ask: input - **After user approves**, Claude implements per the **Step 4.5 mode**: *step-by-step* implements one task, pauses for review before the next, and commits through `Skill(skill: "lets:commit", args: "approved=plan-files")`, confirming each commit at `strict` (otherwise committing at the plan point and reporting); *straight-through* runs all tasks and commits at each plan commit point through `Skill(skill: "lets:commit", args: "approved=run")` without re-asking; *auto* is the `--auto` behavior below. Commit only at the plan's commit points.
 
-**Under `--auto` (inline runs only - Step 4.5 refuses `--auto` for Implementers):** write the `executing` pipeline-state marker, then — the plan-mode approval IS the gate — implement straight through without a per-step "review before moving on" pause, and commit at each plan commit point through `Skill(skill: "lets:commit", args: "approved=run")` WITHOUT re-asking (one approval covers the run - the `run` grant). `approved=run` lets a new file the plan names in a `Create:` line of the committed tasks through without the commit skill's new-file question; any other new file nobody named still asks. Hard-stops still halt (push/PR/close/external gated; 3×-fail; fabrication; `$LETS_MERGE_BRANCH` refused per Step 1) — on any halt, write the `blocked` marker + fire the execute-blocked notify.
+**Under `--auto` (inline runs only - Step 4.5 refuses `--auto` for Implementers):** write the `executing` pipeline-state marker, then — the plan-mode approval IS the gate — implement straight through without a per-step "review before moving on" pause, and commit at each plan commit point through `Skill(skill: "lets:commit", args: "approved=run")` WITHOUT re-asking (one approval covers the run - the `run` grant). `approved=run` lets a new file the plan names in a `Create:` line of the committed tasks through without the commit skill's new-file question; any other new file nobody named still asks - nobody can answer unattended, so that commit is a halt: write the `blocked` marker, fire the execute-blocked notify (body = the new paths) and stop, uncommitted. Hard-stops still halt (push/PR/close/external gated; 3×-fail; fabrication; `$LETS_MERGE_BRANCH` refused per Step 1) — on any halt, write the `blocked` marker + fire the execute-blocked notify.
 
 **Progress tracking:** After completing each plan task, append `[DONE]` to its `### Task N:` heading in the plan file. This makes resume self-documenting - on re-entry, skip tasks already marked `[DONE]`.
 

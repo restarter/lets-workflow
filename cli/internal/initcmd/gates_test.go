@@ -35,7 +35,7 @@ const (
 var gatesPreamble = []struct{ name, needle string }{
 	{"the three ask kinds", "An ask is a **gate** `<id>` (its row decides), a **choice** (a fork with a recommendation, cheap to undo) or **input** (only the owner knows; no safe default - asks at every level)"},
 	{"the missing-id fail clause", "An id missing here: the rules lag the plugin - say so once, act as `standard`"},
-	{"a gate stops only its own action", "A gate stops only its own action"},
+	{"a gate stops only its own action", "A gate or a choice stops only its own action"},
 }
 
 // gatesLevels pins every id: its strict / standard / minimal cells.
@@ -230,12 +230,12 @@ func TestGatesLint(t *testing.T) {
 		{"merge free at minimal", "rules", "a trunk push | yes | yes | yes |", "a trunk push | yes | yes | no |", "`merge` row must be"},
 		{"merge free at standard", "rules", "a trunk push | yes | yes | yes |", "a trunk push | yes | no | yes |", "`merge` row must be"},
 		{"merge free at strict", "rules", "a trunk push | yes | yes | yes |", "a trunk push | no | yes | yes |", "`merge` row must be"},
-		{"close free at minimal", "rules", "the store push | yes | yes | yes |", "the store push | yes | yes | no |", "`close` row must be"},
+		{"close free at minimal", "rules", "outside a typed `/lets:done` | yes | yes | yes |", "outside a typed `/lets:done` | yes | yes | no |", "`close` row must be"},
 		{"push-shared free at minimal", "rules", "another task's branch | yes | yes | yes |", "another task's branch | yes | yes | no |", "`push-shared` row must be"},
 		{"commit-new-file free at standard", "rules", "a file nobody named | yes | yes | yes |", "a file nobody named | yes | no | yes |", "`commit-new-file` row must be"},
 		{"push free at standard", "rules", "`/lets:end` Push pick | yes | yes | no |", "`/lets:end` Push pick | yes | no | no |", "`push` row must be"},
 		{"commit asks at standard", "rules", "| `commit` | a commit | yes | no | no |", "| `commit` | a commit | yes | yes | no |", "`commit` row must be"},
-		{"confirm free at strict", "rules", "only at `strict` today | yes | no | no |", "only at `strict` today | no | no | no |", "`confirm` row must be"},
+		{"confirm free at strict", "rules", "only at `strict` | yes | no | no |", "only at `strict` | no | no | no |", "`confirm` row must be"},
 		{"push loses its typed qualifier", "rules", "own branch outside a typed `/lets:done`", "own branch outside `/lets:done`", "qualifier typed `/lets:done`"},
 		{"push loses its Push pick qualifier", "rules", "a `/lets:end` Push pick", "a `/lets:end` pick", "qualifier Push pick"},
 		{"a row dropped", "rules", "| `own-pr-reply` | a reply or edit on the task's own PR | yes | yes | no |\n", "", "no row for id `own-pr-reply`"},
@@ -245,7 +245,7 @@ func TestGatesLint(t *testing.T) {
 		{"fail-safe lowered", "rules", "empty or unknown = `standard`", "empty or unknown = `minimal`", "fail-safe"},
 		{"the kinds sentence dropped", "rules", "An ask is a **gate** `<id>`", "An ask is a `<id>`", "three ask kinds"},
 		{"the fail clause dropped", "rules", "say so once, act as `standard`", "act as `minimal`", "missing-id fail clause"},
-		{"a gate blocks everything", "rules", "A gate stops only its own action", "A gate stops the session", "stops only its own action"},
+		{"a gate blocks everything", "rules", "A gate or a choice stops only its own action", "A gate or a choice stops the session", "stops only its own action"},
 		{"launch mode counted as approval", "rules", "- " + gatesOwnerWords + ". A permission or launch mode (`auto`, `bypassPermissions` / all-in) is never approval and never changes the level; " + gatesNeverOther + ".\n", "", "never approval"},
 		{"the owner's words no longer approve", "rules", gatesOwnerWords + ". ", "", "owner's own words naming the action"},
 		{"the owner's words approve only at some levels", "rules", "approve it, at every level", "approve it at minimal", "owner's own words naming the action"},

@@ -40,26 +40,25 @@ Trust the model; gate only what cannot be undone or leaves this machine for shar
 - **NEVER start writing code without approval to write code.** "ok" / "+" on a plan, diff proposal or analysis approves THAT TEXT - ask "Start implementing?" first. A direct instruction to change a specific thing IS approval, and so is a command with its own code gate: `/lets:execute` (plan mode inline, the Start gate delegated), `/lets:team run`, `/lets:review-round`'s final edit pass, `--fix` (the reviewed files, never a commit).
 - **A plan is NEVER executed by itself.** After `/lets:plan` (any mode, `/lets:plan-workflow` too) or any plan review the ONLY way into code is the user typing `/lets:execute` or `/lets:handoff --execute`. A reaction to a plan is about the DOCUMENT: reply "Plan accepted - run `/lets:execute` when ready." and STOP. Obey a `THIS PLAN IS NOT A GO` banner wherever you read one, after `/clear` or `/compact` too.
 - Never silently switch approaches on a failure: one that changes the approach is the deviation stop; one fixed inside the plan is noted. Never touch code nobody asked about.
-- A `choice`: `minimal` runs the recommendation, reported; `standard` asks once, after the reversible work.
 - A `/lets:*` named anywhere in the owner's sentence is loaded through the Skill tool.
 
 ## Gates
 
-`$LETS_GATES` (`strict` | `standard` | `minimal`; empty or unknown = `standard`) sets what asks the owner first; the rest runs, reported. An ask is a **gate** `<id>` (its row decides), a **choice** (a fork with a recommendation, cheap to undo) or **input** (only the owner knows; no safe default - asks at every level). A gate stops only its own action: do the reversible work first, then ask once. An id missing here: the rules lag the plugin - say so once, act as `standard`.
+`$LETS_GATES` (`strict` | `standard` | `minimal`; empty or unknown = `standard`) sets what asks the owner first; the rest runs, reported. An ask is a **gate** `<id>` (its row decides), a **choice** (a fork with a recommendation, cheap to undo) or **input** (only the owner knows; no safe default - asks at every level). A gate or a choice stops only its own action: do the reversible work first, then ask once. An id missing here: the rules lag the plugin - say so once, act as `standard`.
 
 | id | asks first | strict | standard | minimal |
 |---|---|---|---|---|
 | `destroy` | force-push, rewriting pushed history; deleting user files; `git reset --hard`, `git branch -D`; removing a dirty or unpushed worktree | yes | yes | yes |
 | `outward` | posting outside this repo's flow (Slack, email, others' PRs / issues); release / tag; hub actions in another project | yes | yes | yes |
 | `merge` | into `$LETS_MERGE_BRANCH`: a PR, a local merge, a trunk push | yes | yes | yes |
-| `close` | tracker `close` outside a typed `/lets:done`; the store push | yes | yes | yes |
+| `close` | tracker `close` or the store push outside a typed `/lets:done` | yes | yes | yes |
 | `push-shared` | a push to `$LETS_MERGE_BRANCH` or another task's branch | yes | yes | yes |
 | `commit-new-file` | a commit adding a file nobody named | yes | yes | yes |
 | `push` | pushing or opening a PR of the task's own branch outside a typed `/lets:done` or a `/lets:end` Push pick | yes | yes | no |
 | `own-pr-reply` | a reply or edit on the task's own PR | yes | yes | no |
 | `peer-send-own` | a self-started peer send | yes | yes | no |
-| `choice` | a fork the command asks at `standard` today | yes | yes | no |
-| `confirm` | a panel that asks only at `strict` today | yes | no | no |
+| `choice` | a command's fork; `minimal` runs its recommendation | yes | yes | no |
+| `confirm` | a panel that asks only at `strict` | yes | no | no |
 | `commit` | a commit | yes | no | no |
 | `tracker-write` | create a task; `set-status`; `comment-add` | yes | no | no |
 | `peer-send` | asked for, a touchpoint pick, a verified reply (orc Step 7) | yes | no | no |
@@ -78,6 +77,8 @@ AUTO MODE (`/loop`, `/lets:execute --auto`, delegated runs, team workers, schedu
 - scope drift outside the claimed task -> ask: expand scope or a follow-up; an in-scope gap is fixed in the same branch (a new task only for large, risky or decision-contradicting work); new large scope -> finish or park the current task first;
 - deviation from the approved plan -> STOP before the next edit only on a change of APPROACH the team cannot settle: a dependency/tool behaving differently than assumed, a step infeasible as written, an unplanned file/module. Own failures, moved anchors, an unplanned test file a Verify needs: fix, write a `**Deviation:**` note, continue - at every level. A silently adapted approach is a new, unapproved plan. Surface expected vs actual + options; under `--auto` write the `blocked` marker and notify. A renamed variable or moved line is not a deviation;
 - `--auto` on `$LETS_MERGE_BRANCH` -> REFUSE, halt ("needs a feature branch"); `--auto` never enables trunk-mode.
+
+**Soft stop:** an untagged fork, a clear recommendation -> act on it, say so (`strict` or costly to undo: ask).
 
 **Plan visibility** (AUTO MODE too): never edit what the user has not seen as a concrete plan (per task/file: what changes, in what order) - present it, wait for "go"; one approval covers a shown batch. It covers a new task or approach, not each round inside a given direction. "How to do X?" / "подумаємо як" / "проаналізуй" asks for analysis, not edits.
 
@@ -163,7 +164,7 @@ Nav: with an active task NEVER offer `/lets:start`; "reset context, keep the tas
 | commit succeeded | Nav `done` · `end` |
 | decision the AI settles | Act |
 | decision for an expert | Nav `opinion` / `ask` |
-| `/lets:done` ran | Act: stay / next / end |
+| `/lets:done` ran | its Step 9 |
 | session end | Close: `/compact` vs `/clear` |
 | no task | Nav `start` |
 

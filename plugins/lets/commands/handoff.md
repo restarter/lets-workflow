@@ -297,7 +297,7 @@ lets handoff targets --match '<tab>' --json
 - With `--execute`, every list above and the picker below offer terminals only - never the new Codex tab, which opens read-only. No terminal at all -> one line `no agent tab in this worktree - open one, then run the command again`, stop.
 - Otherwise ask - the first three terminals (newest output first) plus a new Codex tab:
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{

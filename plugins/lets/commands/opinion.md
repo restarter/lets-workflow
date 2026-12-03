@@ -325,7 +325,7 @@ comment-add task=<task-id> body="Decision: {topic}. Chose: {recommended option}.
 
 After presenting the recommendation, offer to explore it deeper. When there is no clear answer (workflow `outcome` is `no_clear_winner` or `challenge_failed`, or the standard panel has no majority), add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer):
 
-Ask: choice
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
