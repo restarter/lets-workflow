@@ -16,6 +16,7 @@ import (
 
 	"github.com/restarter/lets-workflow/cli/internal/fsutil"
 	"github.com/restarter/lets-workflow/cli/internal/gitutil"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 // Team worktree states (TeamCreateInfo.State).
@@ -325,6 +326,10 @@ func TeamCreate(ctx context.Context, o TeamCreateOptions) (*TeamCreateResult, er
 	if len(agents) > 0 {
 		info.State, info.Reason = TeamFailed, "agent_terminal_present"
 		return fail(&Error{Code: ExitAgentTerminalPresent, Kind: "agent_terminal_present", Message: "Orca started an agent in the new team worktree before its setup: " + strings.Join(agents, ", ") + "; the worktree stays"})
+	}
+	// lets-t5nom: who created it - read by remove; never fatal (unknown fails safe).
+	if err := wtcreator.Record(info.Path, wtcreator.Orca); err != nil {
+		add(StepWarn, "creator record not written ("+err.Error()+") - remove will ask who created it")
 	}
 	info.State, info.Created = TeamCreated, true
 	add(StepOK, fmt.Sprintf("orca created %s at %s (branch %s, HEAD %s = %s); %d plain terminal(s) open - a command a repo default starts there cannot be seen", o.Name, info.Path, info.Branch, info.Head, baseBranch, len(info.Terminals)))

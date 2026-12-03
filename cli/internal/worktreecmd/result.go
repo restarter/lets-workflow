@@ -265,3 +265,17 @@ type SweepResult struct {
 	Deleted  []string `json:"deleted"`
 	Applied  bool     `json:"applied"`
 }
+
+// CreatorResult is the creator-subcommand envelope (lets-t5nom).
+type CreatorResult struct {
+	Envelope
+	Creator *CreatorInfo `json:"creator,omitempty"`
+}
+
+// CreatorInfo is who created the linked worktree at Path: go | orca | unknown.
+// Recorded is true when a valid record file exists.
+type CreatorInfo struct {
+	Path     string `json:"path"`
+	Creator  string `json:"creator"`
+	Recorded bool   `json:"recorded"`
+}

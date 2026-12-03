@@ -21,6 +21,7 @@ import (
 	"github.com/restarter/lets-workflow/cli/internal/taskstate"
 	"github.com/restarter/lets-workflow/cli/internal/teamfile"
 	"github.com/restarter/lets-workflow/cli/internal/trackeradapter"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 // AdoptOptions configures Adopt.
@@ -30,6 +31,7 @@ type AdoptOptions struct {
 	LinksOnly    bool          // stop after the link step
 	PluginRoot   string        // --plugin-root, else CLAUDE_PLUGIN_ROOT
 	LockDeadline time.Duration // zero blocks (the CLI); the SessionStart self-heal passes 3s
+	CreatedBy    string        // --created-by go|orca: record who created the worktree (lets-t5nom); "" records nothing - the self-heal never sets it
 }
 
 // Adopt makes a worktree someone else created (Orca, a teammate, `git worktree add`)
@@ -71,6 +73,19 @@ func Adopt(ctx context.Context, dir string, o AdoptOptions) (*AdoptResult, error
 	}
 	if real, err := filepath.EvalSymlinks(wtRoot); err == nil {
 		wtRoot = real
+	}
+	if o.CreatedBy != "" {
+		// lets-t5nom: the worktree root's record, even from a subdirectory. A
+		// conflict keeps the existing record.
+		var ce *wtcreator.ConflictError
+		switch err := wtcreator.Record(wtRoot, o.CreatedBy); {
+		case errors.As(err, &ce):
+			add(StepWarn, fmt.Sprintf("creator not recorded: %v - the record stays %s", err, ce.Have))
+		case err != nil:
+			add(StepWarn, fmt.Sprintf("creator %s not recorded: %v", o.CreatedBy, err))
+		default:
+			add(StepOK, "creator recorded: "+o.CreatedBy)
+		}
 	}
 	mainLets := filepath.Join(mainRoot, ".lets")
 	if fi, err := os.Stat(mainLets); err != nil || !fi.IsDir() {

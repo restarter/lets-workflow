@@ -9,12 +9,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/restarter/lets-workflow/cli/internal/ccregistry"
 	"github.com/restarter/lets-workflow/cli/internal/fsutil"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 func healGit(t *testing.T, dir string, args ...string) {
@@ -92,7 +94,33 @@ func TestSelfHeal_AdoptsBeforeConfig(t *testing.T) {
 	if strings.Contains(out, "adopt failed") || strings.Contains(out, "adopt skipped") {
 		t.Errorf("a successful adopt must emit no Notice:\n%s", out)
 	}
+	// lets-t5nom: the self-heal runs in every worktree, whoever created it - it
+	// never records a creator.
+	if v, err := wtcreator.Of(wt); v != wtcreator.Unknown || err != nil {
+		t.Errorf("self-heal recorded a creator: %q, %v", v, err)
+	}
 	_ = repo
+}
+
+// lets-t5nom (K4): the self-heal's AdoptOptions never carry CreatedBy - pinned in
+// the source, as the other source pins.
+func TestSelfHeal_AdoptNeverSetsCreatedBy(t *testing.T) {
+	src, err := os.ReadFile("hook_selfheal_unix.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lits := regexp.MustCompile(`AdoptOptions\{[^}]*\}`).FindAllString(string(src), -1)
+	if len(lits) == 0 {
+		t.Fatal("no AdoptOptions literal found in hook_selfheal_unix.go - update this pin")
+	}
+	for _, l := range lits {
+		if strings.Contains(l, "CreatedBy") {
+			t.Errorf("the self-heal adopt must not record a creator: %s", l)
+		}
+	}
+	if strings.Contains(string(src), "CreatedBy") {
+		t.Error("hook_selfheal_unix.go must not mention CreatedBy")
+	}
 }
 
 func TestSelfHeal_SkipsUninitializedRepo(t *testing.T) {

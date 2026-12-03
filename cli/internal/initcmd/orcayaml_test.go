@@ -84,3 +84,35 @@ func TestOrcaYAML_HooksCannotFail(t *testing.T) {
 		}
 	}
 }
+
+// lets-t5nom (K4): the setup records Orca as the creator; a managed file from before
+// is rewritten through its marker, a foreign one is left alone.
+func TestOrcaYAML_SetupRecordsOrcaCreator(t *testing.T) {
+	if !strings.Contains(OrcaYAMLContent, "lets worktree adopt --created-by orca --quiet") {
+		t.Errorf("setup must record the orca creator:\n%s", OrcaYAMLContent)
+	}
+	root := orcaProject(t, "orca")
+	old := orcaYAMLMarker + "\n" +
+		"scripts:\n" +
+		"  setup: \"" + orcaGUIPath + "; command -v lets >/dev/null 2>&1 && lets worktree adopt --quiet || echo 'lets: adopt skipped - the session start will bootstrap'\"\n" +
+		"  archive: \"" + orcaGUIPath + "; command -v lets >/dev/null 2>&1 && lets worktree release --quiet || true\"\n"
+	if err := os.WriteFile(filepath.Join(root, "orca.yaml"), []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if step, err := EnsureOrcaYAML(root); err != nil || step.Status != StepOK {
+		t.Fatalf("managed old file: %+v %v", step, err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(root, "orca.yaml")); string(data) != OrcaYAMLContent {
+		t.Errorf("the managed file must be rewritten:\n%s", data)
+	}
+	foreign := "scripts:\n  setup: \"lets worktree adopt --quiet\"\n"
+	if err := os.WriteFile(filepath.Join(root, "orca.yaml"), []byte(foreign), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if step, _ := EnsureOrcaYAML(root); step.Status != StepWarn {
+		t.Errorf("foreign: %+v", step)
+	}
+	if data, _ := os.ReadFile(filepath.Join(root, "orca.yaml")); string(data) != foreign {
+		t.Error("a foreign orca.yaml is never rewritten")
+	}
+}

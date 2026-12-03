@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/restarter/lets-workflow/cli/internal/gitutil"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 // teamRepo is a main checkout on main pushed to a bare origin, and a separate dir
@@ -146,6 +147,23 @@ func TestTeamCreate_Argv(t *testing.T) {
 				t.Error("team-create must pass no agent and no prompt")
 			}
 		}
+	}
+}
+
+// lets-t5nom: a verified team create records Orca as the creator.
+func TestTeamCreate_RecordsOrcaCreator(t *testing.T) {
+	r := newTeamRepo(t)
+	var f *fakeTeamOrca
+	f = r.fake(t, &fakeTeamOrca{create: func([]string) (string, bool) {
+		r.orcaAdd(t, f, "team_snake", "team_snake", "origin/main", true)
+		return `{"ok":true}`, false
+	}})
+	res, err := teamCreate(r)
+	if err != nil || res.Team.State != TeamCreated {
+		t.Fatalf("create: %+v, %v", res.Team, err)
+	}
+	if v, err := wtcreator.Of(res.Team.Path); err != nil || v != wtcreator.Orca {
+		t.Errorf("creator = %q, %v; want orca", v, err)
 	}
 }
 

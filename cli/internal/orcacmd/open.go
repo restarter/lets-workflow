@@ -13,6 +13,7 @@ import (
 
 	"github.com/restarter/lets-workflow/cli/internal/fsutil"
 	"github.com/restarter/lets-workflow/cli/internal/gitutil"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 // OpenOptions configures Open.
@@ -245,6 +246,10 @@ func Open(ctx context.Context, o OpenOptions) (*OpenResult, error) {
 		if len(agents) > 0 {
 			return stop(&Error{Code: ExitAgentTerminalPresent, Kind: "agent_terminal_present", Message: fmt.Sprintf("Orca started an agent in %s before LETS linked it: %s; the worktree stays", o.Name, strings.Join(agents, ", "))})
 		}
+	}
+	// lets-t5nom: who created it - read by remove; never fatal (unknown fails safe).
+	if err := wtcreator.Record(launch.Path, wtcreator.Orca); err != nil {
+		add(StepWarn, "creator record not written ("+err.Error()+") - remove will ask who created it")
 	}
 	add(StepOK, fmt.Sprintf("orca worktree %s created at %s (branch %s)", o.Name, w.Path, launch.Branch))
 	return res, nil

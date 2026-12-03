@@ -318,6 +318,26 @@ func Run(ctx context.Context, opts Options, projectRoot, pluginRoot string) (Res
 		}
 	}
 
+	// --- Artifact 7: orca.yaml (project scope, only with LETS_LAUNCHER=orca) ---
+	// lets-t5nom (K4): the managed file carries the setup hook that records Orca as
+	// the creator, so update rewrites a managed copy through its marker exactly as
+	// init does (initcmd.EnsureOrcaYAML - a no-op for any other launcher, so no row);
+	// a foreign file is left alone. Never fails the run. From a worktree the row is
+	// skipped: Orca reads only the main checkout's orca.yaml.
+	launcher := ""
+	if data, err := os.ReadFile(filepath.Join(projectRoot, ".lets", ".env")); err == nil {
+		if vals, perr := envfile.Parse(bytes.NewReader(data)); perr == nil {
+			launcher = vals["LETS_LAUNCHER"]
+		}
+	}
+	if launcher == "orca" {
+		if opts.MainCheckout != "" {
+			result.Add(skipped("orca.yaml"))
+		} else {
+			result.Add(orcaYAMLArtifact(initcmd.EnsureOrcaYAML(projectRoot)))
+		}
+	}
+
 	// Cross-reference: when an in-sync artifact's local source (the binary for
 	// .env, the plugin for rules) is itself behind the latest release, say so on
 	// the row. Runs after all four artifacts exist so per-artifact computation
@@ -341,6 +361,26 @@ func Run(ctx context.Context, opts Options, projectRoot, pluginRoot string) (Res
 	computeNextAction(&result, version.Version, latest)
 
 	return result, nil
+}
+
+// orcaYAMLArtifact maps initcmd.EnsureOrcaYAML's step to the orca.yaml row:
+// written -> updated, in sync -> in-sync, a foreign file -> delegated (left
+// untouched), an error -> unknown. Never a run failure.
+func orcaYAMLArtifact(step initcmd.Step, err error) Artifact {
+	a := Artifact{Name: "orca.yaml"}
+	switch {
+	case err != nil:
+		a.Status, a.Detail = StatusUnknown, "orca.yaml not checked: "+err.Error()
+	case step.Status == initcmd.StepOK:
+		a.Status, a.Detail = StatusUpdated, "rewritten (managed) - its setup records Orca as the creator; commit it, and approve it once in Orca"
+	case step.Status == initcmd.StepWarn:
+		a.Status, a.Detail = StatusDelegated, "not LETS-managed - left untouched; its worktrees stay creator-unknown unless its setup runs `lets worktree adopt --created-by orca --quiet`"
+	case step.Status == initcmd.StepSkip:
+		a.Status, a.Detail = StatusInSync, "managed, in sync"
+	default:
+		a.Status, a.Detail = StatusUnknown, "orca.yaml: "+step.Message
+	}
+	return a
 }
 
 // rulesUpdatedDetail renders a past-tense summary of what the rules file was
