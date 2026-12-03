@@ -167,7 +167,7 @@ Use `$LETS_MERGE_BRANCH` from LETS Config. Fallback: `git symbolic-ref refs/remo
 ```bash
 LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
 HEAD_BRANCH=$(git branch --show-current); BRANCH_SLUG=$(echo "$HEAD_BRANCH" | tr '/' '-')
-TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
+TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
 START=$(sed -n 's/^start: //p' "$TASK_FILE" 2>/dev/null | head -1)
 # Ancestry guard: a recorded start that isn't an ancestor of HEAD is stale (rebase/reset/wrong line).
 if [ -n "$START" ] && ! git merge-base --is-ancestor "$START" HEAD 2>/dev/null; then
@@ -356,7 +356,8 @@ The bash block computes the body to a temp file; the `comment-add` verb then sub
 ```bash
 LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
 HEAD_BRANCH=$(git branch --show-current); BRANCH_SLUG=$(echo "$HEAD_BRANCH" | tr '/' '-')
-START=$(sed -n 's/^start: //p' "$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}" 2>/dev/null | head -1)
+TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
+START=$(sed -n 's/^start: //p' "$TASK_FILE" 2>/dev/null | head -1)
 if [ -n "$START" ] && ! git merge-base --is-ancestor "$START" HEAD 2>/dev/null; then START=""; fi
 if [ -n "$START" ]; then
   RANGE="${START}..HEAD"
@@ -467,7 +468,7 @@ Then drop the closed task's boundary (the close is a state change - HARD-FAIL lo
 # the binary, remove only this step's own keys.
 LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
 BRANCH_SLUG=$(echo "$(git branch --show-current)" | tr '/' '-')
-TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
+TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
 if [ -f "$TASK_FILE" ]; then
   SESSION_ARGS=""
   grep -q '^session: ' "$TASK_FILE" || SESSION_ARGS="--session-sha $(git rev-parse HEAD) --session-id $CLAUDE_CODE_SESSION_ID"

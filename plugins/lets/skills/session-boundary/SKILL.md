@@ -50,7 +50,7 @@ fi
 BRANCH_SLUG=$(echo "$BRANCH" | tr '/' '-')
 
 # --- READ (session: line, then the legacy SLUGGED ref - never a global one) ---
-TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
+TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
 SESSION_LINE=$(sed -n 's/^session: //p' "$TASK_FILE" 2>/dev/null | head -1)
 # read, not awk field references: Claude Code replaces a dollar sign + digit with a skill argument.
 read -r START_REF STORED_SID _ <<EOF

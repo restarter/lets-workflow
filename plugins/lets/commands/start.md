@@ -92,7 +92,8 @@ mkdir -p "$LETS_PROJECT_ROOT/.lets/sessions"
 
 # Read last 3 snapshots: task-id-named first (artifact-path naming, lets-05c4s), then the branch
 # slug (legacy {TS}-{branch}.md AND taskless {branch}-{hex}-snapshot), then any branch.
-TASK_ID=$(sed -n 's/^task: //p' "$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}" 2>/dev/null | head -1)
+TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
+TASK_ID=$(sed -n 's/^task: //p' "$TASK_FILE" 2>/dev/null | head -1)
 SESSIONS=""
 [ -n "$TASK_ID" ] && SESSIONS=$(ls -t "$LETS_PROJECT_ROOT/.lets/sessions/"*"-${TASK_ID}-snapshot"*.md 2>/dev/null | head -3)
 [ -z "$SESSIONS" ] && SESSIONS=$(ls -t "$LETS_PROJECT_ROOT/.lets/sessions/"*"-${BRANCH_SLUG}"*.md 2>/dev/null | head -3)
@@ -330,7 +331,7 @@ BRANCH=$(git branch --show-current); BRANCH_SLUG=$(echo "$BRANCH" | tr '/' '-')
 # other branch this is a read-only overview - skip the write entirely (see the Guard above).
 if [ "$BRANCH" = "{LETS_MERGE_BRANCH}" ]; then
   mkdir -p "$LETS_PROJECT_ROOT/.lets/sessions"
-  TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
+  TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
   # Preserve an existing live trunk claim (task:/start:) - a full-file session:-only write would
   # destroy it, and its /lets:done would then hard-abort with no start:. `lets worktree task-state`
   # owns the file (merge-write under a lock); without the binary, replace only session: and orc:.

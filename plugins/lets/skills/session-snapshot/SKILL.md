@@ -43,7 +43,8 @@ echo "SID=$SID"
 echo "TRANSCRIPT_PATH=$TRANSCRIPT_PATH"
 # Peers of this repo + this chat's own binding (names only, never another session's full id).
 command -v lets >/dev/null 2>&1 && lets peers who --json 2>/dev/null
-sed -n 's/^orc: //p' "$(git rev-parse --show-toplevel)/.lets/sessions/.task-$(git branch --show-current | tr '/' '-')" 2>/dev/null | head -1
+TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$(git rev-parse --show-toplevel)/.lets/sessions/.task-$(git branch --show-current | tr '/' '-')"
+sed -n 's/^orc: //p' "$TASK_FILE" 2>/dev/null | head -1
 ```
 
 ### Range (when the caller passed none)
