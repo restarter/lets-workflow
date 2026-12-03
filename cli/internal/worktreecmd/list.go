@@ -12,6 +12,7 @@ import (
 
 	"github.com/restarter/lets-workflow/cli/internal/fsutil"
 	"github.com/restarter/lets-workflow/cli/internal/trackeradapter"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 // List enumerates git worktrees under projectRoot, annotating each row with
@@ -105,6 +106,8 @@ func annotateWorktree(ctx context.Context, projectRoot string, e porcelainEntry,
 	}
 	if !wt.IsMain {
 		wt.Name = filepath.Base(e.Path)
+		// lets-t5nom K8: who created it (an unreadable or invalid record is unknown).
+		wt.Creator, _ = wtcreator.Of(e.Path)
 	}
 	rel, err := filepath.Rel(projectRoot, e.Path)
 	switch {

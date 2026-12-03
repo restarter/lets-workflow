@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/restarter/lets-workflow/cli/internal/gitutil"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 // orcaTeam is a team worktree Orca created and lists, on team_snake at origin/main,
@@ -25,6 +26,7 @@ func orcaTeam(t *testing.T) (teamRepo, *fakeTeamOrca, string) {
 	p := r.orcaAdd(t, f, "team_snake", "team_snake", "origin/main", true)
 	gitT(t, p, "branch", "--set-upstream-to=origin/main")
 	writeTeamFile(t, r.repo, p, gitT(t, p, "rev-parse", "--absolute-git-dir"))
+	recordOrca(t, p)
 	f.rm = func(args []string) (string, bool) {
 		gitT(t, r.repo, "worktree", "remove", p)
 		f.rows = slices.DeleteFunc(f.rows, func(row string) bool { return strings.Contains(row, `"path":"`+p+`"`) })
@@ -104,6 +106,7 @@ func TestTeamRemove_TeamFilePathNotRegistered(t *testing.T) {
 	bp := filepath.Join(b.ws, "team_snake")
 	gitT(t, b.repo, "worktree", "add", "-q", "-b", "team_snake", bp, "origin/main")
 	writeTeamFile(t, r.repo, bp, gitT(t, bp, "rev-parse", "--absolute-git-dir"))
+	recordOrca(t, bp)
 	f.rows = append(f.rows, orcaRowJSON("", bp, "team_snake", "team_snake", false))
 	_, err := teamRemove(r)
 	wantExit(t, err, ExitNotListed, "not_listed")
@@ -271,4 +274,103 @@ func TestTeamRemove_StillListedAmbiguous(t *testing.T) {
 	if !strings.Contains(err.Error(), "git still lists") || !strings.Contains(err.Error(), "Orca still lists") || res.Team.State != TeamRemoveAmbiguous || f.count("worktree rm") != 1 {
 		t.Errorf("ambiguous names both sides, no retry: %v", err)
 	}
+}
+
+func recordOrca(t *testing.T, wt string) {
+	t.Helper()
+	if err := wtcreator.Record(wt, wtcreator.Orca); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// orcaRemove runs `lets orca remove --path p` for r.
+func orcaRemove(r teamRepo, p string) (*TeamRemoveResult, error) {
+	return Remove(context.Background(), RemoveOptions{Repo: r.repo, Path: p})
+}
+
+func TestOrcaRemove_RemovesByPath(t *testing.T) {
+	r, f, p := orcaTeam(t)
+	res, err := orcaRemove(r, p)
+	if err != nil || res.Team.State != TeamRemoved || res.Subcommand != "remove" {
+		t.Fatalf("remove: %+v, %v", res.Team, err)
+	}
+	if got := rmPaths(f); len(got) != 1 || got[0] != p {
+		t.Errorf("rm targets %q, want %s", got, p)
+	}
+}
+
+// lets-t5nom K6: the Orca core refuses a go record and an unknown one before any
+// Orca call, so nothing is ever removed on the wrong route.
+func TestOrcaRemove_GoRecordRefused(t *testing.T) {
+	r := newTeamRepo(t)
+	f := &fakeTeamOrca{}
+	p := r.orcaAdd(t, f, "wt_go", "wt_go", "origin/main", true)
+	r.fake(t, f)
+	if err := wtcreator.Record(p, wtcreator.Go); err != nil {
+		t.Fatal(err)
+	}
+	res, err := orcaRemove(r, p)
+	wantExit(t, err, ExitGoCreated, "go_created")
+	if len(*f.calls) != 0 || res.Team.State != TeamRefused || !strings.Contains(res.Error.Remediation, "/lets:worktree remove") {
+		t.Errorf("go record: %+v %+v, calls %d", res.Team, res.Error, len(*f.calls))
+	}
+	if _, serr := os.Stat(p); serr != nil {
+		t.Error("the worktree stays")
+	}
+}
+
+func TestOrcaRemove_UnknownRefused(t *testing.T) {
+	r := newTeamRepo(t)
+	f := &fakeTeamOrca{}
+	p := r.orcaAdd(t, f, "wt_x", "wt_x", "origin/main", true)
+	r.fake(t, f)
+	res, err := orcaRemove(r, p)
+	wantExit(t, err, ExitCreatorUnknown, "creator_unknown")
+	if len(*f.calls) != 0 || !strings.Contains(res.Error.Remediation, "lets worktree creator --path "+p+" --set go|orca") {
+		t.Errorf("unknown: %+v, calls %d", res.Error, len(*f.calls))
+	}
+
+	// The team route refuses it too.
+	r2, f2, p2 := orcaTeam(t)
+	if err := os.Remove(wtcreator.File(p2)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = teamRemove(r2)
+	wantExit(t, err, ExitCreatorUnknown, "creator_unknown")
+	if len(*f2.calls) != 0 {
+		t.Error("team-remove with no record reached Orca")
+	}
+}
+
+// As Task 1: another repository's row listed first is never the target; a path git
+// does not register for this repository is not_listed.
+func TestOrcaRemove_ForeignRepoRow(t *testing.T) {
+	r, f, p := orcaTeam(t)
+	b := newTeamRepo(t)
+	bp := filepath.Join(b.ws, "team_snake")
+	gitT(t, b.repo, "worktree", "add", "-q", "-b", "team_snake", bp, "origin/main")
+	recordOrca(t, bp)
+	f.rows = append([]string{orcaRowJSON("B", bp, "team_snake", "team_snake", false)}, f.rows...)
+
+	_, err := orcaRemove(r, bp)
+	wantExit(t, err, ExitNotListed, "not_listed")
+	if len(rmPaths(f)) != 0 {
+		t.Error("B's worktree reached rm from A")
+	}
+	res, err := orcaRemove(r, p)
+	if err != nil || res.Team.State != TeamRemoved {
+		t.Fatalf("A's own: %+v, %v", res.Team, err)
+	}
+	if got := rmPaths(f); len(got) != 1 || got[0] != p {
+		t.Errorf("rm targets %q, want only %s", got, p)
+	}
+	if _, serr := os.Stat(bp); serr != nil {
+		t.Error("B's worktree must stay")
+	}
+}
+
+func TestOrcaRemove_PathRequired(t *testing.T) {
+	r := newTeamRepo(t)
+	_, err := Remove(context.Background(), RemoveOptions{Repo: r.repo})
+	wantExit(t, err, ExitUsage, "usage")
 }

@@ -18,6 +18,7 @@ import (
 
 	"github.com/restarter/lets-workflow/cli/internal/taskstate"
 	"github.com/restarter/lets-workflow/cli/internal/trackeradapter"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 // hasUserChanges returns true if `git status --porcelain` output contains any line
@@ -239,22 +240,45 @@ func Remove(ctx context.Context, projectRoot string, opts RemoveOptions) (*Remov
 		return res, nil
 	}
 
-	// Full worktree+branch removal path.
-	wtPath := filepath.Join(projectRoot, ".worktrees", opts.Name)
+	// Full worktree+branch removal path. K7 (lets-t5nom): the name is looked up
+	// among this repository's registered worktrees, flat or Orca-nested.
+	wtPath, kind := lookupWorktree(ctx, projectRoot, opts.Name)
+	switch kind {
+	case "worktree_ambiguous":
+		return fail(&Error{
+			Code:        ExitWorktreeAmbiguous,
+			Kind:        "worktree_ambiguous",
+			Message:     fmt.Sprintf("more than one worktree named %q under %s/.worktrees/: %s", opts.Name, projectRoot, strings.Join(namedUnderWorktrees(ctx, projectRoot, opts.Name), ", ")),
+			Remediation: "none of them is the one Go-recorded worktree of that name: an orca one goes through `lets orca remove --path <p>`; an unknown one gets `lets worktree creator --path <p> --set go|orca` first; two or more go ones cannot be told apart by name - rename or remove one by hand",
+		})
+	case "worktree_external":
+		return fail(&Error{
+			Code:        ExitGeneric,
+			Kind:        "worktree_external",
+			Message:     fmt.Sprintf("worktree %q lives outside %s/.worktrees/", opts.Name, projectRoot),
+			Remediation: "archive it in Orca or run lets worktree release from inside it",
+		})
+	}
 	if _, err := os.Lstat(wtPath); err != nil {
-		registered := worktreePaths(ctx, projectRoot)
-		switch {
-		case slices.Contains(registered, wtPath):
-			// Registered but the directory is gone: the normal flow prunes it.
-		case slices.ContainsFunc(registered, func(p string) bool { return filepath.Base(p) == opts.Name }):
-			return fail(&Error{
-				Code:        ExitGeneric,
-				Kind:        "worktree_external",
-				Message:     fmt.Sprintf("worktree %q lives outside %s/.worktrees/", opts.Name, projectRoot),
-				Remediation: "archive it in Orca or run lets worktree release from inside it",
-			})
-		default:
+		if !slices.Contains(worktreePaths(ctx, projectRoot), wtPath) {
 			return removeAlreadyGone(ctx, projectRoot, opts, res, addStep, fail)
+		}
+		// Registered but the directory is gone: the normal flow prunes it - nothing
+		// on disk can be lost, and the record went with the directory.
+	} else {
+		// K6 (lets-t5nom): removal is routed by the creator record, before the nets
+		// and before --force is considered.
+		switch c, _ := wtcreator.Of(wtPath); c {
+		case wtcreator.Go:
+			// the Go route below
+		case wtcreator.Orca:
+			return fail(&Error{Code: ExitOrcaCreated, Kind: "orca_created",
+				Message:     fmt.Sprintf("%s was created by Orca - LETS never removes it with git", wtPath),
+				Remediation: fmt.Sprintf("lets orca remove --path %s (Orca's archive hook runs lets worktree release)", wtPath)})
+		default:
+			return fail(&Error{Code: ExitCreatorUnknown, Kind: "creator_unknown",
+				Message:     fmt.Sprintf("no record of who created %s", wtPath),
+				Remediation: fmt.Sprintf("ask the owner, then lets worktree creator --path %s --set go|orca and remove again", wtPath)})
 		}
 	}
 	addStep(StepOK, fmt.Sprintf("found worktree at %s", wtPath))
@@ -490,6 +514,73 @@ func unpushedWithoutUpstream(ctx context.Context, wtPath, branch string) (n int,
 		return 0, false, uncountedGitFailed
 	}
 	return n, true, ""
+}
+
+// lookupWorktree finds <name> among the worktrees git registers for root: under
+// <root>/.worktrees/ at depth 1 (flat, LETS and Orca) or depth 2 (Orca's nested
+// <repo>/<name>), by basename. Exactly one is the target; of several, the one
+// recorded as Go-created when exactly one is, else worktree_ambiguous; a match only
+// outside .worktrees/ is worktree_external. No
+// match: the flat path, for the already-gone / not-found flow (lets-t5nom K7).
+func lookupWorktree(ctx context.Context, root, name string) (path string, kind string) {
+	in, out := splitNamed(ctx, root, name)
+	switch {
+	case len(in) == 1:
+		return in[0], ""
+	case len(in) > 1:
+		// Exactly one Go-recorded candidate is the Go route's own target (lets
+		// worktree remove takes only a name); the others go through their routes.
+		var goPaths []string
+		for _, p := range in {
+			if c, _ := wtcreator.Of(p); c == wtcreator.Go {
+				goPaths = append(goPaths, p)
+			}
+		}
+		if len(goPaths) == 1 {
+			return goPaths[0], ""
+		}
+		return "", "worktree_ambiguous"
+	case len(out) > 0:
+		return "", "worktree_external"
+	}
+	return filepath.Join(root, ".worktrees", name), ""
+}
+
+// namedUnderWorktrees lists the registered worktrees named name under .worktrees/
+// (depth 1 or 2), each with its creator - what a worktree_ambiguous message names.
+func namedUnderWorktrees(ctx context.Context, root, name string) []string {
+	in, _ := splitNamed(ctx, root, name)
+	out := make([]string, 0, len(in))
+	for _, p := range in {
+		c, _ := wtcreator.Of(p)
+		out = append(out, p+" ("+c+")")
+	}
+	return out
+}
+
+// splitNamed splits the registered worktrees whose basename is name into those
+// under <root>/.worktrees/ at depth 1 or 2 and the rest. Paths are compared after
+// symlink resolution, so a root given through a symlink still matches git's paths.
+func splitNamed(ctx context.Context, root, name string) (in, out []string) {
+	resolve := func(p string) string {
+		if real, err := filepath.EvalSymlinks(p); err == nil {
+			return real
+		}
+		return p
+	}
+	base := resolve(filepath.Join(root, ".worktrees"))
+	for _, p := range worktreePaths(ctx, root) {
+		if filepath.Base(p) != name {
+			continue
+		}
+		rel, err := filepath.Rel(base, resolve(p))
+		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && strings.Count(filepath.ToSlash(rel), "/") <= 1 {
+			in = append(in, p)
+		} else {
+			out = append(out, p)
+		}
+	}
+	return in, out
 }
 
 // worktreePaths lists every worktree path git knows for root (main checkout included).

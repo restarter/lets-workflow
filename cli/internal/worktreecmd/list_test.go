@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/restarter/lets-workflow/cli/internal/worktreecmd"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 func TestList_Empty(t *testing.T) {
@@ -95,5 +96,45 @@ func TestList_LockedFlag(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("expected at least one locked worktree, got: %+v", res.Worktrees)
+	}
+}
+
+// lets-t5nom K8: list keeps its location kind and adds creator (go | orca | unknown;
+// "" for the main checkout).
+func TestList_Creator(t *testing.T) {
+	repo := initRepo(t)
+	mustMkdir(t, filepath.Join(repo, ".lets"))
+	if _, err := worktreecmd.Create(context.Background(), repo, worktreecmd.CreateOptions{Name: "made", Mode: worktreecmd.BranchAuto}); err != nil {
+		t.Fatal(err)
+	}
+	orca := filepath.Join(repo, ".worktrees", "repo", "orc")
+	runIn(t, repo, "git", "worktree", "add", "-q", "-b", "orc", orca)
+	if err := wtcreator.Record(orca, wtcreator.Orca); err != nil {
+		t.Fatal(err)
+	}
+	ext := filepath.Join(realTempDir(t), "ext")
+	runIn(t, repo, "git", "worktree", "add", "-q", "-b", "ext", ext)
+
+	res, err := worktreecmd.List(context.Background(), repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][2]string{"made": {"go", "interactive"}, "orc": {"orca", "interactive"}, "ext": {"unknown", "other"}}
+	for _, wt := range res.Worktrees {
+		w, ok := want[wt.Name]
+		if !ok {
+			t.Errorf("unexpected row %+v", wt)
+			continue
+		}
+		if wt.Creator != w[0] || wt.Kind != w[1] {
+			t.Errorf("%s: creator=%q kind=%q, want %v", wt.Name, wt.Creator, wt.Kind, w)
+		}
+		delete(want, wt.Name)
+	}
+	if len(want) != 0 {
+		t.Errorf("rows missing: %v", want)
+	}
+	if res.Main == nil || res.Main.Creator != "" {
+		t.Errorf("the main checkout has no creator: %+v", res.Main)
 	}
 }

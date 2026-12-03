@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/restarter/lets-workflow/cli/internal/worktreecmd"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 func TestRemove_Clean(t *testing.T) {
@@ -202,6 +203,7 @@ func TestRemove_MigrationFromLegacyState(t *testing.T) {
 	}
 	wtPath := filepath.Join(repo, ".worktrees", "legacy")
 	runIn(t, repo, "git", "worktree", "add", "-b", "worktree-legacy", wtPath, "main")
+	recordCreator(t, wtPath, wtcreator.Go)
 	if err := os.MkdirAll(filepath.Join(wtPath, ".beads"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -257,6 +259,7 @@ func TestRemove_DeletesTaskStateFile_AttachMode(t *testing.T) {
 	runIn(t, repo, "git", "branch", "feature/bar")
 	wtPath := filepath.Join(repo, ".worktrees", "myattach")
 	runIn(t, repo, "git", "worktree", "add", wtPath, "feature/bar")
+	recordCreator(t, wtPath, wtcreator.Go)
 	// take-task keys by the attached branch (feature/bar -> feature-bar), NOT the dir.
 	taskFile := filepath.Join(sessions, ".task-feature-bar")
 	if err := os.WriteFile(taskFile, []byte("task: lets-x\nstart: abc\nsession: s sid\n"), 0o644); err != nil {
@@ -705,5 +708,177 @@ func TestRemove_FinishNeverUnlinksASwappedDirectory(t *testing.T) {
 	}
 	if data, err := os.ReadFile(filepath.Join(wt, "empty")); err != nil || string(data) != "user" {
 		t.Errorf("the user file must survive at %s: %q %v", wt, data, err)
+	}
+}
+
+func recordCreator(t *testing.T, wt, v string) {
+	t.Helper()
+	if err := wtcreator.Record(wt, v); err != nil {
+		t.Fatalf("record %s: %v", v, err)
+	}
+}
+
+func wantKind(t *testing.T, err error, code int, kind string) {
+	t.Helper()
+	var e *worktreecmd.Error
+	if !errors.As(err, &e) || e.Kind != kind || e.Code != code {
+		t.Fatalf("err = %v, want %s (exit %d)", err, kind, code)
+	}
+}
+
+// lets-t5nom K7: Orca's nested layout .worktrees/<repo>/<name> is found by name.
+func TestRemove_NestedLayoutFound(t *testing.T) {
+	repo := initRepo(t)
+	mustMkdir(t, filepath.Join(repo, ".lets"))
+	wt := filepath.Join(repo, ".worktrees", "repo", "foo")
+	runIn(t, repo, "git", "worktree", "add", "-q", "-b", "foo", wt)
+	recordCreator(t, wt, wtcreator.Go)
+	res, err := worktreecmd.Remove(context.Background(), repo, worktreecmd.RemoveOptions{Name: "foo"})
+	if err != nil || !res.OK || res.Removed.Path != wt {
+		t.Fatalf("nested: %+v, %v", res.Removed, err)
+	}
+	if _, err := os.Stat(wt); !os.IsNotExist(err) {
+		t.Errorf("the nested worktree is still there: %v", err)
+	}
+}
+
+func TestRemove_FlatAndNestedSameName(t *testing.T) {
+	repo := initRepo(t)
+	flat := filepath.Join(repo, ".worktrees", "foo")
+	nested := filepath.Join(repo, ".worktrees", "repo", "foo")
+	runIn(t, repo, "git", "worktree", "add", "-q", "-b", "foo-a", flat)
+	runIn(t, repo, "git", "worktree", "add", "-q", "-b", "foo-b", nested)
+	recordCreator(t, flat, wtcreator.Go)
+	recordCreator(t, nested, wtcreator.Go)
+	_, err := worktreecmd.Remove(context.Background(), repo, worktreecmd.RemoveOptions{Name: "foo", Force: true})
+	wantKind(t, err, worktreecmd.ExitWorktreeAmbiguous, "worktree_ambiguous")
+	if !strings.Contains(err.Error(), flat+" (go)") || !strings.Contains(err.Error(), nested+" (go)") {
+		t.Errorf("both paths must be named with their creator: %v", err)
+	}
+	for _, p := range []string{flat, nested} {
+		if _, serr := os.Stat(p); serr != nil {
+			t.Errorf("%s must stay: %v", p, serr)
+		}
+	}
+}
+
+// A depth-3 match is not under .worktrees/ for the lookup: worktree_external.
+func TestRemove_DeeperNestingIsExternal(t *testing.T) {
+	repo := initRepo(t)
+	deep := filepath.Join(repo, ".worktrees", "a", "b", "foo")
+	runIn(t, repo, "git", "worktree", "add", "-q", "-b", "foo", deep)
+	_, err := worktreecmd.Remove(context.Background(), repo, worktreecmd.RemoveOptions{Name: "foo"})
+	wantKind(t, err, worktreecmd.ExitGeneric, "worktree_external")
+}
+
+func TestRemove_OrcaCreatedRefused(t *testing.T) {
+	for _, force := range []bool{false, true} {
+		repo := initRepo(t)
+		wt := filepath.Join(repo, ".worktrees", "foo")
+		runIn(t, repo, "git", "worktree", "add", "-q", "-b", "foo", wt)
+		recordCreator(t, wt, wtcreator.Orca)
+		res, err := worktreecmd.Remove(context.Background(), repo, worktreecmd.RemoveOptions{Name: "foo", Force: force, DeleteBranch: true, ForceBranch: force})
+		wantKind(t, err, worktreecmd.ExitOrcaCreated, "orca_created")
+		if !strings.Contains(res.Error.Remediation, "lets orca remove --path "+wt) {
+			t.Errorf("remediation: %s", res.Error.Remediation)
+		}
+		if _, serr := os.Stat(wt); serr != nil {
+			t.Errorf("force=%v: the worktree must stay: %v", force, serr)
+		}
+		runIn(t, repo, "git", "rev-parse", "--verify", "refs/heads/foo")
+	}
+}
+
+func TestRemove_CreatorUnknownRefused(t *testing.T) {
+	repo := initRepo(t)
+	wt := filepath.Join(repo, ".worktrees", "foo")
+	runIn(t, repo, "git", "worktree", "add", "-q", "-b", "foo", wt)
+	for _, force := range []bool{false, true} {
+		res, err := worktreecmd.Remove(context.Background(), repo, worktreecmd.RemoveOptions{Name: "foo", Force: force, DeleteBranch: true})
+		wantKind(t, err, worktreecmd.ExitCreatorUnknown, "creator_unknown")
+		if !strings.Contains(res.Error.Remediation, "lets worktree creator --path "+wt+" --set go|orca") {
+			t.Errorf("remediation: %s", res.Error.Remediation)
+		}
+		if _, serr := os.Stat(wt); serr != nil {
+			t.Errorf("force=%v: the worktree must stay: %v", force, serr)
+		}
+	}
+	runIn(t, repo, "git", "rev-parse", "--verify", "refs/heads/foo")
+
+	// The owner's answer recorded: the Go route with its nets.
+	if _, err := worktreecmd.Creator(context.Background(), repo, worktreecmd.CreatorOptions{Path: wt, Set: wtcreator.Go}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := worktreecmd.Remove(context.Background(), repo, worktreecmd.RemoveOptions{Name: "foo"})
+	if err != nil || !res.OK {
+		t.Fatalf("after --set go: %v", err)
+	}
+	if _, serr := os.Stat(wt); !os.IsNotExist(serr) {
+		t.Errorf("removed: %v", serr)
+	}
+}
+
+// A registered worktree whose directory is gone keeps today's prune flow: there is
+// no record to read and nothing on disk to lose.
+func TestRemove_RegisteredButGonePrunes(t *testing.T) {
+	repo := initRepo(t)
+	wt := filepath.Join(repo, ".worktrees", "foo")
+	runIn(t, repo, "git", "worktree", "add", "-q", "-b", "foo", wt)
+	if err := os.RemoveAll(wt); err != nil {
+		t.Fatal(err)
+	}
+	res, err := worktreecmd.Remove(context.Background(), repo, worktreecmd.RemoveOptions{Name: "foo", Force: true})
+	if err != nil || !res.OK {
+		t.Fatalf("prune case: %v", err)
+	}
+	if out, _ := exec.Command("git", "-C", repo, "worktree", "list", "--porcelain").Output(); strings.Contains(string(out), wt) {
+		t.Errorf("still registered:\n%s", out)
+	}
+}
+
+// A Go-created flat worktree and an Orca-nested one of the same name: the Go one
+// is the Go route's target; the Orca one is untouched (lets-t5nom c3 r1).
+func TestRemove_FlatGoAndNestedOrcaSameName(t *testing.T) {
+	repo := initRepo(t)
+	mustMkdir(t, filepath.Join(repo, ".lets"))
+	flat := filepath.Join(repo, ".worktrees", "foo")
+	nested := filepath.Join(repo, ".worktrees", "repo", "foo")
+	runIn(t, repo, "git", "worktree", "add", "-q", "-b", "foo-a", flat)
+	runIn(t, repo, "git", "worktree", "add", "-q", "-b", "foo-b", nested)
+	recordCreator(t, flat, wtcreator.Go)
+	recordCreator(t, nested, wtcreator.Orca)
+	res, err := worktreecmd.Remove(context.Background(), repo, worktreecmd.RemoveOptions{Name: "foo"})
+	if err != nil || !res.OK || res.Removed.Path != flat {
+		t.Fatalf("go + orca: %+v, %v", res.Removed, err)
+	}
+	if _, serr := os.Stat(flat); !os.IsNotExist(serr) {
+		t.Errorf("the Go worktree must be removed: %v", serr)
+	}
+	if _, serr := os.Stat(nested); serr != nil {
+		t.Errorf("the Orca worktree must stay: %v", serr)
+	}
+	if v, _ := wtcreator.Of(nested); v != wtcreator.Orca {
+		t.Errorf("the Orca record must stay: %q", v)
+	}
+}
+
+// Orca + unknown (no go): ambiguous, and the remediation names both routes.
+func TestRemove_SameNameNoGoAmbiguous(t *testing.T) {
+	repo := initRepo(t)
+	flat := filepath.Join(repo, ".worktrees", "foo")
+	nested := filepath.Join(repo, ".worktrees", "repo", "foo")
+	runIn(t, repo, "git", "worktree", "add", "-q", "-b", "foo-a", flat)
+	runIn(t, repo, "git", "worktree", "add", "-q", "-b", "foo-b", nested)
+	recordCreator(t, nested, wtcreator.Orca)
+	res, err := worktreecmd.Remove(context.Background(), repo, worktreecmd.RemoveOptions{Name: "foo", Force: true})
+	wantKind(t, err, worktreecmd.ExitWorktreeAmbiguous, "worktree_ambiguous")
+	if !strings.Contains(err.Error(), flat+" (unknown)") || !strings.Contains(err.Error(), nested+" (orca)") ||
+		!strings.Contains(res.Error.Remediation, "lets orca remove --path") || !strings.Contains(res.Error.Remediation, "lets worktree creator --path") {
+		t.Errorf("message / remediation: %v / %s", err, res.Error.Remediation)
+	}
+	for _, p := range []string{flat, nested} {
+		if _, serr := os.Stat(p); serr != nil {
+			t.Errorf("%s must stay: %v", p, serr)
+		}
 	}
 }

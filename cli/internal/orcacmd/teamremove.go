@@ -16,11 +16,18 @@ import (
 	"github.com/restarter/lets-workflow/cli/internal/fsutil"
 	"github.com/restarter/lets-workflow/cli/internal/gitutil"
 	"github.com/restarter/lets-workflow/cli/internal/teamfile"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 // ExitTeamFileStale: team-remove - the team file's git_dir is not the git dir of the
 // worktree now at its path (a replacement worktree); nothing is removed (lets-t5nom).
 const ExitTeamFileStale = 20
+
+// Exits of the Orca removal core (lets-t5nom K6), beside ExitTeamFileStale.
+const (
+	ExitGoCreated      = 21 // remove / team-remove: the worktree is recorded as created by LETS (git) - /lets:worktree remove
+	ExitCreatorUnknown = 22 // remove / team-remove: no creator record - the owner's answer (lets worktree creator --set) first
+)
 
 // Team worktree removal states (TeamRemoveInfo.State).
 const (
@@ -56,22 +63,13 @@ type TeamRemoveResult struct {
 var remoteCheck = gitutil.RemotesContainAny
 
 // TeamRemove removes an Orca-created team worktree THROUGH Orca: `orca worktree rm
-// --run-hooks`, never forced and never waiving a failed archive hook. LETS's own nets
-// run first, each a separate command in the worktree: no uncommitted or untracked
-// change, and HEAD proven on a remote. Orca unavailable is not_attempted, exit 0 - the
-// caller stops; Go never removes an Orca worktree. The target is exactly one path:
-// the team file's worktree, whose recorded git_dir must match (team_file_stale), which
-// git registers for this repository and Orca lists at that path (not_listed) - never a
-// row found by name or branch (lets-t5nom). The outcome is classified from both sides
-// (git's worktree list, Orca's ps) and never retried.
+// --run-hooks`, never forced and never waiving a failed archive hook. The target is
+// exactly one path: the team file's worktree, whose recorded git_dir must match
+// (team_file_stale) - never a row found by name or branch (lets-t5nom). The path then
+// goes through removeAt, the core `lets orca remove` shares.
 func TeamRemove(ctx context.Context, o TeamRemoveOptions) (*TeamRemoveResult, error) {
 	res := &TeamRemoveResult{Envelope: Envelope{SchemaVersion: SchemaVersion, Subcommand: "team-remove", Steps: []Step{}}}
-	add := func(status, msg string) { res.Steps = append(res.Steps, Step{Status: status, Message: msg}) }
-	fail := func(e *Error) (*TeamRemoveResult, error) {
-		res.OK = false
-		res.Error = &ErrorInfo{Kind: e.Kind, Message: e.Message, Remediation: e.Remediation}
-		return res, e
-	}
+	fail := failer(res)
 	if !validTeamName(o.Name) {
 		return fail(&Error{Code: ExitUsage, Kind: "name_invalid", Message: fmt.Sprintf("--name %q is not a team worktree name (team_<callsign>)", o.Name)})
 	}
@@ -81,14 +79,10 @@ func TeamRemove(ctx context.Context, o TeamRemoveOptions) (*TeamRemoveResult, er
 	}
 	info := &TeamRemoveInfo{State: TeamRemoveNotAttempted}
 	res.Team, res.OK = info, true
-	notListed := func(msg string) (*TeamRemoveResult, error) {
-		info.State, info.Reason = TeamNotListed, "not_listed"
-		return fail(&Error{Code: ExitNotListed, Kind: "not_listed", Message: msg})
-	}
 
 	// lets-t5nom (K2): exactly one path - the team file's worktree, checked against
-	// the git dir it records, registered by git for THIS repository. Never a name or
-	// a branch: another repository's Orca row of the same name is never the target.
+	// the git dir it records. Never a name or a branch: another repository's Orca row
+	// of the same name is never the target.
 	wt, werr := teamfile.Worktree(filepath.Join(repo, ".lets", "teams"), strings.TrimPrefix(o.Name, "team_"))
 	if errors.Is(werr, teamfile.ErrStaleTeam) {
 		info.State, info.Reason = TeamRefused, "team_file_stale"
@@ -99,10 +93,83 @@ func TeamRemove(ctx context.Context, o TeamRemoveOptions) (*TeamRemoveResult, er
 		if werr != nil {
 			msg += " (" + werr.Error() + ")"
 		}
-		return notListed(msg)
+		info.State, info.Reason = TeamNotListed, "not_listed"
+		return fail(&Error{Code: ExitNotListed, Kind: "not_listed", Message: msg})
 	}
-	if !slices.ContainsFunc(gitWorktreePaths(ctx, repo), func(p string) bool { return fsutil.SameDir(p, wt) }) {
-		return notListed("git registers no worktree of this repository at " + wt)
+	return removeAt(ctx, repo, wt, o.Name, res)
+}
+
+// RemoveOptions configures Remove; Path is the worktree (required).
+type RemoveOptions struct {
+	Repo, Path string
+}
+
+// Remove removes the Orca-created worktree at o.Path THROUGH Orca (`lets orca
+// remove`, lets-t5nom K6): the same core and envelope as TeamRemove, subcommand
+// "remove".
+func Remove(ctx context.Context, o RemoveOptions) (*TeamRemoveResult, error) {
+	res := &TeamRemoveResult{Envelope: Envelope{SchemaVersion: SchemaVersion, Subcommand: "remove", Steps: []Step{}}}
+	fail := failer(res)
+	if o.Path == "" {
+		return fail(&Error{Code: ExitUsage, Kind: "usage", Message: "--path is required"})
+	}
+	path, err := filepath.Abs(o.Path)
+	if err != nil {
+		return fail(&Error{Code: ExitUsage, Kind: "usage", Message: err.Error()})
+	}
+	if real, rerr := filepath.EvalSymlinks(path); rerr == nil {
+		path = real
+	}
+	repo, e := resolveMainCheckout(o.Repo)
+	if e != nil {
+		return fail(e)
+	}
+	res.Team, res.OK = &TeamRemoveInfo{State: TeamRemoveNotAttempted}, true
+	return removeAt(ctx, repo, path, filepath.Base(path), res)
+}
+
+// failer is the envelope's failure path.
+func failer(res *TeamRemoveResult) func(*Error) (*TeamRemoveResult, error) {
+	return func(e *Error) (*TeamRemoveResult, error) {
+		res.OK = false
+		res.Error = &ErrorInfo{Kind: e.Kind, Message: e.Message, Remediation: e.Remediation}
+		return res, e
+	}
+}
+
+// removeAt is the Orca removal core (lets-t5nom K6), on exactly one path:
+//  1. the creator record must be orca - go is go_created, none is creator_unknown;
+//  2. Orca absent, not running, or its ps failing is not_attempted, exit 0 - the
+//     caller stops; Go never removes an Orca worktree;
+//  3. Orca must list a row at path (all rows - item 4 proves the path is ours), and
+//  4. git must register path for repo - else not_listed;
+//  5. LETS's nets, each a separate command in the worktree: no uncommitted or
+//     untracked change, HEAD proven on a remote - else refused;
+//  6. `orca worktree rm --run-hooks`, never forced, never waiving the archive hook;
+//  7. the outcome classified from both sides (git, Orca's ps), never retried.
+func removeAt(ctx context.Context, repo, path, label string, res *TeamRemoveResult) (*TeamRemoveResult, error) {
+	add := func(status, msg string) { res.Steps = append(res.Steps, Step{Status: status, Message: msg}) }
+	fail := failer(res)
+	info := res.Team
+	notListed := func(msg string) (*TeamRemoveResult, error) {
+		info.State, info.Reason = TeamNotListed, "not_listed"
+		return fail(&Error{Code: ExitNotListed, Kind: "not_listed", Message: msg})
+	}
+	refuse := func(e *Error) (*TeamRemoveResult, error) {
+		info.State, info.Reason = TeamRefused, e.Kind
+		return fail(e)
+	}
+
+	switch cr, _ := wtcreator.Of(path); cr {
+	case wtcreator.Orca:
+	case wtcreator.Go:
+		return refuse(&Error{Code: ExitGoCreated, Kind: "go_created",
+			Message:     fmt.Sprintf("%s was created by LETS (git) - Orca never removes it", path),
+			Remediation: "/lets:worktree remove (lets worktree remove), with its dirty / unpushed nets"})
+	default:
+		return refuse(&Error{Code: ExitCreatorUnknown, Kind: "creator_unknown",
+			Message:     fmt.Sprintf("no record of who created %s", path),
+			Remediation: fmt.Sprintf("ask the owner, then lets worktree creator --path %s --set go|orca and remove again", path)})
 	}
 
 	notAttempted := func(reason string, f *Failure) (*TeamRemoveResult, error) {
@@ -121,18 +188,16 @@ func TeamRemove(ctx context.Context, o TeamRemoveOptions) (*TeamRemoveResult, er
 	if f != nil {
 		return notAttempted("ps_failed", f)
 	}
-	// All rows: wt is registered for this repository, so the row at it is ours.
-	row, ok := rowAt(rows, wt)
+	row, ok := rowAt(rows, path)
 	if !ok {
-		return notListed("Orca lists no worktree at " + wt + " - a Go-created team worktree goes through /lets:worktree remove")
+		return notListed("Orca lists no worktree at " + path + " - a Go-created worktree goes through /lets:worktree remove")
 	}
-	info.Path, info.Branch = wt, strings.TrimPrefix(row.Branch, "refs/heads/")
+	if !slices.ContainsFunc(gitWorktreePaths(ctx, repo), func(p string) bool { return fsutil.SameDir(p, path) }) {
+		return notListed("git registers no worktree of this repository at " + path)
+	}
+	info.Path, info.Branch = path, strings.TrimPrefix(row.Branch, "refs/heads/")
 
 	// Nets, each a separate command in the worktree.
-	refuse := func(e *Error) (*TeamRemoveResult, error) {
-		info.State, info.Reason = TeamRefused, e.Kind
-		return fail(e)
-	}
 	status, err := gitRaw(ctx, info.Path, "status", "--porcelain", "--untracked-files=all")
 	if err != nil {
 		return refuse(&Error{Code: ExitDirtyWorktree, Kind: "dirty_worktree", Message: "cannot read the worktree's status: " + err.Error()})
@@ -175,7 +240,7 @@ func TeamRemove(ctx context.Context, o TeamRemoveOptions) (*TeamRemoveResult, er
 	}
 	if !gitHas && !orcaHas {
 		info.State = TeamRemoved
-		add(StepOK, fmt.Sprintf("orca removed %s (%s); its archive hook ran", o.Name, info.Path))
+		add(StepOK, fmt.Sprintf("orca removed %s (%s); its archive hook ran", label, info.Path))
 		return res, nil
 	}
 	info.State, info.Reason = TeamRemoveAmbiguous, "remove_ambiguous"
