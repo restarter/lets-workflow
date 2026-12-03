@@ -599,8 +599,8 @@ func TestTeamBackend_CreateDisband(t *testing.T) {
 	goRoute := between(d4, "- **`go`**", "- **`orca`**")
 	orcaRoute := between(d4, "- **`orca`**", "- **`unknown`**")
 	unknownRoute := d4[max(strings.Index(d4, "- **`unknown`**"), 0):]
-	if parked < 0 || strings.Index(disband, "### Step D4") < parked || !strings.Contains(d4, "decided by WHO created the worktree") || !strings.Contains(d4, "never by where it lives") || !strings.Contains(d4, "lets worktree creator --path") {
-		t.Error("D4 routes by the worktree's creator record, after the parked check")
+	if parked < 0 || strings.Index(disband, "### Step D4") < parked || !strings.Contains(d4, "decided by WHO created the worktree") || !strings.Contains(d4, "never by where it lives") || !strings.Contains(d4, "by an Orca answer") || !strings.Contains(d4, "lets worktree creator --path") {
+		t.Error("D4 routes by the worktree's creator record (never by where it lives or by an Orca answer), after the parked check")
 	}
 	if !strings.Contains(goRoute, `Skill(skill: "lets:worktree", args: "remove team_<c>")`) || !strings.Contains(goRoute, "no Orca call") || strings.Contains(goRoute, "lets orca") {
 		t.Error("a go-recorded worktree goes to /lets:worktree remove with no Orca call")
