@@ -703,3 +703,33 @@ func TestSelfHeal_ExcludeWriteFailedIsANotice(t *testing.T) {
 		t.Errorf("a failed info/exclude write must be a Notice:\n%s", out)
 	}
 }
+
+// lets-nzdjy (K9): a linked worktree whose .claude/settings.local.json is a symlink to
+// a file that already lists the main .lets/ gets no Notice - on every session start -
+// and the linked file is never rewritten.
+func TestSelfHeal_SymlinkedSettingsListingLetsNoNotice(t *testing.T) {
+	repo, wt := healRepo(t, true)
+	if err := os.Symlink(filepath.Join(repo, ".lets"), filepath.Join(wt, ".lets")); err != nil {
+		t.Fatal(err)
+	}
+	shared := filepath.Join(filepath.Dir(repo), "shared-settings.json")
+	body := fmt.Sprintf("{\"permissions\":{\"additionalDirectories\":[%q]}}\n", filepath.Join(repo, ".lets"))
+	healWrite(t, shared, body)
+	if err := os.MkdirAll(filepath.Join(wt, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(shared, filepath.Join(wt, ".claude", "settings.local.json")); err != nil {
+		t.Fatal(err)
+	}
+	for run := 1; run <= 2; run++ {
+		if notice := selfHeal(wt, ""); notice != "" {
+			t.Errorf("run %d: a symlinked settings file that lists .lets must give no Notice, got %q", run, notice)
+		}
+	}
+	if data, _ := os.ReadFile(shared); string(data) != body {
+		t.Errorf("the linked file was rewritten: %s", data)
+	}
+	if fi, err := os.Lstat(filepath.Join(wt, ".claude", "settings.local.json")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the symlink was replaced (err=%v)", err)
+	}
+}

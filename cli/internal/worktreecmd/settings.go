@@ -98,6 +98,9 @@ func EnsureLetsAdditionalDir(ctx context.Context, wtRoot, mainRoot string) (Step
 		label:  want,
 		impact: fmt.Sprintf("writes to %s will prompt; /add-dir %s in the session is the workaround", want, want),
 		retry:  "the next session start retries", // the SessionStart self-heal runs it again
+		// lets-nzdjy (K9): a symlinked settings file that already lists the entry is
+		// fine - read through the link, never write through it.
+		readThroughSymlink: true,
 	})
 }
 
@@ -138,6 +141,70 @@ type settingsMerge struct {
 	requireIgnored bool                          // write nothing unless git ignores the file
 	added          func(entries []string) string // the ok message for the appended entries; nil = the generic one
 	retry          string                        // what retries a settings_local_changed write (who runs it again)
+	// readThroughSymlink: a symlinked .claude/ or settings file is read (never
+	// written) and an entry already there is a skip; false refuses any symlink.
+	readThroughSymlink bool
+}
+
+// symlinkedPresent judges a settings file reached through a symlink by reading it -
+// never writing, locking, or asking git (check-ignore fails "beyond a symbolic link").
+// Present -> skip, so the SessionStart self-heal emits no Notice (lets-nzdjy).
+func symlinkedPresent(path, link string, m settingsMerge, same func(have, want string) bool, warn func(kind, detail string) (Step, string)) (Step, string) {
+	// The linked file: the leaf resolved when it is a symlink itself; else (a
+	// symlinked .claude/) the resolved parent plus the leaf name, so a missing file
+	// - read as {} - is named for "add it there", never "cannot be read".
+	var target string
+	var terr error
+	if fi, lerr := os.Lstat(path); lerr == nil && fi.Mode()&os.ModeSymlink != 0 {
+		target, terr = filepath.EvalSymlinks(path)
+	} else {
+		var dir string
+		if dir, terr = filepath.EvalSymlinks(filepath.Dir(path)); terr == nil {
+			target = filepath.Join(dir, filepath.Base(path))
+		}
+	}
+	_, settings, err := readSettingsObject(path)
+	if terr != nil || err != nil {
+		return warn(SettingsLocalSymlink, link+" is a symlink whose target cannot be read; LETS never writes through one")
+	}
+	// The whole shape is validated first, exactly as the write path does: a malformed
+	// file keeps the warning, wherever the wanted entry sits.
+	shapeBad := func(why string) (Step, string) {
+		return warn(SettingsLocalSymlink, fmt.Sprintf("%s is a symlink to %s, whose %s; LETS never writes through one", link, target, why))
+	}
+	perms := map[string]any{}
+	if raw, ok := settings["permissions"]; ok {
+		if perms, ok = raw.(map[string]any); !ok {
+			return shapeBad("permissions is not an object")
+		}
+	}
+	var have []string
+	if raw, ok := perms[m.key]; ok {
+		entries, ok := raw.([]any)
+		if !ok {
+			return shapeBad("permissions." + m.key + " is not an array")
+		}
+		for _, e := range entries {
+			s, ok := e.(string)
+			if !ok {
+				return shapeBad("permissions." + m.key + " holds a non-string entry")
+			}
+			have = append(have, s)
+		}
+	}
+	for _, w := range m.want {
+		found := false
+		for _, h := range have {
+			if same(h, w) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return warn(SettingsLocalSymlink, fmt.Sprintf("%s is a symlink to %s, which does not list %s in permissions.%s; add it there - LETS never writes through a symlink", link, target, w, m.key))
+		}
+	}
+	return Step{Status: StepSkip, Message: fmt.Sprintf("%s already lists %s in permissions.%s (through the symlink %s)", settingsLocalRel, m.label, m.key, link)}, ""
 }
 
 // mergeSettingsLocal adds m.want to permissions.<m.key> of wtRoot's
@@ -166,9 +233,14 @@ func mergeSettingsLocal(ctx context.Context, wtRoot, mainRoot string, m settings
 	}
 
 	for _, p := range []string{filepath.Join(wtRoot, ".claude"), path} {
-		if fi, err := os.Lstat(p); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		fi, err := os.Lstat(p)
+		if err != nil || fi.Mode()&os.ModeSymlink == 0 {
+			continue
+		}
+		if !m.readThroughSymlink {
 			return warn(SettingsLocalSymlink, p+" is a symlink; LETS never writes through one")
 		}
+		return symlinkedPresent(path, p, m, same, warn)
 	}
 
 	// An unresolvable git dir writes nothing, but is reported where the first write
