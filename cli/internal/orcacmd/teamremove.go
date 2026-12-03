@@ -19,16 +19,6 @@ import (
 	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
-// ExitTeamFileStale: team-remove - the team file's git_dir is not the git dir of the
-// worktree now at its path (a replacement worktree); nothing is removed (lets-t5nom).
-const ExitTeamFileStale = 20
-
-// Exits of the Orca removal core (lets-t5nom K6), beside ExitTeamFileStale.
-const (
-	ExitGoCreated      = 21 // remove / team-remove: the worktree is recorded as created by LETS (git) - /lets:worktree remove
-	ExitCreatorUnknown = 22 // remove / team-remove: no creator record - the owner's answer (lets worktree creator --set) first
-)
-
 // Team worktree removal states (TeamRemoveInfo.State).
 const (
 	TeamRemoveNotAttempted = "not_attempted" // Orca absent, not running, or its ps failed - Go never removes an Orca worktree

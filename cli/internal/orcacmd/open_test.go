@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 func mainCheckout(t *testing.T) string {
@@ -689,4 +691,34 @@ func TestOpen_NoAgentCreateFailureReconcilesOrca(t *testing.T) {
 			t.Errorf("want the usual fallback: err=%v launch=%+v", err, res.Launch)
 		}
 	})
+}
+
+// lets-t5nom: a successful Open of a real linked worktree records Orca as its creator.
+func TestOpen_RecordsOrcaCreator(t *testing.T) {
+	repo := commitRepo(t)
+	wt := filepath.Join(realTemp(t), "lets-abc-x")
+	useFakeOrca(t, func(args []string) (string, string, bool) {
+		switch {
+		case joined(args) == "status --json":
+			return statusRunning, "", false
+		case joined(args) == "worktree ps --json":
+			return `{"ok":true,"result":{"worktrees":[]}}`, "", false
+		case len(args) > 1 && args[0] == "worktree" && args[1] == "create":
+			gitT(t, repo, "worktree", "add", "-q", "-b", "lets-abc-x", wt)
+			return `{"ok":true,"result":{"worktree":{"id":"r::` + wt + `","path":"` + wt + `","branch":"refs/heads/lets-abc-x"}}}`, "", false
+		}
+		return "{}", "", false
+	})
+	res, err := Open(context.Background(), OpenOptions{Repo: repo, Name: "lets-abc-x", Prompt: "/lets:start lets-abc"})
+	if err != nil || !res.Launch.Launched || res.Launch.Path != wt {
+		t.Fatalf("open: err=%v launch=%+v", err, res.Launch)
+	}
+	if v, err := wtcreator.Of(wt); err != nil || v != wtcreator.Orca {
+		t.Errorf("creator = %q, %v; want orca", v, err)
+	}
+	for _, s := range res.Steps {
+		if strings.Contains(s.Message, "creator record not written") {
+			t.Errorf("a real worktree records without a warning: %s", s.Message)
+		}
+	}
 }

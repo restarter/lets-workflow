@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/restarter/lets-workflow/cli/internal/worktreecmd"
@@ -136,5 +137,27 @@ func TestList_Creator(t *testing.T) {
 	}
 	if res.Main == nil || res.Main.Creator != "" {
 		t.Errorf("the main checkout has no creator: %+v", res.Main)
+	}
+
+	// The human table shows the CREATOR column beside the location-only KIND.
+	var b strings.Builder
+	worktreecmd.RenderList(&b, res)
+	table := strings.Split(strings.TrimSpace(b.String()), "\n")
+	if !strings.Contains(table[0], "KIND") || !strings.Contains(table[0], "CREATOR") || strings.Index(table[0], "CREATOR") < strings.Index(table[0], "KIND") {
+		t.Errorf("header: %q", table[0])
+	}
+	for name, creator := range map[string]string{"made": "go", "orc": "orca", "ext": "unknown"} {
+		found := false
+		for _, l := range table[1:] {
+			if f := strings.Fields(l); len(f) > 3 && f[0] == name {
+				found = true
+				if f[3] != creator {
+					t.Errorf("row %s: creator column %q, want %q (%q)", name, f[3], creator, l)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("no table row for %s:\n%s", name, b.String())
+		}
 	}
 }
