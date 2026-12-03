@@ -2,8 +2,8 @@
 // `.lets/teams/<name>.md`: rendering it from the plugin template
 // (plugins/lets/templates/team.md) and finding the team that owns a worktree.
 // The file is model-read; Go reads only the frontmatter keys `team`, `worktree`,
-// `git_dir`, `lead_name`, `agent_command` and `orca_agent` (LaunchCommands), and
-// never anything below the frontmatter.
+// `git_dir` (FindByWorktree, Worktree), `lead_name`, `agent_command` and
+// `orca_agent` (LaunchCommands), and never anything below the frontmatter.
 //
 // `.lets/teams/` is shared by every worktree of the repo, so one broken file must
 // not affect another worktree: FindByWorktree skips a malformed file that does not
@@ -132,6 +132,56 @@ func LeadName(teamsDir, team string) (string, error) {
 		return "", nil
 	}
 	return h.leadName, nil
+}
+
+// Worktree is the worktree path the team file <teamsDir>/<team>.md records, resolved
+// ("" when the key is absent). It is returned only after the stale-identity check
+// FindByWorktree makes: the worktree now at that path must have a git dir (its `.git`
+// file's gitdir:, or a `.git` directory), and a recorded git_dir must equal it -
+// otherwise the path belongs to a replacement worktree and the error is ErrStaleTeam
+// (lets-t5nom). A file that cannot be read, a malformed frontmatter, or a missing
+// `.git` is an error.
+func Worktree(teamsDir, team string) (string, error) {
+	path := filepath.Join(teamsDir, team+".md")
+	h, found, err := readHeader(path)
+	if err != nil {
+		return "", err
+	}
+	if !found || h.worktree == "" {
+		return "", nil
+	}
+	wt := resolve(h.worktree, "")
+	gd, err := worktreeGitDir(wt)
+	if err != nil {
+		return "", fmt.Errorf("%q records worktree %q: %w", path, h.worktree, err)
+	}
+	if h.gitDir != "" && resolve(h.gitDir, h.worktree) != gd {
+		return "", fmt.Errorf("%w: %q records git_dir %q, the worktree at %q has %q", ErrStaleTeam, path, h.gitDir, wt, gd)
+	}
+	return wt, nil
+}
+
+// worktreeGitDir is the resolved git dir of the worktree at wt: the gitdir: of its
+// `.git` file (relative to wt), or the `.git` directory itself.
+func worktreeGitDir(wt string) (string, error) {
+	dotgit := filepath.Join(wt, ".git")
+	fi, err := os.Stat(dotgit)
+	if err != nil {
+		return "", err
+	}
+	if fi.IsDir() {
+		return resolve(dotgit, ""), nil
+	}
+	b, err := os.ReadFile(dotgit)
+	if err != nil {
+		return "", err
+	}
+	line, _, _ := strings.Cut(string(b), "\n")
+	gd, ok := strings.CutPrefix(strings.TrimSpace(line), "gitdir:")
+	if !ok || strings.TrimSpace(gd) == "" {
+		return "", fmt.Errorf("%s has no gitdir: line", dotgit)
+	}
+	return resolve(strings.TrimSpace(gd), wt), nil
 }
 
 // LaunchCommands are the agent_command and orca_agent the team file

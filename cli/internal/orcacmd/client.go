@@ -249,6 +249,10 @@ type PsWorktree struct {
 	Branch      string    `json:"branch"`
 	DisplayName string    `json:"displayName"`
 	Agents      []PsAgent `json:"agents"`
+	// RepoID and IsMainWorktree tell this repository's rows from another's
+	// (ourRows, lets-t5nom); an older Orca may omit both.
+	RepoID         string `json:"repoId"`
+	IsMainWorktree bool   `json:"isMainWorktree"`
 }
 
 // PsAgent is one agent pane of a `worktree ps` row. State (Orca 1.4.203):

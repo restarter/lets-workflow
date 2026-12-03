@@ -468,3 +468,101 @@ func TestLaunchCommands(t *testing.T) {
 		t.Errorf("lead_name beside a repeated agent_command: %q, %v", got, err)
 	}
 }
+
+// fakeWorktree is a directory whose .git file points at gitdir (as git writes it for
+// a linked worktree); the gitdir directory exists.
+func fakeWorktree(t *testing.T, gitdirLine string) string {
+	t.Helper()
+	wt := realDir(t)
+	writeFile(t, filepath.Join(wt, ".git"), "gitdir: "+gitdirLine+"\n")
+	return wt
+}
+
+func TestWorktree(t *testing.T) {
+	teams := realDir(t)
+	gd := filepath.Join(realDir(t), "worktrees", "team_snake")
+	if err := os.MkdirAll(gd, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	wt := fakeWorktree(t, gd)
+
+	writeFile(t, filepath.Join(teams, "snake.md"), teamBody("snake", wt, gd))
+	if got, err := teamfile.Worktree(teams, "snake"); err != nil || got != wt {
+		t.Errorf("matching git_dir: %q, %v; want %q", got, err, wt)
+	}
+
+	// A path through a symlink resolves to the worktree.
+	link := filepath.Join(realDir(t), "wt-link")
+	if err := os.Symlink(wt, link); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(teams, "snake.md"), teamBody("snake", link, gd))
+	if got, err := teamfile.Worktree(teams, "snake"); err != nil || got != wt {
+		t.Errorf("symlinked path: %q, %v; want %q", got, err, wt)
+	}
+
+	// No git_dir recorded: the path, once a .git is there.
+	writeFile(t, filepath.Join(teams, "snake.md"), teamBody("snake", wt, ""))
+	if got, err := teamfile.Worktree(teams, "snake"); err != nil || got != wt {
+		t.Errorf("no git_dir: %q, %v", got, err)
+	}
+
+	// A relative gitdir: line is taken from the worktree.
+	rel := realDir(t)
+	if err := os.MkdirAll(filepath.Join(rel, "gd"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	relWt := filepath.Join(rel, "wt")
+	writeFile(t, filepath.Join(relWt, ".git"), "gitdir: ../gd\n")
+	writeFile(t, filepath.Join(teams, "rel.md"), teamBody("rel", relWt, filepath.Join(rel, "gd")))
+	if got, err := teamfile.Worktree(teams, "rel"); err != nil || got != relWt {
+		t.Errorf("relative gitdir: %q, %v", got, err)
+	}
+
+	// A main checkout's .git directory is its git dir.
+	main := realDir(t)
+	if err := os.MkdirAll(filepath.Join(main, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(teams, "main.md"), teamBody("main", main, filepath.Join(main, ".git")))
+	if got, err := teamfile.Worktree(teams, "main"); err != nil || got != main {
+		t.Errorf(".git directory: %q, %v", got, err)
+	}
+
+	// No worktree key: "" and no error.
+	writeFile(t, filepath.Join(teams, "empty.md"), "---\nteam: empty\n---\n")
+	if got, err := teamfile.Worktree(teams, "empty"); err != nil || got != "" {
+		t.Errorf("no worktree key: %q, %v", got, err)
+	}
+
+	// A missing file, a missing .git and a malformed frontmatter are errors.
+	if _, err := teamfile.Worktree(teams, "nope"); err == nil {
+		t.Error("a missing file must be an error")
+	}
+	writeFile(t, filepath.Join(teams, "gone.md"), teamBody("gone", realDir(t), gd))
+	if got, err := teamfile.Worktree(teams, "gone"); err == nil || got != "" || errors.Is(err, teamfile.ErrStaleTeam) {
+		t.Errorf("a missing .git: %q, %v", got, err)
+	}
+	writeFile(t, filepath.Join(teams, "dup.md"), "---\nteam: dup\nworktree: "+wt+"\nworktree: "+wt+"\n---\n")
+	if _, err := teamfile.Worktree(teams, "dup"); err == nil {
+		t.Error("a duplicate key must be an error")
+	}
+}
+
+// The path was reused: the worktree now there has another git dir.
+func TestWorktree_StaleGitDir(t *testing.T) {
+	teams := realDir(t)
+	now := filepath.Join(realDir(t), "worktrees", "team_snake1")
+	if err := os.MkdirAll(now, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	wt := fakeWorktree(t, now)
+	writeFile(t, filepath.Join(teams, "snake.md"), teamBody("snake", wt, filepath.Join(filepath.Dir(now), "team_snake")))
+	got, err := teamfile.Worktree(teams, "snake")
+	if !errors.Is(err, teamfile.ErrStaleTeam) || got != "" {
+		t.Errorf("reused path: %q, %v; want ErrStaleTeam and no path", got, err)
+	}
+	if err != nil && !strings.Contains(err.Error(), wt) {
+		t.Errorf("the error must name the path: %v", err)
+	}
+}

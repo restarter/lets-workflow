@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -87,10 +88,47 @@ func resolveMainCheckout(repo string) (string, *Error) {
 	return repo, nil
 }
 
-// psRow finds the Orca worktree named name (display name, or branch without refs/heads/).
-func psRow(rows []PsWorktree, name string) (PsWorktree, bool) {
+// ourRows returns the ps rows of repo, for the name checks made before any path is
+// known (lets-t5nom). Orca's repository id is read from the row of repo's own main
+// checkout (isMainWorktree, same path); without one (an Orca that omits repoId, or
+// no main row), the rows whose path git registers for repo (gitPaths). Never a bare
+// name or branch guess across repositories.
+func ourRows(rows []PsWorktree, repo string, gitPaths []string) []PsWorktree {
+	id := ""
 	for _, r := range rows {
-		if r.DisplayName == name || strings.TrimPrefix(r.Branch, "refs/heads/") == name {
+		if r.IsMainWorktree && r.RepoID != "" && fsutil.SameDir(r.Path, repo) {
+			id = r.RepoID
+			break
+		}
+	}
+	var ours []PsWorktree
+	for _, r := range rows {
+		switch {
+		case id != "" && r.RepoID == id:
+			ours = append(ours, r)
+		case id == "" && slices.ContainsFunc(gitPaths, func(p string) bool { return fsutil.SameDir(p, r.Path) }):
+			ours = append(ours, r)
+		}
+	}
+	return ours
+}
+
+// rowAt is the row at path - over ALL rows: a path taken from repo's own git
+// worktree list cannot belong to another repository, and no repoId is needed.
+func rowAt(rows []PsWorktree, path string) (PsWorktree, bool) {
+	for _, r := range rows {
+		if fsutil.SameDir(r.Path, path) {
+			return r, true
+		}
+	}
+	return PsWorktree{}, false
+}
+
+// ourRowNamed is a row of ours named name (display name, branch, or path basename) -
+// only for a check made before any path is known (already exists / already open).
+func ourRowNamed(ours []PsWorktree, name string) (PsWorktree, bool) {
+	for _, r := range ours {
+		if r.DisplayName == name || strings.TrimPrefix(r.Branch, "refs/heads/") == name || filepath.Base(r.Path) == name {
 			return r, true
 		}
 	}
@@ -174,7 +212,7 @@ func TeamCreate(ctx context.Context, o TeamCreateOptions) (*TeamCreateResult, er
 	if f != nil {
 		return notAttempted("ps_failed", f)
 	}
-	if r, ok := psRow(rows, o.Name); ok {
+	if r, ok := ourRowNamed(ourRows(rows, repo, gitWorktreePaths(ctx, repo)), o.Name); ok {
 		info.State, info.Path, info.OrcaWorktreeID = TeamAlreadyExists, r.Path, r.WorktreeID
 		info.Branch = strings.TrimPrefix(r.Branch, "refs/heads/")
 		add(StepSkip, fmt.Sprintf("an Orca worktree named %s already exists at %s", o.Name, r.Path))
@@ -217,8 +255,13 @@ func TeamCreate(ctx context.Context, o TeamCreateOptions) (*TeamCreateResult, er
 	}
 	rows, pf := c.Ps(ctx)
 	row, listed := PsWorktree{}, false
-	if pf == nil {
-		row, listed = psRow(rows, o.Name)
+	switch {
+	case pf != nil:
+	case gitPath != "":
+		row, listed = rowAt(rows, gitPath)
+	default:
+		// Orca may list it before git does; with no repoId this finds nothing.
+		row, listed = ourRowNamed(ourRows(rows, repo, nil), o.Name)
 	}
 	switch {
 	case listed && gitPath != "" && fsutil.SameDir(row.Path, gitPath):

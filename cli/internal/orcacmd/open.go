@@ -105,14 +105,12 @@ func Open(ctx context.Context, o OpenOptions) (*OpenResult, error) {
 		if f != nil {
 			return degrade(f)
 		}
-		for _, r := range rows {
-			if r.DisplayName == o.Name || strings.TrimPrefix(r.Branch, "refs/heads/") == o.Name {
-				launch.Reason = "already_open"
-				launch.Path = r.Path
-				launch.OrcaWorktreeID = r.WorktreeID
-				add(StepSkip, fmt.Sprintf("an Orca worktree named %q is already open at %s", o.Name, r.Path))
-				return res, nil
-			}
+		if r, ok := ourRowNamed(ourRows(rows, o.Repo, gitWorktreePaths(ctx, o.Repo)), o.Name); ok {
+			launch.Reason = "already_open"
+			launch.Path = r.Path
+			launch.OrcaWorktreeID = r.WorktreeID
+			add(StepSkip, fmt.Sprintf("an Orca worktree named %q is already open at %s", o.Name, r.Path))
+			return res, nil
 		}
 	}
 	args := []string{"worktree", "create", "--repo", "path:" + o.Repo, "--name", o.Name, "--no-parent"}
@@ -179,7 +177,7 @@ func Open(ctx context.Context, o OpenOptions) (*OpenResult, error) {
 		if pf != nil {
 			return stop(&Error{Code: ExitCreateAmbiguous, Kind: "create_ambiguous", Message: fmt.Sprintf("Orca reported %s and its worktree list failed (%s); nothing is retried, no Go worktree is created", f.Error(), pf.Error()), Remediation: "check `orca worktree ps` and `git worktree list`; nothing is retried, no Go worktree is created"})
 		}
-		if row, listed := psRow(rows, o.Name); listed {
+		if row, listed := ourRowNamed(ourRows(rows, o.Repo, gitWorktreePaths(ctx, o.Repo)), o.Name); listed {
 			launch.Path, launch.OrcaWorktreeID = row.Path, row.WorktreeID
 			return stop(&Error{Code: ExitCreateAmbiguous, Kind: "create_ambiguous", Message: fmt.Sprintf("Orca reported %s, but Orca lists a worktree %s at %s; nothing is retried, no Go worktree is created", f.Error(), o.Name, row.Path), Remediation: "inspect it in Orca (`orca worktree ps`) and archive it there if it is not wanted"})
 		}
