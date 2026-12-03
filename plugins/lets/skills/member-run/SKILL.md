@@ -6,9 +6,9 @@ user-invocable: false
 
 # Member Run
 
-One operation on one named member - or, for `op=route`, the choice of member for a dispatch. The caller (`/lets:execute` Step 5-D, `/lets:team`, a team-mode dispatch of `/lets:plan`, `/lets:review`, `/lets:check`, `/lets:opinion`, `/lets:ask` or `/lets:review-round`, and `apply-fixes` with `apply=member`) owns the plan, the gates, the record (the execute run record, the team file), the diff check, the commits and the tracker; this skill owns only the agent call. `ListAgents` judges who is busy; no registry exists beside the caller's record. It is the single place LETS spawns, resumes, corrects or dismisses a member, and decides which member takes a dispatch (`op=route`).
+One operation on one named member - or, for `op=route`, the choice of member for a dispatch. The caller (`/lets:execute` Step 5-D, `/lets:team`, a team-mode dispatch of `/lets:plan`, `/lets:review`, `/lets:check`, `/lets:opinion`, `/lets:ask` or `/lets:review-round`, and `apply-fixes` with `apply=member` - from `/lets:review-round`'s final pass, `/lets:check --fix` or `/lets:handoff --fix`) owns the plan, the gates, the record (the execute run record, the team file), the diff check, the commits and the tracker; this skill owns only the agent call. `ListAgents` judges who is busy; no registry exists beside the caller's record. It is the single place LETS spawns, resumes, corrects or dismisses a member, and decides which member takes a dispatch (`op=route`).
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`, `SendMessage`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own - the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`, `SendMessage`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Args
 
@@ -18,7 +18,7 @@ One operation on one named member - or, for `op=route`, the choice of member for
 | `next` | `scope=<s> name=<n> brief-file=<path> report-file=<abs path> [id=<agent_id>]` | Step 3 - the member's next brief |
 | `correct` | `scope=<s> name=<n> correct-file=<path> report-file=<abs path> [id=<agent_id>]` | Step 3 - an amendment to its current brief |
 | `dismiss` | `scope=<s> name=<n> [id=<agent_id>]` | Step 4 |
-| `route` | `command=<plan\|review\|opinion\|ask\|check\|execute\|review-round> roles=<role>[,<role>...] fallback=<one-shot\|inline\|run> [solo] [ask=no] [team=<c>]` | Step 5 - which member, if any, takes each role of a dispatch |
+| `route` | `command=<plan\|review\|opinion\|ask\|check\|handoff\|execute\|review-round> roles=<role>[,<role>...] fallback=<one-shot\|inline\|run> [solo] [ask=no] [team=<c>]` | Step 5 - which member, if any, takes each role of a dispatch |
 | `receive` | `scope=<s> name=<n> id=<agent_id> brief-file=<path> report-file=<abs path> [dismissed]` | Step 6 - wait for a member's round report: peek, one nudge, collect |
 
 - `scope` - the team's callsign, or `run-<RUN>` for an execute run.
@@ -34,8 +34,9 @@ Every operation returns as soon as its call is issued. The member runs in the ba
 
 ## Step 1: Model panel (role=lets:implementer, no model, first spawn of the scope)
 
-The caller has already passed its Start gate - delegation is approved; this only picks the model.
+The caller has already passed its Start gate - delegation is approved; this only picks the model. A `choice`: `{LETS_GATES}` is `strict` or `standard` (or missing) -> the panel below; `minimal` -> no panel: return `opus` (the recommended option) and say `Model: opus (recommended)` in one line.
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -152,6 +153,14 @@ The one wait-loop for a member's round report: `/lets:team` Step M5, `/lets:exec
 4. `Skill(skill: "lets:agent-report", args: "op=collect dir=<dirname> names=<basename> retry=no")` - READ EVERY REPORT IN FULL - and return `RECEIVED <path>` when it finds an `OK` file after all; otherwise `GAP <name> <state>`, or `GAP <name> <state> gone` when this call reached 4 through `agent_gone` (an UNTERMINATED file is carried UNVERIFIED, as collect says).
 
 The caller renders a GAP by its own rule. `GAP ... gone` here, or `agent_gone` from an `op=next` / `op=correct`, -> a team caller records `Member: <name> = gone (lead <session6>)`; member-run never writes the team file.
+
+## Fallbacks
+
+The caller's, when a member does not serve - each said in one line, never silent:
+
+- **A member that ignores its brief** (its report is not the brief's work, or no report after the one nudge) **or whose pane fails** -> First `op=dismiss` the member (Step 4) and wait for its stop to be confirmed - a member that cannot be confirmed stopped gets no fallback: say so and stop. Then record it gone by the caller's rule (one writer per tree). Then run the SAME brief through an unnamed background implementer, spawned through this file's own Step 2 item 3 `Agent(` call (`subagent_type="lets:implementer"`, the same brief / routes prompt) with `run_in_background=true` - never `Task(` - and a NEW report-file for that round; read its report the same way (`agent-report` `op=peek` / `op=collect`), attributed as `implementer (background)`, never as the member.
+- **Resume a background agent** by `SendMessage` to the id its `Agent` call returned - as Step 3 does for a member: the harness resumes it with its full history.
+- **Planted-defect checks** (a check that plants known defects to test a reviewer): one owner per file - two members never plant into or fix the same file at once; plants in a shared file run one after another, each reported before the next.
 
 ## Rules
 

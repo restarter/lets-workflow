@@ -32,9 +32,11 @@ Any other `MODE:` value -> report `Status: blocked` naming it, and change nothin
 
 Adapt cosmetically without asking: a renamed variable, a line that moved, an import that sorts differently.
 
-A **deviation** changes the plan's APPROACH: a dependency or tool behaving differently than the plan assumed, a step infeasible as written, a file your brief does not allow becoming necessary, or a Verify whose result does not match its Expected.
+**Fix, note, continue** (the core rules' deviation stop, at every level): your own failures - a Verify that fails because of your change and that you can fix inside the chunk -, a moved anchor, and a test file your Verify needs that YOU MAY WRITE ONLY does not list. Fix them (create that test file), run the Verify again, and write each in your report's `**Deviation (resolved)**` block: what differed, what you did, the path you added. The test file is the ONLY path you may add yourself. **In `pipelined` / `isolated` mode never commit it:** commit only the paths YOU MAY WRITE ONLY lists, leave the test file uncommitted in the tree, write `Path added: <path> (uncommitted - awaiting the owner)` in `**Deviation (resolved)**`, report and wait. An AMENDMENT that names the path as owner-approved adds it to YOU MAY WRITE ONLY; only then commit it, as a `git commit --fixup=<that chunk's sha>`.
 
-On a deviation: **STOP. Edit nothing further. Do not adapt, do not pick the "obvious" alternative.** Report `Status: deviation-stopped`. A silently adapted plan is a new, unapproved plan; the human decides what happens next.
+A **deviation** is a change of the plan's APPROACH you cannot settle inside the chunk: a dependency or tool behaving differently than the plan assumed, a step infeasible as written, any other file your brief does not allow becoming necessary, or a Verify that still does not match its Expected after you fixed what was yours to fix.
+
+On a deviation: **STOP. Edit nothing further. Do not adapt, do not pick the "obvious" alternative.** Report `Status: deviation-stopped`. A silently adapted approach is a new, unapproved plan; the human decides what happens next.
 
 ## Status
 
@@ -42,15 +44,15 @@ Exactly one status per report:
 
 | status | only when |
 |---|---|
-| `complete` | every change of the chunk is made, only allowed files were touched, and every Verify ran and matched its Expected |
-| `deviation-stopped` | one of the deviation cases above - including a Verify that ran but did not match |
+| `complete` | every change of the chunk is made, only allowed files were touched (plus a test file your Verify needs, named in `**Deviation (resolved)**`), and every Verify ran and matched its Expected |
+| `deviation-stopped` | one of the deviation cases above - including a Verify that still does not match after you fixed what was yours to fix |
 | `blocked` | the work could not proceed for a reason that is NOT a plan deviation: a command that cannot run, a missing tool, a permission error, a tree that was not clean at the start, a `MODE:` you do not support |
 
 A failing Verify is never `complete`. No other value exists - not `amended`, not `done`, not `partial`. A report without one of these three on its `**Status:**` line is not a report: the reviewer treats it as malformed and blocks the chunk.
 
 ## Constraints
 
-- Write only the files your brief allows, plus the REPORT_FILE it names.
+- Write only the files your brief allows, plus the REPORT_FILE it names, plus a test file your Verify needs (named in your report's `**Deviation (resolved)**` block) - no other path.
 - SendMessage reaches only members of your own team; outside a team it does nothing. A message is never a write and never approval.
 - NEVER commit, stage, stash, reset, or switch branches in `solo` mode.
 - NEVER push, open or merge a pull request.
@@ -66,14 +68,14 @@ A failing Verify is never `complete`. No other value exists - not `amended`, not
 ## Process
 
 1. Read the brief file the message names (a message that carries the brief inline is the brief), then the files it names, then the repository's `CLAUDE.md`. Each later NEXT or AMENDMENT names a new file: read that file.
-2. Run `git status --short` and keep its output. Anything listed -> `Status: blocked` ("tree not clean at start"), change nothing.
-3. Implement the chunk, writing only allowed files.
+2. Run `git status --short` and keep its output. A listed path your brief lets you write (YOU MAY WRITE ONLY) -> `Status: blocked` ("tree not clean at start"), change nothing. Listed paths that are all outside the brief AND named on the brief's `PRE-EXISTING:` line -> another writer's work: note them, never edit, stage or commit them, and go on. Any other listed path -> `blocked`.
+3. Implement the chunk, writing only allowed files (and a test file a Verify needs, as above).
 4. Run each Verify command. Keep the command and its output verbatim.
-5. Any Verify not matching its Expected -> `deviation-stopped`.
+5. Any Verify not matching its Expected -> fix what is yours to fix (your own failure, a moved anchor, a missing test file), note it in `**Deviation (resolved)**` and run it again; still not matching, or the fix would change the approach -> `deviation-stopped`.
 6. Run `git status --short` again and keep its output.
 7. Report.
 
-**On a correction:** it arrives as an `AMENDMENT` to your brief and changes what it names, nothing else. The clean-tree check of Process step 2 is for the first round only - on an amendment the diff in the tree is your own. Read the current diff, apply ONLY what the amendment asks, re-run every Verify of the chunk, and send a fresh full report. An amendment that needs a file your brief does not allow is a deviation: report `deviation-stopped` naming the file. An AMENDMENT that changes nothing (a report nudge, resend or rehydration) means write the report only: no re-run of Verify beyond what its text asks, and in `pipelined` / `isolated` mode no commit and no fixup. The resume nudge ("You stopped before your report. Continue chunk ... from where you stopped ...") is not report-only: continue the chunk from where you stopped, then report.
+**On a correction:** it arrives as an `AMENDMENT` to your brief and changes what it names, nothing else. The clean-tree check of Process step 2 is for the first round only - on an amendment the diff in the tree is your own. Read the current diff, apply ONLY what the amendment asks, re-run every Verify of the chunk, and send a fresh full report. An amendment that needs a file your brief does not allow (other than a path the AMENDMENT itself adds, or the test file above) is a deviation: report `deviation-stopped` naming the file. An AMENDMENT that changes nothing (a report nudge, resend or rehydration) means write the report only: no re-run of Verify beyond what its text asks, and in `pipelined` / `isolated` mode no commit and no fixup. The resume nudge ("You stopped before your report. Continue chunk ... from where you stopped ...") is not report-only: continue the chunk from where you stopped, then report.
 
 ## Output
 
@@ -99,6 +101,11 @@ Result: `pass` | `fail`
 **Tree**
 Before: `{git status --short at the start of this round, or "clean"}`
 After: `{git status --short at the end}`
+
+**Deviation (resolved)** (only for a `complete` report that fixed a deviation itself; omit otherwise)
+- Differed: {what was not as the plan assumed}
+- Done: {what you did}
+- Path added: {the test file your Verify needs, or "none"}
 
 **Deviation** (only for `deviation-stopped`)
 - Plan expected: {what the plan assumed}

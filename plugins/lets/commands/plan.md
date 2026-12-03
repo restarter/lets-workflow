@@ -9,7 +9,7 @@ Turn a task or idea into a detailed implementation plan. Clarifies scope, explor
 
 **HARD-GATE: This command produces a plan, NOT code. No files are modified except .lets/plans/, the agent report files under .lets/reports/ that the agent-report skill names, and the team-mode bookkeeping a dispatch makes member-run and `/lets:team` write - `.lets/cache/route-*` (member briefs), `.lets/cache/routes-*` (member-run's routes copy at a spawn), `.lets/cache/nudge-*` (op=receive), `.lets/cache/member-*` (a spawn brief) and the team file's `## 3` rows, `## 7` lines and `## 8` GAP lines - never a repository file. The command ENDS when the plan is saved - implementation starts ONLY when the user runs `/lets:execute`. Nothing the user says after the plan ("ok", "approved", a question) starts it.**
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## --fast mode
 
@@ -177,6 +177,7 @@ Based on the **feature goal**, **user clarifications**, **project size**, and **
 
 **Confirmation gate:** If planning to launch more than 10 explorers: `{LETS_GATES}` is `strict` -> the question below; otherwise (missing reads as `standard`) -> print `Launching {N} explorers` and launch all.
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -268,6 +269,7 @@ After all explorers return, synthesize a combined codebase map with one section 
 
 Show the codebase map to user. `{LETS_GATES}` is `strict` -> ask the question below; otherwise -> print `Codebase map ready - continuing to approaches` and proceed as **Continue** (the user can still ask or re-explore in their next message):
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -322,6 +324,7 @@ Based on exploration, I see {N} approaches:
 
 Then ask which to develop into full architecture designs:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -441,6 +444,9 @@ After all architects return, present results.
 - Key trade-off: {main pro vs con}
 ```
 
+Then one paragraph (core `### Response Footer`, Act): how it works now, each approach's consequence, the recommendation - its option first, `(Recommended)` in the label.
+
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -470,6 +476,7 @@ AskUserQuestion(
 
 Show the architecture design. `{LETS_GATES}` is `strict` -> ask below; otherwise -> print `Architecture design ready - continuing to expert evaluation` and proceed as **Continue**:
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -517,6 +524,7 @@ Based on what the feature touches, suggest relevant experts:
 
 ### Checkpoint: Expert Selection
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -591,6 +599,7 @@ After all experts respond, present findings:
 
 Then (add the "Ask orchestrator" option per the Orchestrator offer protocol - Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer):
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -673,6 +682,7 @@ After each exchange, gauge whether to continue or wrap up. Signals to wrap up:
 
 When ready to wrap up: `{LETS_GATES}` is `strict` -> ask below; otherwise -> print `Generating the plan` and proceed as **Generate plan**:
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{

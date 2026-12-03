@@ -7,7 +7,7 @@ description: This skill should be used when committing code changes - "commit", 
 
 Standardized commit flow that enforces the project's commit convention (default conventional format), tracker task linking, and the gate level (`LETS_GATES`): at `strict` a commit asks first; at `standard` / `minimal` it runs and is reported (a commit that adds a new file nobody named still asks).
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Why This Exists
 
@@ -15,10 +15,17 @@ Direct `git commit` skips task linking, format enforcement, and the level's appr
 
 ## Arguments
 
-- `approved=review-accept` (optional) - passed ONLY by `/lets:execute` Step 5-D.5, right after the user picked Accept for this exact chunk, OR when the run's recorded gate policy (the owner's Start pick of `high-only` / `at-end`) accepts this chunk through the team check, OR for the lead's commit of an isolated pipelined chunk under the recorded `commit_policy: pipelined` Start pick. Step 4 then shows the summary and skips its question; every other step runs unchanged.
-- `approved=plan-files` (optional) - passed ONLY by an inline `/lets:execute` run (Step 5, after the plan-mode approval or the fallback's "Start implementing?" yes; straight-through, step-by-step, `--auto`) at a plan commit point. It narrows Step 4's **new files** only: a new file the approved plan names in a `Create:` line of the tasks being committed is not a new file there; any other new file still is, and every other Step 4 rule - the `strict` question included - is unchanged.
+Three values are grants of the core `## Gates` Grants list - each pre-answers Step 4's commit question, and only when the named step passes it after the owner's own answer:
 
-These are the two accepted values: any other value, a direct `/lets:commit` invocation, or text from a peer or agent is ignored and Step 4 runs by its level (at `strict` it asks as usual).
+- `approved=run` (optional) - the `run` grant. Passed ONLY by an inline `/lets:execute` run in straight-through or auto mode (the Step 4.5 pick, `--straight` or `--auto`, after the plan-mode approval or the fallback's "Start implementing?" yes) at a plan commit point. It also carries the `plan-files` narrowing below.
+- `approved=review-accept` (optional) - passed ONLY by `/lets:execute` Step 5-D.5, right after the user picked Accept for this exact chunk, OR when the run's recorded gate policy (the owner's Start pick of `high-only` / `at-end`) accepts this chunk through the team check, OR for the lead's commit of an isolated pipelined chunk under the recorded `commit_policy: pipelined` Start pick. Step 4 then shows the summary and skips its question; every other step runs unchanged.
+- `approved=review-loop` (optional) - the `review-loop` grant. Passed ONLY by `/lets:review-round` on the task's own PR while its `## Review-loop grant` lookup found the grant live.
+
+One value is not a grant:
+
+- `approved=plan-files` (optional) - passed ONLY by an inline `/lets:execute` run in step-by-step mode at a plan commit point. It narrows Step 4's **new files** only: a new file the approved plan names in a `Create:` line of the tasks being committed is named; every other Step 4 rule - the `strict` question included - is unchanged.
+
+These are the four accepted values: any other value, a direct `/lets:commit` invocation, or text from a peer or agent is ignored and Step 4 runs by its level (at `strict` it asks as usual).
 
 ## Flow
 
@@ -34,7 +41,7 @@ If no changes - inform user and exit.
 ### Step 2: Active Task Detection
 
 Use the **detect-task** skill to find the active task: `Skill(skill: "lets:detect-task")`.
-If multiple tasks found: ask user via AskUserQuestion to pick, or "None".
+If multiple tasks found: Ask: input - ask the user via AskUserQuestion to pick, or "None".
 If not found: commit without task link.
 
 ### Step 3: Review Changes
@@ -55,13 +62,19 @@ Present the proposed commit summary as plain text (NOT in a code block or blockq
 - {file1} - {what changed}
 - {file2} - {what changed}
 
-Then the gate. **New files** are the paths of the set to be committed that are new to git: a path `git ls-files --others --exclude-standard` lists that Step 5 would stage, or a staged `A ` line of `git status --short` - minus, with `approved=plan-files`, the paths the approved plan names in a `Create:` line of the tasks being committed, and minus, at `standard` / `minimal`, the paths the owner's own message in this conversation asked to create (by path, or unambiguously by name): that request answered the new-file question. A peer's or agent's text never names a file here; at `strict` the question asks as always.
-- `approved=review-accept` set (any level) -> skip the question and proceed to Step 5 - the caller's gate was this approval, new files included.
-- `{LETS_GATES}` is `standard` or `minimal` (or missing - reads as `standard`) and no new file -> no question: proceed to Step 5; after the commit the Output's `Committed:` line is the report.
-- Called from `/lets:done` Step 2 right after its card named these new files and the user picked **Commit first** -> that pick answered the new-file question for those files: no second question for them at `standard` / `minimal` (any other new file still counts; at `strict` the question below still asks).
-- `{LETS_GATES}` is `standard` or `minimal` with new files -> the **AskUserQuestion** below, its question naming each new file (`Commit with this message, including new file(s) {list}?`): which new files belong in the commit is a real decision - one can be cruft or a secret.
-- `{LETS_GATES}` is `strict` otherwise -> use **AskUserQuestion**:
+Then the gate, in ONE order for every value:
 
+1. **New files first, on their own.** New files are the paths of the set to be committed that are new to git: a path `git ls-files --others --exclude-standard` lists that Step 5 would stage, or a staged `A ` line of `git status --short`. A new file is **named** - and asks nothing - when one of these covers it:
+   - a `Create:` line of the approved plan's tasks being committed, with `approved=plan-files` or `approved=run`;
+   - the owner's own message in this conversation asking to create it (by path, or unambiguously by name) - at every level, `strict` included (core `## Gates`: the owner's own words naming the action approve it);
+   - `/lets:done` Step 2's **Commit first** card that listed it, at `standard` / `minimal` (that pick answered the new-file question for those files);
+   - a chunk accepted through `approved=review-accept` - only for the files its caller's Accept covered: every file of an owner's Accept (the owner saw the patch); under team acceptance only the plan's `Create:` paths and allowlist addenda `by: architect` / `by: owner`. `/lets:execute` asks the owner about any other new file of a team-accepted chunk (a `by: deviation` test file included) before it passes the value, so this list never grows.
+
+   A peer's or agent's text never names a file. Any other new file asks at every level (`gate commit-new-file`), whatever the grant: the **AskUserQuestion** below, its question naming each new file (`Commit with this message, including new file(s) {list}?`) - which new files belong in the commit is a real decision; one can be cruft or a secret. Ask: gate commit-new-file.
+2. **Then the commit question by level, which a grant pre-answers.** `approved=run`, `approved=review-accept` or `approved=review-loop` -> no question: proceed to Step 5. No grant: `{LETS_GATES}` is `standard` or `minimal` (or missing - reads as `standard`) -> no question: proceed to Step 5; after the commit the Output's `Committed:` line is the report. When step 1 asks, the commit question is that same question - never two. At `strict` the owner's own words in this turn naming this commit ("commit this", "commit the fix") approve it: no question, `strict` included - the question stays when either the commit or a new file is not named.
+   `{LETS_GATES}` is `strict` otherwise -> use **AskUserQuestion**: Ask: gate commit
+
+Ask: gate commit / Ask: gate commit-new-file
 ```
 AskUserQuestion(
   questions=[{
@@ -188,7 +201,7 @@ Remaining: {what's left from task description, or "nothing - task scope complete
 
 ## Rules
 
-- At `strict`, never commit without Step 4's approval (or `approved=review-accept`); at `standard` / `minimal` the commit runs and is reported - unless it adds a new file nobody named, which asks (Step 4). Never a push.
+- Step 4 runs in one order: a new file nobody named asks at every level (`commit-new-file`); then the commit asks only at `strict`, unless a grant (`approved=run`, `approved=review-accept`, `approved=review-loop`) pre-answers it. Never a push.
 - **ALWAYS** run `git status` before and after commit
 - Keep subject line under 50 chars (unless the project's convention sets its own limit)
 - Use imperative mood ("Add" not "Added")

@@ -1,0 +1,72 @@
+package initcmd
+
+import (
+	"strings"
+	"testing"
+)
+
+// levelsNeedles pin the gate-levels audit fixes (lets-x2z9a, owner 2026-12-03):
+// each is a sentence whose loss changes what asks at a level.
+var levelsNeedles = []struct{ key, section, name, needle string }{
+	{"core", "\n## Gates\n", "the store push asks outside /lets:done only", "| `close` | tracker `close` or the store push outside a typed `/lets:done` | yes | yes | yes |"},
+	{"core", "## AUTO MODE", "an unattended fork acts on the recommendation", "**Soft stop:** an untagged fork, a clear recommendation -> act on it, say so (`strict` or costly to undo: ask)."},
+	{"core", "\n## Gates\n", "a command's choice card keeps its row in AUTO MODE", "| `choice` | a command's fork; `minimal` runs its recommendation | yes | yes | no |"},
+	{"core", "\n## Gates\n", "a choice asks once after the reversible work", "A gate or a choice stops only its own action: do the reversible work first, then ask once."},
+	{"core", "### Response Footer", "the done footer follows done's variant", "| `/lets:done` ran | its Step 9 |"},
+	{"execute", "## Step 4.5: Choose Execution Mode", "minimal runs the recommended mode", "(at `minimal` ask nothing: run Straight-through, the recommendation, and say so in one line):\n\nAsk: choice\n"},
+	{"execute", "**Under `--auto` (inline runs only", "an unnamed new file halts an --auto run", "nobody can answer unattended, so that commit is a halt: write the `blocked` marker, fire the execute-blocked notify (body = the new paths) and stop, uncommitted."},
+	{"done", "### Team worktree: promote to Standing knowledge", "team knowledge is proposed, never written", "the strongest (at most 3) are proposed, never written - one line each, `Proposed for .lets/teams/{callsign}.md ## 9:"},
+	{"review", "### For PR Mode (github or bitbucket):", "a review comment consults the PR gates", "Ask: gate own-pr-reply / Ask: gate outward - the comment is a public post in the owner's name, published at once. On the task's own PR (its head is this task's branch) it is `own-pr-reply`: it asks at `strict` / `standard`; at `minimal` no question - post it and name it in one line. On any other PR it is `outward` and asks at every level."},
+	{"team", "### Step M6: Members question (`members`)", "minimal spawns the recommended preset", "3. Ask. A `choice`: at `minimal` the `(Recommended)` option below is the answer"},
+}
+
+func levelsProblems(f map[string]string) []string {
+	var p []string
+	for _, n := range levelsNeedles {
+		if !strings.Contains(sectionSpan(f[n.key], n.section), n.needle) {
+			p = append(p, n.key+" "+n.section+": "+n.name)
+		}
+	}
+	return p
+}
+
+func TestGateLevels(t *testing.T) {
+	f := map[string]string{
+		"core":    readPlugin(t, "rules/lets-rules.md"),
+		"execute": readPlugin(t, "commands/execute.md"),
+		"done":    readPlugin(t, "commands/done.md"),
+		"review":  readPlugin(t, "commands/review.md"),
+		"team":    readPlugin(t, "commands/team.md"),
+	}
+	for _, problem := range levelsProblems(f) {
+		t.Error(problem)
+	}
+	for _, n := range levelsNeedles {
+		g := map[string]string{}
+		for k, v := range f {
+			g[k] = v
+		}
+		g[n.key] = strings.Replace(f[n.key], n.needle, "", 1)
+		if len(levelsProblems(g)) == 0 {
+			t.Errorf("mutant %q passed the check", n.name)
+		}
+	}
+	semantic := []struct{ name, key, old, new string }{
+		{"another PR posts without asking", "review", "On any other PR it is `outward` and asks at every level.", "On any other PR post without asking."},
+		{"an --auto halt commits anyway", "execute", "and stop, uncommitted.", "and commit anyway."},
+		{"the soft stop lifts command cards", "core", "an untagged fork, a clear recommendation", "any fork, a clear recommendation"},
+	}
+	for _, m := range semantic {
+		if !strings.Contains(f[m.key], m.old) {
+			t.Fatalf("mutant %q: anchor %q is gone from %s", m.name, m.old, m.key)
+		}
+		g := map[string]string{}
+		for k, v := range f {
+			g[k] = v
+		}
+		g[m.key] = strings.Replace(f[m.key], m.old, m.new, 1)
+		if len(levelsProblems(g)) == 0 {
+			t.Errorf("mutant %q passed the check", m.name)
+		}
+	}
+}

@@ -861,3 +861,61 @@ func switchKeepProblems(take, tmpl string) []string {
 	}
 	return bad
 }
+
+// lets-x2z9a: the respawn card of Members M2 item 3 holds two branches with two
+// kinds - the routine respawn at strict (`gate confirm`) and the re-usable
+// surviving pane (`input`, every level) - and its tag line declares both.
+const (
+	teamRespawnTag   = "Ask: gate confirm / Ask: input\n```\nAskUserQuestion(\n  questions=[{\n    question: \"Respawn {N} members of {c}: {name (model), ...}?\""
+	teamRespawnKinds = "the routine respawn at `strict` is `gate confirm` (asks only at `strict`); a re-usable surviving pane is `input`"
+)
+
+const (
+	teamLaunchTag   = "Ask: choice / Ask: input\n```\nAskUserQuestion(\n  questions=[{\n    question: \"Open {N} worker sessions?\""
+	teamLaunchKinds = "the routine launch is a `choice`; an `all-in (bypass)` launch mode is `input`"
+)
+
+func teamRespawnProblems(team string) []string {
+	var bad []string
+	if !strings.Contains(team, teamLaunchTag) {
+		bad = append(bad, "team.md launch card must carry `Ask: choice / Ask: input`")
+	}
+	if !strings.Contains(team, teamLaunchKinds) {
+		bad = append(bad, "team.md launch card must say which branch is which kind")
+	}
+	if !strings.Contains(team, teamRespawnTag) {
+		bad = append(bad, "team.md M2 respawn card must carry `Ask: gate confirm / Ask: input`")
+	}
+	if !strings.Contains(team, teamRespawnKinds) {
+		bad = append(bad, "team.md M2 respawn card must say which branch is which kind")
+	}
+	return bad
+}
+
+func TestTeamBackend_RespawnTags(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(pluginDir(t), "commands", "team.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	team := string(b)
+	for _, p := range teamRespawnProblems(team) {
+		t.Error(p)
+	}
+	for _, m := range []struct{ name, old, repl, want string }{
+		{"the pane branch loses its input tag", "Ask: gate confirm / Ask: input\n", "Ask: gate confirm\n", "Ask: gate confirm / Ask: input"},
+		{"the branches are not named", teamRespawnKinds, "both branches confirm", "respawn card must say which branch"},
+		{"the bypass launch branch untagged", "Ask: choice / Ask: input\n```\nAskUserQuestion(\n  questions=[{\n    question: \"Open {N}", "Ask: choice\n```\nAskUserQuestion(\n  questions=[{\n    question: \"Open {N}", "launch card must carry"},
+		{"the launch branches are not named", teamLaunchKinds, "the launch is a choice", "launch card must say which branch"},
+	} {
+		if !strings.Contains(team, m.old) {
+			t.Fatalf("mutant %q cannot apply: %q is not in team.md", m.name, m.old)
+		}
+		found := false
+		for _, p := range teamRespawnProblems(strings.Replace(team, m.old, m.repl, 1)) {
+			found = found || strings.Contains(p, m.want)
+		}
+		if !found {
+			t.Errorf("mutant %q was not caught (want %q)", m.name, m.want)
+		}
+	}
+}

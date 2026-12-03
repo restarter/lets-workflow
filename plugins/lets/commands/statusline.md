@@ -9,7 +9,7 @@ Thin dispatcher for the statusline's persisted appearance. All file work lives i
 
 The choice is written to `.claude/settings.local.json` (personal, gitignored) - NOT the tracked `.claude/settings.json` - so your `--light`/`--compact` preference never gets forced onto collaborators. **A changed statusLine command is re-read by Claude Code only on session start - tell the user to restart.**
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own - the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Step 0: Parse Argument
 
@@ -47,6 +47,7 @@ Parse `appearance` (`light`, `compact`, `no_tip`, `no_dir`, `no_task`) from the 
 
 ### Step C2: Ask appearance
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[
