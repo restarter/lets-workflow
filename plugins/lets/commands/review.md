@@ -10,7 +10,7 @@ Comprehensive code review with dynamic agent selection based on change types. Up
 - Local changes (saves to file)
 - Implementation plans (reviews `.lets/plans/` files)
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Usage
 
@@ -41,8 +41,9 @@ Comprehensive code review with dynamic agent selection based on change types. Up
 
 **Host resolution (PR mode).** A PR argument picks the forge: a `github.com` URL -> `gh`; a `bitbucket.org` URL -> `bbb` (its PR number is in the `/pull-requests/<n>` path segment, not github's `/pull/<n>`); a bare number -> `{LETS_PR_FLOW}` (`github` -> `gh`, `bitbucket` -> `bbb`). Any other `LETS_PR_FLOW` with a PR argument: stop - PR review needs a github or bitbucket remote. Below, every step that shows a `gh` call has a `bbb` sibling for the bitbucket host; run whichever the resolution picked.
 
-**If no argument**, use **AskUserQuestion**:
+**If no argument**, Ask: input - use **AskUserQuestion**:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -111,8 +112,9 @@ If `--workflow` is present alongside any **code** mode (`--local` / `--staged` /
 When `--workflow` was NOT explicitly passed, decide the execution path as follows - **for code modes only** (never for `--plan`), and **never when `--json` is set** (a programmatic caller cannot answer a question; default to the standard path):
 
 - If the `Workflow` tool is **not** available this session -> silently use the standard Task-based path. Do NOT show the option (no clutter for users without Dynamic Workflows).
-- If the `Workflow` tool **is** available -> ask the user which path via `AskUserQuestion`:
+- If the `Workflow` tool **is** available -> Ask: choice - ask the user which path via `AskUserQuestion`:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -132,7 +134,7 @@ AskUserQuestion(
 - **Workflow** -> treat as if `--workflow` was set: go to `## Workflow Mode (--workflow)` after agent selection.
 - **Other** (free text) -> if it names a path, honor it; otherwise default to Standard.
 
-For the **bare no-argument invocation**, combine this with the Step 1 "What are we reviewing?" question in a single `AskUserQuestion` call (two questions) so the user answers target + run mode at once - but only include the run-mode question when the `Workflow` tool is available.
+For the **bare no-argument invocation**, Ask: input - combine this with the Step 1 "What are we reviewing?" question in a single `AskUserQuestion` call (two questions) so the user answers target + run mode at once - but only include the run-mode question when the `Workflow` tool is available.
 
 An explicit `--workflow` flag always wins over this prompt (no question asked).
 
@@ -171,6 +173,7 @@ Measured on PR #2: `5 + 1 + 3 = 9` texts, where `gh pr view --json comments` alo
 
 **If the discussion is large** - more than ~40 items or ~12000 chars - ask before spending the context on it. **Never when `--json` is set:** a programmatic caller cannot answer, and `/lets:github-pr` invokes this command that way, so the question would hang the run. Under `--json` take **inline + review bodies** silently - the anchored parts, the ones that stop a finding being re-reported - and say in the output that the rest was omitted. This is the same exemption Step 2.5's gate carries; **every** question this command can raise needs one.
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -244,7 +247,7 @@ If file not found, inform user and exit.
 
 ## Step 2.5: Configure This Review
 
-Two things the command cannot infer and the user can answer in a second: **where the spec is** (every mode) and **whether to check out the PR branch** (PR mode only). Asked in ONE `AskUserQuestion` call carrying both questions - the tool takes several per call, and this command already combines target + run-mode that way on a bare invocation. One interruption, not two.
+Two things the command cannot infer and the user can answer in a second: **where the spec is** (every mode) and **whether to check out the PR branch** (PR mode only). Ask: input - Asked in ONE `AskUserQuestion` call carrying both questions - the tool takes several per call, and this command already combines target + run-mode that way on a bare invocation. One interruption, not two.
 
 A question like this is not a confirmation gate. "Are you sure?" is answered by the fact that the command was invoked; "where is the spec?" carries information that exists nowhere but in the user's head. Only the second kind belongs here, and both of these are the second kind.
 
@@ -325,6 +328,7 @@ Any hit → tell the user before going further: which ref they can return to (`g
 
 Include the spec question always (unless `--spec` pre-answered it or only "No spec" survived) and the branch question only when part B applies. Labels and options are built from what part A discovered - the shape below is a PR-mode example with both candidates found:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[
@@ -365,6 +369,7 @@ git status --short
 
 If that printed anything:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -1067,6 +1072,8 @@ The calling command handles output and task linking.
 When any `GAP` exists, the Coverage line and the gaps appear in the output (PR mode: in the review body), above the findings. The per-category summary renders `{pass | N issues | no report}` - `no report` for a lens whose report is a `GAP` - never `pass`; the saved Step 8 report uses the same rendering.
 
 ### For PR Mode (github or bitbucket):
+
+Ask: gate own-pr-reply / Ask: gate outward - the comment is a public post in the owner's name, published at once. On the task's own PR (its head is this task's branch) it is `own-pr-reply`: it asks at `strict` / `standard`; at `minimal` no question - post it and name it in one line. On any other PR it is `outward` and asks at every level. Asking = show the verdict and the finding count and ask in words whether to post; no -> nothing is posted, the Step 8 file is the review.
 
 Post the summary comment with the host's comment verb - the body below is identical for both. **github:** `gh pr comment`. **bitbucket:** `bbb pr comment` (it takes the body directly; it has no body-file flag, so for a very large body fall back to the raw comment endpoint). `--json` mode posts nothing on either host (Step 8.5 already stopped).
 

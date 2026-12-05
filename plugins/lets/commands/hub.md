@@ -7,7 +7,7 @@ argument-hint: "[project or orchestrator] [question]"
 
 One session that looks across the projects Orca knows: which orchestrators exist, which are alive, a read-only answer from a stopped one, or waking one in a visible Orca terminal when the work needs a human at its gates. An Orca addon: it runs only with `LETS_LAUNCHER=orca`.
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Step 1: Preflight (before any `lets` call)
 
@@ -39,6 +39,7 @@ Name every `degraded[]` entry in one line each. A project with several orchestra
 
 Pick the target: the orchestrator the user named; else, when the project has several:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{

@@ -22,6 +22,42 @@ func fixContractProblems(f map[string]string) []string {
 	if !strings.Contains(sectionSpan(skill, "## Authorization"), "NEVER commit") {
 		add("apply-fixes ## Authorization must forbid a commit")
 	}
+	// lets-x2z9a Task 8: the team edit path. /lets:check --fix and /lets:handoff
+	// --fix route the edit to the team implementer as review-round does, and a
+	// member may run on a tree dirty only outside the Scope: each pre-existing
+	// change is recorded before the send and must be unchanged at ACCEPT.
+	step2 := sectionSpan(skill, "## Step 2: Apply")
+	for _, c := range applyFixesDirtCases {
+		if !strings.Contains(step2, c.needle) {
+			add("apply-fixes apply=member: " + c.name)
+		}
+	}
+	if !strings.Contains(sectionSpan(skill, "## Input"), "passed by `/lets:review-round`'s final pass, `/lets:check --fix` and `/lets:handoff --fix`") {
+		add("apply-fixes ## Input: apply=member must name check --fix and handoff --fix as callers, not only review-round")
+	}
+	for key, need := range map[string]string{
+		"check":   `Skill(skill: "lets:member-run", args: "op=route command=check roles=implementer ask=no fallback=inline")`,
+		"handoff": `Skill(skill: "lets:member-run", args: "op=route command=handoff roles=implementer ask=no fallback=inline")`,
+	} {
+		if !strings.Contains(f[key], need) || !strings.Contains(f[key], "apply=member team=<c> member=<name> id=<agentId>") {
+			add(key + ".md --fix must route the edit to the team implementer (apply=member)")
+		}
+	}
+	// lets-x2z9a: review-round's final pass has three authorization paths -
+	// the owner's Apply at strict / standard with no grant, the displayed list at
+	// minimal with no grant, and the displayed list under a live review-loop grant.
+	auth := sectionSpan(skill, "## Authorization")
+	for _, path := range []struct{ name, needle string }{
+		{"standard / strict with no grant asks for Apply", "it is the owner's **Apply** on that command's final-pass list at `strict` / `standard`"},
+		{"minimal with no grant / a live review-loop grant", "- or, at `minimal` or under a live review-loop grant (review-round `## Review-loop grant`), review-round's displayed final-pass list itself, authorized by that level or grant; the list is shown either way"},
+	} {
+		if !strings.Contains(auth, path.needle) {
+			add("apply-fixes ## Authorization: the review-round path '" + path.name + "' is missing")
+		}
+	}
+	if !strings.Contains(sectionSpan(skill, "## Input"), "as the owner approved it (**Apply**) - or, at `minimal` or under a live review-loop grant, as review-round displayed it") {
+		add("apply-fixes Files scope: review-round's list must be the approved one, or the displayed one at minimal / under a live grant")
+	}
 	if !strings.Contains(sectionSpan(skill, "## Gate 1: verified"), "`UNCLEAR`") {
 		add("apply-fixes must keep Gate 1 with the UNCLEAR stop")
 	}
@@ -108,6 +144,15 @@ func fixContractProblems(f map[string]string) []string {
 	return p
 }
 
+// applyFixesDirtCases are the three tree states before an apply=member send.
+var applyFixesDirtCases = []struct{ name, needle string }{
+	{"pre-existing changes are recorded before the send", "record each pre-existing change - path and content hash"},
+	{"a dirty Scope file blocks the send", "A pre-existing change to a Scope path blocks the send - the member would stop on it: no brief goes out"},
+	{"unrelated pre-existing dirt is kept and listed", "Changes only outside the Scope are kept as they are: the brief lists them under `PRE-EXISTING:`"},
+	{"unrelated dirt kept unchanged is accepted", "every recorded pre-existing change unchanged (same path, same content hash, same staged state); beyond them nothing newly staged and only Scope paths changed"},
+	{"unrelated dirt modified by the member stops the run", "a recorded pre-existing change that moved, a newly staged path or a path outside the Scope list stops the run - name it, nothing is reverted"},
+}
+
 // TestApplyFixes pins the --fix contract on the real plugin files, then proves
 // each guard can fail: every mutant breaks one invariant in memory.
 func TestApplyFixes(t *testing.T) {
@@ -146,6 +191,16 @@ func TestApplyFixes(t *testing.T) {
 		{"review-round grows a --fix flag", "review-round", `argument-hint: "`, `argument-hint: "[--fix] `, "must not offer a --fix flag"},
 		{"skill loses the review-round verdicts", "skill", "`source=review-round`", "`source=other`", "source=review-round"},
 		{"skill loses apply=member", "skill", "**`apply=member`**", "apply=member", "apply=member branch"},
+		{"Apply mandatory on every path", "skill", " - or, at `minimal` or under a live review-loop grant (review-round `## Review-loop grant`), review-round's displayed final-pass list itself, authorized by that level or grant; the list is shown either way", " on every path", "minimal with no grant / a live review-loop grant"},
+		{"Apply dropped at standard", "skill", "it is the owner's **Apply** on that command's final-pass list at `strict` / `standard`", "it is the displayed final-pass list at `strict` / `standard`", "standard / strict with no grant asks for Apply"},
+		{"a dirty Scope file is sent anyway", "skill", "A pre-existing change to a Scope path blocks the send - the member would stop on it: no brief goes out", "A pre-existing change to a Scope path is sent along", "a dirty Scope file blocks the send"},
+		{"unrelated dirt is reverted", "skill", "Changes only outside the Scope are kept as they are", "Changes only outside the Scope are reverted", "unrelated pre-existing dirt is kept"},
+		{"ACCEPT ignores the recorded changes", "skill", "every recorded pre-existing change unchanged (same path, same content hash, same staged state); ", "", "unrelated dirt kept unchanged is accepted"},
+		{"a moved pre-existing change passes", "skill", "a recorded pre-existing change that moved, a newly staged path", "a newly staged path", "unrelated dirt modified by the member stops the run"},
+		{"apply=member only for review-round", "skill", "passed by `/lets:review-round`'s final pass, `/lets:check --fix` and `/lets:handoff --fix`", "passed only by `/lets:review-round`", "not only review-round"},
+		{"check --fix edits inline only", "check", `Skill(skill: "lets:member-run", args: "op=route command=check roles=implementer ask=no fallback=inline")`, "", "check.md --fix must route"},
+		{"handoff --fix edits inline only", "handoff", `Skill(skill: "lets:member-run", args: "op=route command=handoff roles=implementer ask=no fallback=inline")`, "", "handoff.md --fix must route"},
+		{"Files scope ignores the grant", "skill", "as the owner approved it (**Apply**) - or, at `minimal` or under a live review-loop grant, as review-round displayed it", "as the owner approved it", "Files scope"},
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {

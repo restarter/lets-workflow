@@ -577,7 +577,7 @@ func TestMemberRun(t *testing.T) {
 		{"record drops dismissed", "execute", `"dismissed": false, `, "", "dismissed", 1},
 		{"integrated_source moves on a report", "execute", "it moves only after the lead's commit", "it moves on each report", "only after the lead's commit", 1},
 		{"bare integrated field", "execute", `"integrated_source": null`, `"integrated": null`, "bare integrated", 1},
-		{"addendum heading dropped", "execute", "`## Allowlist addendum`", "`## Extra paths`", "addendum", 1},
+		{"addendum heading dropped", "execute", "`## Allowlist addendum`", "`## Extra paths`", "addendum", -1},
 		{"a recorded id is never tried", "execute", "otherwise the idle row's path by `id={agent_id}`", "otherwise", "judge liveness by the recorded id", 1},
 		{"dismissed member messaged", "execute", "A member recorded `dismissed` is never messaged.", "A member recorded `dismissed` is asked to report.", "never message a dismissed member", 1},
 		{"parallel allowed alone", "execute", "it needs `--implementers` / `--team`", "it runs alone", "--parallel must need", 1},
@@ -929,6 +929,212 @@ func TestExecuteGatePolicy(t *testing.T) {
 				}
 			}
 			t.Errorf("mutant produced no problem containing %q - that guard cannot fail", m.want)
+		})
+	}
+}
+
+// lets-x2z9a Task 7: the narrowed deviation stop. execute.md and the implementer
+// say what core's deviation stop says - own failures, moved anchors and a test
+// file a Verify needs are fixed, noted as **Deviation** and the run continues;
+// only a change of approach the team cannot settle stops. The one path a
+// deviation adds is that test file: it enters the chunk's allowlist through the
+// addendum, every check reads the one amended allowlist, and any other path is
+// still refused. The isolated cleanup is `gate destroy` at every level; minimal
+// skips it and reports what it kept.
+var deviationNeedles = []struct{ key, section, name, needle string }{
+	{"rules", "", "core says fix, note, continue", "Own failures, moved anchors, an unplanned test file a Verify needs: fix, write a `**Deviation:**` note, continue - at every level."},
+	{"execute", "", "execute Step 5 fixes and notes", "**Not a stop, at any level** (the core rules' deviation stop): your own failures"},
+	{"execute", "", "execute Step 5 stops only on an unsettled approach", "A deviation is a change of the plan's approach the team cannot settle"},
+	{"execute", "", "the brief names the one self-added path", "The one path you may add yourself is a test file a Verify needs: name it in your report's **Deviation (resolved)** block."},
+	{"execute", "", "the brief skeleton carries the resolved block", "**Deviation (resolved)** (complete only, when you fixed a deviation yourself) - Differed / Done / Path added"},
+	{"execute", "", "a resolved test file is amended into the allowlist", "that path is a test file the chunk's Verify runs (the one path the core deviation stop lets an executor add) -> before any check below, append `- {chunk}: {path} - by: deviation - {what differed}` under the plan file's `## Allowlist addendum`"},
+	{"execute", "", "the amendment asks nobody", "add the path to its `allowlist` - no architect and no owner question"},
+	{"execute", "", "every check reads the one amended allowlist", "Every check of the chunk then reads that ONE amended allowlist: the tree check and Accept staging, the pipelined source-commit check, the isolated source-commit and staged-path checks, a Correct and 5-D.7 Recovery."},
+	{"execute", "", "an unrelated path is still refused", "Any other path - not a test file, or one no Verify of the chunk runs - is not added: it stays outside the allowlist and is refused, as today."},
+	{"execute", "", "pipelined commits read the amended allowlist", "Every file they touch must be in the chunk's allowlist (the amended one - a resolved deviation's test file included)"},
+	{"execute", "", "isolated source commits read the amended allowlist", "every changed path is in the chunk's amended allowlist"},
+	{"execute", "", "isolated staged paths read the amended allowlist", "every one inside the amended allowlist, nothing else changed"},
+	{"execute", "", "the tree check reads the amended allowlist", "every listed path must be in the chunk's (amended) allowlist"},
+	{"execute", "", "Accept stages the amended allowlist", "stage exactly the chunk's amended allowlist paths"},
+	{"execute", "", "recovery reads the amended allowlist", "lists only paths of the chunk's amended allowlist"},
+	{"execute", "### 5-D.9 Completion", "cleanup is gate destroy at every level", "Equal -> Ask: gate destroy - it asks at every level: at `strict` / `standard` ask in words, naming the branch and the worktree; only on the user's yes"},
+	{"execute", "### 5-D.9 Completion", "minimal skips the cleanup and reports it", "At `minimal` the completion does not stop on this question: it skips the cleanup, finishes the run, and reports each kept worktree and branch with the commands that remove it"},
+	{"agent", "", "the implementer fixes, notes, continues", "**Fix, note, continue** (the core rules' deviation stop, at every level)"},
+	{"agent", "", "the implementer adds only the test file", "The test file is the ONLY path you may add yourself."},
+	{"agent", "", "pipelined / isolated: the implementer never commits the test file", "**In `pipelined` / `isolated` mode never commit it:** commit only the paths YOU MAY WRITE ONLY lists, leave the test file uncommitted in the tree"},
+	{"agent", "", "the test file is committed only after an owner-approved amendment", "An AMENDMENT that names the path as owner-approved adds it to YOU MAY WRITE ONLY; only then commit it, as a `git commit --fixup=<that chunk's sha>`."},
+	{"agent", "", "the implementer stops only on an unsettled approach", "A **deviation** is a change of the plan's APPROACH you cannot settle inside the chunk"},
+	{"agent", "", "the implementer may write the test file", "plus a test file your Verify needs (named in your report's `**Deviation (resolved)**` block) - no other path."},
+	{"agent", "## Status", "complete allows the resolved test file", "only allowed files were touched (plus a test file your Verify needs, named in `**Deviation (resolved)**`)"},
+	{"agent", "", "the template has the resolved block for complete", "**Deviation (resolved)** (only for a `complete` report that fixed a deviation itself; omit otherwise)"},
+	{"agent", "", "deviation-stopped keeps its options", "- Options: {each option and what it would change - you do not pick one}"},
+}
+
+func deviationProblems(f map[string]string) []string {
+	var bad []string
+	for _, n := range deviationNeedles {
+		hay := f[n.key]
+		if n.section != "" {
+			hay = sectionSpan(hay, n.section)
+		}
+		if !strings.Contains(hay, n.needle) {
+			bad = append(bad, "deviation stop: "+n.name)
+		}
+	}
+	return bad
+}
+
+// deviationSampleReport is a `complete` report that fixed a deviation itself, in
+// the implementer's template shape.
+const deviationSampleReport = "### Chunk: c1\n\n**Status:** `complete`\n\n**Files changed**\n- `cli/x.go` - the change\n- `cli/x_test.go` - the test its Verify needs\n\n**Deviation (resolved)**\n- Differed: the Verify ran a test file the plan did not list\n- Done: created it\n- Path added: `cli/x_test.go`\n\nREPORT-END\n"
+
+func TestMemberRunDeviation(t *testing.T) {
+	read := func(parts ...string) string {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(append([]string{pluginDir(t)}, parts...)...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	files := map[string]string{
+		"execute": read("commands", "execute.md"),
+		"agent":   read("agents", "implementer.md"),
+		"rules":   read("rules", "lets-rules.md"),
+	}
+	for _, p := range deviationProblems(files) {
+		t.Error(p)
+	}
+
+	// a complete report carrying the resolved block: its Status line decides
+	// (execute 5-D.5), and the block names the path the lead amends in
+	statusLine := regexp.MustCompile("(?m)^\\*\\*Status:\\*\\* `([a-z-]+)`")
+	if m := statusLine.FindStringSubmatch(deviationSampleReport); m == nil || m[1] != "complete" {
+		t.Errorf("sample report: status %v, want complete", m)
+	}
+	resolved := sectionSpan(deviationSampleReport, "**Deviation (resolved)**")
+	if !strings.Contains(resolved, "Path added: `cli/x_test.go`") {
+		t.Errorf("sample report: the resolved block must name the added path, got %q", resolved)
+	}
+	if !strings.Contains(files["execute"], "`status` and `reason` come from its **Status** line") {
+		t.Error("execute 5-D.5 must read a report's status from its Status line, so a complete report with a resolved block stays complete")
+	}
+
+	mutants := []struct{ name, key, old, repl, want string }{
+		{"core-blind execute stops on every failure", "execute", "**Not a stop, at any level** (the core rules' deviation stop): your own failures", "Every failure stops: your own failures", "execute Step 5 fixes and notes"},
+		{"any path is amended in", "execute", "that path is a test file the chunk's Verify runs (the one path the core deviation stop lets an executor add)", "that path is anything the agent added", "a resolved test file is amended into the allowlist"},
+		{"the amendment asks the owner", "execute", "no architect and no owner question", "after the owner's yes", "the amendment asks nobody"},
+		{"an unrelated path is accepted", "execute", "it stays outside the allowlist and is refused, as today.", "it is amended in too.", "an unrelated path is still refused"},
+		{"isolated checks ignore the amendment", "execute", "every changed path is in the chunk's amended allowlist", "every changed path is in the chunk's allowlist", "isolated source commits read the amended allowlist"},
+		{"Accept stages the original list", "execute", "stage exactly the chunk's amended allowlist paths", "stage exactly the chunk's allowlist paths", "Accept stages the amended allowlist"},
+		{"minimal removes the worktree unasked", "execute", "it skips the cleanup, finishes the run, and reports each kept worktree and branch", "it removes the worktree and the branch without asking", "minimal skips the cleanup"},
+		{"cleanup asks only at strict", "execute", "Equal -> Ask: gate destroy - it asks at every level:", "Equal -> it asks at `strict` only:", "cleanup is gate destroy at every level"},
+		{"pipelined implementer commits the test file", "agent", "**In `pipelined` / `isolated` mode never commit it:**", "**In `pipelined` / `isolated` mode commit it with the chunk:**", "never commits the test file"},
+		{"the test file committed without the owner", "agent", "An AMENDMENT that names the path as owner-approved adds it to YOU MAY WRITE ONLY; only then commit it", "Commit it at once", "only after an owner-approved amendment"},
+		{"the implementer adds any path", "agent", "The test file is the ONLY path you may add yourself.", "You may add any path you need.", "the implementer adds only the test file"},
+		{"the template loses the resolved block", "agent", "**Deviation (resolved)** (only for a `complete` report that fixed a deviation itself; omit otherwise)", "", "the template has the resolved block"},
+		{"deviation-stopped picks an option", "agent", "- Options: {each option and what it would change - you do not pick one}", "- Options: {the option you picked}", "deviation-stopped keeps its options"},
+	}
+	for _, m := range mutants {
+		t.Run(m.name, func(t *testing.T) {
+			if !strings.Contains(files[m.key], m.old) {
+				t.Fatalf("mutant cannot apply: %q is not in %s - update the mutant with the text it guards", m.old, m.key)
+			}
+			mutated := map[string]string{}
+			for k, v := range files {
+				mutated[k] = v
+			}
+			mutated[m.key] = strings.Replace(files[m.key], m.old, m.repl, 1)
+			for _, p := range deviationProblems(mutated) {
+				if strings.Contains(p, m.want) {
+					return
+				}
+			}
+			t.Errorf("mutant %q was not caught (want a problem naming %q)", m.name, m.want)
+		})
+	}
+}
+
+// lets-x2z9a Task 8: a typed delegated run turns Start into a printed statement;
+// member-run documents its fallbacks; a solo implementer goes on over a tree
+// dirty only outside its brief. The interactive Start question stays pinned by
+// delegatedContractProblems and gatePolicyProblems.
+var typedStartNeedles = []struct{ key, section, name, needle string }{
+	{"execute", "### 5-D.2 Start - the one code-write approval", "a typed --implementers asks no Start question", "The owner typed `--implementers` / `--team` in this `/lets:execute`, or the owner's own words in this turn name the delegated run (\"go\" naming it): no Start question."},
+	{"execute", "### 5-D.2 Start - the one code-write approval", "the launch plan is printed with the resolved gate policy", "Print the Step 4.7 launch plan, the Step 4.6 split table and its warnings, then one line `Start: {the typed command} - launching as shown, gate policy {gate_policy} ({fixed by --gate | the level's default})`"},
+	{"execute", "### 5-D.2 Start - the one code-write approval", "the record names the typed command as the approval", "The run record's `approval` holds that typed command (or the owner's words, quoted): it is the recorded approval for the lead's commits"},
+	{"execute", "### 5-D.2 Start - the one code-write approval", "a typed --gate per-commit still reviews each commit", "A typed `--gate per-commit` still shows the Review gate before every commit (5-D.5)."},
+	{"execute", "### 5-D.2 Start - the one code-write approval", "untyped runs keep the Start question", "Otherwise - Implementers picked from the run-mode question, or the team worktree's default - the Start question below, as today."},
+	{"execute", "### 5-D.3 Run record", "the record carries approval", `"approval": "start",`},
+	{"execute", "### 5-D.3 Run record", "approval holds the typed command", "`approval` is `start` (the owner's Start pick) or, for a typed delegated run (5-D.2), the typed command verbatim"},
+	{"skill", "## Fallbacks", "a member that ignores its brief falls back to a background implementer", "run the SAME brief through an unnamed background implementer"},
+	{"skill", "## Fallbacks", "a background agent resumes by its id", "**Resume a background agent** by `SendMessage` to the id its `Agent` call returned"},
+	{"skill", "## Fallbacks", "planted defects have one owner per file", "one owner per file - two members never plant into or fix the same file at once; plants in a shared file run one after another"},
+	{"agent", "## Process", "a tree dirty with brief files still blocks", "A listed path your brief lets you write (YOU MAY WRITE ONLY) -> `Status: blocked` (\"tree not clean at start\")"},
+	{"agent", "## Process", "a tree dirty only outside the brief goes on", "Listed paths that are all outside the brief AND named on the brief's `PRE-EXISTING:` line -> another writer's work: note them, never edit, stage or commit them, and go on."},
+}
+
+func typedStartProblems(f map[string]string) []string {
+	var bad []string
+	for _, n := range typedStartNeedles {
+		if !strings.Contains(sectionSpan(f[n.key], n.section), n.needle) {
+			bad = append(bad, "typed start / members: "+n.name)
+		}
+	}
+	// the typed path is a statement: it holds no question of its own, and the
+	// interactive Start question follows it
+	start := sectionSpan(f["execute"], "### 5-D.2 Start - the one code-write approval")
+	typed, ask := strings.Index(start, "**Typed delegated run - Start is a statement.**"), strings.Index(start, "AskUserQuestion(")
+	if typed < 0 || ask < 0 || typed > ask || strings.Count(start, "AskUserQuestion(") != 1 || !strings.Contains(start[ask:], `header: "Start work"`) {
+		bad = append(bad, "typed start / members: the typed statement must precede the Start question and ask nothing")
+	}
+	return bad
+}
+
+func TestExecuteTypedStart(t *testing.T) {
+	read := func(parts ...string) string {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(append([]string{pluginDir(t)}, parts...)...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	files := map[string]string{
+		"execute": read("commands", "execute.md"),
+		"skill":   read("skills", "member-run", "SKILL.md"),
+		"agent":   read("agents", "implementer.md"),
+	}
+	for _, p := range typedStartProblems(files) {
+		t.Error(p)
+	}
+	mutants := []struct{ name, key, old, repl, want string }{
+		{"typed run still asks Start", "execute", "(\"go\" naming it): no Start question.", "(\"go\" naming it): the Start question below.", "asks no Start question"},
+		{"typed run prints nothing", "execute", "Print the Step 4.7 launch plan, the Step 4.6 split table and its warnings, then one line", "Then one line", "the launch plan is printed"},
+		{"record forgets the typed approval", "execute", "The run record's `approval` holds that typed command", "The run record keeps no approval", "names the typed command"},
+		{"typed per-commit skips reviews", "execute", "A typed `--gate per-commit` still shows the Review gate before every commit (5-D.5).", "A typed `--gate per-commit` commits without review.", "per-commit still reviews"},
+		{"the typed path asks a card", "execute", "and go on as **Start** below.", "and go on as **Start** below.\n\n```\nAskUserQuestion(\n```\n", "ask nothing"},
+		{"no background fallback", "skill", "run the SAME brief through an unnamed background implementer", "give up", "background implementer"},
+		{"two planters share a file", "skill", "one owner per file - two members never plant into or fix the same file at once", "any member may plant into any file", "one owner per file"},
+		{"brief files no longer block", "agent", "A listed path your brief lets you write (YOU MAY WRITE ONLY) -> `Status: blocked`", "A listed path your brief lets you write -> note it", "brief files still blocks"},
+		{"any dirt is fine", "agent", "Listed paths that are all outside the brief AND named on the brief's `PRE-EXISTING:` line", "Any listed path", "only outside the brief goes on"},
+	}
+	for _, m := range mutants {
+		t.Run(m.name, func(t *testing.T) {
+			if !strings.Contains(files[m.key], m.old) {
+				t.Fatalf("mutant cannot apply: %q is not in %s - update the mutant with the text it guards", m.old, m.key)
+			}
+			mutated := map[string]string{}
+			for k, v := range files {
+				mutated[k] = v
+			}
+			mutated[m.key] = strings.Replace(files[m.key], m.old, m.repl, 1)
+			for _, p := range typedStartProblems(mutated) {
+				if strings.Contains(p, m.want) {
+					return
+				}
+			}
+			t.Errorf("mutant %q was not caught (want a problem naming %q)", m.name, m.want)
 		})
 	}
 }

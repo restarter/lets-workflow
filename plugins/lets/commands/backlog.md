@@ -9,7 +9,7 @@ Backlog management in three modes. Review (heavy) launches an explorer + paralle
 
 **Quick no-agent backlog pulse: `/lets:backlog --fast`. For HOW to build something, use `/lets:plan`. For an open question or decision about the project, use `/lets:opinion`.**
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Usage
 
@@ -29,8 +29,9 @@ Backlog management in three modes. Review (heavy) launches an explorer + paralle
 
 If an argument is provided, parse it: `--fast` -> Fast mode (below); `review` -> Review Backlog Mode; `cleanup` -> Cleanup Mode. A remaining token that is **neither** `review` nor `cleanup` is an **area/topic filter** -> Fast mode with that token as the F1 filter (e.g. `/lets:backlog --fast auth` scopes the pulse to auth; a bare `/lets:backlog <area>` implies Fast mode too).
 
-If no argument, use AskUserQuestion:
+If no argument, Ask: input - use AskUserQuestion:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -144,8 +145,9 @@ The scout (Phase 1) and agent selection (Phase 2) ALWAYS run in-context. Only Ph
 
 - If `--workflow` was parsed -> use the workflow path (go to `## Workflow Mode` after Phase 2). An explicit `--workflow` always wins.
 - Else if the `Workflow` tool is **not** available this session -> silently use the standard Task-based path. Do NOT show the option.
-- Else (tool available, no explicit flag) -> ask via `AskUserQuestion`:
+- Else (tool available, no explicit flag) -> Ask: choice - ask via `AskUserQuestion`:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -302,6 +304,7 @@ Scan the profile for signals and match to agents:
 
 **Confirmation gate:** If planning to launch more than 10 agents: `{LETS_GATES}` is `strict` -> the question below; otherwise (missing reads as `standard`) -> print `Launching {N} review agents` and launch all.
 
+Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
@@ -449,6 +452,7 @@ After all agents respond: `Skill(skill: "lets:agent-report", args: "op=collect d
 
 ### Phase 5: Interactive Dialog
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -535,6 +539,7 @@ If backlog is clean, say so and suggest `/lets:backlog review` or `/lets:backlog
 
 For each group, walk through items and ask. Add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer). Resolved once for the whole triage run, not per item.
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -565,7 +570,7 @@ For orphan tasks (no labels), suggest a label and ask:
 For unassigned tasks, suggest an assignee based on task domain and ask:
 - tracker `assignee` - assign `{name}`
 
-The triage pick per item is the user's choice at every level. Creating or updating a task follows `LETS_GATES`; a close asks at every level (`## Gates`).
+The triage pick per item is `input`: it asks at every level. Creating or updating a task follows the core `tracker-write` row; a close follows the `close` row (`## Gates`).
 Continue until all groups processed or user says "enough".
 
 ### Step C4: Summary & Exit
@@ -652,7 +657,7 @@ The returned aggregate `{ ideas, counts }` is the only thing that enters context
 
 ## Rules
 
-- Creating or updating a task follows `LETS_GATES`; a close asks at every level (`## Gates`)
+- Creating or updating a task follows the core `tracker-write` row; a close follows the `close` row (`## Gates`)
 - No agents in Cleanup mode
 - `--fast` (Fast Mode) is orchestrator-only - a quick no-agent backlog pulse (house `--fast` convention); `--fast` wins over `--workflow`, and is ignored with `cleanup`
 - Explorer + agents only in Review Backlog mode
