@@ -9,12 +9,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/restarter/lets-workflow/cli/internal/ccregistry"
 	"github.com/restarter/lets-workflow/cli/internal/fsutil"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 func healGit(t *testing.T, dir string, args ...string) {
@@ -92,7 +94,33 @@ func TestSelfHeal_AdoptsBeforeConfig(t *testing.T) {
 	if strings.Contains(out, "adopt failed") || strings.Contains(out, "adopt skipped") {
 		t.Errorf("a successful adopt must emit no Notice:\n%s", out)
 	}
+	// lets-t5nom: the self-heal runs in every worktree, whoever created it - it
+	// never records a creator.
+	if v, err := wtcreator.Of(wt); v != wtcreator.Unknown || err != nil {
+		t.Errorf("self-heal recorded a creator: %q, %v", v, err)
+	}
 	_ = repo
+}
+
+// lets-t5nom (K4): the self-heal's AdoptOptions never carry CreatedBy - pinned in
+// the source, as the other source pins.
+func TestSelfHeal_AdoptNeverSetsCreatedBy(t *testing.T) {
+	src, err := os.ReadFile("hook_selfheal_unix.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lits := regexp.MustCompile(`AdoptOptions\{[^}]*\}`).FindAllString(string(src), -1)
+	if len(lits) == 0 {
+		t.Fatal("no AdoptOptions literal found in hook_selfheal_unix.go - update this pin")
+	}
+	for _, l := range lits {
+		if strings.Contains(l, "CreatedBy") {
+			t.Errorf("the self-heal adopt must not record a creator: %s", l)
+		}
+	}
+	if strings.Contains(string(src), "CreatedBy") {
+		t.Error("hook_selfheal_unix.go must not mention CreatedBy")
+	}
 }
 
 func TestSelfHeal_SkipsUninitializedRepo(t *testing.T) {
@@ -673,5 +701,35 @@ func TestSelfHeal_ExcludeWriteFailedIsANotice(t *testing.T) {
 	out := runSessionStart(t, wt, healStartup)
 	if !strings.Contains(out, "settings_local_exclude_failed") {
 		t.Errorf("a failed info/exclude write must be a Notice:\n%s", out)
+	}
+}
+
+// lets-nzdjy (K9): a linked worktree whose .claude/settings.local.json is a symlink to
+// a file that already lists the main .lets/ gets no Notice - on every session start -
+// and the linked file is never rewritten.
+func TestSelfHeal_SymlinkedSettingsListingLetsNoNotice(t *testing.T) {
+	repo, wt := healRepo(t, true)
+	if err := os.Symlink(filepath.Join(repo, ".lets"), filepath.Join(wt, ".lets")); err != nil {
+		t.Fatal(err)
+	}
+	shared := filepath.Join(filepath.Dir(repo), "shared-settings.json")
+	body := fmt.Sprintf("{\"permissions\":{\"additionalDirectories\":[%q]}}\n", filepath.Join(repo, ".lets"))
+	healWrite(t, shared, body)
+	if err := os.MkdirAll(filepath.Join(wt, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(shared, filepath.Join(wt, ".claude", "settings.local.json")); err != nil {
+		t.Fatal(err)
+	}
+	for run := 1; run <= 2; run++ {
+		if notice := selfHeal(wt, ""); notice != "" {
+			t.Errorf("run %d: a symlinked settings file that lists .lets must give no Notice, got %q", run, notice)
+		}
+	}
+	if data, _ := os.ReadFile(shared); string(data) != body {
+		t.Errorf("the linked file was rewritten: %s", data)
+	}
+	if fi, err := os.Lstat(filepath.Join(wt, ".claude", "settings.local.json")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the symlink was replaced (err=%v)", err)
 	}
 }

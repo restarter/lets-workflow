@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/restarter/lets-workflow/cli/internal/worktreecmd"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 const beadsConvention = "links: `.beads/.env` (0600).\n" +
@@ -412,5 +413,35 @@ func TestAdopt_DeclaresLetsAdditionalDir(t *testing.T) {
 	}
 	if second, _ := os.ReadFile(settingsPath(wt)); string(second) != string(first) {
 		t.Errorf("re-adopt changed settings.local.json:\n%s\n---\n%s", first, second)
+	}
+}
+
+// lets-t5nom: --created-by records the worktree root's creator (also from a
+// subdirectory); without it nothing is recorded; a conflict keeps the record.
+func TestAdopt_CreatedBy(t *testing.T) {
+	_, wt := adoptRepo(t, "ext-cb")
+	if _, err := worktreecmd.Adopt(context.Background(), wt, worktreecmd.AdoptOptions{LinksOnly: true}); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := wtcreator.Of(wt); v != wtcreator.Unknown {
+		t.Errorf("without --created-by: %q, want unknown", v)
+	}
+
+	sub := filepath.Join(wt, "sub")
+	mustMkdir(t, sub)
+	res, err := worktreecmd.Adopt(context.Background(), sub, worktreecmd.AdoptOptions{LinksOnly: true, CreatedBy: wtcreator.Orca})
+	if err != nil || !stepsContain(res.Steps, "creator recorded: orca") {
+		t.Fatalf("adopt --created-by orca: %v %+v", err, res.Steps)
+	}
+	if v, _ := wtcreator.Of(wt); v != wtcreator.Orca {
+		t.Errorf("recorded at the root: %q", v)
+	}
+
+	res, err = worktreecmd.Adopt(context.Background(), wt, worktreecmd.AdoptOptions{LinksOnly: true, CreatedBy: wtcreator.Go})
+	if err != nil || !res.OK || !stepsContain(res.Steps, "the record stays orca") {
+		t.Errorf("a conflict is a warn step: %v %+v", err, res.Steps)
+	}
+	if v, _ := wtcreator.Of(wt); v != wtcreator.Orca {
+		t.Errorf("the record stays: %q", v)
 	}
 }

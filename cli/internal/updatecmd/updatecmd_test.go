@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/restarter/lets-workflow/cli/internal/initcmd"
 	"github.com/restarter/lets-workflow/cli/internal/rulescache"
 	"github.com/restarter/lets-workflow/cli/internal/version"
 )
@@ -1361,6 +1362,124 @@ func TestRun_WorktreeSkipsProjectRows(t *testing.T) {
 	}
 	// Nothing written into the worktree's project files.
 	assertRulesFileVersion(t, pr, "0.6.0")
+
+	// lets-t5nom: with LETS_LAUNCHER=orca the orca.yaml row is skipped too, and
+	// neither the worktree's nor the main checkout's orca.yaml changes.
+	pr2, plug2 := scaffold(t, "0.6.0", "0.6.0", "0.6.0", "0.6.0")
+	setLauncher(t, pr2, "orca")
+	main2 := t.TempDir()
+	setLauncher(t, main2, "orca")
+	stale := oldManagedOrcaYAML()
+	for _, root := range []string{pr2, main2} {
+		writeOrcaYAML(t, root, stale)
+	}
+	r2, err := Run(context.Background(), Options{LatestFn: stubLatest("0.6.0"), MainCheckout: main2}, pr2, plug2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := find(t, r2, "orca.yaml"); a.Status != StatusSkipped || !strings.Contains(a.Detail, main2) {
+		t.Errorf("orca.yaml = %+v, want skipped naming %s", a, main2)
+	}
+	for _, root := range []string{pr2, main2} {
+		if got := readOrcaYAML(t, root); got != stale {
+			t.Errorf("%s/orca.yaml changed from a worktree run:\n%s", root, got)
+		}
+	}
+}
+
+// setLauncher rewrites LETS_LAUNCHER in root's .lets/.env (creating the file).
+func setLauncher(t *testing.T, root, launcher string) {
+	t.Helper()
+	p := filepath.Join(root, ".lets", ".env")
+	data, err := os.ReadFile(p)
+	body := string(data)
+	switch {
+	case err != nil:
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		body = "LETS_LAUNCHER=" + launcher + "\n"
+	default:
+		body = strings.Replace(body, "LETS_LAUNCHER=terminal", "LETS_LAUNCHER="+launcher, 1)
+	}
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// oldManagedOrcaYAML is a managed orca.yaml from before lets-t5nom (setup without
+// --created-by orca), marker included.
+func oldManagedOrcaYAML() string {
+	return strings.Replace(initcmd.OrcaYAMLContent, "adopt --created-by orca --quiet", "adopt --quiet", 1)
+}
+
+func writeOrcaYAML(t *testing.T, root, body string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(root, "orca.yaml"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func readOrcaYAML(t *testing.T, root string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(root, "orca.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// lets-t5nom (K4): with LETS_LAUNCHER=orca, update rewrites a managed orca.yaml
+// through its marker (the setup now records Orca as the creator) and leaves a
+// foreign one alone; it never fails the run.
+func TestRun_OrcaYAML_ManagedRewrittenForeignLeft(t *testing.T) {
+	pr, plug := scaffold(t, "0.6.0", "0.6.0", "0.6.0", "0.6.0")
+	setLauncher(t, pr, "orca")
+	writeOrcaYAML(t, pr, oldManagedOrcaYAML())
+	r, err := Run(context.Background(), Options{LatestFn: stubLatest("0.6.0")}, pr, plug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := find(t, r, "orca.yaml"); a.Status != StatusUpdated {
+		t.Errorf("managed old file: %+v", a)
+	}
+	if got := readOrcaYAML(t, pr); got != initcmd.OrcaYAMLContent {
+		t.Errorf("not rewritten:\n%s", got)
+	}
+	r, _ = Run(context.Background(), Options{LatestFn: stubLatest("0.6.0")}, pr, plug)
+	if a := find(t, r, "orca.yaml"); a.Status != StatusInSync {
+		t.Errorf("second run: %+v", a)
+	}
+
+	foreign := "scripts:\n  setup: \"make bootstrap\"\n"
+	writeOrcaYAML(t, pr, foreign)
+	r, err = Run(context.Background(), Options{LatestFn: stubLatest("0.6.0")}, pr, plug)
+	if err != nil || r.Error != "" {
+		t.Fatalf("foreign: %v %s", err, r.Error)
+	}
+	if a := find(t, r, "orca.yaml"); a.Status != StatusDelegated {
+		t.Errorf("foreign: %+v", a)
+	}
+	if got := readOrcaYAML(t, pr); got != foreign {
+		t.Errorf("a foreign orca.yaml must stay:\n%s", got)
+	}
+}
+
+// Another launcher: no orca.yaml row and no file - LETS never writes orca.yaml then.
+func TestRun_OrcaYAML_TerminalLauncherWritesNothing(t *testing.T) {
+	pr, plug := scaffold(t, "0.6.0", "0.6.0", "0.6.0", "0.6.0")
+	r, err := Run(context.Background(), Options{LatestFn: stubLatest("0.6.0")}, pr, plug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range r.Artifacts {
+		if a.Name == "orca.yaml" {
+			t.Errorf("terminal launcher got an orca.yaml row: %+v", a)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(pr, "orca.yaml")); !os.IsNotExist(err) {
+		t.Errorf("terminal launcher wrote orca.yaml: %v", err)
+	}
 }
 
 // A newer plugin installed but not loaded by this session: the next step is a

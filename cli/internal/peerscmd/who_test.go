@@ -15,6 +15,7 @@ import (
 	"github.com/restarter/lets-workflow/cli/internal/ccregistry"
 	"github.com/restarter/lets-workflow/cli/internal/orcacmd"
 	"github.com/restarter/lets-workflow/cli/internal/peername"
+	"github.com/restarter/lets-workflow/cli/internal/taskstate"
 )
 
 const (
@@ -616,4 +617,39 @@ func TestWho_SubmoduleCaller(t *testing.T) {
 	if tr.Error != nil && tr.Error.Kind == "peer_not_found" {
 		t.Errorf("tail must find the superproject's session: %+v %v", tr, err)
 	}
+}
+
+// lets-pvqlo: repositories A and B share one store (B/.lets -> A/.lets), each with a
+// session on feature/x. Each row carries its OWN task-state - B's never A's - so a
+// binding written in A cannot make B's worker pass the standing check.
+func TestWho_SharedStoreOwnTaskState(t *testing.T) {
+	a := repoWithLets(t, "")
+	b := gitRepo(t)
+	if err := os.Symlink(filepath.Join(a, ".lets"), filepath.Join(b, ".lets")); err != nil {
+		t.Fatal(err)
+	}
+	wtA := linkedWorktree(t, a, "feature/x")
+	wtB := linkedWorktree(t, b, "feature/x")
+	for _, w := range []struct{ repo, task, orc string }{{a, "lets-aaa", "MAIN-LETS"}, {b, "lets-bbb", "OTHER-ORC"}} {
+		if _, err := taskstate.MergeWrite(filepath.Join(w.repo, ".lets"), "feature-x", taskstate.WriteOpts{Create: true, Set: map[string]string{"task": w.task, "orc": w.orc}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recordOrchestrators(t, a, "orchestrator: MAIN-LETS standing=on\n")
+	const pidA, pidB = 211, 212
+	claudeHome(t, []regRow{{pidOrc, sidM, "MAIN-LETS", a}, {pidA, sidW, "WA", wtA}, {pidB, sidN, "WB", wtB}})
+
+	res := who(t, WhoOptions{Cwd: a})
+	wa, wb := peerBySession(res.Peers, sidW), peerBySession(res.Peers, sidN)
+	if wa == nil || wa.Task != "lets-aaa" || wa.Orc != "MAIN-LETS" {
+		t.Errorf("A's worker row: %+v", wa)
+	}
+	if wb == nil || wb.Relation != relSharedLets || wb.Task != "lets-bbb" || wb.Orc != "OTHER-ORC" {
+		t.Errorf("B's worker row must carry B's own task-state: %+v", wb)
+	}
+
+	probe := who(t, WhoOptions{Cwd: a, Orc: "MAIN-LETS", Caller: sidM, Probe: StandingProbe{FromName: "WB", FromAddr: sock(pidB)}})
+	checkStanding(t, "B's worker against A's orchestrator", standingEnv(t, probe), false, "not_bound_here")
+	probe = who(t, WhoOptions{Cwd: a, Orc: "MAIN-LETS", Caller: sidM, Probe: StandingProbe{FromName: "WA", FromAddr: sock(pidA)}})
+	checkStanding(t, "A's bound worker", standingEnv(t, probe), true, "")
 }

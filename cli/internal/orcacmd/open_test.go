@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 func mainCheckout(t *testing.T) string {
@@ -53,7 +55,7 @@ func TestOpen_DupGuardAndFallbacks(t *testing.T) {
 		if joined(args) == "status --json" {
 			return statusRunning, "", false
 		}
-		return `{"result":{"worktrees":[{"worktreeId":"r::/o/x","path":"/o/x","branch":"refs/heads/lets-abc-x","displayName":"lets-abc-x"}]}}`, "", false
+		return `{"result":{"worktrees":[` + mainOrcaRow("A", repo) + "," + orcaRowJSON("A", "/o/x", "lets-abc-x", "lets-abc-x", false) + `]}}`, "", false
 	})
 	if res, _ := Open(context.Background(), OpenOptions{Repo: repo, Name: "lets-abc-x"}); res.Launch.Launched || res.Launch.Reason != "already_open" {
 		t.Errorf("dup guard: %+v", res.Launch)
@@ -84,6 +86,33 @@ func TestOpen_DupGuardAndFallbacks(t *testing.T) {
 	defer func() { lookOrca = oldLook }()
 	if res, _ := Open(context.Background(), OpenOptions{Repo: repo, Name: "n"}); res.Launch.Reason != ReasonNotFound {
 		t.Errorf("not found: %+v", res.Launch)
+	}
+}
+
+// lets-t5nom: another repository's row of the same name is not "already open" and
+// not the reconciled worktree.
+func TestOpen_ForeignRowNotAlreadyOpen(t *testing.T) {
+	repo := commitRepo(t)
+	foreign := mainOrcaRow("B", "/b") + "," + orcaRowJSON("B", "/b-ws/lets-abc-x", "lets-abc-x", "lets-abc-x", false)
+	useFakeOrca(t, func(args []string) (string, string, bool) {
+		switch joined(args) {
+		case "status --json":
+			return statusRunning, "", false
+		case "worktree ps --json":
+			return `{"result":{"worktrees":[` + foreign + "," + mainOrcaRow("A", repo) + `]}}`, "", false
+		}
+		return `{"ok":true,"result":{"worktree":{"id":"A::/o/lets-abc-x","path":"/o/lets-abc-x","branch":"refs/heads/lets-abc-x"}}}`, "", false
+	})
+	res, err := Open(context.Background(), OpenOptions{Repo: repo, Name: "lets-abc-x"})
+	if err != nil || !res.Launch.Launched || res.Launch.Reason == "already_open" || res.Launch.Path != "/o/lets-abc-x" {
+		t.Errorf("B's row must not block A's open: err=%v launch=%+v", err, res.Launch)
+	}
+
+	// A failed --no-agent create with only B's row listed degrades, never names B's path.
+	psAfterCreate(t, `{"ok":true,"result":{"worktrees":[`+foreign+","+mainOrcaRow("A", repo)+`]}}`, false)
+	res, err = Open(context.Background(), OpenOptions{Repo: repo, Name: "lets-abc-x", NoAgent: true})
+	if err != nil || !res.OK || res.Launch.Launched || res.Launch.Path != "" || !strings.Contains(res.Launch.FallbackCommand, "--no-orca") {
+		t.Errorf("reconcile must ignore B's row: err=%v launch=%+v", err, res.Launch)
 	}
 }
 
@@ -638,7 +667,7 @@ func psAfterCreate(t *testing.T, psAfter string, psFails bool) {
 func TestOpen_NoAgentCreateFailureReconcilesOrca(t *testing.T) {
 	t.Run("orca lists the worktree", func(t *testing.T) {
 		repo := commitRepo(t)
-		psAfterCreate(t, `{"ok":true,"result":{"worktrees":[{"worktreeId":"r::/o/lets-abc-x","path":"/o/lets-abc-x","branch":"refs/heads/lets-abc-x","displayName":"lets-abc-x"}]}}`, false)
+		psAfterCreate(t, `{"ok":true,"result":{"worktrees":[`+mainOrcaRow("A", repo)+","+orcaRowJSON("A", "/o/lets-abc-x", "lets-abc-x", "lets-abc-x", false)+`]}}`, false)
 		res, err := Open(context.Background(), OpenOptions{Repo: repo, Name: "lets-abc-x", NoAgent: true})
 		wantExit(t, err, ExitCreateAmbiguous, "create_ambiguous")
 		if res.Launch.Path != "/o/lets-abc-x" || res.Launch.FallbackCommand != "" {
@@ -662,4 +691,34 @@ func TestOpen_NoAgentCreateFailureReconcilesOrca(t *testing.T) {
 			t.Errorf("want the usual fallback: err=%v launch=%+v", err, res.Launch)
 		}
 	})
+}
+
+// lets-t5nom: a successful Open of a real linked worktree records Orca as its creator.
+func TestOpen_RecordsOrcaCreator(t *testing.T) {
+	repo := commitRepo(t)
+	wt := filepath.Join(realTemp(t), "lets-abc-x")
+	useFakeOrca(t, func(args []string) (string, string, bool) {
+		switch {
+		case joined(args) == "status --json":
+			return statusRunning, "", false
+		case joined(args) == "worktree ps --json":
+			return `{"ok":true,"result":{"worktrees":[]}}`, "", false
+		case len(args) > 1 && args[0] == "worktree" && args[1] == "create":
+			gitT(t, repo, "worktree", "add", "-q", "-b", "lets-abc-x", wt)
+			return `{"ok":true,"result":{"worktree":{"id":"r::` + wt + `","path":"` + wt + `","branch":"refs/heads/lets-abc-x"}}}`, "", false
+		}
+		return "{}", "", false
+	})
+	res, err := Open(context.Background(), OpenOptions{Repo: repo, Name: "lets-abc-x", Prompt: "/lets:start lets-abc"})
+	if err != nil || !res.Launch.Launched || res.Launch.Path != wt {
+		t.Fatalf("open: err=%v launch=%+v", err, res.Launch)
+	}
+	if v, err := wtcreator.Of(wt); err != nil || v != wtcreator.Orca {
+		t.Errorf("creator = %q, %v; want orca", v, err)
+	}
+	for _, s := range res.Steps {
+		if strings.Contains(s.Message, "creator record not written") {
+			t.Errorf("a real worktree records without a warning: %s", s.Message)
+		}
+	}
 }

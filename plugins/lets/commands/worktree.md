@@ -494,7 +494,7 @@ Parse the JSON envelope's `worktrees[]` and `main` blocks. Each row exposes: `na
 └─────────────────────────────────┘
 ```
 
-`.claude/worktrees/` rows are agent worktrees (native Claude Code) — surface with `kind=agent`. `.worktrees/` rows are interactive (this command) — `kind=interactive`. A worktree Orca or a teammate created elsewhere is `kind=other`; `lets worktree adopt` inside it links it without moving it.
+`.claude/worktrees/` rows are agent worktrees (native Claude Code) — surface with `kind=agent`. `.worktrees/` rows are interactive — `kind=interactive`. A worktree Orca or a teammate created elsewhere is `kind=other`; `lets worktree adopt` inside it links it without moving it. `kind` is the location only, for display: who created a worktree is its `creator` (`go` | `orca` | `unknown`, read from its creator record) - Orca may create worktrees in `.worktrees/` too, and every removal decision reads `creator`, never `kind`.
 
 ---
 
@@ -548,7 +548,30 @@ AskUserQuestion(
 )
 ```
 
-On either **Force remove**, retry with `--force`. On `error.kind=worktree_not_found`, exit cleanly. On `error.kind=worktree_external`, the worktree lives outside `.worktrees/` (an Orca workspace): tell the user to archive it in Orca (which runs `lets worktree release`) or run `lets worktree release` inside it, and stop. When the success envelope carries `removed.already_gone=true`, say one line - "worktree already gone - finishing the branch step" - and continue. Capture `removed.branch` from the success envelope for R3.
+On either **Force remove**, retry with `--force`. On `error.kind=worktree_not_found`, exit cleanly. On `error.kind=worktree_external`, the worktree lives outside `.worktrees/` (an Orca workspace): tell the user to archive it in Orca (which runs `lets worktree release`) or run `lets worktree release` inside it, and stop.
+
+Removal is routed by the worktree's creator record (`lets worktree creator`), checked before the nets and before `--force`:
+
+- `error.kind=orca_created` (exit 38) -> Orca created it; LETS never removes it with git. On the owner's yes, remove it through Orca with its own nets - the path is the one in `error.message` / `error.remediation`:
+
+  ```bash
+  lets orca remove --path "<path>" --json
+  ```
+
+  By `team.state` / `error.kind`: `removed` -> confirm `git worktree list` no longer shows the path, then R3 (the branch is `team.branch`); `dirty_worktree` (15) / `unpushed_commits` (16) / `archive_hook_failed` (17) / `remove_ambiguous` (18) / `not_listed` (19) -> show it and stop - nothing is forced; `not_attempted` -> "start Orca, then remove again" - Go never removes an Orca worktree; `go_created` (21) / `creator_unknown` (22) -> the record changed: re-read it with `lets worktree creator --path "<path>" --json` and take its route.
+- `error.kind=creator_unknown` (exit 39) -> no record of who created it. Ask, at every `LETS_GATES` level - a wrong route could lose work:
+
+  ```
+  AskUserQuestion: question "Who created {path}?"
+    - label: "Go (lets worktree create)"
+    - label: "Orca"
+    - label: "Cancel"
+  ```
+
+  `Go` / `Orca` -> `lets worktree creator --path "<path>" --set go --json` (or `--set orca`), then retry `lets worktree remove "$NAME" --json` (go) or `lets orca remove --path "<path>" --json` (orca) - their nets still apply. `creator_conflict` (36) -> the record exists: re-read it and take its route; `creator_unreadable` (37) -> show the file it names and stop. `Cancel` -> stop.
+- `error.kind=worktree_ambiguous` (exit 40) -> several worktrees of that name under `.worktrees/` and no single Go-recorded one: list the paths with their creators from `error.message` and stop - an orca one goes through `lets orca remove --path <p>`, an unknown one gets `lets worktree creator --path <p> --set go|orca` first.
+
+When the success envelope carries `removed.already_gone=true`, say one line - "worktree already gone - finishing the branch step" - and continue. Capture `removed.branch` from the success envelope for R3.
 
 ### Step R3: Branch Cleanup (optional)
 
@@ -676,7 +699,7 @@ The new worktree gets the LETS-managed `.lets/` symlink and (if the main has `.b
 ## Rules
 
 - **Interactive worktrees only.** Agent worktrees (`isolation: worktree`) use native Claude Code behavior.
-- **Location:** `.worktrees/` at project root is where lets creates worktrees (NOT `.claude/worktrees/` — that's for agents). A worktree Orca creates lives in Orca's workspace directory and is adopted there (`orca.yaml` setup hook, or `/lets:start` self-heal), never moved; `remove` refuses it (`worktree_external`) - archive it in Orca, which runs `lets worktree release`.
+- **Location:** `.worktrees/` at project root is where lets creates worktrees (NOT `.claude/worktrees/` — that's for agents). LETS decides who created a worktree from its creator record (`lets worktree creator`), never from its path: Orca may create worktrees in `.worktrees/` too (flat or `<repo>/<name>`). An Orca worktree is adopted where it lives (`orca.yaml` setup hook, which records `orca`, or `/lets:start` self-heal), never moved, and removed through Orca (`lets orca remove --path <p>`, whose archive hook runs `lets worktree release`); `remove` refuses an `orca` record (`orca_created`) and a worktree outside `.worktrees/` (`worktree_external`).
 - **`.gitignore` invariants:** `lets worktree create` calls `initcmd.EnsureGitignore` (race-safe via flock + integrity check). Both `.worktrees/` and `.lets` (no slash — matches dir AND symlink) are appended if absent.
 - **Worktree-effective ignores (`info/exclude`, lets-x5ucf):** the tracked `.gitignore` lives on a branch — a fresh worktree checks out its branch's committed copy, which can lack the LETS entry (or carry only a dir-only `/.lets/` that misses the `.lets` symlink), so `.lets` and the declared store links (beads: `.beads/.env`) would show as untracked inside the worktree. `create` and `adopt` therefore also write the narrow entries `.lets`, `.lets.pre-adopt*` and each linked store path to the shared `.git/info/exclude` (common git dir → effective in main + every worktree, untracked, never pushed). Only the actually-linked paths are added, and the patterns are narrow so other untracked store content (e.g. the rest of `.beads/`) still surfaces in `git status`.
 - **Branch lifecycle:** worktrees attach to existing branches by default; new branches are prefixed `worktree-<name>`. Refuses to attach the branch currently checked out in main (override with `--switch-main-if-needed` + clean tree). **`--branch <ref>` decouples the branch from the dir name** — the dir keeps the slash-free `<name>` while the ref (which may contain `/`, e.g. `feature/x`) is attached/created verbatim with no `worktree-` prefix (lets-x5ucf).

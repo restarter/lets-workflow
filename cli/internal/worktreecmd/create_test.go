@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/restarter/lets-workflow/cli/internal/worktreecmd"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 func TestCreate_HappyDefault(t *testing.T) {
@@ -939,5 +940,18 @@ func TestCreate_HookGitFatalAlreadyExistsStillRollsBack(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(repo, ".worktrees", "foo")); !os.IsNotExist(err) {
 		t.Errorf("the checkout survived: %v", err)
+	}
+}
+
+// lets-t5nom: Create records who created the worktree.
+func TestCreate_RecordsGoCreator(t *testing.T) {
+	repo := initRepo(t)
+	mustMkdir(t, filepath.Join(repo, ".lets"))
+	res, err := worktreecmd.Create(context.Background(), repo, worktreecmd.CreateOptions{Name: "foo", Mode: worktreecmd.BranchAuto})
+	if err != nil || !res.OK {
+		t.Fatalf("Create: %v", err)
+	}
+	if v, err := wtcreator.Of(res.Worktree.Path); err != nil || v != wtcreator.Go {
+		t.Errorf("creator = %q, %v; want go", v, err)
 	}
 }

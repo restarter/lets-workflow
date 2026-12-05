@@ -21,10 +21,11 @@ const orcaGUIPath = `PATH=\"$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/
 // OrcaYAMLContent is the managed file. Orca reads orca.yaml from the main checkout
 // (verified in Orca 1.4.203) and runs the hooks only after the user approves the file
 // once in the Orca UI; both scripts end in a command that cannot fail the hook, and
-// the SessionStart self-heal adopts a worktree whose setup hook did not run.
+// the SessionStart self-heal adopts a worktree whose setup hook did not run. The setup
+// records Orca as the creator (lets-t5nom) - a worktree Orca made from its own UI.
 var OrcaYAMLContent = orcaYAMLMarker + "\n" +
 	"scripts:\n" +
-	"  setup: \"" + orcaGUIPath + "; command -v lets >/dev/null 2>&1 && lets worktree adopt --quiet || echo 'lets: adopt skipped - the session start will bootstrap'\"\n" +
+	"  setup: \"" + orcaGUIPath + "; command -v lets >/dev/null 2>&1 && lets worktree adopt --created-by orca --quiet || echo 'lets: adopt skipped - the session start will bootstrap'\"\n" +
 	"  archive: \"" + orcaGUIPath + "; command -v lets >/dev/null 2>&1 && lets worktree release --quiet || true\"\n"
 
 // EnsureOrcaYAML writes <root>/orca.yaml when the PROJECT .lets/.env selects the orca

@@ -42,6 +42,7 @@ func NewWorktreeCmd() *cobra.Command {
 		{"team-init", "Write a standing team's file (Windows: not supported)"},
 		{"switch", "Move a team worktree to another task (Windows: not supported)"},
 		{"parked", "List a team's parked branches (Windows: not supported)"},
+		{"creator", "Report or record who created a worktree (Windows: not supported)"},
 	} {
 		sub := &cobra.Command{
 			Use:           use.name,

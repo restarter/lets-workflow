@@ -6,10 +6,13 @@
 // writer through `lets worktree task-state`, so a writer only ever changes the keys
 // it owns and keeps every other line - including lines a newer LETS added.
 //
-// Leaf package: standard library plus the fsutil, peername, taskid and teamfile leaves.
+// Leaf package: standard library plus the fsutil, gitutil, peername, taskid and
+// teamfile leaves.
 package taskstate
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -20,6 +23,7 @@ import (
 	"time"
 
 	"github.com/restarter/lets-workflow/cli/internal/fsutil"
+	"github.com/restarter/lets-workflow/cli/internal/gitutil"
 	"github.com/restarter/lets-workflow/cli/internal/peername"
 	"github.com/restarter/lets-workflow/cli/internal/taskid"
 	"github.com/restarter/lets-workflow/cli/internal/teamfile"
@@ -96,11 +100,52 @@ func (s *State) set(key, value string) {
 
 // Path returns the task-state file path for slug under letsDir (<root>/.lets).
 func Path(letsDir, slug string) string {
-	return filepath.Join(letsDir, "sessions", ".task-"+slug)
+	return filepath.Join(letsDir, "sessions", ".task-"+fileKey(letsDir, slug))
 }
 
 func lockPath(letsDir, slug string) string {
-	return filepath.Join(letsDir, "locks", "task-"+slug+".lock")
+	return filepath.Join(letsDir, "locks", "task-"+fileKey(letsDir, slug)+".lock")
+}
+
+// fileKey is the task-state key of slug in letsDir (lets-pvqlo). A store owned by
+// the caller's repository - letsDir a real directory, or a symlink into the caller's
+// own main checkout (a linked worktree) - keeps the plain slug, so every
+// single-repository file is unchanged. A store another repository owns (a symlinked
+// .lets) prefixes the caller's repository key: `<repokey>~<slug>`; `~` is not legal
+// in a git ref, so it never occurs in a slug. Fork-free.
+func fileKey(letsDir, slug string) string {
+	fi, err := os.Lstat(letsDir)
+	if err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		return slug
+	}
+	target, err := filepath.EvalSymlinks(letsDir)
+	if err != nil {
+		return slug
+	}
+	owner := filepath.Dir(target)
+	caller, ok := gitutil.MainCheckoutOf(filepath.Dir(letsDir))
+	if !ok || fsutil.SameDir(caller, owner) {
+		return slug
+	}
+	return RepoKey(caller) + "~" + slug
+}
+
+// RepoKey names a repository in a shared store: its main checkout's basename
+// ([a-z0-9-]) and 8 hex of the resolved path.
+func RepoKey(main string) string {
+	if r, err := filepath.EvalSymlinks(main); err == nil {
+		main = r
+	}
+	sum := sha256.Sum256([]byte(main))
+	var b strings.Builder
+	for _, c := range strings.ToLower(filepath.Base(main)) {
+		if c >= 'a' && c <= 'z' || c >= '0' && c <= '9' {
+			b.WriteRune(c)
+		} else {
+			b.WriteByte('-')
+		}
+	}
+	return b.String() + "-" + hex.EncodeToString(sum[:4])
 }
 
 // splitLine returns the known key and value of a `key: value` line.
@@ -552,7 +597,9 @@ func tempPath(path string) string {
 	return filepath.Join(filepath.Dir(path), ".tasktmp-"+strings.TrimPrefix(filepath.Base(path), ".task-"))
 }
 
-// Slugs lists the slugs of the task-state files under letsDir: every `.task-*` entry.
+// Slugs lists the slugs of the task-state files under letsDir in the caller's
+// namespace (fileKey): every plain `.task-*` entry for the store's owner, the
+// `.task-<repokey>~*` entries (prefix stripped) for another repository sharing it.
 // Temps live under `.tasktmp-*` and locks under .lets/locks/, so nothing is filtered
 // by guessing. A missing sessions directory is an empty list; an unreadable one is an error.
 func Slugs(letsDir string) ([]string, error) {
@@ -563,10 +610,22 @@ func Slugs(letsDir string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Only the caller's namespace (lets-pvqlo): the owner's plain names, or a
+	// non-owner's `<repokey>~` names with the prefix stripped.
+	ns := fileKey(letsDir, "")
 	var out []string
 	for _, e := range entries {
-		slug, ok := strings.CutPrefix(e.Name(), ".task-")
-		if !ok || slug == "" || e.IsDir() {
+		key, ok := strings.CutPrefix(e.Name(), ".task-")
+		if !ok || key == "" || e.IsDir() {
+			continue
+		}
+		var slug string
+		if ns == "" {
+			if strings.Contains(key, "~") {
+				continue
+			}
+			slug = key
+		} else if slug, ok = strings.CutPrefix(key, ns); !ok || slug == "" {
 			continue
 		}
 		out = append(out, slug)

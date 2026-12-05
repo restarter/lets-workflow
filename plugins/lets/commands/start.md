@@ -57,7 +57,7 @@ So a `team_<c>` lead is a bound row of its orchestrator's `lets peers who --orc`
 - Deliberate **NO-TASK** session stance. Do NOT select, claim, or auto-create a task.
 - **Precedence:** mutually exclusive with `<task-id>` and `--continue`. If an explicit task-id or `--continue` is ALSO present, the explicit task **wins** (run the normal task flow) and `--main` is ignored - tell the user it was dropped because a task was specified.
 - **Skip** Step 5 (Task Selection), Step 6 (Take Task), Step 8 (Task Size Assessment) - all task-bound.
-- **Run** Step 1 (session history), Step 2 (git state), Step 4T (team worktree only: the notebook and the table, no respawn). The orient snapshot is rendered once by Main Mode M1 (below), AFTER the session-boundary write - do NOT also run Step 3 (that would render orient twice).
+- **Run** Step 1 (session history - its **main-mode block**, not the generic one: only this orchestrator's own snapshots), Step 2 (git state), Step 4T (team worktree only: the notebook and the table, no respawn). The orient snapshot is rendered once by Main Mode M1 (below), AFTER the session-boundary write - do NOT also run Step 3 (that would render orient twice).
 - Then go to `## Main Mode` (below) instead of Steps 4-9.
 
 **If no arguments** -> Step 0.5, then the full flow (Steps 1-9 as below)
@@ -92,7 +92,8 @@ mkdir -p "$LETS_PROJECT_ROOT/.lets/sessions"
 
 # Read last 3 snapshots: task-id-named first (artifact-path naming, lets-05c4s), then the branch
 # slug (legacy {TS}-{branch}.md AND taskless {branch}-{hex}-snapshot), then any branch.
-TASK_ID=$(sed -n 's/^task: //p' "$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}" 2>/dev/null | head -1)
+TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
+TASK_ID=$(sed -n 's/^task: //p' "$TASK_FILE" 2>/dev/null | head -1)
 SESSIONS=""
 [ -n "$TASK_ID" ] && SESSIONS=$(ls -t "$LETS_PROJECT_ROOT/.lets/sessions/"*"-${TASK_ID}-snapshot"*.md 2>/dev/null | head -3)
 [ -z "$SESSIONS" ] && SESSIONS=$(ls -t "$LETS_PROJECT_ROOT/.lets/sessions/"*"-${BRANCH_SLUG}"*.md 2>/dev/null | head -3)
@@ -100,6 +101,40 @@ SESSIONS=""
 ```
 
 **Read EACH session file** found above using the Read tool (up to 3 files in parallel). Then present a compact summary of all sessions. Focus on: what was done, key decisions, next steps suggested.
+
+### Main mode (`--main` / `--assistant`): only this orchestrator's snapshots
+
+Runs INSTEAD of the generic block above (lets-3ksb6): several orchestrators share the merge-branch, and the generic `*-<slug>*` match would restore another one's session. Normal starts, `--continue`, team worktrees and take-task keep the generic block. First run `lets peers who --session "$CLAUDE_CODE_SESSION_ID" --json` and substitute `{SELF_NAME}` below with `self.name` (empty when it is absent or the binary is missing - never a name guessed from the conversation). Candidates are the taskless snapshots of exactly this branch; `.task-<merge>`'s `task:` is ignored; a file is this orchestrator's when its `### Claude Session` holds the line `- Name:` with `{SELF_NAME}` in backticks exactly, or this session's full `- ID:`. The owner filter runs before the newest-3 cut.
+
+```bash
+# main-snapshots:begin
+LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
+BRANCH_SLUG=$(git branch --show-current | tr '/' '-')
+SELF_NAME='{SELF_NAME}'; SID="$CLAUDE_CODE_SESSION_ID"
+owned() {  # the file's ### Claude Session names this orchestrator (awk reads the whole line as field z = 0)
+  awk -v n="- Name: \`$SELF_NAME\`" -v i="- ID: \`$SID\`" '
+    BEGIN { z = 0 }
+    /^### /{s=($z=="### Claude Session")}
+    s && (($z==n && n!="- Name: ``") || ($z==i && i!="- ID: ``")){f=1}
+    END{exit !f}' "$f"
+}
+DIR="$LETS_PROJECT_ROOT/.lets/sessions"; mkdir -p "$LETS_PROJECT_ROOT/.lets/cache"
+ls -t "$DIR" 2>/dev/null | while IFS= read -r b; do
+  # exact branch: the slug is matched literally (case), only the remainder by regex
+  case "$b" in ????-??-??-????-"$BRANCH_SLUG"-*-snapshot*.md) ;; *) continue ;; esac
+  rest=${b#????-??-??-????-"$BRANCH_SLUG"-}
+  printf '%s\n' "$rest" | grep -Eq '^[0-9a-f]+-snapshot(-v[0-9]+)?\.md$' || continue
+  f="$DIR/$b"
+  if owned; then echo "MINE $f"; else echo "CAND $f"; fi
+done > "$LETS_PROJECT_ROOT/.lets/cache/main-snapshots-${SID:-x}.txt"
+L="$LETS_PROJECT_ROOT/.lets/cache/main-snapshots-${SID:-x}.txt"
+if grep -q '^MINE ' "$L"; then grep '^MINE ' "$L" | head -3 | sed 's/^MINE /USE /'
+else grep '^CAND ' "$L" | head -3 | sed 's/^CAND /CANDIDATE /'; fi
+# main-snapshots:end
+```
+
+- **`USE <path>` lines** -> Read each in full (up to 3, in parallel) and present `## Recent Sessions` naming every file used (its path), then the compact summary as above.
+- **No `USE` line** -> read no snapshot. Say "no snapshot for {SELF_NAME, or this session} found" and list each `CANDIDATE` - its date (from the file name), the first-line `## RESUME` label, and its `- Name:` value or "unknown" (a `head` / `grep` of the file, not a full Read). Continue with no question; the owner may name a file in plain words, and only then is it read.
 
 ## Step 2: Git State
 
@@ -332,7 +367,7 @@ BRANCH=$(git branch --show-current); BRANCH_SLUG=$(echo "$BRANCH" | tr '/' '-')
 # other branch this is a read-only overview - skip the write entirely (see the Guard above).
 if [ "$BRANCH" = "{LETS_MERGE_BRANCH}" ]; then
   mkdir -p "$LETS_PROJECT_ROOT/.lets/sessions"
-  TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
+  TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
   # Preserve an existing live trunk claim (task:/start:) - a full-file session:-only write would
   # destroy it, and its /lets:done would then hard-abort with no start:. `lets worktree task-state`
   # owns the file (merge-write under a lock); without the binary, replace only session: and orc:.

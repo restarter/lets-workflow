@@ -80,7 +80,7 @@ func RefreshSessionBoundary(projectRoot, sessionID string, g taskstate.SessionGu
 			return taskstate.SessionValues(head, sessionID, g.OwnProof(sessionID)), nil
 		},
 	})
-	return outcome(err, slug, taskstate.OpRefresh)
+	return outcome(err, filepath.Join(projectRoot, ".lets"), slug, taskstate.OpRefresh)
 }
 
 // CarrySession moves the recorded boundary to this session's new id after /clear,
@@ -106,7 +106,7 @@ func CarrySession(projectRoot, sessionID string, g taskstate.SessionGuard) (Outc
 			return taskstate.SessionValues(sha, sessionID, g.OwnProof(sessionID)), nil
 		},
 	})
-	return outcome(err, slug, taskstate.OpCarry)
+	return outcome(err, filepath.Join(projectRoot, ".lets"), slug, taskstate.OpCarry)
 }
 
 // RefreshProof re-records this process in session_proof on resume (`claude -r`: the
@@ -155,8 +155,8 @@ var errProofSkip = errors.New("no session_proof to refresh")
 // outcome maps a MergeWrite result to an Outcome and its Notice message ("" when
 // there is nothing to say). A declined write always says so: silence is how a
 // foreign boundary would pass for this session's.
-func outcome(err error, slug string, op taskstate.SessionOp) (Outcome, string) {
-	file := ".task-" + slug
+func outcome(err error, letsDir, slug string, op taskstate.SessionOp) (Outcome, string) {
+	file := filepath.Base(taskstate.Path(letsDir, slug)) // the store-keyed name (lets-pvqlo)
 	label := "not refreshed"
 	if op == taskstate.OpCarry {
 		label = "not carried to this session after /clear"

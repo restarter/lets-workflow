@@ -737,13 +737,15 @@ lets worktree parked --team '<c>' --json
 
 ### Step D4: Remove the worktree
 
-The route is decided by WHERE the worktree lives - the team file's `worktree:` path - never by an Orca answer:
+The route is decided by WHO created the worktree - its creator record, read with `lets worktree creator --path "<worktree:>" --json` (the team file's `worktree:` path) - never by where it lives or by an Orca answer. Orca may create worktrees in `.worktrees/` too. By `creator.creator`:
 
-- **Under `<main checkout>/.worktrees/`** (Go-created) -> no Orca call:
+The read fails (`not_a_linked_worktree`, `not_in_repo`, no `lets` binary) -> stop and show the error: git does not register the team file's worktree for this repository, so nothing is removed - the owner checks `.lets/teams/<c>.md` and `git worktree list`.
+
+- **`go`** -> no Orca call:
 
   `Skill(skill: "lets:worktree", args: "remove team_<c>")` - `/lets:worktree remove` with its nets (uncommitted changes, unpushed commits), on the owner's yes; its refusals stop the disband, and nothing here passes a force flag. Then confirm that `git worktree list` no longer shows the path.
 
-- **Anywhere else** (Orca-created by Step T2-orca of `/lets:worktree create --team`) -> through Orca, on the owner's yes:
+- **`orca`** -> through Orca, on the owner's yes:
 
   ```bash
   LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
@@ -751,14 +753,33 @@ The route is decided by WHERE the worktree lives - the team file's `worktree:` p
   lets orca team-remove --name "team_<c>" --json
   ```
 
-  By `team.state`:
+  By `team.state` / `error.kind`:
 
   - `removed` -> confirm that `git worktree list` no longer shows the path, then D5. The lead's Orca terminal went with the worktree, and `lets worktree release` ran as Orca's archive hook.
   - `dirty_worktree` (15) / `unpushed_commits` (16) -> stop: show the paths, or the commit state; the owner resolves them in the team session - nothing is forced.
   - `archive_hook_failed` (17) -> stop: show the hook output; the worktree stays and LETS never waives the hook.
   - `remove_ambiguous` (18) -> stop: name what git and Orca still show.
   - `not_attempted` (Orca absent or not running) -> stop: "start Orca, then disband again" - Go never removes an Orca worktree.
-  - `not_listed` (19) -> stop: show the path - a worktree outside `.worktrees/` that Orca does not know; `/lets:worktree remove` refuses it too (`worktree_external`), so the owner sorts it out by hand.
+  - `not_listed` (19) -> stop: show the path - Orca or git does not list this repository's worktree at that path; the owner sorts it out by hand.
+  - `team_file_stale` (20) -> stop: the team file's `git_dir` does not match the worktree now at its path, so a replacement worktree is never removed; the owner checks `.lets/teams/<c>.md`. Nothing is removed.
+  - `go_created` (21) / `creator_unknown` (22) -> stop and re-read the record (`lets worktree creator --path "<worktree:>" --json`): it changed since the read above; take the matching bullet.
+
+- **`unknown`** (no record - a worktree from before LETS recorded creators, or one someone else made) -> ask, at every `LETS_GATES` level - a wrong route could lose work:
+
+  ```
+  AskUserQuestion: question "Who created {path}?"
+    - label: "Go (lets worktree create)"
+    - label: "Orca"
+    - label: "Cancel"
+  ```
+
+  `Go` / `Orca` -> record the answer, then take the matching bullet above - its nets still apply:
+
+  ```bash
+  lets worktree creator --path "<worktree:>" --set go --json   # or --set orca
+  ```
+
+  `creator_conflict` (36) -> the record exists after all: re-read it and take its bullet. `creator_unreadable` (37) -> stop: show the file it names; the owner fixes or deletes it. `Cancel` -> stop the disband; nothing is removed.
 
 ### Step D5: Teardown hook
 

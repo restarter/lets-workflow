@@ -3,6 +3,7 @@ package taskstate
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"sort"
@@ -661,5 +662,128 @@ func TestOrchestrator_ParseAndValidate(t *testing.T) {
 	}
 	if _, err := os.Stat(Path(letsDir, "main")); !os.IsNotExist(err) {
 		t.Error("a refused value must write nothing")
+	}
+}
+
+// sharedStore: repo A with a real .lets, repo B whose .lets symlinks to A/.lets
+// (lets-pvqlo); both main checkouts symlink-resolved.
+func sharedStore(t *testing.T) (a, b string) {
+	t.Helper()
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b = filepath.Join(base, "A"), filepath.Join(base, "B")
+	for _, r := range []string{a, b} {
+		gitRun(t, base, "-c", "init.defaultBranch=main", "init", "-q", r)
+		gitRun(t, r, "-c", "user.email=t@e", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "base")
+	}
+	if err := os.MkdirAll(filepath.Join(a, ".lets", "sessions"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(a, ".lets"), filepath.Join(b, ".lets")); err != nil {
+		t.Fatal(err)
+	}
+	return a, b
+}
+
+func gitRun(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+func setTask(t *testing.T, letsDir, slug, task string) {
+	t.Helper()
+	if _, err := MergeWrite(letsDir, slug, WriteOpts{Set: map[string]string{"task": task}, Create: true}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPath_SharedStoreKeyedPerRepo(t *testing.T) {
+	a, b := sharedStore(t)
+	la, lb := filepath.Join(a, ".lets"), filepath.Join(b, ".lets")
+	setTask(t, la, "feature-x", "lets-aaa")
+	setTask(t, lb, "feature-x", "lets-bbb")
+	if st, err := Read(la, "feature-x"); err != nil || st.Task != "lets-aaa" {
+		t.Errorf("A reads %+v, %v", st, err)
+	}
+	if st, err := Read(lb, "feature-x"); err != nil || st.Task != "lets-bbb" {
+		t.Errorf("B reads %+v, %v", st, err)
+	}
+	keyB := RepoKey(b)
+	if !strings.HasPrefix(keyB, "b-") || len(keyB) != len("b-")+8 {
+		t.Errorf("RepoKey(B) = %q", keyB)
+	}
+	for _, name := range []string{".task-feature-x", ".task-" + keyB + "~feature-x"} {
+		if _, err := os.Stat(filepath.Join(la, "sessions", name)); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if got := Path(lb, "feature-x"); got != filepath.Join(lb, "sessions", ".task-"+keyB+"~feature-x") {
+		t.Errorf("Path(B) = %s", got)
+	}
+	if got := lockPath(lb, "feature-x"); got != filepath.Join(lb, "locks", "task-"+keyB+"~feature-x.lock") {
+		t.Errorf("lockPath(B) = %s", got)
+	}
+}
+
+func TestPath_LinkedWorktreeOfOwnerPlain(t *testing.T) {
+	a, _ := sharedStore(t)
+	wt := filepath.Join(filepath.Dir(a), "A-wt")
+	gitRun(t, a, "worktree", "add", "-q", "-b", "wt", wt)
+	if err := os.Symlink(filepath.Join(a, ".lets"), filepath.Join(wt, ".lets")); err != nil {
+		t.Fatal(err)
+	}
+	lw := filepath.Join(wt, ".lets")
+	if got := Path(lw, "feature-x"); got != filepath.Join(lw, "sessions", ".task-feature-x") {
+		t.Errorf("a worktree of the owner keeps the plain name: %s", got)
+	}
+}
+
+func TestPath_NonOwnerWorktreesShareKey(t *testing.T) {
+	a, b := sharedStore(t)
+	wt := filepath.Join(filepath.Dir(a), "B-wt")
+	gitRun(t, b, "worktree", "add", "-q", "-b", "wt", wt)
+	if err := os.Symlink(filepath.Join(a, ".lets"), filepath.Join(wt, ".lets")); err != nil {
+		t.Fatal(err)
+	}
+	lw, lb := filepath.Join(wt, ".lets"), filepath.Join(b, ".lets")
+	want := ".task-" + RepoKey(b) + "~feature-x"
+	if got := filepath.Base(Path(lw, "feature-x")); got != want {
+		t.Errorf("B's worktree: %s, want %s (B's key)", got, want)
+	}
+	if filepath.Base(Path(lw, "feature-x")) != filepath.Base(Path(lb, "feature-x")) {
+		t.Error("every worktree of B maps to B's key")
+	}
+}
+
+func TestSlugs_Namespaced(t *testing.T) {
+	a, b := sharedStore(t)
+	la, lb := filepath.Join(a, ".lets"), filepath.Join(b, ".lets")
+	setTask(t, la, "main", "lets-aaa")
+	setTask(t, la, "feature-x", "lets-aaa")
+	setTask(t, lb, "feature-y", "lets-bbb")
+	// a third repository's file is nobody's here
+	_ = os.WriteFile(filepath.Join(la, "sessions", ".task-c-12345678~feature-z"), []byte("task: lets-ccc\n"), 0o644)
+	gotA, _ := Slugs(la)
+	gotB, _ := Slugs(lb)
+	sort.Strings(gotA)
+	if want := []string{"feature-x", "main"}; !reflect.DeepEqual(gotA, want) {
+		t.Errorf("A's slugs = %v, want %v", gotA, want)
+	}
+	if want := []string{"feature-y"}; !reflect.DeepEqual(gotB, want) {
+		t.Errorf("B's slugs = %v, want %v", gotB, want)
+	}
+}
+
+func TestPath_SingleRepoUnchanged(t *testing.T) {
+	d := t.TempDir() // a real .lets dir (not a symlink): the plain name
+	if got := Path(d, "feature-x"); got != filepath.Join(d, "sessions", ".task-feature-x") {
+		t.Errorf("Path = %s", got)
+	}
+	if got := lockPath(d, "feature-x"); got != filepath.Join(d, "locks", "task-feature-x.lock") {
+		t.Errorf("lockPath = %s", got)
 	}
 }

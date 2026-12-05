@@ -75,15 +75,16 @@ func RenderList(w io.Writer, res *ListResult) {
 		fmt.Fprintf(w, "Error: %s\n", res.Error.Message)
 		return
 	}
-	fmt.Fprintf(w, "%-12s %-22s %-12s %-7s %-7s %-12s %s\n",
-		"NAME", "BRANCH", "KIND", "LETS", "STORE", "CHANGES", "PATH")
+	fmt.Fprintf(w, "%-12s %-22s %-12s %-8s %-7s %-7s %-12s %s\n",
+		"NAME", "BRANCH", "KIND", "CREATOR", "LETS", "STORE", "CHANGES", "PATH")
 	for _, wt := range res.Worktrees {
 		changes := "clean"
 		if !wt.ChangesClean {
 			changes = fmt.Sprintf("%dm/%du", wt.ChangesModified, wt.ChangesUntracked)
 		}
-		fmt.Fprintf(w, "%-12s %-22s %-12s %-7v %-7v %-12s %s\n",
-			wt.Name, wt.Branch, wt.Kind, wt.LetsSymlinked, wt.StoreLinked, changes, wt.Path)
+		// CREATOR is who made it (go | orca | unknown; lets-t5nom) - KIND is only where it lives.
+		fmt.Fprintf(w, "%-12s %-22s %-12s %-8s %-7v %-7v %-12s %s\n",
+			wt.Name, wt.Branch, wt.Kind, wt.Creator, wt.LetsSymlinked, wt.StoreLinked, changes, wt.Path)
 	}
 	mainBranch := ""
 	if res.Main != nil {

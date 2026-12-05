@@ -21,5 +21,8 @@ const (
 	ExitUnpushedCommits      = 16 // team-remove: HEAD is not proven on a remote
 	ExitArchiveHookFailed    = 17 // team-remove: Orca's archive hook failed; the worktree stays
 	ExitRemoveAmbiguous      = 18 // team-remove: after the remove, Orca and git disagree
-	ExitNotListed            = 19 // team-remove: Orca lists no worktree of that name (a Go-created one)
+	ExitNotListed            = 19 // team-remove / remove: git or Orca does not list this repository's worktree at that path
+	ExitTeamFileStale        = 20 // team-remove: the team file's git_dir is not the worktree now at its path (a replacement); nothing removed
+	ExitGoCreated            = 21 // team-remove / remove: the worktree is recorded as created by LETS (git) - /lets:worktree remove
+	ExitCreatorUnknown       = 22 // team-remove / remove: no creator record - the owner's answer (lets worktree creator --set) first
 )

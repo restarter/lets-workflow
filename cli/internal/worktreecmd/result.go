@@ -42,6 +42,7 @@ type WorktreeInfo struct {
 	BaseRef        string                  `json:"base_ref,omitempty"`
 	BaseResolution *gitutil.BaseResolution `json:"base_resolution,omitempty"` // how base_ref was resolved (lets-qjt3h); created branches only
 	Kind           string                  `json:"kind,omitempty"`            // "interactive" | "agent" | "other"
+	Creator        string                  `json:"creator,omitempty"`         // list: "go" | "orca" | "unknown" for a linked worktree, "" for the main checkout - every removal decision reads it, never kind (lets-t5nom)
 	IsMain         bool                    `json:"is_main,omitempty"`
 	Locked         bool                    `json:"locked,omitempty"`
 	Prunable       bool                    `json:"prunable,omitempty"`
@@ -264,4 +265,18 @@ type SweepResult struct {
 	Unmerged []string `json:"unmerged"` // maybe squashed: never deleted
 	Deleted  []string `json:"deleted"`
 	Applied  bool     `json:"applied"`
+}
+
+// CreatorResult is the creator-subcommand envelope (lets-t5nom).
+type CreatorResult struct {
+	Envelope
+	Creator *CreatorInfo `json:"creator,omitempty"`
+}
+
+// CreatorInfo is who created the linked worktree at Path: go | orca | unknown.
+// Recorded is true when a valid record file exists.
+type CreatorInfo struct {
+	Path     string `json:"path"`
+	Creator  string `json:"creator"`
+	Recorded bool   `json:"recorded"`
 }

@@ -38,6 +38,11 @@ const (
 	ExitTargetIsMergeBranch = 33 // switch: the target branch is the merge-branch
 	ExitCallsignLive        = 34 // team-init: no free lead name for the callsign, or the explicit --lead-name is held by a live session or recorded by another team file
 	ExitSessionHeld         = 35 // task-state set / switch: a live foreign session holds the session: line; nothing was written
+	ExitCreatorConflict     = 36 // creator --set: the worktree is already recorded with the other creator; nothing written
+	ExitCreatorUnreadable   = 37 // creator --set: the record file holds neither go nor orca; never overwritten
+	ExitOrcaCreated         = 38 // remove: the worktree is recorded as Orca-created - lets orca remove, never git
+	ExitCreatorUnknown      = 39 // remove: no creator record - the owner's answer (creator --set) first
+	ExitWorktreeAmbiguous   = 40 // remove: more than one registered worktree of that name under .worktrees/
 )
 
 // ExitCode maps an error to its numeric exit code via errors.As.

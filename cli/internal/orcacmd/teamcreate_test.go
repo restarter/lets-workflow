@@ -4,6 +4,7 @@ package orcacmd
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/restarter/lets-workflow/cli/internal/gitutil"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 // teamRepo is a main checkout on main pushed to a bare origin, and a separate dir
@@ -148,6 +150,23 @@ func TestTeamCreate_Argv(t *testing.T) {
 	}
 }
 
+// lets-t5nom: a verified team create records Orca as the creator.
+func TestTeamCreate_RecordsOrcaCreator(t *testing.T) {
+	r := newTeamRepo(t)
+	var f *fakeTeamOrca
+	f = r.fake(t, &fakeTeamOrca{create: func([]string) (string, bool) {
+		r.orcaAdd(t, f, "team_snake", "team_snake", "origin/main", true)
+		return `{"ok":true}`, false
+	}})
+	res, err := teamCreate(r)
+	if err != nil || res.Team.State != TeamCreated {
+		t.Fatalf("create: %+v, %v", res.Team, err)
+	}
+	if v, err := wtcreator.Of(res.Team.Path); err != nil || v != wtcreator.Orca {
+		t.Errorf("creator = %q, %v; want orca", v, err)
+	}
+}
+
 func TestTeamCreate_RefusesNonTeamName(t *testing.T) {
 	r := newTeamRepo(t)
 	f := r.fake(t, &fakeTeamOrca{})
@@ -190,7 +209,7 @@ func TestTeamCreate_PsFailsNotAttempted(t *testing.T) {
 
 func TestTeamCreate_AlreadyExistsNoCreate(t *testing.T) {
 	r := newTeamRepo(t)
-	f := r.fake(t, &fakeTeamOrca{rows: []string{`{"worktreeId":"r::/o/team_snake","path":"/o/team_snake","branch":"refs/heads/team_snake","displayName":"team_snake"}`}})
+	f := r.fake(t, &fakeTeamOrca{rows: []string{mainOrcaRow("A", r.repo), orcaRowJSON("A", "/o/team_snake", "team_snake", "team_snake", false)}})
 	res, err := teamCreate(r)
 	if err != nil || res.Team.State != TeamAlreadyExists || res.Team.Path != "/o/team_snake" || f.count("worktree create") != 0 {
 		t.Errorf("already exists: %+v, %v", res.Team, err)
@@ -199,9 +218,69 @@ func TestTeamCreate_AlreadyExistsNoCreate(t *testing.T) {
 
 func TestTeamCreate_PsBranchPrefixTrimmed(t *testing.T) {
 	r := newTeamRepo(t)
-	r.fake(t, &fakeTeamOrca{rows: []string{`{"worktreeId":"r::/o/x","path":"/o/x","branch":"refs/heads/team_snake","displayName":"something else"}`}})
+	r.fake(t, &fakeTeamOrca{rows: []string{mainOrcaRow("A", r.repo), orcaRowJSON("A", "/o/x", "team_snake", "something else", false)}})
 	if res, _ := teamCreate(r); res.Team.State != TeamAlreadyExists || res.Team.Branch != "team_snake" {
 		t.Errorf("branch match after the refs/heads/ trim: %+v", res.Team)
+	}
+}
+
+// lets-t5nom: another repository's team_snake row is neither "already exists" nor
+// the post-create row - A's create proceeds and is classified created.
+func TestTeamCreate_ForeignRowNoFalseAmbiguity(t *testing.T) {
+	a, b := newTeamRepo(t), newTeamRepo(t)
+	bp := filepath.Join(b.ws, "team_snake")
+	gitT(t, b.repo, "worktree", "add", "-q", "-b", "team_snake", bp, "origin/main")
+	var f *fakeTeamOrca
+	f = a.fake(t, &fakeTeamOrca{
+		rows: []string{orcaRowJSON("B", bp, "team_snake", "team_snake", false), mainOrcaRow("B", b.repo), mainOrcaRow("A", a.repo)},
+		create: func([]string) (string, bool) {
+			p := filepath.Join(a.ws, "team_snake")
+			gitT(t, a.repo, "worktree", "add", "-q", "-b", "team_snake", p, "origin/main")
+			f.rows = append(f.rows, orcaRowJSON("A", p, "team_snake", "team_snake", false))
+			return `{"ok":true}`, false
+		},
+	})
+	res, err := teamCreate(a)
+	if err != nil || res.Team.State != TeamCreated || !fsutilSame(res.Team.Path, filepath.Join(a.ws, "team_snake")) || f.count("worktree create") != 1 {
+		t.Fatalf("B's row must not block or answer A's create: %+v, %v", res.Team, err)
+	}
+	if res.Team.OrcaWorktreeID != "A::"+filepath.Join(a.ws, "team_snake") {
+		t.Errorf("the classified row must be A's: %s", res.Team.OrcaWorktreeID)
+	}
+}
+
+// An Orca with no repoId / isMainWorktree: the name checks see only rows at this
+// repository's git paths; the post-create classify finds the row by path.
+func TestOurRows_NoRepoIDFallsBackToGitPaths(t *testing.T) {
+	a, b := newTeamRepo(t), newTeamRepo(t)
+	bp := filepath.Join(b.ws, "team_snake")
+	gitT(t, b.repo, "worktree", "add", "-q", "-b", "team_snake", bp, "origin/main")
+	foreign := orcaRowJSON("", bp, "team_snake", "team_snake", false)
+
+	var rows []PsWorktree
+	if err := json.Unmarshal([]byte("["+foreign+","+orcaRowJSON("", a.repo, "main", "a", false)+"]"), &rows); err != nil {
+		t.Fatal(err)
+	}
+	ours := ourRows(rows, a.repo, gitWorktreePaths(context.Background(), a.repo))
+	if len(ours) != 1 || !fsutilSame(ours[0].Path, a.repo) {
+		t.Errorf("ourRows without repoId = %+v, want only A's main row", ours)
+	}
+	if _, ok := ourRowNamed(ours, "team_snake"); ok {
+		t.Error("B's team_snake is not ours")
+	}
+
+	var f *fakeTeamOrca
+	f = a.fake(t, &fakeTeamOrca{
+		rows: []string{foreign},
+		create: func([]string) (string, bool) {
+			p := filepath.Join(a.ws, "team_snake")
+			gitT(t, a.repo, "worktree", "add", "-q", "-b", "team_snake", p, "origin/main")
+			f.rows = append(f.rows, orcaRowJSON("", p, "team_snake", "team_snake", false))
+			return `{"ok":true}`, false
+		},
+	})
+	if res, err := teamCreate(a); err != nil || res.Team.State != TeamCreated {
+		t.Errorf("no repoId: created, not already_exists / create_ambiguous: %+v, %v", res.Team, err)
 	}
 }
 
