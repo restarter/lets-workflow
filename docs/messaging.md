@@ -57,13 +57,13 @@ With Orca, one session looks across every project Orca knows: it lists each proj
 
 ```
 /lets:handoff --branch                     # print the brief - paste it anywhere
-/lets:handoff --branch --codex             # Codex headless, read-only; the report comes back
+/lets:handoff --branch --codex             # Codex headless, in the launch mode; the report comes back
 /lets:handoff --last-commit --send codex   # type it into the open Codex tab (Orca)
 /lets:handoff --plan --send antigravity    # ... or the Antigravity tab
 /lets:handoff --execute --send codex       # the open Codex tab implements the plan
 ```
 
-The targets are the review targets - `--branch`, `--last-commit`, `--local`, `--plan`, a PR, a file - plus `--commits <N>` and `--range <a>..<b>`, and every brief asks for a review with a BLOCKER / MAJOR / MINOR verdict. Without a delivery flag the brief is only printed. `--codex` runs it through Codex in a read-only sandbox in the background; `--send` types a one-line pointer to it into an agent's Orca tab and waits for the report. Either way the report is relayed whole as UNVERIFIED, then each finding is checked against the code: a finding counts only once it is CONFIRMED. `--execute --send` hands an approved plan to an open tab to implement instead - the only brief that lets the agent write, and its commits come back UNVERIFIED for `/lets:review --branch`. Full page: **[commands/handoff.md](commands/handoff.md)**.
+The targets are the review targets - `--branch`, `--last-commit`, `--local`, `--plan`, a PR, a file - plus `--commits <N>` and `--range <a>..<b>`, and every brief asks for a review with a BLOCKER / MAJOR / MINOR verdict. Without a delivery flag the brief is only printed. `--codex` runs it through Codex in the background, in the launch mode (`LETS_LAUNCH_MODE`: a read-only sandbox by default); `--send` types a one-line pointer to it into an agent's Orca tab and waits for the report. Either way the report is relayed whole as UNVERIFIED, then each finding is checked against the code: a finding counts only once it is CONFIRMED. `--execute --send` hands an approved plan to an open tab to implement instead - the only brief that lets the agent write, and its commits come back UNVERIFIED for `/lets:review --branch`. Full page: **[commands/handoff.md](commands/handoff.md)**.
 
 ## One safety model
 
