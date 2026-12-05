@@ -78,6 +78,7 @@ func useFake(t *testing.T, ops *fakeOps) (root, brief string) {
 	if ops.source == "" {
 		ops.source = "screen"
 	}
+	useLaunchHome(t)
 	oldOps, oldLock, oldFP, oldPause := newOps, sendLockDir, fingerprint, pause
 	newOps = func(context.Context) (orcaOps, *orcacmd.Failure) { return ops, nil }
 	lockDir := t.TempDir()
@@ -337,11 +338,28 @@ func TestSend_NewCodex(t *testing.T) {
 	if !res.Send.Created || res.Send.Delivery != DeliveryProven || res.Send.Agent != "codex" {
 		t.Errorf("send: %+v", res.Send)
 	}
+	if res.Launch == nil || res.Launch.Mode != "default" {
+		t.Errorf("launch: %+v", res.Launch)
+	}
 	ops2 := &fakeOps{receipt: proven, up: false}
 	root, brief = useFake(t, ops2)
 	res, _ = Send(context.Background(), SendOptions{Root: root, Brief: brief, New: "codex"})
 	if res.Send.Reason != "startup_not_idle" || len(ops2.sentTo) != 0 || !res.Send.Created {
 		t.Errorf("not idle: %+v", res.Send)
+	}
+}
+
+func TestSend_NewCodexLaunchMode(t *testing.T) {
+	ops := &fakeOps{receipt: proven, up: true}
+	root, brief := useFake(t, ops)
+	ops.screen = frame(t, "codex-empty")
+	ops.terms = []orcacmd.Terminal{term(root, "term_new", "codex", "")}
+	res, err := Send(context.Background(), SendOptions{Root: root, Brief: brief, New: "codex", LaunchMode: "all-in"})
+	if err != nil || len(ops.calls) == 0 || ops.calls[0] != "create codex --dangerously-bypass-approvals-and-sandbox" {
+		t.Errorf("calls: %v err=%v", ops.calls, err)
+	}
+	if res.Launch == nil || res.Launch.Mode != "all-in" || res.Launch.Source != "flag" {
+		t.Errorf("launch: %+v", res.Launch)
 	}
 }
 
@@ -417,6 +435,8 @@ func TestSend_Usage(t *testing.T) {
 		{},
 		{New: "claude"},
 		{Terminal: "bad handle"},
+		{Terminal: "term_a", LaunchMode: "auto"},
+		{New: "codex", LaunchMode: "yolo"},
 	} {
 		o.Root, o.Brief = root, brief
 		res, err := Send(context.Background(), o)

@@ -105,8 +105,8 @@ func newHandoffTargetsCmd() *cobra.Command {
 
 func newHandoffSendCmd() *cobra.Command {
 	var (
-		brief, terminal, newAgent string
-		jsonOut                   bool
+		brief, terminal, newAgent, launchMode string
+		jsonOut                               bool
 	)
 	cmd := &cobra.Command{
 		Use:           "send",
@@ -115,38 +115,40 @@ func newHandoffSendCmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			res, err := handoffcmd.Send(cmd.Context(), handoffcmd.SendOptions{Root: handoffRoot(), Brief: brief, Self: os.Getenv("ORCA_TERMINAL_HANDLE"), Terminal: terminal, New: newAgent})
+			res, err := handoffcmd.Send(cmd.Context(), handoffcmd.SendOptions{Root: handoffRoot(), Brief: brief, Self: os.Getenv("ORCA_TERMINAL_HANDLE"), Terminal: terminal, New: newAgent, LaunchMode: launchMode})
 			printHandoff(cmd, jsonOut, res, func() { handoffcmd.RenderSend(cmd.OutOrStdout(), res) })
 			return err
 		},
 	}
-	cmd.Flags().StringVar(&brief, "brief", "", "Absolute path of the brief (in <root>/.lets/handoffs/)")
+	cmd.Flags().StringVar(&brief, "brief", "", "Path of the brief in <root>/.lets/handoffs/ (absolute, or relative to the checkout root)")
 	cmd.Flags().StringVar(&terminal, "terminal", "", "Handle of the target terminal (from lets handoff targets)")
 	cmd.Flags().StringVar(&newAgent, "new", "", "Open a new tab running this agent and send there (codex)")
+	cmd.Flags().StringVar(&launchMode, "launch-mode", "", "default | auto | all-in; beats LETS_LAUNCH_MODE (send: only with --new codex)")
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "Emit JSON envelope")
 	return cmd
 }
 
 func newHandoffCodexCmd() *cobra.Command {
 	var (
-		brief   string
-		timeout time.Duration
-		jsonOut bool
+		brief, launchMode string
+		timeout           time.Duration
+		jsonOut           bool
 	)
 	cmd := &cobra.Command{
 		Use:           "codex",
-		Short:         "Run the brief through Codex headless (read-only) and write its final report",
+		Short:         "Run the brief through Codex headless in the launch mode and write its final report",
 		Args:          handoffNoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			res, err := handoffcmd.Codex(cmd.Context(), handoffcmd.RunOptions{Root: handoffRoot(), Brief: brief, Timeout: timeout})
+			res, err := handoffcmd.Codex(cmd.Context(), handoffcmd.RunOptions{Root: handoffRoot(), Brief: brief, Timeout: timeout, LaunchMode: launchMode})
 			printHandoff(cmd, jsonOut, res, func() { handoffcmd.RenderRun(cmd.OutOrStdout(), res) })
 			return err
 		},
 	}
-	cmd.Flags().StringVar(&brief, "brief", "", "Absolute path of the brief (in <root>/.lets/handoffs/)")
+	cmd.Flags().StringVar(&brief, "brief", "", "Path of the brief in <root>/.lets/handoffs/ (absolute, or relative to the checkout root)")
 	cmd.Flags().DurationVar(&timeout, "timeout", agentrun.DefaultTimeout, "Give up after this long")
+	cmd.Flags().StringVar(&launchMode, "launch-mode", "", "default | auto | all-in; beats LETS_LAUNCH_MODE")
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "Emit JSON envelope")
 	return cmd
 }
@@ -175,7 +177,7 @@ func newHandoffAwaitCmd() *cobra.Command {
 			return err
 		},
 	}
-	cmd.Flags().StringVar(&brief, "brief", "", "Absolute path of the brief that was sent")
+	cmd.Flags().StringVar(&brief, "brief", "", "Path of the brief in <root>/.lets/handoffs/ (absolute, or relative to the checkout root)")
 	cmd.Flags().StringVar(&agent, "agent", "", "The agent in the target tab (send.agent)")
 	cmd.Flags().StringVar(&since, "since", "", "When the brief was sent (send.sent_at)")
 	cmd.Flags().StringVar(&fp, "fingerprint", "", "The checkout fingerprint at send time (send.fingerprint)")

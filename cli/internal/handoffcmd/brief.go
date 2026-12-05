@@ -41,6 +41,16 @@ func CheckBrief(root, brief string) error {
 	return nil
 }
 
+// AbsBrief joins a relative --brief to the checkout root (D2 of lets-jfazo), so a
+// repo-relative path a caller typed reaches CheckBrief as the absolute path it
+// names. An absolute path is returned as given: CheckBrief still judges it.
+func AbsBrief(root, brief string) string {
+	if brief == "" || filepath.IsAbs(brief) {
+		return brief
+	}
+	return filepath.Join(root, brief)
+}
+
 // OutBase is the brief path without ".md": every output is a sibling of the brief.
 func OutBase(brief string) string { return strings.TrimSuffix(brief, ".md") }
 

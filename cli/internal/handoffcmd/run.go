@@ -13,6 +13,7 @@ import (
 type RunOptions struct {
 	Root, Brief string
 	Timeout     time.Duration
+	LaunchMode  string // --launch-mode; "" = LETS_LAUNCH_MODE, else default
 }
 
 // AwaitOptions configures Await.
@@ -23,16 +24,26 @@ type AwaitOptions struct {
 	Timeout            time.Duration
 }
 
-// Codex runs the brief through Codex headless (read-only sandbox) and writes the
-// report next to it. The envelope goes to stdout only: the command reads the
+// Codex runs the brief through Codex headless in the resolved launch mode (a
+// --launch-mode flag, else LETS_LAUNCH_MODE, else default = read-only sandbox) and
+// writes the report next to it. The envelope goes to stdout only: the command reads the
 // background run's own output, so no result file can go stale.
 func Codex(ctx context.Context, o RunOptions) (*RunResult, error) {
 	res := &RunResult{Envelope: newEnvelope("codex")}
+	o.Brief = AbsBrief(o.Root, o.Brief)
 	if err := CheckBrief(o.Root, o.Brief); err != nil {
 		return res, briefInvalid(&res.Envelope, err)
 	}
+	li, warn, err := resolveLaunch(o.Root, o.LaunchMode, "codex exec")
+	if err != nil {
+		return res, launchFailed(&res.Envelope, err)
+	}
+	res.Launch = li
+	if warn != "" {
+		res.Steps = append(res.Steps, Step{Status: StepWarn, Message: warn})
+	}
 	p, _ := agentrun.Lookup("codex")
-	r := p.Run(ctx, agentrun.Request{PromptFile: o.Brief, Dir: o.Root, OutBase: OutBase(o.Brief), Timeout: o.Timeout})
+	r := p.Run(ctx, agentrun.Request{PromptFile: o.Brief, Dir: o.Root, OutBase: OutBase(o.Brief), Timeout: o.Timeout, Mode: li.Mode})
 	res.OK, res.Run = true, &r
 	return res, nil
 }
@@ -42,6 +53,7 @@ func Codex(ctx context.Context, o RunOptions) (*RunResult, error) {
 // the provider shape is ok=true, ran=false, await_unsupported_agent.
 func Await(ctx context.Context, o AwaitOptions) (*RunResult, error) {
 	res := &RunResult{Envelope: newEnvelope("await")}
+	o.Brief = AbsBrief(o.Root, o.Brief)
 	if err := CheckBrief(o.Root, o.Brief); err != nil {
 		return res, briefInvalid(&res.Envelope, err)
 	}

@@ -4,11 +4,11 @@
 
 ```
 /lets:handoff --branch                      # print the brief
-/lets:handoff --last-commit --codex         # Codex headless, read-only; the report comes back
+/lets:handoff --last-commit --codex         # Codex headless, in the launch mode; the report comes back
 /lets:handoff --plan --send                 # pick an agent tab of this worktree (Orca)
 /lets:handoff --branch --send antigravity   # ... the Antigravity tab
 /lets:handoff --commits 3 --spec docs/spec.md
-/lets:handoff --plan --open                 # a new Codex tab (read-only) gets the brief
+/lets:handoff --plan --open                 # a new Codex tab (in the launch mode) gets the brief
 /lets:handoff --execute --send codex        # the open Codex tab implements the plan
 /lets:handoff --branch --codex --fix         # ... then apply the verified fixes here
 ```
@@ -38,13 +38,13 @@ Where the code is (repo, absolute path, branch and sha, whether it is pushed, th
 
 ## Delivery
 
-Three lanes, mutually exclusive - give two and the command stops and says so. Each combines with any target; an execution brief goes only through `--send`.
+Three lanes, mutually exclusive - give two and the command stops and says so. Each combines with any target; an execution brief goes through `--send`, or `--open` / `--codex` at all-in. A Codex session this command starts runs in the launch mode: `LETS_LAUNCH_MODE`, or a typed `--launch-mode <m>` / `--auto` / `--all-in` - `default` is a read-only sandbox, `auto` a workspace-write sandbox (writes in this checkout and /tmp, no commits), `all-in` no sandbox and no approval prompts (announced first). `--send` into an open tab keeps that tab's own mode.
 
 | Lane | Flag | What it opens |
 |------|------|---------------|
 | An open agent tab of this worktree | `--send [<tab>]` | nothing - the agent is already there |
-| A new visible session | `--open [<agent>]` | a Codex tab in this worktree, read-only |
-| Headless, in the background | `--codex` | a Codex run in a read-only sandbox |
+| A new visible session | `--open [<agent>]` | a Codex tab in this worktree, in the launch mode |
+| Headless, in the background | `--codex` | a Codex run in the launch mode |
 
 ### No flag
 
@@ -52,17 +52,17 @@ The brief is printed in one block to copy. Nothing is written - not `.lets/`, no
 
 ### `--codex` - headless
 
-The brief is saved under `.lets/handoffs/` and run through `codex exec` in a read-only sandbox, in the background: the session gets the result when Codex finishes, without polling. The report is Codex's final answer to the brief (its last message of the top-level turn - never a subagent's), with Codex's session log as the second source. When the run ends, everything it started is stopped. The result names the Codex session, so `codex resume <id>` continues that conversation.
+The brief is saved under `.lets/handoffs/` and run through `codex exec` in the launch mode (a read-only sandbox by default), in the background: the session gets the result when Codex finishes, without polling. The report is Codex's final answer to the brief (its last message of the top-level turn - never a subagent's), with Codex's session log as the second source. When the run ends, everything it started is stopped. The result names the Codex session, so `codex resume <id>` continues that conversation.
 
 ### `--open [<agent>]` - a new Codex tab
 
-Needs `LETS_LAUNCHER=orca`. Opens Codex read-only in this worktree, waits for its input line and sends the brief there - the same send and the same report as `--send`; it is the tab the `--send` picker offers as **New Codex tab**. Only Codex: LETS cannot start another agent, so open that one yourself and use `--send`.
+Needs `LETS_LAUNCHER=orca`. Opens Codex in this worktree in the launch mode, waits for its input line and sends the brief there - the same send and the same report as `--send`; it is the tab the `--send` picker offers as **New Codex tab**. Only Codex: LETS cannot start another agent, so open that one yourself and use `--send`.
 
 ### `--send [<tab>]` - an agent's Orca tab
 
 Needs `LETS_LAUNCHER=orca`. The brief is saved, and a one-line pointer to it - `Read the hand-off brief at <path> and follow it exactly.` - is typed into an agent's tab of this worktree.
 
-- **Which tab.** `<tab>` is a `term_` handle, an agent name (`codex`, `antigravity`, `claude`) or a fragment of the tab title. One match is taken without a question; otherwise you pick from the newest tabs, or a **New Codex tab** opened read-only in this worktree. Your own tab and plain shells are never offered.
+- **Which tab.** `<tab>` is a `term_` handle, an agent name (`codex`, `antigravity`, `claude`) or a fragment of the tab title. One match is taken without a question; otherwise you pick from the newest tabs, or a **New Codex tab** opened in this worktree in the launch mode. Your own tab and plain shells are never offered.
 - **Checked before typing.** Nothing is typed into an agent that Orca or its screen shows working, or into any agent's tab that shows a dialog - a permission or trust question, an update prompt - which the pointer and Enter would answer (`target_busy`); or into an input line that already holds text (`input_line_not_clear`) - on screen for Codex, or held by Orca as a draft, which is where a Claude tab keeps typed text. You clear it; LETS never does. An agent whose input line LETS cannot read (Antigravity echoes its mode, such as `/plan `) is typed into, and the result says so.
 - **Sent once.** A receipt showing the agent started its turn is `proven`. Input accepted without that is `unproven`: the tab is read back for you, never resent. A stale Orca handle is re-listed and the same pane is sent to once.
 - **A tab that is not ready.** A fresh Codex tab can stop at an update prompt: nothing is typed (`startup_not_idle`). Answer it in that tab, then run the command again and pick the tab.
@@ -79,9 +79,9 @@ The report comes back per agent:
 Plan with Claude Code, then let the agent already open in this worktree implement it: `/lets:handoff --execute --send [<tab>]` (the newest plan of this task, or `--plan <path>`). `/lets:execute` itself cannot be handed over - its approval is Claude Code's plan mode and its Deviation gate runs before every edit - so the brief carries those rules in plain words.
 
 - **The brief starts with the plan.** The plan file is prepended verbatim, minus its STOP banner and closing reminder: they address Claude Code sessions, and an agent reading "never implement this plan directly" would rightly refuse. Tasks already marked `[DONE]` stay in, and the agent skips them.
-- **Then the contract.** Where the code is; implement task by task, run each Verify, commit at the plan's commit points in this repo's convention; change only the files the plan names; on any mismatch - a file the plan does not name, a tool behaving differently, a Verify that fails - stop and say so in the report instead of adapting; never push, open a PR, merge or touch the tracker; finish with the report file.
+- **Then the contract.** Where the code is; implement task by task, run each Verify, commit at the plan's commit points in this repo's convention; change only the files the plan names; its own failures, an anchor its edit moved and a test file a Verify needs it fixes and notes as a deviation; it stops and says so in the report only on a change of approach - a file the plan does not name, a tool behaving differently, a Verify that still fails after those fixes; never push, open a PR, merge or touch the tracker; finish with the report file.
 - **Your flag is the approval.** `--execute` authorizes that agent to commit on this branch. This session still edits nothing, and push, PR, tracker state and merge stay with LETS (`/lets:done`).
-- **Only an open tab.** `--codex` and `--open` start read-only and are refused; an idea document, a tab of another checkout and your own tab are refused by name. A plan whose `Task:` differs from this worktree's task gets a warning, not a refusal.
+- **An open tab, or Codex at all-in.** An execution commits, and Codex commits only in the all-in launch mode: `--codex` and `--open` take `--execute` only at all-in and are refused below it, naming the mode and its source; an idea document, a tab of another checkout and your own tab are refused by name. A plan whose `Task:` differs from this worktree's task gets a warning, not a refusal.
 - **What comes back is UNVERIFIED.** The report is relayed whole, then git is checked rather than the report: one table of the handed-over tasks against the commits that touched their files. The plan's `[DONE]` markers are not updated. The next step is always `/lets:review --branch` - a compensation for the Deviation gate that cannot cross into another agent, not an equivalent of it. The wait lasts up to 3 hours; if the session ends first, the report is still in `.lets/handoffs/`.
 - **Leave the worktree to the agent until the report is back, and watch its tab.** Commits are matched to tasks by the files they touch, not by author - you and the agent commit under the same git identity, so a commit of yours made during the wait would be credited to a task. And an agent that asks for permission to commit - a sandboxed Codex can, since a worktree's git directory lives in the main checkout - waits in its own tab: the wait here cannot see that prompt and would run to its timeout.
 
@@ -120,7 +120,7 @@ Files are never overwritten: a second run needs a new brief.
 | `headless_unsupported` | a headless run exists only for Codex - use `--send` for any other agent |
 | `await_unsupported_agent` | LETS cannot wait for this agent's report - read it in the agent's tab |
 | `orca_handle_stale` | the tab Orca named is gone - run again to pick a live one |
-| `--execute` with another target, `--codex`, `--open`, or no `--send` | an execution brief is a plan, delivered into an open agent tab - nothing else |
+| `--execute` with another target, no lane, or `--codex` / `--open` below all-in | an execution brief is a plan, delivered into an open agent tab or a Codex session in the all-in launch mode - nothing else |
 | idea document | `/lets:plan` turns it into a plan first |
 | every task is `[DONE]` | nothing is left to hand over |
 | `--fix` with no lane, or with `--execute` | a fix needs a review report to come back |

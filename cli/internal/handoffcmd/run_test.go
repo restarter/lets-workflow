@@ -16,6 +16,7 @@ import (
 // briefIn writes a brief into a fresh checkout's .lets/handoffs.
 func briefIn(t *testing.T) (root, brief string) {
 	t.Helper()
+	useLaunchHome(t)
 	root = filepath.Join(t.TempDir(), "w")
 	brief = filepath.Join(handoffsDir(t, root), "2026-09-18-1600-lets-w5tm5-handoff.md")
 	if err := os.WriteFile(brief, []byte("# brief\n"), 0o600); err != nil {
@@ -79,5 +80,15 @@ func TestCodex_NoResultFile(t *testing.T) {
 	}
 	if m, _ := filepath.Glob(filepath.Join(filepath.Dir(brief), "*-result.json")); len(m) != 0 {
 		t.Errorf("result files: %v", m)
+	}
+}
+
+func TestCodex_RelativeBrief(t *testing.T) {
+	t.Setenv("PATH", t.TempDir()) // no codex on PATH: reaching codex_not_found means CheckBrief passed
+	root, brief := briefIn(t)
+	rel := filepath.Join(".lets", "handoffs", filepath.Base(brief))
+	res, err := Codex(context.Background(), RunOptions{Root: root, Brief: rel})
+	if err != nil || !res.OK || res.Run.Reason != "codex_not_found" {
+		t.Fatalf("codex: %+v %v", res.Run, err)
 	}
 }

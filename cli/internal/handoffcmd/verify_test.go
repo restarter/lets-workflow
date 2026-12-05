@@ -40,4 +40,7 @@ func TestResult_SchemaContract(t *testing.T) {
 	check("send", &SendResult{Envelope: newEnvelope("send"), Send: &SendInfo{Delivery: "skipped"}}, "send", "delivery", "agent", "created")
 	check("run", &RunResult{Envelope: newEnvelope("codex"), Run: &agentrun.Result{Warnings: []string{}}}, "run",
 		"provider", "ran", "complete", "exit_code", "duration_ms", "workspace_changed", "warnings")
+	li := &LaunchInfo{Mode: "default", Source: "unset", Command: "codex --sandbox read-only"}
+	check("send launch", &SendResult{Envelope: newEnvelope("send"), Launch: li}, "launch", "mode", "source", "command")
+	check("run launch", &RunResult{Envelope: newEnvelope("codex"), Launch: li}, "launch", "mode", "source", "command")
 }

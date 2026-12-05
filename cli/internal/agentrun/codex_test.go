@@ -251,3 +251,65 @@ func TestRun_WorkspaceChangedWarns(t *testing.T) {
 		t.Errorf("result: %+v", res)
 	}
 }
+
+func TestRun_SymlinkedOutputDir(t *testing.T) {
+	fake := fakeCodex(t, line(`{"type":"thread.started","thread_id":"x"}`)+`printf 'done\n' > "$out"`+"\n")
+	base := t.TempDir()
+	real := filepath.Join(base, "main-lets", "handoffs")
+	if err := os.MkdirAll(real, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	co := filepath.Join(base, "wt")
+	if err := os.MkdirAll(co, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("..", "main-lets"), filepath.Join(co, ".lets")); err != nil {
+		t.Fatal(err)
+	}
+	brief := filepath.Join(co, ".lets", "handoffs", "b.md")
+	write(t, brief, "# the brief\n")
+	res := codex{}.Run(context.Background(), Request{PromptFile: brief, Dir: co, OutBase: filepath.Join(co, ".lets", "handoffs", "b")})
+	argv, _ := os.ReadFile(filepath.Join(fake, "argv"))
+	args := strings.Split(strings.TrimSpace(string(argv)), "\n")
+	got := ""
+	for i, a := range args {
+		if a == "--output-last-message" && i+1 < len(args) {
+			got = args[i+1]
+		}
+	}
+	realDir, _ := filepath.EvalSymlinks(real)
+	if want := filepath.Join(realDir, "b-report.md"); got != want {
+		t.Errorf("-o = %q, want %q", got, want)
+	}
+	if strings.Contains(got, "/.lets/") {
+		t.Errorf("-o %q still goes through the .lets symlink", got)
+	}
+	if !res.Complete {
+		t.Errorf("run: %+v", res)
+	}
+}
+
+func TestRun_ModeArgs(t *testing.T) {
+	dir := fakeCodex(t, line(`{"type":"thread.started","thread_id":"x"}`)+"printf 'done' > \"$out\"\n")
+	req := runRequest(t)
+	req.Mode = "all-in"
+	res := codex{}.Run(context.Background(), req)
+	argv, _ := os.ReadFile(filepath.Join(dir, "argv"))
+	if !strings.Contains("\n"+string(argv), "\n--dangerously-bypass-approvals-and-sandbox\n") || strings.Contains("\n"+string(argv), "\n--sandbox\n") {
+		t.Errorf("all-in argv:\n%s", argv)
+	}
+	if !res.Complete {
+		t.Errorf("all-in run: %+v", res)
+	}
+
+	dir = fakeCodex(t, "")
+	req = runRequest(t)
+	req.Mode = "bogus"
+	res = codex{}.Run(context.Background(), req)
+	if res.Ran || res.Reason != ReasonLaunchModeInvalid {
+		t.Errorf("bogus mode: %+v", res)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "argv")); err == nil {
+		t.Error("codex ran for an invalid mode")
+	}
+}

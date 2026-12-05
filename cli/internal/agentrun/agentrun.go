@@ -35,6 +35,7 @@ const (
 	ReasonMarkerAmbiguous     = "marker_ambiguous"
 	ReasonHeadlessUnsupported = "headless_unsupported"
 	ReasonIO                  = "io_error"
+	ReasonLaunchModeInvalid   = "launch_mode_invalid"
 )
 
 // DefaultTimeout bounds a run or a wait; a real Codex plan review took 454 s.
@@ -49,6 +50,7 @@ type Request struct {
 	Dir        string        // the repository root the agent reads and never writes
 	OutBase    string        // outputs: OutBase + "-report.md" / "-events.jsonl" / "-stderr.txt"
 	Timeout    time.Duration // <= 0 means DefaultTimeout
+	Mode       string        // LETS launch mode; "" = default (read-only)
 }
 
 // AwaitRequest waits for the end of the turn a delivered prompt started in a

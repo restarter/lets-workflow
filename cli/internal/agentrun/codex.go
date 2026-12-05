@@ -50,8 +50,9 @@ type codex struct{}
 
 func (codex) Name() string { return "codex" }
 
-// Run starts `codex exec` in a read-only sandbox with the prompt file on stdin
-// (argv, never a shell). The report is the -o file: codex fills it from the root
+// Run starts `codex exec` in the sandbox the request's launch mode renders to
+// (CodexModeArgs; "" = read-only) with the prompt file on stdin (argv, never a
+// shell). The report is the -o file: codex fills it from the root
 // turn's last agent message (codex-rs/exec final_message_from_turn_items), so a
 // subagent's message never lands there; the rollout's task_complete is the second
 // source when -o comes back empty. When Run returns, nothing it started is left
@@ -67,6 +68,11 @@ func (codex) Run(ctx context.Context, r Request) Result {
 	bin, ok := lookCodex()
 	if !ok {
 		res.Reason = "codex_not_found"
+		return res
+	}
+	modeArgs, err := CodexModeArgs(r.Mode)
+	if err != nil {
+		res.Reason = ReasonLaunchModeInvalid
 		return res
 	}
 	for _, p := range []string{report, events, stderr} {
@@ -95,7 +101,8 @@ func (codex) Run(ctx context.Context, r Request) Result {
 	}
 	rctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(rctx, bin, "exec", "--sandbox", "read-only", "--cd", r.Dir, "--json", "--color", "never", "--output-last-message", report, "-")
+	argv := append(append([]string{"exec"}, modeArgs...), "--cd", r.Dir, "--json", "--color", "never", "--output-last-message", outputArg(report), "-")
+	cmd := exec.CommandContext(rctx, bin, argv...)
 	cmd.Dir = r.Dir
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = prompt, outF, errF
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -114,7 +121,7 @@ func (codex) Run(ctx context.Context, r Request) Result {
 	_ = errF.Close()
 	if Fingerprint(r.Dir) != before {
 		res.WorkspaceChanged = true
-		res.Warnings = append(res.Warnings, "the working tree changed during a read-only run")
+		res.Warnings = append(res.Warnings, "the working tree changed during the run")
 	}
 	res.StderrTail = tailOf(stderr)
 	ev := readEvents(events)
@@ -168,6 +175,18 @@ func (codex) Run(ctx context.Context, r Request) Result {
 	}
 	res.Complete = true
 	return res
+}
+
+// outputArg is the -o path handed to codex. codex-cli opens it without following a
+// symlinked directory component (ENOTDIR through a worktree's .lets symlink, D1 of
+// lets-jfazo), so the directory is resolved first; the file does not exist yet. An
+// unresolvable directory leaves the path as built - codex reports the failure.
+func outputArg(report string) string {
+	dir, err := filepath.EvalSymlinks(filepath.Dir(report))
+	if err != nil {
+		return report
+	}
+	return filepath.Join(dir, filepath.Base(report))
 }
 
 type execEvents struct {

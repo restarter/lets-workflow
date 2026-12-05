@@ -84,11 +84,13 @@ type TargetsResult struct {
 // SendResult is the send envelope.
 type SendResult struct {
 	Envelope
-	Send *SendInfo `json:"send,omitempty"`
+	Send   *SendInfo   `json:"send,omitempty"`
+	Launch *LaunchInfo `json:"launch,omitempty"` // --new codex: the mode the new tab runs in
 }
 
 // RunResult is the codex and await envelope.
 type RunResult struct {
 	Envelope
-	Run *agentrun.Result `json:"run,omitempty"`
+	Run    *agentrun.Result `json:"run,omitempty"`
+	Launch *LaunchInfo      `json:"launch,omitempty"` // codex: the mode the run used
 }
