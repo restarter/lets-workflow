@@ -120,7 +120,7 @@ func newHandoffSendCmd() *cobra.Command {
 			return err
 		},
 	}
-	cmd.Flags().StringVar(&brief, "brief", "", "Absolute path of the brief (in <root>/.lets/handoffs/)")
+	cmd.Flags().StringVar(&brief, "brief", "", "Path of the brief in <root>/.lets/handoffs/ (absolute, or relative to the checkout root)")
 	cmd.Flags().StringVar(&terminal, "terminal", "", "Handle of the target terminal (from lets handoff targets)")
 	cmd.Flags().StringVar(&newAgent, "new", "", "Open a new tab running this agent and send there (codex)")
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "Emit JSON envelope")
@@ -145,7 +145,7 @@ func newHandoffCodexCmd() *cobra.Command {
 			return err
 		},
 	}
-	cmd.Flags().StringVar(&brief, "brief", "", "Absolute path of the brief (in <root>/.lets/handoffs/)")
+	cmd.Flags().StringVar(&brief, "brief", "", "Path of the brief in <root>/.lets/handoffs/ (absolute, or relative to the checkout root)")
 	cmd.Flags().DurationVar(&timeout, "timeout", agentrun.DefaultTimeout, "Give up after this long")
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "Emit JSON envelope")
 	return cmd
@@ -175,7 +175,7 @@ func newHandoffAwaitCmd() *cobra.Command {
 			return err
 		},
 	}
-	cmd.Flags().StringVar(&brief, "brief", "", "Absolute path of the brief that was sent")
+	cmd.Flags().StringVar(&brief, "brief", "", "Path of the brief in <root>/.lets/handoffs/ (absolute, or relative to the checkout root)")
 	cmd.Flags().StringVar(&agent, "agent", "", "The agent in the target tab (send.agent)")
 	cmd.Flags().StringVar(&since, "since", "", "When the brief was sent (send.sent_at)")
 	cmd.Flags().StringVar(&fp, "fingerprint", "", "The checkout fingerprint at send time (send.fingerprint)")

@@ -65,3 +65,16 @@ func TestPointer_OneLine(t *testing.T) {
 		t.Errorf("out base %q", OutBase(brief))
 	}
 }
+
+func TestAbsBrief(t *testing.T) {
+	root := "/w"
+	for in, want := range map[string]string{
+		".lets/handoffs/b.md":    "/w/.lets/handoffs/b.md",
+		"/w/.lets/handoffs/b.md": "/w/.lets/handoffs/b.md",
+		"":                       "",
+	} {
+		if got := AbsBrief(root, in); got != want {
+			t.Errorf("AbsBrief(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

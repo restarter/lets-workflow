@@ -69,6 +69,7 @@ type SendOptions struct {
 // shares one.
 func Send(ctx context.Context, o SendOptions) (*SendResult, error) {
 	res := &SendResult{Envelope: newEnvelope("send")}
+	o.Brief = AbsBrief(o.Root, o.Brief)
 	if err := CheckBrief(o.Root, o.Brief); err != nil {
 		return res, briefInvalid(&res.Envelope, err)
 	}

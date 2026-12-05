@@ -251,3 +251,40 @@ func TestRun_WorkspaceChangedWarns(t *testing.T) {
 		t.Errorf("result: %+v", res)
 	}
 }
+
+func TestRun_SymlinkedOutputDir(t *testing.T) {
+	fake := fakeCodex(t, line(`{"type":"thread.started","thread_id":"x"}`)+`printf 'done\n' > "$out"`+"\n")
+	base := t.TempDir()
+	real := filepath.Join(base, "main-lets", "handoffs")
+	if err := os.MkdirAll(real, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	co := filepath.Join(base, "wt")
+	if err := os.MkdirAll(co, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("..", "main-lets"), filepath.Join(co, ".lets")); err != nil {
+		t.Fatal(err)
+	}
+	brief := filepath.Join(co, ".lets", "handoffs", "b.md")
+	write(t, brief, "# the brief\n")
+	res := codex{}.Run(context.Background(), Request{PromptFile: brief, Dir: co, OutBase: filepath.Join(co, ".lets", "handoffs", "b")})
+	argv, _ := os.ReadFile(filepath.Join(fake, "argv"))
+	args := strings.Split(strings.TrimSpace(string(argv)), "\n")
+	got := ""
+	for i, a := range args {
+		if a == "--output-last-message" && i+1 < len(args) {
+			got = args[i+1]
+		}
+	}
+	realDir, _ := filepath.EvalSymlinks(real)
+	if want := filepath.Join(realDir, "b-report.md"); got != want {
+		t.Errorf("-o = %q, want %q", got, want)
+	}
+	if strings.Contains(got, "/.lets/") {
+		t.Errorf("-o %q still goes through the .lets symlink", got)
+	}
+	if !res.Complete {
+		t.Errorf("run: %+v", res)
+	}
+}

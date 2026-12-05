@@ -28,6 +28,7 @@ type AwaitOptions struct {
 // background run's own output, so no result file can go stale.
 func Codex(ctx context.Context, o RunOptions) (*RunResult, error) {
 	res := &RunResult{Envelope: newEnvelope("codex")}
+	o.Brief = AbsBrief(o.Root, o.Brief)
 	if err := CheckBrief(o.Root, o.Brief); err != nil {
 		return res, briefInvalid(&res.Envelope, err)
 	}
@@ -42,6 +43,7 @@ func Codex(ctx context.Context, o RunOptions) (*RunResult, error) {
 // the provider shape is ok=true, ran=false, await_unsupported_agent.
 func Await(ctx context.Context, o AwaitOptions) (*RunResult, error) {
 	res := &RunResult{Envelope: newEnvelope("await")}
+	o.Brief = AbsBrief(o.Root, o.Brief)
 	if err := CheckBrief(o.Root, o.Brief); err != nil {
 		return res, briefInvalid(&res.Envelope, err)
 	}

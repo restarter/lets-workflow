@@ -95,7 +95,7 @@ func (codex) Run(ctx context.Context, r Request) Result {
 	}
 	rctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(rctx, bin, "exec", "--sandbox", "read-only", "--cd", r.Dir, "--json", "--color", "never", "--output-last-message", report, "-")
+	cmd := exec.CommandContext(rctx, bin, "exec", "--sandbox", "read-only", "--cd", r.Dir, "--json", "--color", "never", "--output-last-message", outputArg(report), "-")
 	cmd.Dir = r.Dir
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = prompt, outF, errF
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -168,6 +168,18 @@ func (codex) Run(ctx context.Context, r Request) Result {
 	}
 	res.Complete = true
 	return res
+}
+
+// outputArg is the -o path handed to codex. codex-cli opens it without following a
+// symlinked directory component (ENOTDIR through a worktree's .lets symlink, D1 of
+// lets-jfazo), so the directory is resolved first; the file does not exist yet. An
+// unresolvable directory leaves the path as built - codex reports the failure.
+func outputArg(report string) string {
+	dir, err := filepath.EvalSymlinks(filepath.Dir(report))
+	if err != nil {
+		return report
+	}
+	return filepath.Join(dir, filepath.Base(report))
 }
 
 type execEvents struct {

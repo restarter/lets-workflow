@@ -81,3 +81,13 @@ func TestCodex_NoResultFile(t *testing.T) {
 		t.Errorf("result files: %v", m)
 	}
 }
+
+func TestCodex_RelativeBrief(t *testing.T) {
+	t.Setenv("PATH", t.TempDir()) // no codex on PATH: reaching codex_not_found means CheckBrief passed
+	root, brief := briefIn(t)
+	rel := filepath.Join(".lets", "handoffs", filepath.Base(brief))
+	res, err := Codex(context.Background(), RunOptions{Root: root, Brief: rel})
+	if err != nil || !res.OK || res.Run.Reason != "codex_not_found" {
+		t.Fatalf("codex: %+v %v", res.Run, err)
+	}
+}
