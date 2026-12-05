@@ -7,7 +7,7 @@ description: This skill should be used when claiming a task to work on - "take t
 
 Claim a tracker task and prepare the working environment.
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Why This Exists
 
@@ -41,6 +41,7 @@ git status --short
 
 If changes exist and branch switch is needed, ask user:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -71,6 +72,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/protocol/worktrees.md` before this step unless its t
 
 A team worktree never stashes. `git status --short`; changes present -> list them, and list separately every NEW path a park would need to name - untracked (`git ls-files --others --exclude-standard`) and staged additions (`git diff --cached --diff-filter=ACR --name-only HEAD`). Ignored files are never parked; they stay on disk. Then:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -146,6 +148,7 @@ Check current state:
 - Branch exists elsewhere -> `git checkout <branch>`
 - Branch doesn't exist -> offer choice:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{

@@ -7,7 +7,7 @@ description: This skill should be used when creating a task in the active tracke
 
 Standardized task creation that enforces required fields and suggests labels. Fires in any context where a task is being created - inside commands, during planning, or in direct conversation.
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## IMPORTANT: Language
 
@@ -95,15 +95,16 @@ From the user's input, derive only the fields the adapter's `create` declares in
 
 ### Step 2.5: Duplicate check
 
-Runs at every level. **Tracker protocol:** `Skill(skill: "lets:protocol-tracker")` first, unless its text is in your current context.
+Runs at every level; its one question is `input`. **Tracker protocol:** `Skill(skill: "lets:protocol-tracker")` first, unless its text is in your current context.
 
 ```lets-tracker
 search query="<distinctive title keywords>"   # OPTIONAL verb; returns matching tasks
 ```
 
 Judge each result from its title + description: a likely duplicate is the same problem or the same deliverable.
-- Likely duplicate -> show it as **Title** (`id`) and ask (at EVERY level - a real choice):
+- Likely duplicate -> show it as **Title** (`id`) and ask - `input`, it asks at every level (only the owner knows whether it is the same work):
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -151,6 +152,7 @@ Then the gate, by level:
 - `{LETS_GATES}` is `standard` or `minimal` (or missing - reads as `standard`) -> no question: go to Step 4; its report is `Created **{title}** (`{id}`)` with the chosen type, priority and labels.
 - `{LETS_GATES}` is `strict` -> ask for explicit confirmation:
 
+Ask: gate tracker-write
 ```
 AskUserQuestion(
   questions=[{

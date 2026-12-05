@@ -14,7 +14,7 @@ Add a note to the active task. For mid-work documentation - progress updates, re
 
 Use `/lets:note` when you want to add extra context that doesn't fit those flows.
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Usage
 
@@ -58,8 +58,9 @@ Read the full description and all comments. Check existing comments to avoid dup
 
 ## Step 3: Ask What to Note
 
-If not obvious from conversation context, use **AskUserQuestion**:
+If not obvious from conversation context, Ask: input - use **AskUserQuestion**:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -156,9 +157,9 @@ show task=<task-id>
 The manual twin of `/lets:done`'s promote step for a standing team's notebook: a fact or a decision that comes up mid-task goes into the team file now, so a later task of the team reads it, and the promote step at task close skips it.
 
 1. **Team worktree only.** Run `lets worktree info --json`. No top-level `team` -> one line `Not a team worktree - --team writes nothing; /lets:note adds it to the task.` and stop. The file is `.lets/teams/<team>.md`. The lead is its only writer; a member proposes an entry in a `FOR lead` block instead.
-2. **What.** The text after `--team`; none -> the latest decision or fact in this conversation; nothing clear -> ask in words what the note should say, and wait.
+2. **What.** The text after `--team`; none -> the latest decision or fact in this conversation; nothing clear -> Ask: input - ask in words what the note should say, and wait.
 3. **Where.** A decision (who chose what, over what) -> `## 8. Decisions`, as `- {YYYY-MM-DD} {who decided}: {what} - {why}`. A fact that outlives the task -> `## 9. Standing knowledge`, as `- {YYYY-MM-DD} ({task-id}) - {fact} - {why it matters, how to apply it}` (no active task: drop `({task-id})`) - the date is what a lead's `/lets:start` reports as the notebook's newest entry. The type is inferred at every level, `strict` included - the typed command is the approval; nothing is asked.
-4. **Criteria** - the core rules' `## Discovery Logging`: verified, not derivable from code, git or the tracker, and it changes what a next task does; one fact per entry. A note that fails them -> one line why, nothing written.
+4. **Criteria** - the core rules' `## Discovery Logging` (the team file is where a team-area lesson is owned): verified, not derivable from code, git or the tracker, and it changes what a next task does; one fact per entry. A note that fails them -> one line why, nothing written.
 5. **Write.** Read the team file. An entry on the same point already in that section -> update that line in place, never a second entry; otherwise insert the new entry at the end of the section - before the next `## ` heading, never at the end of the file. No tracker verb, no commit: `.lets/` is not in git.
 
 Output, then STOP:

@@ -7,17 +7,17 @@ argument-hint: "[task-id|plan-path] [--status] [--step|--straight|--auto|--imple
 
 Load an implementation plan and execute it - inline, in Claude Code's native plan mode, or delegated: each commit-point chunk goes to a named implementer subagent, its diff is reviewed - by you or, under the gate policy you approve at Start, by the team's check - and corrections go back to that same agent. The plan provides the roadmap; the gates are plan mode (inline) or Step 5-D's Start, review and run-review gates (delegated).
 
-**Plan is a roadmap, not a script.** Read real files before every change. Adapt cosmetically (a renamed variable, a line that moved). Anything that changes the plan's APPROACH is a **deviation** - see the Deviation gate in Step 5 - and STOPS the run; a silently adapted plan is a new, unapproved plan.
+**Plan is a roadmap, not a script.** Read real files before every change. Adapt cosmetically (a renamed variable, a line that moved). A change of the plan's APPROACH the team cannot settle is a **deviation** - see the Deviation gate in Step 5 - and STOPS the run; a silently adapted approach is a new, unapproved plan. Your own failures, moved anchors and an unplanned test file a Verify needs are not a stop: fix them, write a `**Deviation:**` note, continue (the core rules' deviation stop, at every level).
 
 **Another agent instead of this session:** `/lets:handoff --execute --send [<tab>]` hands the plan to an agent tab of this worktree (Codex, Antigravity, Claude) as a self-contained brief; its commits come back UNVERIFIED for `/lets:review --branch`.
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## --auto mode
 
-`/lets:execute --auto` runs the approved plan **autonomously**: skip the per-step "review before moving on" gate and commit at each plan commit point through `Skill(skill: "lets:commit", args: "approved=plan-files")` WITHOUT re-asking (matches the established "autonomous commits during execute after plan approval" preference). `--auto` is execution-speed for an *already-approved* plan — it does NOT bypass the hard-stops.
+`/lets:execute --auto` runs the approved plan **autonomously**: skip the per-step "review before moving on" gate and commit at each plan commit point through `Skill(skill: "lets:commit", args: "approved=run")` WITHOUT re-asking - the `run` grant of the core `## Gates` Grants list (matches the established "autonomous commits during execute after plan approval" preference). `--auto` is execution-speed for an *already-approved* plan — it does NOT bypass the hard-stops.
 
-**`--auto` = run under AUTO MODE** (see `.claude/rules/lets-rules.md` `## AUTO MODE`) — do NOT restate the contract here. What still applies under `--auto`: push / PR / close (tracker `close`) / external stay gated; a 3×-fail halts; fabrication halts; and **`--auto` on `$LETS_MERGE_BRANCH` REFUSES** (Step 1) rather than auto-entering trunk-mode. When a hard-stop is hit, write the `blocked` marker and fire the execute-blocked notify (Step 6 / the gate-notification block) so an unattended session surfaces instead of stalling.
+**`--auto` = run under AUTO MODE** (see `.claude/rules/lets-rules.md` `## AUTO MODE`) — do NOT restate the contract here. What still applies under `--auto`: push / PR / close (tracker `close`) / external ask as their core `## Gates` rows say (`push`, `merge`, `close`, `outward`); a 3×-fail halts; fabrication halts; and **`--auto` on `$LETS_MERGE_BRANCH` REFUSES** (Step 1) rather than auto-entering trunk-mode. When a hard-stop is hit, write the `blocked` marker and fire the execute-blocked notify (Step 6 / the gate-notification block) so an unattended session surfaces instead of stalling.
 
 Parse `--auto` from the argument (it composes with a plan path; it is mutually exclusive with `--status`).
 
@@ -51,8 +51,9 @@ If invoked with an explicit `<task-id>` argument and it is not already the activ
 
 **Under `--auto`: REFUSE, do NOT show the soft-gate.** Autonomous editing of the merge-branch must never be auto-authorized — trunk-mode is a deliberate human opt-in (via the take-task picker), and an unattended session cannot answer an `AskUserQuestion`. Write the `blocked` marker, fire the execute-blocked notify ("Execute blocked — needs a feature branch"), and stop. A human re-runs on a feature branch, or opts into trunk-mode interactively (without `--auto`). `--auto` speeds an *authorized* path; it is not authorization to start editing `$LETS_MERGE_BRANCH`.
 
-Without `--auto`, soft-gate before proceeding:
+Without `--auto`, soft-gate before proceeding - a `choice`: `{LETS_GATES}` is `strict` or `standard` (or missing) -> the card below; `minimal` -> no card: take the recommendation (**Take a branch**) and say so in one line.
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -185,8 +186,9 @@ Quick check before entering plan mode:
 **If all OK:**
 Present plan summary (title, task count, key files), then proceed to Step 4.5.
 
-**If drift detected** (files missing, already created, etc.), use AskUserQuestion. Not under `--auto`, add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer).
+**If drift detected** (files missing, already created, etc.), Ask: input - use AskUserQuestion. Not under `--auto`, add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer).
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -215,8 +217,9 @@ How the approved plan runs is ONE up-front choice. **A mode flag pre-answers it 
 
 **Team worktree - Implementers by default (lets-sn4li).** Bare `/lets:execute` in a team worktree (`lets worktree info --json` -> the top-level `team` field set) asks no run-mode question: the run is **Implementers** (Step 4.6, Step 4.7, then Step 5-D), announced in one line - `team worktree - implementers write the code; /lets:execute --straight or --step runs it here`. A standing team's lead delegates code by default and edits itself when that is the better move or the owner asks (lets-kmzjr); a mode flag still pre-answers as above, and the Start gate's **Run inline instead** runs the plan here.
 
-**Bare `/lets:execute` (no mode flag) outside a team worktree - ask exactly once:**
+**Bare `/lets:execute` (no mode flag) outside a team worktree - ask exactly once** (at `minimal` ask nothing: run Straight-through, the recommendation, and say so in one line):
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -233,10 +236,10 @@ AskUserQuestion(
 )
 ```
 
-**Commit cadence is DERIVED from the mode - never a separate question:** step-by-step -> confirm each commit at `strict` (otherwise commit at each plan point and report); straight-through -> auto-commit at each plan commit point; auto -> auto-commit; implementers -> one commit per chunk, after the Accept its gate policy names (5-D.5).
+**Commit cadence is DERIVED from the mode - never a separate question:** step-by-step -> confirm each commit at `strict` (otherwise commit at each plan point and report; `approved=plan-files`, no grant); straight-through -> auto-commit at each plan commit point (`approved=run`, the `run` grant); auto -> auto-commit (`approved=run`); implementers -> one commit per chunk, after the Accept its gate policy names (5-D.5).
 
 **Handle response (sets the mode that Step 5 obeys):**
-- **Straight-through** -> Step 5 (native plan mode); after the plan-mode approval, implement all tasks with NO per-task pause and commit at each plan commit point through `Skill(skill: "lets:commit", args: "approved=plan-files")` without re-asking.
+- **Straight-through** -> Step 5 (native plan mode); after the plan-mode approval, implement all tasks with NO per-task pause and commit at each plan commit point through `Skill(skill: "lets:commit", args: "approved=run")` without re-asking.
 - **Step-by-step** -> Step 5 (native plan mode); after the plan-mode approval, implement one task, pause for user review before the next, and commit through `Skill(skill: "lets:commit", args: "approved=plan-files")`, confirming each commit as its level says.
 - **Auto** -> proceed exactly as `--auto` (Step 5's `--auto` behavior + pipeline-state marker + execute-blocked notify). **Guard:** if on `$LETS_MERGE_BRANCH`, REFUSE Auto here too (same rule as Step 1's `--auto` refuse - AUTO MODE never edits the merge-branch); tell the user to pick step-by-step / straight-through or take a feature branch.
 - **Implementers** -> do NOT enter native plan mode: Step 4.6, Step 4.7, then Step 5-D. `/lets:team` manages a standing team; parallel implementation of a plan runs here, in the parallel shape.
@@ -275,7 +278,7 @@ Only a FULL path a step's text touches that is still missing from Files after th
 
 **2. File-sharing sets.** A caller task is a barrier: nothing before it may still be open when it runs, and nothing after it starts before it is done. Within each stretch between barriers, two chunks share a set when their allowlists share a path, directly or through another chunk of the stretch. Sets keep plan order; groups (step 4) are built from them.
 
-**3. Show the split** - in the Start gate itself, in the `preview` of its Start option after the Step 4.7 launch plan (5-D.2), so the user approves the split they are looking at (a table printed as prose before a gate is skipped in practice). Every task exactly once, then the warnings:
+**3. Show the split** - in the Start gate itself, in the `preview` of its Start option after the Step 4.7 launch plan (5-D.2), so the user approves the split they are looking at (a table printed as prose before a gate is skipped in practice). Every task exactly once, then the warnings: Ask: input.
 
 ```
 ### Plan split
@@ -359,14 +362,15 @@ Call `EnterPlanMode`.
 4. Writes the execution strategy to the plan file (the file specified by plan mode)
 5. Calls `ExitPlanMode` when ready for user approval
 
-**After user approves**, Claude implements per the **Step 4.5 mode**: *step-by-step* implements one task, pauses for review before the next, and commits through `Skill(skill: "lets:commit", args: "approved=plan-files")`, confirming each commit at `strict` (otherwise committing at the plan point and reporting); *straight-through* runs all tasks and commits at each plan commit point through `Skill(skill: "lets:commit", args: "approved=plan-files")` without re-asking; *auto* is the `--auto` behavior below. Commit only at the plan's commit points.
+Ask: input - **After user approves**, Claude implements per the **Step 4.5 mode**: *step-by-step* implements one task, pauses for review before the next, and commits through `Skill(skill: "lets:commit", args: "approved=plan-files")`, confirming each commit at `strict` (otherwise committing at the plan point and reporting); *straight-through* runs all tasks and commits at each plan commit point through `Skill(skill: "lets:commit", args: "approved=run")` without re-asking; *auto* is the `--auto` behavior below. Commit only at the plan's commit points.
 
-**Under `--auto` (inline runs only - Step 4.5 refuses `--auto` for Implementers):** write the `executing` pipeline-state marker, then — the plan-mode approval IS the gate — implement straight through without a per-step "review before moving on" pause, and commit at each plan commit point through `Skill(skill: "lets:commit", args: "approved=plan-files")` WITHOUT re-asking (one approval covers the run). `approved=plan-files` lets a new file the plan names in a `Create:` line of the committed tasks through without the commit skill's new-file question; any other new file nobody named still asks. Hard-stops still halt (push/PR/close/external gated; 3×-fail; fabrication; `$LETS_MERGE_BRANCH` refused per Step 1) — on any halt, write the `blocked` marker + fire the execute-blocked notify.
+**Under `--auto` (inline runs only - Step 4.5 refuses `--auto` for Implementers):** write the `executing` pipeline-state marker, then — the plan-mode approval IS the gate — implement straight through without a per-step "review before moving on" pause, and commit at each plan commit point through `Skill(skill: "lets:commit", args: "approved=run")` WITHOUT re-asking (one approval covers the run - the `run` grant). `approved=run` lets a new file the plan names in a `Create:` line of the committed tasks through without the commit skill's new-file question; any other new file nobody named still asks - nobody can answer unattended, so that commit is a halt: write the `blocked` marker, fire the execute-blocked notify (body = the new paths) and stop, uncommitted. Hard-stops still halt (push/PR/close/external gated; 3×-fail; fabrication; `$LETS_MERGE_BRANCH` refused per Step 1) — on any halt, write the `blocked` marker + fire the execute-blocked notify.
 
 **Progress tracking:** After completing each plan task, append `[DONE]` to its `### Task N:` heading in the plan file. This makes resume self-documenting - on re-entry, skip tasks already marked `[DONE]`.
 
-**Deviation gate (every mode, every task).** Before each edit, compare reality with the plan step. A deviation is anything that changes the plan's approach rather than a line of code: a dependency/tool behaving differently than the plan assumed (other API, parameters, version); a step infeasible as described; a file/module the plan never names becoming necessary; a task's Verify not matching its Expected. On a deviation: STOP - no further edits - and show what the plan expected, what reality is, and what each option would change. Not under `--auto`, add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer). Then:
+**Deviation gate (every mode, every task).** Before each edit, compare reality with the plan step. A deviation is a change of the plan's approach the team cannot settle, not a line of code: a dependency/tool behaving differently than the plan assumed (other API, parameters, version); a step infeasible as described; a file/module the plan never names becoming necessary. **Not a stop, at any level** (the core rules' deviation stop): your own failures - a task's Verify that fails because of your change and that you can fix inside the plan -, a moved anchor, and an unplanned test file a task's Verify needs: fix them, write a `**Deviation:** ...` note under the task in the plan file (what differed, what you did, any path you added), continue. A Verify that still does not match after that, or a fix that would change the approach, is a deviation. On a deviation: STOP - no further edits - and show what the plan expected, what reality is, and what each option would change. Not under `--auto`, add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer). Then:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -390,10 +394,10 @@ AskUserQuestion(
 - **Under `--auto`** (unattended - cannot ask): a deviation is a HARD-STOP. Write the `blocked` marker, fire the execute-blocked notify (`--title 'Execute blocked — plan deviation'`, body = the one-line expected vs actual), and halt. Never adapt silently.
 
 **Fallback:** If `EnterPlanMode` tool is not available or returns an error, skip plan mode tools entirely. Instead:
-1. Present the plan summary, then ask in words "Start implementing?" and WAIT - no edit before an explicit yes (this replaces the plan-mode approval as the one code-write approval)
+1. Present the plan summary, then Ask: input - ask in words "Start implementing?" and WAIT - no edit before an explicit yes (this replaces the plan-mode approval as the one code-write approval)
 2. Present each plan task one by one with files to change and expected outcome
-3. Implement the task, then ask user to review before moving on
-4. Commit at the commit points the plan indicates through `Skill(skill: "lets:commit", args: "approved=plan-files")`
+3. Implement the task; pause for the user's review before the next one only in the step-by-step mode the owner picked in Step 4.5 - straight-through and `--auto` go on without a pause
+4. Commit at the commit points the plan indicates, by the Step 4.5 mode: straight-through or auto -> `Skill(skill: "lets:commit", args: "approved=run")` (the `run` grant: no commit question at any level, `strict` included); step-by-step -> `Skill(skill: "lets:commit", args: "approved=plan-files")` (no grant: it confirms each commit at `strict`)
 5. Track completed tasks by appending `[DONE]` markers in the plan file
 
 The plan file provides the roadmap; the plan-mode approval (or the Start gate) and `## Gates` provide the gates.
@@ -414,8 +418,9 @@ git status --porcelain
 
 A run record exists -> **5-D.7 Recovery** first.
 
-The tree must be clean - otherwise an implementer's diff cannot be told apart from what was already there:
+The tree must be clean - otherwise an implementer's diff cannot be told apart from what was already there. Whose those changes are is something only the owner knows, so this asks at every level:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -433,6 +438,9 @@ AskUserQuestion(
 
 ### 5-D.2 Start - the one code-write approval
 
+**Typed delegated run - Start is a statement.** The owner typed `--implementers` / `--team` in this `/lets:execute`, or the owner's own words in this turn name the delegated run ("go" naming it): no Start question. Print the Step 4.7 launch plan, the Step 4.6 split table and its warnings, then one line `Start: {the typed command} - launching as shown, gate policy {gate_policy} ({fixed by --gate | the level's default})`, and go on as **Start** below. The run record's `approval` holds that typed command (or the owner's words, quoted): it is the recorded approval for the lead's commits under `high-only` / `at-end` and, with `--pipelined`, for the implementer's local commits. A typed `--gate per-commit` still shows the Review gate before every commit (5-D.5). A flag that cannot hold for this plan (Step 4.7 **Owner overrides**) still stops the run before anything starts. Otherwise - Implementers picked from the run-mode question, or the team worktree's default - the Start question below, as today.
+
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -451,7 +459,7 @@ AskUserQuestion(
 
 Four options is the cap: the parallel shape, pipelining and the gate policy are flags or launch-plan choices, never another option, and this gate carries no orchestrator offer (run mode is session mechanics).
 
-- **Start** -> record the run's `gate_policy` (the resolved value: `--gate`'s, else the level's default). With `high-only` or `at-end`, this pick is the owner's explicit, recorded approval for the lead's commits in this run - the commits 5-D.5 makes without a Review gate. With `--pipelined`, Start is also the owner's approval for the implementer's LOCAL commits on the branch it works on (the lead's integration commits, for an isolated group) - the recorded exception to "committed only after Accept"; record `commit_policy: pipelined`. Nothing is ever pushed. The model is chosen by the first spawn (the `member-run` panel), after this approval - never before it.
+- **Start** -> record the run's `gate_policy` (the resolved value: `--gate`'s, else the level's default) and `approval: "start"`. With `high-only` or `at-end`, this pick is the owner's explicit, recorded approval for the lead's commits in this run - the commits 5-D.5 makes without a Review gate. With `--pipelined`, Start is also the owner's approval for the implementer's LOCAL commits on the branch it works on (the lead's integration commits, for an isolated group) - the recorded exception to "committed only after Accept"; record `commit_policy: pipelined`. Nothing is ever pushed. The model is chosen by the first spawn (the `member-run` panel), after this approval - never before it.
 - **Change the launch plan** -> the Step 4.7 follow-up questions, then this gate again with the recomputed preview.
 - **Run inline instead** -> Step 5.
 - **Cancel** -> stop; nothing is spawned.
@@ -467,6 +475,7 @@ Before the first spawn, write `.lets/cache/delegated-run-{TASK_ID}.json` (`.lets
   "run": "{RUN}",
   "shape": "solo",
   "gate_policy": "at-end",
+  "approval": "start",
   "commit_policy": "lead",
   "pre_rebase_head": null,
   "model": null,
@@ -479,7 +488,7 @@ Before the first spawn, write `.lets/cache/delegated-run-{TASK_ID}.json` (`.lets
 }
 ```
 
-Run fields: `shape` is `solo` or `parallel` (the launch plan's); `gate_policy` is `per-commit`, `high-only` or `at-end` - the resolved value the Start pick approved (`--gate`'s, else the level's default; the example shows `at-end`, the `standard` default); `commit_policy` is `lead` (default) or `pipelined`, and `pre_rebase_head` is recorded before a 5-D.9 autosquash. Per group: the agent that owns it now and its `generation`; `agent_id` is the address the spawn returned, set from EVERY spawn's return (in-tree and isolated alike) - every later member-run call of that member passes `id={agent_id}`; `dismissed: true` and `agent_id: null` are written in ONE record write BEFORE the dismiss (the id is read for that one call first), and a member recorded `dismissed` is never messaged; for an isolated group (`isolation: worktree`) its `base` (the task branch's HEAD at Start), and the `agent_branch` and `agent_worktree_path` the spawn returned; and `integrated_source` - the last agent-branch commit landed in the task branch; it moves only after the lead's commit, never on a report or a pick. Per chunk: `risk` from Step 4.6 (missing = high); `agent_branch`, `agent_worktree_path`, `commit_sha` (the latest `**Commit:**` sha the agent reported), `picked_sha` and `patch_path` belong to an isolated group's integration and stay `null` in the task worktree; under `pipelined` the record is keyed by sha: `commit_sha`, `fixups[]` (each `git commit --fixup` sha, in order), `review_sha` (the last sha the review showed) and `accepted_sha` (the commit and its fixups, as accepted); `check` and `skeptic` hold the 5-D.5 verdicts (`queued` while a busy run analyst holds that check back); `accepted_by` is `owner` or `team`; `committed_by` is `lead`, or `implementer` only under pipelining; `allowlist_amendments[]` holds `{path, by, reason}` for every path added to the allowlist mid-run (5-D.5 Correct). Liveness is never stored here - a send to the recorded id judges it (5-D.7). `analysts` holds the run's own `explorer-{RUN}`, `skeptic-{RUN}` and `architect-{RUN}`: `agent_id` is set from the spawn's return, and every later member-run call of a run analyst passes `id={agent_id}`; `dismissed: true` and `agent_id: null` are written in ONE record write BEFORE its dismiss. A standing-team member that took a check is recorded in the team file (`Member:`), never here.
+Run fields: `shape` is `solo` or `parallel` (the launch plan's); `gate_policy` is `per-commit`, `high-only` or `at-end` - the resolved value the Start pick approved (`--gate`'s, else the level's default; the example shows `at-end`, the `standard` default); `approval` is `start` (the owner's Start pick) or, for a typed delegated run (5-D.2), the typed command verbatim or the owner's quoted words - the recorded approval of the lead's commits; `commit_policy` is `lead` (default) or `pipelined`, and `pre_rebase_head` is recorded before a 5-D.9 autosquash. Per group: the agent that owns it now and its `generation`; `agent_id` is the address the spawn returned, set from EVERY spawn's return (in-tree and isolated alike) - every later member-run call of that member passes `id={agent_id}`; `dismissed: true` and `agent_id: null` are written in ONE record write BEFORE the dismiss (the id is read for that one call first), and a member recorded `dismissed` is never messaged; for an isolated group (`isolation: worktree`) its `base` (the task branch's HEAD at Start), and the `agent_branch` and `agent_worktree_path` the spawn returned; and `integrated_source` - the last agent-branch commit landed in the task branch; it moves only after the lead's commit, never on a report or a pick. Per chunk: `risk` from Step 4.6 (missing = high); `agent_branch`, `agent_worktree_path`, `commit_sha` (the latest `**Commit:**` sha the agent reported), `picked_sha` and `patch_path` belong to an isolated group's integration and stay `null` in the task worktree; under `pipelined` the record is keyed by sha: `commit_sha`, `fixups[]` (each `git commit --fixup` sha, in order), `review_sha` (the last sha the review showed) and `accepted_sha` (the commit and its fixups, as accepted); `check` and `skeptic` hold the 5-D.5 verdicts (`queued` while a busy run analyst holds that check back); `accepted_by` is `owner` or `team`; `committed_by` is `lead`, or `implementer` only under pipelining; `allowlist_amendments[]` holds `{path, by, reason}` for every path added to the allowlist mid-run (5-D.5 Correct). Liveness is never stored here - a send to the recorded id judges it (5-D.7). `analysts` holds the run's own `explorer-{RUN}`, `skeptic-{RUN}` and `architect-{RUN}`: `agent_id` is set from the spawn's return, and every later member-run call of a run analyst passes `id={agent_id}`; `dismissed: true` and `agent_id: null` are written in ONE record write BEFORE its dismiss. A standing-team member that took a check is recorded in the team file (`Member:`), never here.
 
 `phase` moves `pending` -> `running` -> `review` -> (`correcting` -> `running` -> `review`)* -> `committing` -> `accepted`. A Stop at a review gate records `paused` (it reopens as `review`); a Stop while an agent works goes through `stopping` to `blocked`; `blocked` always carries a `reason` - `stopped`, `re-plan`, `unreachable`, `missing-report` or `unrecognized-commits`. `nudged` records that this round's one report nudge was sent; it resets to `false` whenever `round` or `generation` changes. `next_pending` is `true` only while a chunk's NEXT waits after a `member_busy` (5-D.4) - the record, not the context, says the chunk was already due - and it is cleared when that NEXT is sent. Caller tasks move `pending` -> `running` -> `done`. `report` is the path of the latest round's saved report, `status` and `reason` are read from it, `received` counts reports in arrival order across the run, and `generation` is 1 for the first agent of a chunk and grows with each replacement. Rewrite the record at every transition BEFORE acting on it, so an interrupted session always finds the state it was in.
 
@@ -505,7 +514,7 @@ OUT OF SCOPE:
 {the plan's Non-Goals section, verbatim}
 YOU MAY WRITE ONLY:
 {the chunk's allowlist, one path per line}
-CORRECTIONS: your reviewer may send corrections for this chunk. Each arrives as an AMENDMENT to this brief and changes what it names, within YOU MAY WRITE ONLY - or within a path the AMENDMENT itself adds to it; one that needs any other file is a deviation.
+CORRECTIONS: your reviewer may send corrections for this chunk. Each arrives as an AMENDMENT to this brief and changes what it names, within YOU MAY WRITE ONLY - or within a path the AMENDMENT itself adds to it; one that needs any other file is a deviation. The one path you may add yourself is a test file a Verify needs: name it in your report's **Deviation (resolved)** block.
 BASE: {base sha}
 {isolated only, and only in the group's FIRST brief:}
 CALLER_TOPLEVEL: {git rev-parse --show-toplevel of this session}
@@ -532,6 +541,7 @@ Result: `pass`
 **Tree**
 Before: `...`
 After: `...`
+**Deviation (resolved)** (complete only, when you fixed a deviation yourself) - Differed / Done / Path added
 **Deviation** (deviation-stopped only) - Plan expected / Reality / Options
 **Blocked** (blocked only) - What / Why
 ```
@@ -556,6 +566,8 @@ Every call passes `report-file=` = the absolute path of the brief's own `REPORT_
 
 When `{agent}` reports, record `phase: review`, `report` (the REPORT_FILE path), `status` and `reason` (read from its **Status** and its **Blocked** / **Deviation** block) and `received` (one more than the highest in the record). Reports are handled one at a time: a report that arrives while a gate is open is recorded, and handled after that gate; in a parallel run each group's agent is peeked on its own notifications.
 
+**A resolved deviation amends the allowlist first.** In a `pipelined` run or an isolated group the path arrives uncommitted (`Path added: <path> (uncommitted - awaiting the owner)`): the implementer commits nothing outside its allowlist, so before any amendment, Ask: gate commit-new-file - ask the owner in words whether the path joins the chunk (it asks at every level); yes -> record the addendum below with `by: owner` and send an AMENDMENT naming the path as owner-approved (the implementer then commits it as a fixup of the chunk's sha), no -> the chunk's review gate (Correct / Re-plan / Stop); no NEXT goes to that agent while the path waits. Otherwise (solo), a `complete` report whose `**Deviation (resolved)**` block names a path outside the chunk's allowlist, and that path is a test file the chunk's Verify runs (the one path the core deviation stop lets an executor add) -> before any check below, append `- {chunk}: {path} - by: deviation - {what differed}` under the plan file's `## Allowlist addendum` (created when there is none), record `{path, by: deviation, reason}` in the chunk's `allowlist_amendments[]` and add the path to its `allowlist` - no architect and no owner question; a later AMENDMENT of the chunk names it as an added path. Every check of the chunk then reads that ONE amended allowlist: the tree check and Accept staging, the pipelined source-commit check, the isolated source-commit and staged-path checks, a Correct and 5-D.7 Recovery. Any other path - not a test file, or one no Verify of the chunk runs - is not added: it stays outside the allowlist and is refused, as today.
+
 **Isolated chunk - integrate first.** An isolated group's `complete` report is landed in this tree before any check or gate, and only while the tree is clean (an in-tree chunk that is running waits for its commit first):
 
 1. The agent need not be live: a gone agent's branch can still be integrated (its context is lost; a correction then needs the 5-D.7 replacement).
@@ -567,24 +579,24 @@ A **Correct**, **Re-plan** or **Stop** that rejects an integrated, uncommitted c
 
 **Pipelined run (`commit_policy: pipelined`) - review by sha.** Start approved local commits, so the review reads commits, never a working diff:
 
-- **Move on at once.** A `complete` report with a `**Commit:**` sha -> record `commit_sha`, then send the group's next chunk (`op=next`) right away - the next chunk starts before this one is accepted - and review this one.
-- **In-tree group** (`MODE: pipelined`, `committed_by: implementer`). The implementer is the only writer of the tree, so this session writes and stages nothing there, and the tree check below is replaced by a check of the commits: the review block is `git show {commit_sha}`, then `git show {each fixup}` - read-only, by sha. Every file they touch must be in the chunk's allowlist, each commit's parent must be the previous chunk's last sha (or `base`), and each message must carry `Task: {TASK_ID}`; anything else -> the `blocked` gate. Record `review_sha` = the last sha shown; it takes the place of `patch_sha`.
+- **Move on at once.** A `complete` report with a `**Commit:**` sha -> record `commit_sha`, then send the group's next chunk (`op=next`) right away - the next chunk starts before this one is accepted - and review this one. A report whose `**Deviation (resolved)**` names an uncommitted path does not move on: the owner's answer above comes first.
+- **In-tree group** (`MODE: pipelined`, `committed_by: implementer`). The implementer is the only writer of the tree, so this session writes and stages nothing there, and the tree check below is replaced by a check of the commits: the review block is `git show {commit_sha}`, then `git show {each fixup}` - read-only, by sha. Every file they touch must be in the chunk's allowlist (the amended one - a resolved deviation's test file included), each commit's parent must be the previous chunk's last sha (or `base`), and each message must carry `Task: {TASK_ID}`; anything else -> the `blocked` gate. Record `review_sha` = the last sha shown; it takes the place of `patch_sha`.
 - **Isolated group** (with `--parallel`). The agent commits per chunk and moves on. Nothing enters the task branch unchecked - for each report, in this order:
-  1. **Check the source commits** - `git show --name-only --format='%P%n%B' {sha}` for the reported sha and each of its fixups: every changed path is in the chunk's allowlist, each commit's parent is the last commit already checked for this group (or its `base`), each message carries `Task: {TASK_ID}`.
+  1. **Check the source commits** - `git show --name-only --format='%P%n%B' {sha}` for the reported sha and each of its fixups: every changed path is in the chunk's amended allowlist, each commit's parent is the last commit already checked for this group (or its `base`), each message carries `Task: {TASK_ID}`.
   2. **Integrate** from the reported sha, as steps 1-2 of "Isolated chunk" above say (member status, then `lets integrate`) - no gate yet.
-  3. **Check the staged paths** - `git diff --cached --name-only` equals the integrate result's `files`, every one inside the allowlist, nothing else changed.
+  3. **Check the staged paths** - `git diff --cached --name-only` equals the integrate result's `files`, every one inside the amended allowlist, nothing else changed.
   4. **Only then the lead's commit** (`committed_by: lead`, `integrated_source` = that `--from` sha after the commit), reviewed by `git show` of the lead's commit.
 
   Any mismatch in 1 or 3 -> the `blocked` gate and no lead commit; a patch already applied comes back out with `lets integrate --revert --patch {patch_path} --json`. An agent's fixup goes through the same four steps and is committed by the lead as `fixup! <that chunk's commit subject>`, recorded in `fixups[]`.
 - **Correct** -> the AMENDMENT (framed as 5-D.5's Correct writes it, its `REPORT_FILE:` line and `report-file=` included) names the sha: "fix `{commit_sha}` - stage only the fix's paths and `git commit --fixup={commit_sha}`". A fix path that the agent's in-progress chunk also changes -> it reports `blocked` with reason `overlap`: wait for that chunk's report (its commit), then send the same amendment again.
 - **Accept makes no commit**: record `accepted_sha` (the commit and its fixups), `accepted_by`, and `[DONE]` as usual. The team check and the Accept dispatch run as for any chunk, on the commits.
-- **A reject no correction can fix** stops the pipeline: no further `op=next`. Once the running chunk has reported (or 5-D.6 stopped it), offer `git revert --no-edit <sha>` for the rejected commit and each of its fixups - a new commit, only on the owner's yes, never a reset.
+- **A reject no correction can fix** stops the pipeline: no further `op=next`. Once the running chunk has reported (or 5-D.6 stopped it), Ask: input - offer `git revert --no-edit <sha>` for the rejected commit and each of its fixups - a new commit, only on the owner's yes, never a reset.
 
 Check the real tree - the report is the agent's claim, the diff is the fact:
 
 ```bash
 git rev-parse HEAD                                    # must equal the chunk's recorded base
-git status --porcelain --untracked-files=all          # every listed path must be in the chunk's allowlist; new directories are expanded to their files
+git status --porcelain --untracked-files=all          # every listed path must be in the chunk's (amended) allowlist; new directories are expanded to their files
 git diff --cached --name-only                         # in-tree chunk: must print nothing (an implementer never stages); integrated chunk: exactly the integrate result's files
 git diff HEAD                                         # the patch of every tracked file, index and worktree alike
 git ls-files --others --exclude-standard -z           # untracked files, NUL-separated so any file name is safe
@@ -616,7 +628,7 @@ This is the ACCEPT route of `protocol/roles.md`; the `Risk:` label is this comma
 The table is the extension point: a new policy is a new row, never a new code path. The skeptic runs whenever Risk is high or missing, in every policy. `committed_by: implementer` exists only under pipelining.
 
 - **owner** -> Render review and the status gate below; its Accept records `accepted_by: owner`.
-- **team** -> both verdicts clean (`check: clean`, and `skeptic: confirmed` where it ran) -> compute `patch_sha` as Render review does, without a gate, then the Accept steps below with `accepted_by: team`: the owner's Start pick of this policy is the approval for that commit. A finding the lead can fix inside the plan and the chunk's allowlist -> Correct, with the lead writing the AMENDMENT, and the team check runs again on the next report. A finding the lead cannot resolve inside the plan - a skeptic finding included - is a deviation: Render review and the `deviation-stopped` gate, now.
+- **team** -> both verdicts clean (`check: clean`, and `skeptic: confirmed` where it ran) -> compute `patch_sha` as Render review does, without a gate, then the Accept steps below with `accepted_by: team`: the owner's Start pick of this policy is the approval for that commit. A finding the lead can fix inside the plan and the chunk's amended allowlist -> Correct, with the lead writing the AMENDMENT, and the team check runs again on the next report. A finding the team cannot settle inside the plan - a skeptic finding included - is a deviation: Render review and the `deviation-stopped` gate, now.
 - **Hard stops and deviations halt at once in every policy**, `at-end` included: a `deviation-stopped` or `blocked` report, a failed tree check, an unresolvable finding or a hard stop (lets-rules `## AUTO MODE`) goes to the owner's gate now, never to the run review.
 
 Present it in the gate itself - the block below is the `preview` of the status gate's first option, because a tool result is shown collapsed and prose before a gate is skipped in practice - under the agent's name, the name this run spawned it under, never a name the agent wrote about itself - with the report verbatim and then the full patch (`git diff HEAD`, then each untracked file):
@@ -633,8 +645,9 @@ The stat is validation; the patch is what the user reviews. Record `patch_sha` -
 
 - **Orchestrator offer** - when it applies (the Orchestrator offer protocol, Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer), add as the last option `{ label: "Ask orchestrator", description: "Stay at this gate; /lets:orc ask with the report and the patch" }`
 
-**`complete`, every Verify `pass`, diff check clean:**
+**`complete`, every Verify `pass`, diff check clean:** The gate policy the owner picked at Start decides - this asks at every level.
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -650,8 +663,9 @@ AskUserQuestion(
 )
 ```
 
-**`deviation-stopped`:**
+**`deviation-stopped`:** The gate policy the owner picked at Start decides - this asks at every level.
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -667,8 +681,9 @@ AskUserQuestion(
 )
 ```
 
-**`blocked`, or a failed diff check:**
+**`blocked`, or a failed diff check:** The gate policy the owner picked at Start decides - this asks at every level.
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -683,9 +698,10 @@ AskUserQuestion(
 )
 ```
 
-- **Accept** -> re-run the tree check above and recompute the patch sha first; a failed check, or a sha that differs from the recorded `patch_sha` -> Render review again (it records the new sha), never commit what was not reviewed. Then record `phase: committing`, stage exactly the chunk's allowlist paths (untracked ones included) and `Skill(skill: "lets:commit", args: "approved=review-accept")` - the owner's Accept pick, or under team acceptance the owner's Start pick of the policy, is its approval, so the skill does not ask again. Then record `phase: accepted`, `commit`, `accepted_by` and `committed_by: lead`, append `[DONE]` to each of the chunk's `### Task` headings in the plan file, and continue 5-D.4 with the next item.
-- **Correct** -> ask in words what to change, then:
+- **Accept** -> re-run the tree check above and recompute the patch sha first; a failed check, or a sha that differs from the recorded `patch_sha` -> Render review again (it records the new sha), never commit what was not reviewed. **A new file nobody named.** Under `accepted_by: team`, a new path of the chunk (untracked, or a staged addition) that is neither in the plan's `Create:` lines nor an allowlist addendum `by: architect` / `by: owner` - a `by: deviation` test file included - was named by nobody: before staging, Ask: gate commit-new-file - ask the owner in words, naming each such path, whether it joins the commit (it asks at every level); yes -> persist each such path as `by: owner` - its plan `## Allowlist addendum` line and its `allowlist_amendments[]` entry, as the pipelined / isolated path does - then go on; no -> record `phase: paused` and Render review. Under `accepted_by: owner` the owner's Accept saw the patch, so its new files are named. Then record `phase: committing`, stage exactly the chunk's amended allowlist paths (untracked ones included) and `Skill(skill: "lets:commit", args: "approved=review-accept")` - the owner's Accept pick, or under team acceptance the owner's Start pick of the policy, is its approval, so the skill does not ask again. The delegated Start's `run` grant (core Grants) reaches the commit skill as this `approved=review-accept`, never as `approved=run`: the gate policy still decides when a chunk commits. Then record `phase: accepted`, `commit`, `accepted_by` and `committed_by: lead`, append `[DONE]` to each of the chunk's `### Task` headings in the plan file, and continue 5-D.4 with the next item.
+- **Correct** -> Ask: input - ask in words what to change, then:
 
+  Ask: input
   ```
   AskUserQuestion(
     questions=[{
@@ -700,8 +716,9 @@ AskUserQuestion(
   )
   ```
 
-  **Yes** -> ask in words for the path and why. Route it to an architect by the same rule as the team check - `Skill(skill: "lets:member-run", args: "op=route command=execute roles=architect fallback=run")`: the first `member` line -> the standing team's architect (`op=next scope=<callsign> name=<name> id=<agentId>`; further `member` lines get nothing and are not messaged); otherwise - a `run` line, `TEAM off` or `member_busy` - the run's own `architect-{RUN}` (`op=spawn scope=run-{RUN} role=lets:architect` the first time, recording its id in `analysts`; `Skill(skill: "lets:member-run", args: "op=next scope=run-{RUN} name=architect-{RUN} id={agent_id} brief-file=<brief> report-file=<path>")` after; no model passed; `agent_gone` on it -> a fresh `architect-{RUN}-r2` (then `-r3`, ...), as Who checks says; `member_busy` on `architect-{RUN}` itself -> wait for its current round's `RECEIVED` / `GAP` (`op=receive`), then send, as Who checks does for a busy run analyst) - with a brief naming the chunk, the path and the reason and a `REPORT_FILE:` line (`report-file=` the absolute `.lets/cache/run-{TASK_ID}-{RUN}-{chunk}-architect-n{round}.md`, read with `op=receive` as the team check reads its members, never retried by agent-report; a `GAP` is shown as "no verdict", never as a yes), then show its answer and confirm:
+  **Yes** -> Ask: input - ask in words for the path and why. Route it to an architect by the same rule as the team check - `Skill(skill: "lets:member-run", args: "op=route command=execute roles=architect fallback=run")`: the first `member` line -> the standing team's architect (`op=next scope=<callsign> name=<name> id=<agentId>`; further `member` lines get nothing and are not messaged); otherwise - a `run` line, `TEAM off` or `member_busy` - the run's own `architect-{RUN}` (`op=spawn scope=run-{RUN} role=lets:architect` the first time, recording its id in `analysts`; `Skill(skill: "lets:member-run", args: "op=next scope=run-{RUN} name=architect-{RUN} id={agent_id} brief-file=<brief> report-file=<path>")` after; no model passed; `agent_gone` on it -> a fresh `architect-{RUN}-r2` (then `-r3`, ...), as Who checks says; `member_busy` on `architect-{RUN}` itself -> wait for its current round's `RECEIVED` / `GAP` (`op=receive`), then send, as Who checks does for a busy run analyst) - with a brief naming the chunk, the path and the reason and a `REPORT_FILE:` line (`report-file=` the absolute `.lets/cache/run-{TASK_ID}-{RUN}-{chunk}-architect-n{round}.md`, read with `op=receive` as the team check reads its members, never retried by agent-report; a `GAP` is shown as "no verdict", never as a yes), then show its answer and confirm:
 
+  Ask: input
   ```
   AskUserQuestion(
     questions=[{
@@ -744,6 +761,7 @@ Read the record. Its `plan` is not this run's plan -> ask whether to resume that
 
 **Caller tasks first.** A caller task recorded `state: running` may have done its work before the interruption; it is never re-run by itself:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -770,7 +788,7 @@ Then, for each chunk not `accepted`, in plan order:
 | `stopping` | - | 5-D.6 again |
 | `review` / `paused` | the recorded `report` file peeks `OK` | Render review (5-D.5) from the saved report, with its ORIGINAL status gate - Accept included when it was `complete` and the check is clean; a recorded `patch_sha` of `null` is simply replaced. `ListAgents` does not list `{agent}` and no `agent_id` is recorded (or a correction by `id={agent_id}` returns `agent_gone`) -> a correction needs the agent that wrote the diff: `complete` shows its gate without **Correct** (Accept, Stop), `deviation-stopped` without **Correct** (Re-plan, Stop), and `blocked` goes to the Replacement gate instead |
 | `review` / `paused` | the recorded `report` file does NOT peek `OK` (MISSING, EMPTY, UNTERMINATED or UNREADABLE since it was recorded) | a **rehydration** of the SAME round, not a new report: `{agent}` listed, or an `agent_id` recorded (sent by id) -> write `.lets/cache/rehydrate-{TASK_ID}-{RUN}-{chunk}-g{generation}-n{round}.md` ("Your report for chunk {chunk}, round {round}, is no longer readable at {path}: write the same report to REPORT_FILE {path} again, unchanged, and send REPORT_WRITTEN. Do not re-run Verify and do not change the work.") and send it through `member-run` `op=correct` with `id={agent_id}` and `report-file=` the SAME round path; on its reply `op=peek` the same file - `OK` -> read it in full, overwrite the record's `status` / `reason` for THIS round (`round` and `received` unchanged - it is the same report), then render the review gate from it; still not `OK`, or `{agent}` not listed with no recorded `agent_id` (or `agent_gone` on the id) -> `op=collect ... retry=no`, record `blocked`, `reason: missing-report`, then the Replacement gate. 5-D.5's "anything later in the same round is a repeat" does not apply to a reply this row asked for |
-| `committing` | `git log --format=%H {base}..HEAD` | exactly one new commit whose message carries `Task: {TASK_ID}` and whose `git show --name-only --format= <sha>` lists only allowlist paths -> record `accepted` and `commit`, mark `[DONE]`; no new commit -> record `review` and show the gate again; anything else -> record `blocked`, `reason: unrecognized-commits` |
+| `committing` | `git log --format=%H {base}..HEAD` | exactly one new commit whose message carries `Task: {TASK_ID}` and whose `git show --name-only --format= <sha>` lists only paths of the chunk's amended allowlist -> record `accepted` and `commit`, mark `[DONE]`; no new commit -> record `review` and show the gate again; anything else -> record `blocked`, `reason: unrecognized-commits` |
 | `blocked`, `reason: re-plan` | - | say the chunk went to re-planning; after `/lets:plan`, `/lets:execute` starts a run of the new plan |
 | `blocked`, `reason: stopped`, `unreachable` or `missing-report` | - | the Replacement gate |
 | `blocked`, `reason: unrecognized-commits` | - | show `git log --oneline {base}..HEAD`; stop - the user sorts the commits out |
@@ -781,6 +799,7 @@ A chunk whose `check` or `skeptic` is `queued` -> send that check now, as 5-D.5 
 
 HEAD at `base` and the tree clean:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -795,8 +814,9 @@ AskUserQuestion(
 )
 ```
 
-HEAD at `base`, nothing staged, and only allowlist paths changed - an unfinished diff the first agent left. Show that patch first (as 5-D.5 renders one, headed `### {agent} (gone) - {chunk} - unfinished`), then:
+HEAD at `base`, nothing staged, and only paths of the chunk's amended allowlist changed - an unfinished diff the first agent left. Show that patch first (as 5-D.5 renders one, headed `### {agent} (gone) - {chunk} - unfinished`), then:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -811,10 +831,10 @@ AskUserQuestion(
 )
 ```
 
-HEAD moved, anything staged, or a path outside the allowlist changed -> offer neither: show what changed and stop.
+HEAD moved, anything staged, or a path outside the chunk's amended allowlist changed -> offer neither: show what changed and stop.
 
 - **Start a replacement** -> `generation+1` on the chunk and its group; the new name is `impl-{RUN}-r{generation}` (an isolated group's: `impl-{RUN}-{group}-r{generation}`), and it becomes the group's agent for its later chunks (`op=next`); record the new spawn's `agent_id` in the group. An isolated group's replacement is spawned isolated in a new worktree: first integrate anything the gone agent reported and never integrated - `--from` the chunk's recorded `commit_sha`, never the branch tip (a sha outlives a removed branch until gc, and a tip can hold commits nobody reviewed) - then set the group's `base` to the task branch's HEAD, `integrated_source` to `null`, and its `agent_id` / `agent_branch` / `agent_worktree_path` from the new spawn; write `.lets/cache/chunk-{TASK_ID}-{RUN}-{chunk}-g{generation}.md` = the original brief plus an `AMENDMENTS SO FAR:` section holding every correction file of the chunk (its `correct-` files; a nudge, resend or rehydration changes nothing and is not copied), oldest first - drop every `REPORT_FILE:` line from the copied brief and amendments, and put one operative line `REPORT_FILE: {absolute path of .lets/cache/run-{TASK_ID}-{RUN}-{chunk}-g{generation}-n0.md}` (the NEW generation, round 0) directly above `REPORT:` - a replacement never writes an earlier generation's report; record `agent`, `generation`, `round: 0`, `phase: running`, and clear the first agent's `report`, `status`, `reason` and `patch_sha` to `null` so no stale round describes the new one; spawn it through `member-run` with that path as `report-file=`. Say plainly that it is a new agent.
-- **Discard it and replace** -> ask in words, listing every file, before touching anything (destructive). On yes: `git restore --staged --worktree -- <each changed tracked allowlist path>` and `rm -- "<each untracked allowlist path>"`, check the tree is clean, then **Start a replacement**.
+- **Discard it and replace** -> Ask: gate destroy - ask in words, listing every file, before touching anything (destructive). On yes: `git restore --staged --worktree -- <each changed tracked allowlist path>` and `rm -- "<each untracked allowlist path>"`, check the tree is clean, then **Start a replacement**.
 - **Keep it and stop** / **Stop** -> leave the record as it is.
 
 A chunk `accepted` with any of its `### Task` headings not yet `[DONE]` -> mark the missing ones; nothing else. Never present a replacement as the same agent, and never discard a diff without the separate confirmation above.
@@ -823,6 +843,9 @@ A chunk `accepted` with any of its `### Task` headings not yet `[DONE]` -> mark 
 
 Every chunk `accepted` and every caller task `done`, under `gate_policy` `at-end` or `high-only` - before completion the owner sees the finished run (under `per-commit` every chunk was already reviewed: go to 5-D.9). The order is Run review -> Completion. Show, as the preview of the first option, the commits in `{start}..HEAD` (`{start}` = the first chunk's `base`: `git log --format='%h %s' {start}..HEAD`), each with its chunk's report file, `risk`, `check`, `skeptic`, `accepted_by`, `committed_by` and any deviation it went through - a chunk with a `GAP` check or a `missing-report` is listed first and never shown as clean:
 
+The gate policy the owner picked at Start decides - this asks at every level.
+
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -839,8 +862,8 @@ AskUserQuestion(
 ```
 
 - **Accept run** -> 5-D.9.
-- **Correct** -> ask in words what to fix; it becomes a fix chunk (`f1`, `f2`, ... in the record, allowlist = the paths the fix names, `risk` as the owner says, missing = high) with its own brief, sent to the group's agent with `op=next` - the same flow, 5-D.4 and 5-D.5 under the run's gate policy - then this review again.
-- **Stop** -> the commits stay, local and unpushed. Offer a revert of a named commit as `git revert --no-edit <sha>` (a new commit, nothing rewritten), run only on the owner's yes. The record stays; nothing is pushed.
+- **Correct** -> Ask: input - ask in words what to fix; it becomes a fix chunk (`f1`, `f2`, ... in the record, allowlist = the paths the fix names, `risk` as the owner says, missing = high) with its own brief, sent to the group's agent with `op=next` - the same flow, 5-D.4 and 5-D.5 under the run's gate policy - then this review again.
+- **Stop** -> the commits stay, local and unpushed. Ask: input - Offer a revert of a named commit as `git revert --no-edit <sha>` (a new commit, nothing rewritten), run only on the owner's yes. The record stays; nothing is pushed.
 
 Nothing here pushes - that is `/lets:done`'s job.
 
@@ -853,18 +876,20 @@ Every chunk `accepted`, every caller task `done`, and - under `at-end` / `high-o
 0. `git rev-list --merges {start}..HEAD` must print nothing: a merge in the range (the lead merged the merge-branch mid-run) brings commits that are already on a remote, and a rebase would re-create them under new shas where the empty-diff check cannot see it. A merge -> stop, no rewrite (the same rule as `lets integrate`), and say why.
 1. `lets worktree pushed --branch {branch} --commit {oldest} --json` (every configured remote) must return `state: not_pushed`. `pushed` or `unverified` -> stop: no rewrite, the fixups stay as commits; say why (`head` / `reason`).
 2. `git version` must be 2.44 or newer (a non-interactive autosquash); older -> stop the same way.
-3. Ask in words, naming `{start}..HEAD` and its fixups; only on the owner's yes: record `pre_rebase_head` = `git rev-parse HEAD`, then `git rebase --autosquash --no-autostash {start}` - non-interactive, never with an editor or a todo list, and never stashing (a `rebase.autoStash` would push onto the stash stack every worktree shares).
+3. Ask: choice - at `strict` / `standard` ask in words, naming `{start}..HEAD` and its fixups, and go on only on the owner's yes; at `minimal` name them in one line and go on (steps 0-1 proved the history local). Then record `pre_rebase_head` = `git rev-parse HEAD`, then `git rebase --autosquash --no-autostash {start}` - non-interactive, never with an editor or a todo list, and never stashing (a `rebase.autoStash` would push onto the stash stack every worktree shares).
 4. `git diff {pre_rebase_head} HEAD` must print nothing.
 
 A rebase conflict -> `git rebase --abort`, stop and report it. A non-empty diff in step 4 -> stop and show it; `pre_rebase_head` is recorded, and nothing is reset.
 
-**Isolated groups' worktrees.** For each isolated group, compare its `integrated_source` with the tip of its `agent_branch` (`git rev-parse {agent_branch}`). Not equal, or the branch is gone -> remove nothing; say which commits were never integrated (`git log --oneline {integrated_source}..{agent_branch}`). Equal -> ask in words, naming the branch and the worktree; only on the user's yes, each a separate command, in this order:
+**Isolated groups' worktrees.** For each isolated group, compare its `integrated_source` with the tip of its `agent_branch` (`git rev-parse {agent_branch}`). Not equal, or the branch is gone -> remove nothing; say which commits were never integrated (`git log --oneline {integrated_source}..{agent_branch}`). Equal -> Ask: gate destroy - it asks at every level: at `strict` / `standard` ask in words, naming the branch and the worktree; only on the user's yes, each a separate command, in this order:
 
 1. `member-run` `op=dismiss` FIRST, `id=<the group's agent_id>` - read the id, then record `dismissed: true` and `agent_id: null` in ONE record write, then the call; its stop must be confirmed, so the agent can commit nothing more.
 2. Compare `integrated_source` with `git rev-parse {agent_branch}` again, then `git worktree remove {agent_worktree_path}` - plain, never with `--force`: a failure (a dirty agent tree) stops the cleanup here, and it is not retried.
 3. Compare them once more, then `git branch -D {agent_branch}`.
 
 Any mismatch at step 2 or 3 -> remove nothing more and list the unintegrated commits.
+
+At `minimal` the completion does not stop on this question: it skips the cleanup, finishes the run, and reports each kept worktree and branch with the commands that remove it (`git worktree remove {agent_worktree_path}`, then `git branch -D {agent_branch}`); a later explicit cleanup asks, at every level.
 
 ## Step 6: Record Completion
 
@@ -923,11 +948,11 @@ comment-add task=<task-id> body-file=.lets/cache/exec-complete-<task-id>.md
 - Commits follow `LETS_GATES` (`## Gates`): at `strict` each waits for its approval; otherwise the plan's commit points commit and report. Never a push.
 - **Don't work on `$LETS_MERGE_BRANCH` without explicit opt-in** - Step 1 soft-gates with a prompt; user must pick "Continue here" to enable trunk-mode (plan lookup uses task-id)
 - **Adapt cosmetically, never structurally** - plan intent matters more than plan text, but an approach change is a deviation, not an adaptation
-- **Stop on deviation** - the Deviation gate (Step 5) runs before every edit; no answer = no edit; under `--auto` it is a hard-stop
+- **Stop on deviation** - a change of approach the team cannot settle; the Deviation gate (Step 5) runs before every edit; no answer = no edit; under `--auto` it is a hard-stop. Own failures, moved anchors and a test file a Verify needs are fixed, noted as `**Deviation:**` and the run continues, at every level
 - **NEVER edit before the code-write approval** - inline: `ExitPlanMode` approved by the user (the fallback path with no plan mode asks "Start implementing?" in words first); delegated: the Step 5-D Start gate, before which nothing is spawned
-- **Delegated: the code-write approval is Step 5-D's Start gate** - nothing is spawned before it, and every commit waits for the Accept its gate policy names (5-D.5): the owner's, or the team check's under the `high-only` / `at-end` policy the owner picked at Start. The one exception is `--pipelined`: Start approves the implementer's local commits (the lead's integration commits for an isolated group), and Accept then records `accepted_sha` instead of committing
+- **Delegated: the code-write approval is Step 5-D's Start gate** - or the owner's typed `--implementers` / `--team`, which turns Start into a printed statement (5-D.2) - nothing is spawned before it, and every commit waits for the Accept its gate policy names (5-D.5): the owner's, or the team check's under the `high-only` / `at-end` policy the owner picked at Start. The one exception is `--pipelined`: Start approves the implementer's local commits (the lead's integration commits for an isolated group), and Accept then records `accepted_sha` instead of committing
 - **Delegated: one writer per tree** - a run starts only on a clean tree, this session writes no code while an implementer is running, and a stop is confirmed before anything else writes
-- **Delegated: implementers never push or touch the tracker, and commit only in their own isolated worktree or, under `--pipelined`, locally in the task worktree** - otherwise the task branch gets its commits from this session, after review; a history rewrite (the autosquash) needs `lets worktree pushed` = `not_pushed` and the owner's yes
+- **Delegated: implementers never push or touch the tracker, and commit only in their own isolated worktree or, under `--pipelined`, locally in the task worktree** - otherwise the task branch gets its commits from this session, after review; a history rewrite (the autosquash) needs `lets worktree pushed` = `not_pushed` and the owner's yes (a `choice`: reported, not asked, at `minimal`)
 - **Delegated runs are interactive only** - `--auto` with `--implementers` / `--team` is refused
 - Respond in user's language
 

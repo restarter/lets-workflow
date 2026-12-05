@@ -9,7 +9,7 @@ Thin dispatcher for interactive parallel worktrees. All filesystem/git work live
 
 **Interactive worktrees only.** Agent worktrees (`isolation: worktree`) use native Claude Code behavior — not this command.
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Step 1: Determine Subcommand
 
@@ -20,8 +20,9 @@ Thin dispatcher for interactive parallel worktrees. All filesystem/git work live
 - `remove <name>` -> go to Remove
 - `info` -> go to Info
 
-**If no argument**, use **AskUserQuestion**:
+**If no argument**, Ask: input - use **AskUserQuestion**:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -66,8 +67,9 @@ A null `self_record`, a taskless worktree, or no binary -> the launch command is
 
 ### Step C1: Get Name
 
-If name not provided via argument, use **AskUserQuestion**:
+If name not provided via argument, Ask: input - use **AskUserQuestion**:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -155,13 +157,14 @@ Parse the JSON. On `ok=false`, surface `error.message` and `error.remediation` t
 
 ### Step C3: Ask Where to Continue
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
     question: "Worktree created. Where do you want to continue?",
     header: "Continue",
     options: [
-      { label: "Stay on current branch", description: "Keep working here. Open worktree in a new terminal." },
+      { label: "Stay on current branch (Recommended)", description: "Keep working here. Open worktree in a new terminal." },
       { label: "Switch to worktree", description: "Continue in this session inside the worktree" }
     ],
     multiSelect: false
@@ -330,7 +333,7 @@ A `<callsign>` on the argument is used as given. Otherwise:
 lets worktree team-init --suggest-callsign --json
 ```
 
-Offer its `callsign` and its `lead_name`; the owner accepts it or types another (a callsign is `[a-z0-9-]`, 1-40 characters, not `run-*`). `--area <a>` is required: missing -> ask in words for one line on what the team owns.
+Offer its `callsign` and its `lead_name`; the owner accepts it or types another (a callsign is `[a-z0-9-]`, 1-40 characters, not `run-*`). `--area <a>` is required: missing -> Ask: input - ask in words for one line on what the team owns.
 
 Before anything is created, check the callsign - a given one and a suggested one alike; it writes nothing:
 
@@ -390,6 +393,7 @@ The hook point is `.lets/hooks/team-setup` in the main checkout. Absent, or not 
 
 Present -> show its path and the whole hook when it is 40 lines or fewer; a longer one shows its first 20 lines and "{N} more lines", and the gate adds "Show the rest" - approving lines nobody saw defeats the gate:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -442,6 +446,7 @@ cmux / tmux `launched=false` -> print their `fallback_command` the same way. A s
 
 On orca the T5 orca command applies when `lets orca team-create`'s ps check (or `orca worktree ps`) lists `team_<c>`; a team worktree Orca does not list (created by Go) gets the printed command. The gate:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -511,6 +516,7 @@ lets worktree remove "$NAME" --json
 
 Parse JSON. On `error.kind=dirty_worktree` (exit 14) ask:
 
+Ask: gate destroy
 ```
 AskUserQuestion(
   questions=[{
@@ -527,6 +533,7 @@ AskUserQuestion(
 
 On `error.kind=unpushed_commits` (exit 21) ask separately — these are commits, not just dirty files:
 
+Ask: gate destroy
 ```
 AskUserQuestion(
   questions=[{
@@ -570,6 +577,7 @@ When the success envelope carries `removed.already_gone=true`, say one line - "w
 
 Ask:
 
+Ask: gate destroy
 ```
 AskUserQuestion(
   questions=[{
@@ -596,6 +604,7 @@ If response is `error.kind=branch_unmerged` (exit 15), ask user to confirm force
 
 Offer to clean up other task branches that are already merged. Run `lets worktree sweep --json` (a dry run: it lists `merged` and `unmerged`, deletes nothing). When `merged` is non-empty, list them and ask:
 
+Ask: gate destroy
 ```
 AskUserQuestion(
   questions=[{
@@ -694,7 +703,7 @@ The new worktree gets the LETS-managed `.lets/` symlink and (if the main has `.b
 - **`.gitignore` invariants:** `lets worktree create` calls `initcmd.EnsureGitignore` (race-safe via flock + integrity check). Both `.worktrees/` and `.lets` (no slash — matches dir AND symlink) are appended if absent.
 - **Worktree-effective ignores (`info/exclude`, lets-x5ucf):** the tracked `.gitignore` lives on a branch — a fresh worktree checks out its branch's committed copy, which can lack the LETS entry (or carry only a dir-only `/.lets/` that misses the `.lets` symlink), so `.lets` and the declared store links (beads: `.beads/.env`) would show as untracked inside the worktree. `create` and `adopt` therefore also write the narrow entries `.lets`, `.lets.pre-adopt*` and each linked store path to the shared `.git/info/exclude` (common git dir → effective in main + every worktree, untracked, never pushed). Only the actually-linked paths are added, and the patterns are narrow so other untracked store content (e.g. the rest of `.beads/`) still surfaces in `git status`.
 - **Branch lifecycle:** worktrees attach to existing branches by default; new branches are prefixed `worktree-<name>`. Refuses to attach the branch currently checked out in main (override with `--switch-main-if-needed` + clean tree). **`--branch <ref>` decouples the branch from the dir name** — the dir keeps the slash-free `<name>` while the ref (which may contain `/`, e.g. `feature/x`) is attached/created verbatim with no `worktree-` prefix (lets-x5ucf).
-- **Never force-remove without user approval.** `--force` and `--force-branch` always pass through an AskUserQuestion gate.
+- **Never force-remove without user approval.** Ask: gate destroy - `--force` and `--force-branch` always pass through an AskUserQuestion gate.
 - **Each worktree = separate terminal = separate Claude Code session.**
 - **Credential threat model:** the tracker adapter's declared store links (beads: `.beads/.env`) share the same credential across all worktrees. Don't store cross-context secrets there; each link target is `chmod 0o600` and missing parents are created `0o700` (hardened by Create and adopt).
 - Respond in user's language.

@@ -7,7 +7,7 @@ argument-hint: "[question] [--workflow] [--project]"
 
 Answer an external or technical question with a CITED synthesis: decompose the question, search + fetch the best sources, cross-check the claims to flag weak or contradicted ones, then present a sourced answer with a Sources list and an as-of date.
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`, `WebSearch`, `WebFetch`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`, `WebSearch`, `WebFetch`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## When to use which
 
@@ -33,15 +33,16 @@ Litmus: if the answer should end with a **Sources list**, it's research. Example
 
 **Parse the argument:** strip a `--workflow` token (sets workflow mode) and a `--project` token (enables repo grounding) if present; the rest is the question.
 
-If a question remains: use it. If not: ask via `AskUserQuestion` (header `Research`, question "What do you want me to research?") and wait.
+If a question remains: use it. If not: Ask: input - ask via `AskUserQuestion` (header `Research`, question "What do you want me to research?") and wait.
 
 ### Choosing the execution path (interactive)
 
 When `--workflow` was NOT explicitly passed:
 
 - If the `Workflow` tool is **not** available this session -> silently use the standard in-context path. Do NOT show the option.
-- If the `Workflow` tool **is** available -> ask via `AskUserQuestion`:
+- If the `Workflow` tool **is** available -> Ask: choice - ask via `AskUserQuestion`:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{

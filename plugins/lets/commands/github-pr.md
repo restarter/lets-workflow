@@ -11,7 +11,7 @@ Full GitHub PR review lifecycle: analyze code, discuss findings with user, post 
 
 **Requires:** `gh` CLI installed and authenticated.
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
 ## Usage
 
@@ -108,8 +108,8 @@ ls -d "$LETS_PROJECT_ROOT/.lets/execution/pr-"[0-9]*/ 2>/dev/null
 For each found folder, check which state files exist:
 - `review.json` only -> resume review (Phase 2/3/4)
 - `response.json` only -> resume respond (Phase R)
-- Both exist -> AskUserQuestion: "PR #{number} has both review and response state. Resume as reviewer or author?"
-- Multiple PR folders -> AskUserQuestion which PR to resume
+- Both exist -> Ask: input - AskUserQuestion: "PR #{number} has both review and response state. Resume as reviewer or author?"
+- Multiple PR folders -> Ask: input - AskUserQuestion which PR to resume
 - None -> ask user for PR number
 
 ## Step 2: Phase 1 - Analyze
@@ -124,13 +124,14 @@ Skip if: closed or draft. Warn if trivial (< 10 lines changed).
 
 PR size check - if additions + deletions > 5000 or changedFiles > 50:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
     question: "Large PR ({additions}+ {deletions}- across {files} files). How to proceed?",
     header: "Large PR",
     options: [
-      { label: "Full review", description: "Review everything" },
+      { label: "Full review (Recommended)", description: "Review everything" },
       { label: "Focus", description: "Pick specific files or areas" },
       { label: "Cancel", description: "Too large, skip" }
     ],
@@ -178,6 +179,7 @@ git status --short
 
 If uncommitted changes exist:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -310,8 +312,9 @@ Agent: {agent}
 **Suggestion:** {suggestion}
 ```
 
-Then AskUserQuestion:
+Then Ask: input - AskUserQuestion:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -353,6 +356,7 @@ After all findings discussed, save updated state.
 1. {title}
 ```
 
+Ask: gate outward
 ```
 AskUserQuestion(
   questions=[{
@@ -619,6 +623,7 @@ Summary: {X}/{Y} findings addressed
 
 Show the follow-up table from 4.4, then ask once:
 
+Ask: gate outward
 ```
 AskUserQuestion(
   questions=[{
@@ -675,6 +680,7 @@ Summary: {X}/{Y} BLOCKER fixed, {A}/{B} SUGGESTION fixed
 
 ### 5.2 User decides
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -734,6 +740,7 @@ Save verdict to state.
 
 After approval (or if --merge flag):
 
+Ask: gate merge
 ```
 AskUserQuestion(
   questions=[{
@@ -798,6 +805,7 @@ PR_BRANCH=$(gh pr view <PR> --json headRefName -q .headRefName)
 
 If not on PR branch:
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -936,14 +944,15 @@ Comments to triage: {N} inline, {M} general
 
 Then offer bulk vs individual triage:
 
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
     question: "{N} review comments. How to triage?",
     header: "PR Response",
     options: [
+      { label: "Triage individually (Recommended)", description: "Decide per comment (fix/agree/disagree/skip)" },
       { label: "Agree to all", description: "Mark all as 'Agree' - will fix everything" },
-      { label: "Triage individually", description: "Decide per comment (fix/agree/disagree/skip)" },
       { label: "Skip all", description: "No replies needed" }
     ],
     multiSelect: false
@@ -979,6 +988,7 @@ File: `{path}:{line}`
 > {comment body}
 ```
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -1029,8 +1039,9 @@ For each "fix" comment:
   - **Mechanical (AI fixes):** typo, null check, missing import, variable rename, add error handling, fix off-by-one, add missing validation
   - **Too complex (decline):** redesign module, change architecture, refactor approach, "consider using X instead", performance optimization
 
-After all fixes:
+After all fixes - the push decides this card (`push` for the task's own PR; another task's or another author's PR is `push-shared` / `outward` and asks at every level). `{LETS_GATES}` is `minimal` and the PR is the task's own -> no card: **Commit & push**, named in one line. Otherwise the card:
 
+Ask: gate push / Ask: gate push-shared / Ask: gate outward
 ```
 AskUserQuestion(
   questions=[{
@@ -1048,11 +1059,7 @@ AskUserQuestion(
 
 If "Review first": show `git diff`, then ask again.
 
-If "Commit & push" or "Commit only":
-```bash
-git add -A
-git commit -m "fix: Address PR review comments"
-```
+If "Commit & push" or "Commit only": `Skill(skill: "lets:commit")` for the fixed files - it stages the reviewed files by name (never `git add -A`), writes the project's convention with the task footer, and asks only as its level says; the subject reads like `fix: address PR review comments`.
 
 If "Commit & push": `git push`
 
@@ -1077,6 +1084,9 @@ Show reply plan (skip entries with `decision: "skip"`):
 | 3 | general | Agree | "Agreed, good catch." |
 ```
 
+A reply is a public post in the owner's name, published at once. On the task's own PR it is `own-pr-reply`: it asks at `strict` / `standard`; at `minimal` no question - post as below and name the replies in one line. On any other PR it is `outward` and asks at every level.
+
+Ask: gate own-pr-reply / Ask: gate outward
 ```
 AskUserQuestion(
   questions=[{
@@ -1092,7 +1102,7 @@ AskUserQuestion(
 )
 ```
 
-If "Review individually": show each reply, allow editing via AskUserQuestion (Other option) before posting.
+If "Review individually": show each reply, Ask: input - allow editing via AskUserQuestion (Other option) before posting.
 
 If "Save for later": save state, exit with resume LETS box.
 

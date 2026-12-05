@@ -9,7 +9,7 @@ version: 0.0.0
 
 Binds the neutral task-tracker verbs for ONE `tracker × transport`. Commands call a NEUTRAL VERB through a ` ```lets-tracker ` block (`verb key=value`, one per line) - never inline `bd`; the orchestrator finds the verb in the table below and runs ITS binding. How a block resolves (adapter lookup, read shape, bodies, degradation, preflight) lives in the `lets:protocol-tracker` skill - this file carries only this tracker's bindings.
 
-- **Budget: adapter <= 8,192 B, board profile <= 4,096 B.** The adapter is in the model's context on every turn today (auto-loaded from `.claude/rules/`), and in the session from first use once it is loaded on demand - every byte is paid each turn. Keep bindings, cut prose.
+- **Budget: adapter <= 8,192 B, board profile <= 4,096 B.** The adapter rides in the model's context every turn - every byte is paid. Keep bindings, cut prose.
 - **Bindings are trusted, executed code.** Each cell runs as written. Keep it to the tracker's own transport (a CLI command, an `mcp__*` tool, a REST call) - never a destructive or exfiltrating command. The contract test pins this table's SHAPE, not a binding's SAFETY.
 - **Orchestrator-only.** Subagents never get this file or call tracker verbs.
 - **No "not loaded" fallback here** - a file that is not loaded cannot instruct anything; that rule lives in `lets:protocol-tracker`.
@@ -48,7 +48,7 @@ Optional - keep ONLY what this board has: {`in_review`, `blocked`}.
 ## Degradation
 
 - OPTIONAL verb absent (`supported = no`) -> the command continues and tells the user; never crash.
-- CORE verb failing at runtime (e.g. MCP tool not connected) -> HARD-FAIL loud ("close FAILED - task NOT closed"); never report success - critical under AUTO MODE.
+- CORE verb failing at runtime (e.g. MCP tool not connected) -> HARD-FAIL loud ("close FAILED - task NOT closed"); never report success.
 
 ## Worktree
 
@@ -67,7 +67,7 @@ Mark every claim you have NOT exercised against the running tracker (from docs, 
 
 ## Board profile (optional)
 
-Project-specific semantics (native status ids, transitions, default project, REST nuances) live in a sibling `tracker-TEMPLATE.board.md` - user-owned, scaffolded once by `lets init`, never overwritten, auto-loaded; honor its status map and transitions. Switching `LETS_TRACKER` removes only the managed adapter - delete a stale `*.board.md` by hand.
+Project-specific semantics (native status ids, transitions, default project, REST nuances) live in a sibling `tracker-TEMPLATE.board.md` - user-owned, scaffolded once by `lets init`, never overwritten, auto-loaded; honor its status map and transitions. It may declare `content-language: <language>`: the language of this tracker's content (titles, descriptions, comments) when not English. Switching `LETS_TRACKER` removes only the managed adapter - delete a stale `*.board.md` by hand.
 
 <!-- NEVER put a token/password/secret in a .board.md: it is auto-loaded into model context every session AND is git-shareable. Secrets belong only in the adapter's transport config (e.g. an MCP server's own env), never here and never in .lets/.env. -->
 
