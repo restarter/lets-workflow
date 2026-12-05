@@ -1,6 +1,6 @@
 ---
 description: Generate a self-contained hand-off brief so ANOTHER agent (a fresh session, Codex, Antigravity, any external reviewer) can pick up the exact state and review it - a plan, a branch, the last commits, a PR, or one file - or implement an approved plan (--execute). Prints one pasteable brief, or delivers it (--send types it into an agent's Orca tab, --open opens a new Codex tab for it, --codex runs it through Codex headless) and brings the report back, verified against the code.
-argument-hint: "[PR-url-or-number|--pr <id>|--local|--staged|--last-commit|--branch|--plan [<path>]|--file <path>|--commits <N>|--range <a>..<b>] [--spec <path>|none] [--execute] [--send [<tab>]|--open [<agent>]|--codex] [--fix]"
+argument-hint: "[PR-url-or-number|--pr <id>|--local|--staged|--last-commit|--branch|--plan [<path>]|--file <path>|--commits <N>|--range <a>..<b>] [--spec <path>|none] [--execute] [--send [<tab>]|--open [<agent>]|--codex] [--launch-mode <m>|--auto|--all-in] [--fix]"
 ---
 
 # Handoff - Brief for Another Agent
@@ -31,10 +31,10 @@ Produce ONE message the user copies into another agent. That agent has NO contex
 /lets:handoff --range <a>..<b>     # handoff-only: an explicit range
 /lets:handoff --spec <path>        # what the reviewer judges against (or a bare task id)
 /lets:handoff --spec none          # deliberately no spec - no spec line, no caveat
-/lets:handoff --plan --codex              # run the brief through Codex headless (read-only), relay + verify its report
+/lets:handoff --plan --codex              # run the brief through Codex headless (in the launch mode), relay + verify its report
 /lets:handoff --branch --send             # type the brief into an agent tab of this worktree (pick one)
 /lets:handoff --branch --send antigravity # ... the Antigravity tab (an agent name, or a fragment of the tab title)
-/lets:handoff --plan --open               # a new Codex tab (read-only) in this worktree gets the brief
+/lets:handoff --plan --open               # a new Codex tab (in the launch mode) in this worktree gets the brief
 /lets:handoff --execute --send codex      # the open Codex tab implements the newest plan of this task
 /lets:handoff --execute --plan <path> --send   # ... a specific plan; pick the tab
 /lets:handoff --branch --codex --fix      # ... then apply the verified fixes here when nothing needs deciding
@@ -42,21 +42,21 @@ Produce ONE message the user copies into another agent. That agent has NO contex
 
 Selectors match `/lets:review`, with two deliberate differences: `--commits` / `--range` are **handoff-only** (review has no target for "the commits that answer a review round"), and `--pr` is kept as an alias because it is the spelling this tool shipped with. Review's output modifiers `--json` and `--workflow` are **not** implemented here.
 
-`--send [<tab>]`, `--open [<agent>]` and `--codex` are the three delivery lanes (Step 7) - an open agent tab, a new visible session, a headless background run - combinable with any target and mutually exclusive. `--execute` is a brief kind, not a lane: it takes only a plan and goes only through `--send` (Step 1). `--fix` is a relay modifier: it needs a lane and a review brief (Step 1). `/lets:review-handoff` is a deprecated alias of this command (the old name), to be removed in a future release.
+`--send [<tab>]`, `--open [<agent>]` and `--codex` are the three delivery lanes (Step 7) - an open agent tab, a new visible session, a headless background run - combinable with any target and mutually exclusive. The launch mode (LETS_LAUNCH_MODE, or a typed `--launch-mode` / `--auto` / `--all-in`) sets the sandbox of a Codex session this command starts (`--open`, `--codex`); `--send` into an open tab keeps that tab's own mode - a mode flag with `--send` applies only when the picker opens a new Codex tab; with an existing terminal it is dropped with one line saying so. `--execute` is a brief kind, not a lane: it takes only a plan and goes through `--send`, or through `--open` / `--codex` in the all-in launch mode (Step 1). `--fix` is a relay modifier: it needs a lane and a review brief (Step 1). `/lets:review-handoff` is a deprecated alias of this command (the old name), to be removed in a future release.
 
 ## Step 1: Determine the target
 
-- Delivery modifiers first: `--codex`, `--send [<tab>]` (`<tab>` = the next token when it does not start with `--`: a `term_` handle, an agent name such as `codex` / `antigravity`, or a fragment of the tab title), `--open [<agent>]` (`<agent>` = the next token when it does not start with `--`; default `codex`), the brief kind `--execute`, and the relay modifier `--fix`. Strip them, then apply the target rules to the rest.
+- Delivery modifiers first: `--codex`, `--send [<tab>]` (`<tab>` = the next token when it does not start with `--`: a `term_` handle, an agent name such as `codex` / `antigravity`, or a fragment of the tab title), `--open [<agent>]` (`<agent>` = the next token when it does not start with `--`; default `codex`), the launch mode `--launch-mode <m>`, `--auto` (= `auto`) and `--all-in` (= `all-in`), the brief kind `--execute`, and the relay modifier `--fix`. Strip them, then apply the target rules to the rest.
 - PR URL/number, or `--pr <id-or-url>` -> **PR mode**. `--local` / `--staged` / `--last-commit` / `--branch` / `--commits N` / `--range a..b` -> **local mode**. `--plan [path]` -> **plan mode**. `--file <path>` -> **file mode**.
 - **Host resolution.** A `github.com` URL -> `gh`; a `bitbucket.org` URL -> `bbb`, whose PR number sits in the `/pull-requests/<n>` segment, not github's `/pull/<n>`; a bare number -> `{LETS_PR_FLOW}`. **When `{LETS_PR_FLOW}` is empty** - the normal state outside a LETS project, where the hook emits only four keys - fall through to the forge named by the `origin` URL Step 2 prints. Only when neither names a github or bitbucket host: stop and say a PR hand-off needs one.
 - **No argument -> infer, do not ask by default.** Take the target from the user's sentence next to the command ("цих правок" -> the just-committed fixes; "цієї гілки" -> `--branch`; "план" -> `--plan`; "коміта" -> `--last-commit`) and from what just happened in the session. Only when genuinely ambiguous, Ask: input - ask **one** `AskUserQuestion` (header `Target`, `multiSelect: false`) offering Local changes / Branch / Plan / Last commit. Otherwise decide, and name the choice in the closing line.
 - The flag-only targets (`--staged`, `--commits`, `--range`, `--file`) are not in the interactive menu.
+- **Launch mode** (with --open, --codex, or --send - its picker can open a new Codex tab), resolved once: a flag the user typed in this turn beats LETS_LAUNCH_MODE as `lets worktree info --json` reports it (`launch_mode`: `value`, `source`, `valid`); neither, or the call fails (no LETS here) -> `default`. `valid=false` -> `default` and one line "LETS_LAUNCH_MODE=<value> is not default | auto | all-in; launching in default" (with a typed flag the flag applies and the value is only named). Source: the flag, `LETS_LAUNCH_MODE in .lets/.env` (project), `LETS_LAUNCH_MODE in ~/.lets/.env` (user), or `LETS_LAUNCH_MODE unset`. Pass the resolved mode as `--launch-mode <m>` on every Codex launch (the headless and new-tab launches of Step 7) - Go starts what was announced and gated. all-in only by name - never inferred, never a fallback.
 - **`--execute`**, once the target is known. Each refusal is its one line, then stop:
   - no target -> plan mode, as if `--plan` was given; `--plan [<path>]` -> that plan
   - any other target -> `` `--execute` hands over a plan - <target> is not one; use --plan [<path>] ``
-  - `--codex` -> `headless execution needs a writable sandbox - not in this release; use --send with an open agent tab`
-  - `--open` -> `a new session opens read-only (codex --sandbox read-only) - open the agent in this worktree yourself, then --send`
-  - no delivery flag -> `` `--execute` goes to an open agent tab - add --send [<tab>] ``
+  - `--open` or `--codex` with a resolved mode other than `all-in` -> `an execution commits, and Codex commits only in the all-in launch mode - <mode> (<source>) cannot; pass --all-in, set LETS_LAUNCH_MODE=all-in, or use --send with an open agent tab`
+  - no delivery flag -> `` `--execute` needs a lane - add --send [<tab>], or --open / --codex in the all-in launch mode ``
   - `--spec` -> dropped, with one line: the plan is an execution brief's contract
 - **`--fix`**, once the target is known. Each refusal is its one line, then stop:
   - no delivery flag -> `` `--fix` applies the fixes of a report that comes back - add --send, --open or --codex ``
@@ -179,6 +179,8 @@ Never push, open or update a pull request, merge, rebase, or touch the task trac
 Write your complete final report to <base>-agent-report.md, then create the empty file <base>-agent-report.done - the only files you may write outside the scope above. If you cannot write these two files, print the report as your final message instead. Report each task as done, skipped or stopped, with its commit sha and its Verify result; every deviation; anything left uncommitted.
 ```
 
+With `--codex` the `## When you finish` paragraph reads instead `Print your complete final report as your final message - it is the report. Report each task as done, skipped or stopped, with its commit sha and its Verify result; every deviation; anything left uncommitted.` - the headless run's `-o` file is the report; the two agent-report files are the tab contract.
+
 **Assemble**, right after the contract is written. Substitute the plan path from Step 3, `ARTIFACT_FILE`, the session prefix and the plan's title - single-quoted, `'\''` for a quote inside:
 
 ```bash
@@ -228,9 +230,9 @@ Without a delivery flag the command ends at Step 6. The three lanes are mutually
 
 | Lane | Flag | Review brief | Execution brief |
 |---|---|---|---|
-| An open agent tab of this worktree | `--send [<tab>]` | 7.3 | 7.3 - the only lane |
-| A new visible session | `--open [<agent>]` | 7.3, Codex read-only | refused (Step 1) |
-| Headless, in the background | `--codex` | 7.2, read-only | refused (Step 1) |
+| An open agent tab of this worktree | `--send [<tab>]` | 7.3 | 7.3 |
+| A new visible session | `--open [<agent>]` | 7.3, Codex in the launch mode | 7.3 - all-in only (Step 1) |
+| Headless, in the background | `--codex` | 7.2, in the launch mode | 7.2 - all-in only (Step 1) |
 
 Delivery writes files, all under `.lets/handoffs/`: the brief (7.1), and siblings `lets handoff` or the receiving agent writes (`-report.md`, `-events.jsonl`, `-stderr.txt`, `-agent-report.md`, `-agent-report.done`); `--execute` adds the two 5b scratch files under `.lets/cache/`. This session edits the repository only with `--fix`, in 7.4.
 
@@ -265,23 +267,33 @@ if [ -s "$R" ] && awk -v r="$R" '
 
 `ROLES_FAILED` -> stop before printing or sending: name the missing or empty `protocol/roles.md` and `/lets:update`; the brief is not delivered.
 
-Print it in one fenced block as Step 6 would, then one line naming where it goes: `-> Codex, read-only sandbox` or `-> <agent> tab <title>` - when the tab is still to be picked, that line waits for the pick in 7.3, which is the first point the title is known. The explicit flag is the go-ahead; ask nothing more.
+Print it in one fenced block as Step 6 would, then one line naming where it goes: `-> <agent> tab <title>` for an open tab, or for a Codex session this command starts the line of Step 1's mode (`<source>` as Step 1 names it):
 
-With `--execute`, print the contract in one fenced block - not the plan, which is prepended verbatim - then one line `cleaned plan prepended: <plan_lines> lines, <N> tasks to do, <K> left marked [DONE]; banner removed: stop=<0|1> reminder=<0|1>`, then the `->` line with ` - leave this worktree to the agent until the report is back, and answer its permission prompts in that tab` appended. Both halves are load-bearing: 7.5 matches commits to tasks by the files they touch, not by author, and a sandboxed agent that asks to be allowed to commit waits in its own tab, where the background `await` cannot see it and would time out.
+| mode | line |
+|---|---|
+| `default` | `-> Codex, read-only sandbox (<source>): no temp files, test runs or commits - set LETS_LAUNCH_MODE or pass --auto / --all-in` |
+| `auto` | `-> Codex, workspace-write sandbox (<source>): writes in this checkout and /tmp; no commits, nothing outside it (e.g. the Go build cache)` |
+| `all-in` | first the announce line `launching Codex with all-in (no sandbox, no approval prompts; source: <source>): LETS gates (push, PR, merge, close, peer sends) still ask`, then `-> Codex, all-in (<source>)` |
+
+When the tab is still to be picked, that line waits for the pick in 7.3, which is the first point the title is known. The explicit flag is the go-ahead; ask nothing more. After Go returns, the envelope's `launch` object (`mode`, `source`, `command`) is the record of the mode it started; each `warn` step -> one line.
+
+With `--execute`, print the contract in one fenced block - not the plan, which is prepended verbatim - then one line `cleaned plan prepended: <plan_lines> lines, <N> tasks to do, <K> left marked [DONE]; banner removed: stop=<0|1> reminder=<0|1>`, then the `->` line with ` - leave this worktree to the agent until the report is back, and answer its permission prompts in that tab` appended (with `--codex` only ` - leave this worktree to the agent until the report is back`: a headless run has no tab and, at all-in, no prompts). Both halves are load-bearing: 7.5 matches commits to tasks by the files they touch, not by author, and a sandboxed agent that asks to be allowed to commit waits in its own tab, where the background `await` cannot see it and would time out.
 
 ### 7.2 `--codex` - headless
 
 A review runs for minutes: start it with the Bash tool's `run_in_background: true` and end the turn. The session is re-invoked when it exits - never poll, never sleep.
 
 ```bash
-lets handoff codex --brief '<ARTIFACT_FILE>' --json
+lets handoff codex --brief '<ARTIFACT_FILE>' --launch-mode '<mode>' --json
 ```
+
+With `--execute`, add `--timeout 3h` - an implementation runs longer than a review.
 
 On the notification, Read the output file it names - that JSON envelope is the result (there is no result file to go stale) - and go to 7.4.
 
 ### 7.3 `--send [<tab>]` / `--open [<agent>]` - an agent's Orca tab
 
-Only when `{LETS_LAUNCHER}` is `orca`; otherwise stop with one line: `--send / --open need LETS_LAUNCHER=orca - use --codex, or paste the brief yourself` (with `--execute` there is no other lane: `--execute needs LETS_LAUNCHER=orca`).
+Only when `{LETS_LAUNCHER}` is `orca`; otherwise stop with one line: `--send / --open need LETS_LAUNCHER=orca - use --codex, or paste the brief yourself` (with `--execute`: `--codex` in the all-in launch mode is the other lane).
 
 `--open [<agent>]` skips the listing: `<agent>` other than `codex` -> one line `LETS opens only a Codex session - open <agent> in this worktree yourself, then --send`, stop; otherwise send with `--new codex` below.
 
@@ -294,7 +306,7 @@ lets handoff targets --match '<tab>' --json
 - `targets.available=false` -> one line with `targets.reason`, stop.
 - A `<tab>` matched exactly one terminal -> take it, ask nothing.
 - A `<tab>` matched no terminal -> one line `no agent tab matched '<tab>'`, then list every tab (`lets handoff targets --json`, no `--match`) and ask below; none at all -> offer only the new Codex tab.
-- With `--execute`, every list above and the picker below offer terminals only - never the new Codex tab, which opens read-only. No terminal at all -> one line `no agent tab in this worktree - open one, then run the command again`, stop.
+- With `--execute`, the picker offers the new Codex tab only when Step 1 resolved all-in; otherwise terminals only, and with no terminal at all one line `no agent tab in this worktree - open one, then run the command again`, stop (at all-in with no terminal: the new Codex tab is the one option).
 - Otherwise ask - the first three terminals (newest output first) plus a new Codex tab:
 
 Ask: input
@@ -305,7 +317,7 @@ AskUserQuestion(
     header: "Tab",
     options: [
       { label: "<title>", description: "<agent> - <state, or no state reported>" },
-      { label: "New Codex tab", description: "Opens codex read-only in this worktree and sends the brief there" }
+      { label: "New Codex tab", description: "Opens codex in this worktree in the launch mode (<mode>) and sends the brief there" }
     ],
     multiSelect: false
   }]
@@ -316,8 +328,10 @@ Send - one of (`--new codex` for `--open` and for the picker's New Codex tab):
 
 ```bash
 lets handoff send --brief '<ARTIFACT_FILE>' --terminal '<handle>' --json
-lets handoff send --brief '<ARTIFACT_FILE>' --new codex --json
+lets handoff send --brief '<ARTIFACT_FILE>' --new codex --launch-mode '<mode>' --json
 ```
+
+The new Codex tab - `--open` or the picker's - goes through the same Step 1 resolution, `--execute` rule and announce: `<mode>` is Step 1's resolved mode, and at all-in the announce line comes first. Picking an existing terminal drops a typed mode flag with one line: the tab keeps its own mode.
 
 | `send` | Say |
 |---|---|

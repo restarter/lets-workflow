@@ -79,9 +79,8 @@ func TestHandoffLint(t *testing.T) {
 // agent is told what it may never do and how to stop.
 var handoffExecuteLines = []string{
 	"`--execute` hands over a plan",
-	"headless execution needs a writable sandbox",
-	"a new session opens read-only",
-	"`--execute` goes to an open agent tab",
+	"Codex commits only in the all-in launch mode",
+	"`--execute` needs a lane",
 	"Never push, open or update a pull request, merge, rebase, or touch the task tracker.",
 	"STOP and write the reason to the report",
 	"the only files you may write outside the scope above",
@@ -128,7 +127,7 @@ func TestHandoffExecuteLint(t *testing.T) {
 	}
 	// mutation self-check: each assertion can fail
 	for name, m := range map[string][3]string{
-		"refusal dropped":  {strings.ReplaceAll(handoff, "a new session opens read-only", "x"), plan, pw},
+		"refusal dropped":  {strings.ReplaceAll(handoff, "Codex commits only in the all-in launch mode", "x"), plan, pw},
 		"contract dropped": {strings.ReplaceAll(handoff, "STOP and write the reason to the report", "x"), plan, pw},
 		"banner reworded":  {handoff, strings.ReplaceAll(plan, "THIS PLAN IS NOT A GO", "THIS PLAN IS NOT READY"), pw},
 		"filter reworded":  {strings.ReplaceAll(handoff, "REMINDER: do not start writing code", "x"), plan, pw},
