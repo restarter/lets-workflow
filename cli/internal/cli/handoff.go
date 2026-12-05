@@ -148,7 +148,7 @@ func newHandoffCodexCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&brief, "brief", "", "Path of the brief in <root>/.lets/handoffs/ (absolute, or relative to the checkout root)")
 	cmd.Flags().DurationVar(&timeout, "timeout", agentrun.DefaultTimeout, "Give up after this long")
-	cmd.Flags().StringVar(&launchMode, "launch-mode", "", "default | auto | all-in; beats LETS_LAUNCH_MODE (send: only with --new codex)")
+	cmd.Flags().StringVar(&launchMode, "launch-mode", "", "default | auto | all-in; beats LETS_LAUNCH_MODE")
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "Emit JSON envelope")
 	return cmd
 }

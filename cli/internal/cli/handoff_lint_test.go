@@ -80,6 +80,7 @@ func TestHandoffLint(t *testing.T) {
 var handoffExecuteLines = []string{
 	"`--execute` hands over a plan",
 	"Codex commits only in the all-in launch mode",
+	"`--open` or `--codex` with a resolved mode other than `all-in`",
 	"`--execute` needs a lane",
 	"Never push, open or update a pull request, merge, rebase, or touch the task tracker.",
 	"STOP and write the reason to the report",
@@ -127,10 +128,11 @@ func TestHandoffExecuteLint(t *testing.T) {
 	}
 	// mutation self-check: each assertion can fail
 	for name, m := range map[string][3]string{
-		"refusal dropped":  {strings.ReplaceAll(handoff, "Codex commits only in the all-in launch mode", "x"), plan, pw},
-		"contract dropped": {strings.ReplaceAll(handoff, "STOP and write the reason to the report", "x"), plan, pw},
-		"banner reworded":  {handoff, strings.ReplaceAll(plan, "THIS PLAN IS NOT A GO", "THIS PLAN IS NOT READY"), pw},
-		"filter reworded":  {strings.ReplaceAll(handoff, "REMINDER: do not start writing code", "x"), plan, pw},
+		"refusal dropped":   {strings.ReplaceAll(handoff, "Codex commits only in the all-in launch mode", "x"), plan, pw},
+		"condition swapped": {strings.ReplaceAll(handoff, "`--open` or `--codex` with a resolved mode other than `all-in`", "`--open` or `--codex` with a resolved mode other than `auto`"), plan, pw},
+		"contract dropped":  {strings.ReplaceAll(handoff, "STOP and write the reason to the report", "x"), plan, pw},
+		"banner reworded":   {handoff, strings.ReplaceAll(plan, "THIS PLAN IS NOT A GO", "THIS PLAN IS NOT READY"), pw},
+		"filter reworded":   {strings.ReplaceAll(handoff, "REMINDER: do not start writing code", "x"), plan, pw},
 	} {
 		if len(lintHandoffExecute(m[0], m[1], m[2])) == 0 {
 			t.Errorf("mutation %q must fail the lint", name)
