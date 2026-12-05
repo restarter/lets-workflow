@@ -288,3 +288,28 @@ func TestRun_SymlinkedOutputDir(t *testing.T) {
 		t.Errorf("run: %+v", res)
 	}
 }
+
+func TestRun_ModeArgs(t *testing.T) {
+	dir := fakeCodex(t, line(`{"type":"thread.started","thread_id":"x"}`)+"printf 'done' > \"$out\"\n")
+	req := runRequest(t)
+	req.Mode = "all-in"
+	res := codex{}.Run(context.Background(), req)
+	argv, _ := os.ReadFile(filepath.Join(dir, "argv"))
+	if !strings.Contains("\n"+string(argv), "\n--dangerously-bypass-approvals-and-sandbox\n") || strings.Contains("\n"+string(argv), "\n--sandbox\n") {
+		t.Errorf("all-in argv:\n%s", argv)
+	}
+	if !res.Complete {
+		t.Errorf("all-in run: %+v", res)
+	}
+
+	dir = fakeCodex(t, "")
+	req = runRequest(t)
+	req.Mode = "bogus"
+	res = codex{}.Run(context.Background(), req)
+	if res.Ran || res.Reason != ReasonLaunchModeInvalid {
+		t.Errorf("bogus mode: %+v", res)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "argv")); err == nil {
+		t.Error("codex ran for an invalid mode")
+	}
+}

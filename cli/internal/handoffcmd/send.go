@@ -25,9 +25,6 @@ const (
 	DeliverySkipped  = "skipped"  // nothing was typed
 )
 
-// newCodexCommand starts the Codex TUI read-only, like the headless path.
-const newCodexCommand = "codex --sandbox read-only"
-
 // screenLines caps a read-back.
 const screenLines = 40
 
@@ -56,6 +53,7 @@ type SendOptions struct {
 	Self        string // this session's own terminal: never a target
 	Terminal    string // an existing agent terminal's handle (from Targets)
 	New         string // "codex": open a Codex tab in Root and send there
+	LaunchMode  string // --launch-mode for --new codex; "" = LETS_LAUNCH_MODE
 }
 
 // Send types the one-line pointer to the brief into an agent terminal of this
@@ -79,6 +77,20 @@ func Send(ctx context.Context, o SendOptions) (*SendResult, error) {
 	if o.Terminal != "" && !orcacmd.ValidHandle(o.Terminal) {
 		return res, usage(&res.Envelope, "--terminal is not an Orca terminal handle")
 	}
+	if o.LaunchMode != "" && o.New == "" {
+		return res, usage(&res.Envelope, "--launch-mode applies to --new codex - an open tab keeps its own mode")
+	}
+	var launch *LaunchInfo
+	if o.New == "codex" {
+		li, warn, err := resolveLaunch(o.Root, o.LaunchMode, "codex")
+		if err != nil {
+			return res, launchFailed(&res.Envelope, err)
+		}
+		res.Launch, launch = li, li
+		if warn != "" {
+			res.Steps = append(res.Steps, Step{Status: StepWarn, Message: warn})
+		}
+	}
 	info := &SendInfo{Delivery: DeliverySkipped}
 	res.Send, res.OK = info, true
 	ops, f := newOps(ctx)
@@ -90,7 +102,7 @@ func Send(ctx context.Context, o SendOptions) (*SendResult, error) {
 	handle := o.Terminal
 	if fresh {
 		title := "handoff " + filepath.Base(OutBase(o.Brief))
-		h, f := ops.CreateTerminal(ctx, o.Root, title, newCodexCommand)
+		h, f := ops.CreateTerminal(ctx, o.Root, title, launch.Command)
 		if f != nil {
 			info.Reason = f.Reason
 			return res, nil

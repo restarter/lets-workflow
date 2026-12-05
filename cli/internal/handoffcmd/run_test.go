@@ -16,6 +16,7 @@ import (
 // briefIn writes a brief into a fresh checkout's .lets/handoffs.
 func briefIn(t *testing.T) (root, brief string) {
 	t.Helper()
+	useLaunchHome(t)
 	root = filepath.Join(t.TempDir(), "w")
 	brief = filepath.Join(handoffsDir(t, root), "2026-09-18-1600-lets-w5tm5-handoff.md")
 	if err := os.WriteFile(brief, []byte("# brief\n"), 0o600); err != nil {
