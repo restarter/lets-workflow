@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/restarter/lets-workflow/cli/internal/ccregistry"
@@ -128,6 +130,39 @@ func taskStateTarget(ctx context.Context, dir string) (root, branch, letsDir, sl
 		return root, "", "", "", &Error{Code: ExitUsage, Kind: "detached_head", Message: "detached HEAD has no task-state file"}
 	}
 	return root, branch, filepath.Join(root, ".lets"), s, nil
+}
+
+// refSlugRe is detect-task's guard for a ref read from a file: the slug reaches a
+// filesystem path, so only [A-Za-z0-9._-] passes.
+var refSlugRe = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+// TaskStatePath is `lets worktree task-state path` (lets-pvqlo K11): the absolute
+// task-state path for dir's HEAD branch - or, with refFile, for the ref on that
+// file's first line (`/` -> `-`, detect-task's guard: an empty or unsafe slug is
+// usage) - through taskstate.Path, so a shared store's repository key applies. The
+// one path resolver plugin markdown uses; it never reads or writes the file.
+func TaskStatePath(ctx context.Context, dir, refFile string) (string, *Error) {
+	if refFile == "" {
+		_, _, letsDir, slug, e := taskStateTarget(ctx, dir)
+		if e != nil {
+			return "", e
+		}
+		return taskstate.Path(letsDir, slug), nil
+	}
+	root := gitutil.ProjectRoot(dir, 2*time.Second)
+	if root == "" {
+		return "", &Error{Code: ExitNotInRepo, Kind: "not_in_repo", Message: "not inside a git repository"}
+	}
+	data, err := os.ReadFile(refFile)
+	if err != nil {
+		return "", &Error{Code: ExitUsage, Kind: "ref_file_unreadable", Message: err.Error(), Cause: err}
+	}
+	line, _, _ := strings.Cut(string(data), "\n")
+	slug := strings.ReplaceAll(line, "/", "-")
+	if !refSlugRe.MatchString(slug) {
+		return "", &Error{Code: ExitUsage, Kind: "ref_invalid", Message: "the ref file's first line is empty or not a safe slug ([A-Za-z0-9._-] after / -> -)"}
+	}
+	return taskstate.Path(filepath.Join(root, ".lets"), slug), nil
 }
 
 func infoFrom(path string, st taskstate.State) *TaskStateInfo {

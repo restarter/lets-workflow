@@ -31,12 +31,12 @@ func NewOrcaCmd() *cobra.Command {
 	term.Flags().Bool("json", false, "")
 	term.Flags().BoolP("quiet", "q", false, "")
 	root.AddCommand(term)
-	for _, use := range []string{"team-create", "team-remove"} {
+	for _, use := range []string{"team-create", "team-remove", "remove"} {
 		c := &cobra.Command{
 			Use: use, Short: "Orca " + use + " (not supported on this platform)", SilenceUsage: true, SilenceErrors: true,
 			RunE: func(_ *cobra.Command, _ []string) error { return errOrcaUnsupported },
 		}
-		for _, name := range []string{"name", "base-branch", "repo"} {
+		for _, name := range []string{"name", "base-branch", "repo", "path"} {
 			c.Flags().String(name, "", "")
 		}
 		c.Flags().Bool("json", false, "")

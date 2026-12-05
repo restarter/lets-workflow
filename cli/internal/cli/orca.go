@@ -25,7 +25,7 @@ func NewOrcaCmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newOrcaOpenCmd(), newOrcaNotifyCmd(), newOrcaStatusCmd(), newOrcaCardCmd(), newOrcaReposCmd(), newOrcaWakeCmd(), newOrcaTerminalCmd(), newOrcaTeamCreateCmd(), newOrcaTeamRemoveCmd())
+	root.AddCommand(newOrcaOpenCmd(), newOrcaNotifyCmd(), newOrcaStatusCmd(), newOrcaCardCmd(), newOrcaReposCmd(), newOrcaWakeCmd(), newOrcaTerminalCmd(), newOrcaTeamCreateCmd(), newOrcaTeamRemoveCmd(), newOrcaRemoveCmd())
 	return root
 }
 
@@ -136,6 +136,32 @@ func newOrcaTeamRemoveCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&o.Name, "name", "", "Team worktree name, team_<callsign>")
+	cmd.Flags().StringVar(&o.Repo, "repo", "", "Main checkout (default: the one of the cwd)")
+	cmd.Flags().BoolVar(&jsonOut, "json", false, "Emit JSON envelope")
+	cmd.Flags().BoolVarP(&quiet, "quiet", "q", false, "Suppress human-readable output")
+	return cmd
+}
+
+// newOrcaRemoveCmd is `lets orca remove`: an Orca-created worktree, by path, through
+// Orca - the same core and nets as team-remove (lets-t5nom K6).
+func newOrcaRemoveCmd() *cobra.Command {
+	var (
+		o              orcacmd.RemoveOptions
+		jsonOut, quiet bool
+	)
+	cmd := &cobra.Command{
+		Use:           "remove",
+		Short:         "Remove an Orca-created worktree by path through Orca (never forced; refuses a go or unknown creator)",
+		Args:          cobra.NoArgs,
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			res, runErr := orcacmd.Remove(cmd.Context(), o)
+			printOrca(cmd, jsonOut, quiet, res.OK, res, func() { orcacmd.RenderTeamRemove(cmd.OutOrStdout(), res.Envelope, res.Team) })
+			return runErr
+		},
+	}
+	cmd.Flags().StringVar(&o.Path, "path", "", "The worktree to remove (required)")
 	cmd.Flags().StringVar(&o.Repo, "repo", "", "Main checkout (default: the one of the cwd)")
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "Emit JSON envelope")
 	cmd.Flags().BoolVarP(&quiet, "quiet", "q", false, "Suppress human-readable output")

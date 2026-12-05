@@ -14,6 +14,7 @@ import (
 	"github.com/restarter/lets-workflow/cli/internal/initcmd"
 	"github.com/restarter/lets-workflow/cli/internal/notifycmd"
 	"github.com/restarter/lets-workflow/cli/internal/worktreecmd"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 // emitErrorEnvelope is invoked from RunE early-returns that short-circuit
@@ -62,6 +63,7 @@ func NewWorktreeCmd() *cobra.Command {
 		newWorktreeTeamInitCmd(),
 		newWorktreeSwitchCmd(),
 		newWorktreeParkedCmd(),
+		newWorktreeCreatorCmd(),
 	} {
 		sub.SilenceUsage = true
 		sub.SilenceErrors = true
@@ -329,7 +331,7 @@ func emitJSONOrRender(cmd *cobra.Command, jsonOut, quiet bool, res any, render f
 
 func newWorktreeAdoptCmd() *cobra.Command {
 	var jsonOut, quiet, replaceTask, linksOnly bool
-	var dir, task, pluginRoot string
+	var dir, task, pluginRoot, createdBy string
 	cmd := &cobra.Command{
 		Use:   "adopt",
 		Short: "Make a worktree created elsewhere (Orca, git worktree add) a LETS worktree",
@@ -339,8 +341,11 @@ func newWorktreeAdoptCmd() *cobra.Command {
 			if err != nil {
 				return emitErrorEnvelope(cmd.OutOrStdout(), jsonOut, "adopt", &worktreecmd.Error{Code: worktreecmd.ExitFilesystem, Kind: "getwd_failed", Message: err.Error(), Cause: err})
 			}
+			if createdBy != "" && !wtcreator.Valid(createdBy) {
+				return emitErrorEnvelope(cmd.OutOrStdout(), jsonOut, "adopt", &worktreecmd.Error{Code: worktreecmd.ExitUsage, Kind: "usage", Message: fmt.Sprintf("--created-by %q is not go or orca", createdBy)})
+			}
 			res, runErr := worktreecmd.Adopt(cmd.Context(), target, worktreecmd.AdoptOptions{
-				Task: task, ReplaceTask: replaceTask, LinksOnly: linksOnly, PluginRoot: pluginRoot,
+				Task: task, ReplaceTask: replaceTask, LinksOnly: linksOnly, PluginRoot: pluginRoot, CreatedBy: createdBy,
 			})
 			return emitJSONOrRender(cmd, jsonOut, quiet, res, func() { worktreecmd.RenderSteps(cmd.OutOrStdout(), res.Envelope) }, runErr)
 		},
@@ -349,6 +354,7 @@ func newWorktreeAdoptCmd() *cobra.Command {
 	cmd.Flags().StringVar(&task, "task", "", "Task id to record (supersedes an id derived from the branch name)")
 	cmd.Flags().BoolVar(&replaceTask, "replace-task", false, "Replace a task-state file that names a different task (for a human at a terminal)")
 	cmd.Flags().BoolVar(&linksOnly, "links-only", false, "Link .lets and the store; skip the task step")
+	cmd.Flags().StringVar(&createdBy, "created-by", "", "Record who created the worktree: go | orca (never overwrites a record)")
 	cmd.Flags().StringVar(&pluginRoot, "plugin-root", "", "Plugin root for the tracker adapter fallback (default: $CLAUDE_PLUGIN_ROOT)")
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "Emit JSON envelope")
 	cmd.Flags().BoolVarP(&quiet, "quiet", "q", false, "Suppress human-readable output")
@@ -478,7 +484,26 @@ func newWorktreeTaskStateCmd() *cobra.Command {
 		},
 	}
 	show.Flags().BoolVar(&showJSON, "json", false, "Emit JSON envelope")
-	for _, c := range []*cobra.Command{set, show} {
+	var refFile string
+	path := &cobra.Command{
+		Use:   "path",
+		Short: "Print the absolute task-state path for this branch (or --ref-file's ref), keyed for a shared store; nothing on stdout on failure",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			cwd, err := os.Getwd()
+			if err != nil {
+				return &worktreecmd.Error{Code: worktreecmd.ExitFilesystem, Kind: "getwd_failed", Message: err.Error(), Cause: err}
+			}
+			p, e := worktreecmd.TaskStatePath(cmd.Context(), cwd, refFile)
+			if e != nil {
+				return e
+			}
+			fmt.Fprintln(cmd.OutOrStdout(), p)
+			return nil
+		},
+	}
+	path.Flags().StringVar(&refFile, "ref-file", "", "Read the branch ref from this file's first line instead of HEAD (an untrusted ref is never typed into a shell)")
+	for _, c := range []*cobra.Command{set, show, path} {
 		c.SilenceUsage, c.SilenceErrors = true, true
 		root.AddCommand(c)
 	}
@@ -671,3 +696,25 @@ func newWorktreeParkedCmd() *cobra.Command {
 // Human-readable rendering lives in cli/internal/worktreecmd/render.go
 // (review S-8: domain package owns presentation alongside the envelope
 // shape; mirrors updatecmd.PrintReport precedent).
+
+func newWorktreeCreatorCmd() *cobra.Command {
+	var jsonOut bool
+	var o worktreecmd.CreatorOptions
+	cmd := &cobra.Command{
+		Use:   "creator",
+		Short: "Report or record who created a linked worktree (go | orca | unknown); a record is never overwritten",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			cwd, err := os.Getwd()
+			if err != nil {
+				return emitErrorEnvelope(cmd.OutOrStdout(), jsonOut, "creator", &worktreecmd.Error{Code: worktreecmd.ExitFilesystem, Kind: "getwd_failed", Message: err.Error(), Cause: err})
+			}
+			res, runErr := worktreecmd.Creator(cmd.Context(), cwd, o)
+			return emitJSONOrRender(cmd, jsonOut, false, res, func() { worktreecmd.RenderCreator(cmd.OutOrStdout(), res) }, runErr)
+		},
+	}
+	cmd.Flags().StringVar(&o.Path, "path", "", "The linked worktree (required)")
+	cmd.Flags().StringVar(&o.Set, "set", "", "Record the creator: go | orca (the owner's answer)")
+	cmd.Flags().BoolVar(&jsonOut, "json", false, "Emit JSON envelope")
+	return cmd
+}

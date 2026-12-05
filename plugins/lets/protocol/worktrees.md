@@ -4,7 +4,7 @@ Loaded by: `/lets:start` (Step 0.5 adopt), `/lets:done` (worker-PR merge, vanish
 
 ## Location and detection
 
-A worktree may live anywhere: `lets worktree create` puts it in `.worktrees/`, Orca in its own workspace directory. The main checkout always comes from git common-dir.
+A worktree may live anywhere: `lets worktree create` puts it in `.worktrees/`, Orca in its own workspace directory or in `.worktrees/` too (flat or `<repo>/<name>`). Who created it comes from its creator record (`lets worktree creator --path <p>`: `go` | `orca` | `unknown`; `creator` in `lets worktree list --json`), never from its location - every removal decision reads it. The main checkout always comes from git common-dir.
 
 | check | how |
 |---|---|

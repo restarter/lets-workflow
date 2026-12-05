@@ -13,6 +13,7 @@ import (
 
 	"github.com/restarter/lets-workflow/cli/internal/fsutil"
 	"github.com/restarter/lets-workflow/cli/internal/gitutil"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 // OpenOptions configures Open.
@@ -105,14 +106,12 @@ func Open(ctx context.Context, o OpenOptions) (*OpenResult, error) {
 		if f != nil {
 			return degrade(f)
 		}
-		for _, r := range rows {
-			if r.DisplayName == o.Name || strings.TrimPrefix(r.Branch, "refs/heads/") == o.Name {
-				launch.Reason = "already_open"
-				launch.Path = r.Path
-				launch.OrcaWorktreeID = r.WorktreeID
-				add(StepSkip, fmt.Sprintf("an Orca worktree named %q is already open at %s", o.Name, r.Path))
-				return res, nil
-			}
+		if r, ok := ourRowNamed(ourRows(rows, o.Repo, gitWorktreePaths(ctx, o.Repo)), o.Name); ok {
+			launch.Reason = "already_open"
+			launch.Path = r.Path
+			launch.OrcaWorktreeID = r.WorktreeID
+			add(StepSkip, fmt.Sprintf("an Orca worktree named %q is already open at %s", o.Name, r.Path))
+			return res, nil
 		}
 	}
 	args := []string{"worktree", "create", "--repo", "path:" + o.Repo, "--name", o.Name, "--no-parent"}
@@ -179,7 +178,7 @@ func Open(ctx context.Context, o OpenOptions) (*OpenResult, error) {
 		if pf != nil {
 			return stop(&Error{Code: ExitCreateAmbiguous, Kind: "create_ambiguous", Message: fmt.Sprintf("Orca reported %s and its worktree list failed (%s); nothing is retried, no Go worktree is created", f.Error(), pf.Error()), Remediation: "check `orca worktree ps` and `git worktree list`; nothing is retried, no Go worktree is created"})
 		}
-		if row, listed := psRow(rows, o.Name); listed {
+		if row, listed := ourRowNamed(ourRows(rows, o.Repo, gitWorktreePaths(ctx, o.Repo)), o.Name); listed {
 			launch.Path, launch.OrcaWorktreeID = row.Path, row.WorktreeID
 			return stop(&Error{Code: ExitCreateAmbiguous, Kind: "create_ambiguous", Message: fmt.Sprintf("Orca reported %s, but Orca lists a worktree %s at %s; nothing is retried, no Go worktree is created", f.Error(), o.Name, row.Path), Remediation: "inspect it in Orca (`orca worktree ps`) and archive it there if it is not wanted"})
 		}
@@ -247,6 +246,10 @@ func Open(ctx context.Context, o OpenOptions) (*OpenResult, error) {
 		if len(agents) > 0 {
 			return stop(&Error{Code: ExitAgentTerminalPresent, Kind: "agent_terminal_present", Message: fmt.Sprintf("Orca started an agent in %s before LETS linked it: %s; the worktree stays", o.Name, strings.Join(agents, ", "))})
 		}
+	}
+	// lets-t5nom: who created it - read by remove; never fatal (unknown fails safe).
+	if err := wtcreator.Record(launch.Path, wtcreator.Orca); err != nil {
+		add(StepWarn, "creator record not written ("+err.Error()+") - remove will ask who created it")
 	}
 	add(StepOK, fmt.Sprintf("orca worktree %s created at %s (branch %s)", o.Name, w.Path, launch.Branch))
 	return res, nil

@@ -350,7 +350,10 @@ func whoRows(ctx context.Context, caller repoInfo, entries []ccregistry.Entry, r
 		}
 		p.Branch = branchOf(ctx, e.Cwd)
 		if slug, ok := taskstate.Slug(p.Branch); ok && ri.lets != "" && p.Branch != src[ri.main].merge {
-			if st, err := taskstate.Read(ri.lets, slug); err == nil {
+			// The UNRESOLVED <main>/.lets, so taskstate keys a shared store by this
+			// row's repository (lets-pvqlo): ri.lets is the resolved store, where
+			// another repository's file of the same branch would answer.
+			if st, err := taskstate.Read(filepath.Join(ri.main, ".lets"), slug); err == nil {
 				if taskid.Valid(st.Task) {
 					p.Task = st.Task
 				}

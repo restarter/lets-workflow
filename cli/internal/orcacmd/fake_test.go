@@ -4,7 +4,9 @@ package orcacmd
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -33,3 +35,19 @@ func useFakeOrca(t *testing.T, handler func(args []string) (string, string, bool
 func joined(args []string) string { return strings.Join(args, " ") }
 
 const statusRunning = `{"ok":true,"result":{"app":{"running":true},"runtime":{"appVersion":"1.4.203"}}}`
+
+// orcaRowJSON is one `worktree ps --json` row; repoID "" omits repoId and
+// isMainWorktree (an older Orca).
+func orcaRowJSON(repoID, path, branch, name string, isMain bool) string {
+	b, _ := json.Marshal(map[string]any{"worktreeId": repoID + "::" + path, "path": path, "branch": "refs/heads/" + branch, "displayName": name})
+	if repoID == "" {
+		return string(b)
+	}
+	b, _ = json.Marshal(map[string]any{"worktreeId": repoID + "::" + path, "path": path, "branch": "refs/heads/" + branch, "displayName": name, "repoId": repoID, "isMainWorktree": isMain})
+	return string(b)
+}
+
+// mainOrcaRow is the ps row of repo's own main checkout under Orca repository id repoID.
+func mainOrcaRow(repoID, repo string) string {
+	return orcaRowJSON(repoID, repo, "main", filepath.Base(repo), true)
+}

@@ -17,6 +17,7 @@ import (
 	"github.com/restarter/lets-workflow/cli/internal/initcmd"
 	"github.com/restarter/lets-workflow/cli/internal/letsconfig"
 	"github.com/restarter/lets-workflow/cli/internal/trackeradapter"
+	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
 // CreateOptions configures the create flow.
@@ -269,6 +270,11 @@ func Create(ctx context.Context, projectRoot string, opts CreateOptions) (*Creat
 		return fail(e)
 	}
 	addStep(StepOK, "git worktree add")
+	// lets-t5nom: who created it - read by remove. Never fatal: an unknown creator
+	// fails safe (remove asks the owner).
+	if err := wtcreator.Record(wtPath, wtcreator.Go); err != nil {
+		addStep(StepWarn, "creator record not written ("+err.Error()+") - remove will ask who created it")
+	}
 
 	// Stash for Task 4b: wtPath + plan are now the active state. Task 4b
 	// installs symlinks, runs verify, and on failure invokes rollback.

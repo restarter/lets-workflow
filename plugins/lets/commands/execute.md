@@ -915,14 +915,15 @@ fi
 # The comment names the boundary it counted from - task start and run start differ across runs.
 # valid() reads its argument through `for r` - a dollar sign followed by a digit is replaced by Claude Code before the model reads this file.
 valid() { for r; do printf '%s' "$r" | grep -Eq '^[0-9a-f]{7,40}$' && git rev-parse --verify --quiet "$r^{commit}" >/dev/null; return; done; return 1; }
-START_REF=$(sed -n 's/^start: //p' "$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}" 2>/dev/null | head -1); FROM="task start"
+TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
+START_REF=$(sed -n 's/^start: //p' "$TASK_FILE" 2>/dev/null | head -1); FROM="task start"
 valid "$START_REF" || { START_REF='{RUN_BASE}'; FROM="run start (first chunk's base)"; }
 valid "$START_REF" || { START_REF=$(cat "$LETS_PROJECT_ROOT/.lets/sessions/.session-start-ref-${BRANCH_SLUG}" 2>/dev/null); FROM="legacy session start"; }
 # Degrade loud - never a number from no boundary, and never "0" for "unknown".
 if valid "$START_REF"; then
   COUNT="$(git log --oneline "${START_REF}..HEAD" | wc -l | tr -d ' ') (since the ${FROM}, $(git rev-parse --short "$START_REF"))"; LOG=$(git log --oneline "${START_REF}..HEAD")
 else
-  COUNT="unknown - no task boundary"; LOG="(commit range unavailable - no valid start: in .task-${BRANCH_SLUG} and no run base)"
+  COUNT="unknown - no task boundary"; LOG="(commit range unavailable - no valid start: in this branch's task-state and no run base)"
 fi
 mkdir -p "$LETS_PROJECT_ROOT/.lets/cache"
 cat > "$LETS_PROJECT_ROOT/.lets/cache/exec-complete-<task-id>.md" <<EOF

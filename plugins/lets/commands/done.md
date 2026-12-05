@@ -169,7 +169,7 @@ Use `$LETS_MERGE_BRANCH` from LETS Config. Fallback: `git symbolic-ref refs/remo
 ```bash
 LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
 HEAD_BRANCH=$(git branch --show-current); BRANCH_SLUG=$(echo "$HEAD_BRANCH" | tr '/' '-')
-TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
+TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
 START=$(sed -n 's/^start: //p' "$TASK_FILE" 2>/dev/null | head -1)
 # Ancestry guard: a recorded start that isn't an ancestor of HEAD is stale (rebase/reset/wrong line).
 if [ -n "$START" ] && ! git merge-base --is-ancestor "$START" HEAD 2>/dev/null; then
@@ -364,7 +364,8 @@ The bash block computes the body to a temp file; the `comment-add` verb then sub
 ```bash
 LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
 HEAD_BRANCH=$(git branch --show-current); BRANCH_SLUG=$(echo "$HEAD_BRANCH" | tr '/' '-')
-START=$(sed -n 's/^start: //p' "$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}" 2>/dev/null | head -1)
+TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
+START=$(sed -n 's/^start: //p' "$TASK_FILE" 2>/dev/null | head -1)
 if [ -n "$START" ] && ! git merge-base --is-ancestor "$START" HEAD 2>/dev/null; then START=""; fi
 if [ -n "$START" ]; then
   RANGE="${START}..HEAD"
@@ -476,7 +477,7 @@ Then drop the closed task's boundary (the close is a state change - HARD-FAIL lo
 # the binary, remove only this step's own keys.
 LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
 BRANCH_SLUG=$(echo "$(git branch --show-current)" | tr '/' '-')
-TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
+TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
 if [ -f "$TASK_FILE" ]; then
   SESSION_ARGS=""
   grep -q '^session: ' "$TASK_FILE" || SESSION_ARGS="--session-sha $(git rev-parse HEAD) --session-id $CLAUDE_CODE_SESSION_ID"
@@ -690,7 +691,7 @@ Do NOT delete the branch or remove the worktree here - `/lets:worktree remove` h
 
 `pointer=off` - this command writes the task-side record itself. Print one line `Session record: {snapshot path}` (the skill's Return), then the variant's output. "End session" still runs `/lets:end`, whose `kind=end` snapshot supersedes this one.
 
-**Orca worktrees.** When `{LETS_LAUNCHER}` is `orca`, every "`/lets:worktree remove {name}`" reminder below reads "archive the worktree in Orca - its hook records the release": `remove` refuses a worktree outside `.worktrees/` (`worktree_external`). This command's own `gh pr merge --delete-branch` is safe - gh leaves the current and the main worktree in place; only a merge run from another checkout removes a worker's linked worktree (Read `${CLAUDE_PLUGIN_ROOT}/protocol/worktrees.md` "A worktree can vanish outside Orca" before any merge of a worker's PR run from another checkout).
+**Orca worktrees.** Every "`/lets:worktree remove {name}`" reminder below takes the route of the worktree's creator record (`lets worktree creator --path <p>`), never of its location: an `orca` one is removed through Orca - `remove` refuses it (`orca_created`) and points at `lets orca remove --path <p>`, whose archive hook records the release; an `unknown` one asks the owner who created it first. This command's own `gh pr merge --delete-branch` is safe - gh leaves the current and the main worktree in place; only a merge run from another checkout removes a worker's linked worktree (Read `${CLAUDE_PLUGIN_ROOT}/protocol/worktrees.md` "A worktree can vanish outside Orca" before any merge of a worker's PR run from another checkout).
 
 **Orca card on a confirmed close.** Wherever a handler below (or Step 8 on the Existing-PR Guard's `shipped` outcome) ran `close` and it returned `closed` - not an advance, not a failure:
 

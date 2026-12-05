@@ -3,8 +3,10 @@
 package worktreecmd_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -651,5 +653,149 @@ func TestMergeSettings_HeldLockWritesNothing(t *testing.T) {
 	}
 	if _, err := os.Lstat(settingsPath(wt)); !os.IsNotExist(err) {
 		t.Errorf("settings.local.json was written (err=%v)", err)
+	}
+}
+
+// lets-nzdjy (K9): a symlinked settings file - or a symlinked .claude/ - that already
+// lists the entry is read through the link and skipped: no Notice, nothing written,
+// no info/exclude edit.
+func TestEnsureLetsAdditionalDir_SymlinkPresentSkips(t *testing.T) {
+	for _, linkDir := range []bool{false, true} {
+		name := "symlinked leaf"
+		if linkDir {
+			name = "symlinked .claude"
+		}
+		t.Run(name, func(t *testing.T) {
+			repo, wt, want := settingsRepo(t)
+			outside := realTempDir(t)
+			target := filepath.Join(outside, "settings.local.json")
+			body := fmt.Sprintf("{\n  \"permissions\": {\n    \"additionalDirectories\": [%q]\n  }\n}\n", want)
+			mustWrite(t, target, body, 0o644)
+			link := settingsPath(wt)
+			if linkDir {
+				link = filepath.Join(wt, ".claude")
+				if err := os.Symlink(outside, link); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				mustMkdir(t, filepath.Join(wt, ".claude"))
+				if err := os.Symlink(target, link); err != nil {
+					t.Fatal(err)
+				}
+			}
+			old := time.Now().Add(-time.Hour).Truncate(time.Second)
+			if err := os.Chtimes(target, old, old); err != nil {
+				t.Fatal(err)
+			}
+			exclPath := filepath.Join(repo, ".git", "info", "exclude")
+			exclBefore, _ := os.ReadFile(exclPath)
+
+			st, kind := ensure(wt, repo)
+			if st.Status != worktreecmd.StepSkip || kind != "" || !strings.Contains(st.Message, "through the symlink "+link) {
+				t.Fatalf("step = %s %q kind %q, want skip through the symlink", st.Status, st.Message, kind)
+			}
+			if data, _ := os.ReadFile(target); string(data) != body {
+				t.Errorf("the target changed: %s", data)
+			}
+			if fi, err := os.Stat(target); err != nil || !fi.ModTime().Equal(old) {
+				t.Errorf("the target's mtime changed: %v %v", fi.ModTime(), err)
+			}
+			if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+				t.Errorf("the link was replaced (err=%v)", err)
+			}
+			if excl, _ := os.ReadFile(exclPath); !bytes.Equal(excl, exclBefore) {
+				t.Errorf("info/exclude changed:\n%s", excl)
+			}
+			if entries, _ := os.ReadDir(outside); len(entries) != 1 {
+				t.Errorf("wrote into %s: %v", outside, entries)
+			}
+		})
+	}
+}
+
+func TestEnsureLetsAdditionalDir_SymlinkMissingWarnsWithTarget(t *testing.T) {
+	repo, wt, want := settingsRepo(t)
+	target := filepath.Join(realTempDir(t), "shared.json")
+	mustWrite(t, target, `{"permissions":{"additionalDirectories":["/elsewhere"]}}`+"\n", 0o644)
+	mustMkdir(t, filepath.Join(wt, ".claude"))
+	if err := os.Symlink(target, settingsPath(wt)); err != nil {
+		t.Fatal(err)
+	}
+	st, kind := ensure(wt, repo)
+	if st.Status != worktreecmd.StepWarn || kind != worktreecmd.SettingsLocalSymlink {
+		t.Fatalf("step = %s %q kind %q", st.Status, st.Message, kind)
+	}
+	for _, sub := range []string{target, want, "add it there", "/add-dir"} {
+		if !strings.Contains(st.Message, sub) {
+			t.Errorf("message %q must name %q", st.Message, sub)
+		}
+	}
+	if data, _ := os.ReadFile(target); !strings.Contains(string(data), `["/elsewhere"]`) {
+		t.Errorf("the target was rewritten: %s", data)
+	}
+}
+
+func TestEnsureLetsAdditionalDir_SymlinkBrokenOrMalformed(t *testing.T) {
+	cases := map[string]func(want string) string{
+		"broken link":            nil,
+		"invalid JSON":           func(string) string { return "{not json\n" },
+		"permissions an array":   func(string) string { return `{"permissions":[]}` },
+		"non-string after want":  func(w string) string { return fmt.Sprintf(`{"permissions":{"additionalDirectories":[%q,42]}}`, w) },
+		"non-string before want": func(w string) string { return fmt.Sprintf(`{"permissions":{"additionalDirectories":[42,%q]}}`, w) },
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			repo, wt, want := settingsRepo(t)
+			dir := realTempDir(t)
+			target := filepath.Join(dir, "shared.json")
+			content := ""
+			if body != nil {
+				content = body(want)
+				mustWrite(t, target, content, 0o644)
+			}
+			mustMkdir(t, filepath.Join(wt, ".claude"))
+			if err := os.Symlink(target, settingsPath(wt)); err != nil {
+				t.Fatal(err)
+			}
+			st, kind := ensure(wt, repo)
+			if st.Status != worktreecmd.StepWarn || kind != worktreecmd.SettingsLocalSymlink {
+				t.Errorf("step = %s %q kind %q, want warn %s", st.Status, st.Message, kind, worktreecmd.SettingsLocalSymlink)
+			}
+			if body == nil {
+				if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+					t.Errorf("a broken link was written through: %v", entries)
+				}
+				return
+			}
+			if data, _ := os.ReadFile(target); string(data) != content {
+				t.Errorf("the target was rewritten: %s", data)
+			}
+		})
+	}
+}
+
+// A symlinked .claude/ whose target directory has no settings.local.json: the entry
+// is simply missing - the warning names the linked file and the fix, and nothing is
+// created there.
+func TestEnsureLetsAdditionalDir_SymlinkedDirWithoutFileWarnsWithTarget(t *testing.T) {
+	repo, wt, want := settingsRepo(t)
+	outside := realTempDir(t)
+	if err := os.Symlink(outside, filepath.Join(wt, ".claude")); err != nil {
+		t.Fatal(err)
+	}
+	st, kind := ensure(wt, repo)
+	if st.Status != worktreecmd.StepWarn || kind != worktreecmd.SettingsLocalSymlink {
+		t.Fatalf("step = %s %q kind %q", st.Status, st.Message, kind)
+	}
+	for _, sub := range []string{filepath.Join(outside, "settings.local.json"), want, "add it there"} {
+		if !strings.Contains(st.Message, sub) {
+			t.Errorf("message %q must name %q", st.Message, sub)
+		}
+	}
+	if strings.Contains(st.Message, "cannot be read") {
+		t.Errorf("a missing file is not unreadable: %q", st.Message)
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
+		t.Errorf("created in the linked directory: %v", entries)
 	}
 }
