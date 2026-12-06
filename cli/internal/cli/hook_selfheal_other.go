@@ -6,7 +6,7 @@ import "github.com/restarter/lets-workflow/cli/internal/taskstate"
 
 // selfHealFn is a no-op off unix: `lets worktree adopt` needs flock and POSIX
 // symlinks (the worktree.go / worktree_stub.go split).
-var selfHealFn = func(root, rulesPath string) string { return "" }
+var selfHealFn = func(root, rulesPath, sessionID string) string { return "" }
 
 // sessionGuardFn returns the zero guard off unix (no session registry reader, no
 // flock): the unguarded session-boundary refresh.

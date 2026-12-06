@@ -14,6 +14,7 @@ import (
 	"github.com/restarter/lets-workflow/cli/internal/ccregistry"
 	"github.com/restarter/lets-workflow/cli/internal/gitutil"
 	"github.com/restarter/lets-workflow/cli/internal/taskstate"
+	"github.com/restarter/lets-workflow/cli/internal/teamfile"
 	"github.com/restarter/lets-workflow/cli/internal/worktreecmd"
 )
 
@@ -33,7 +34,10 @@ var selfHealFn = selfHeal
 // no file touched. It returns a Notice only when adopt failed or waited out its lock, or
 // when the declaration could not be made (a tracked settings file or a .gitignore
 // negation excepted - the project's choice, reported by create / adopt when they run).
-func selfHeal(root, rulesPath string) string {
+// Last, in a team worktree, it removes the team file's known stale lines
+// (teamMigrateNotice) - only when no other live lead session can be writing it; each
+// removal is one Notice line, after the step-5 Notice.
+func selfHeal(root, rulesPath, sessionID string) string {
 	if root == "" {
 		return ""
 	}
@@ -54,18 +58,92 @@ func selfHeal(root, rulesPath string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	// 4. not linked yet: adopt
+	var notices []string
+	// 4. not linked yet: adopt. A failed adopt leaves the worktree unlinked, so step 5
+	//    (which declares the link) is skipped, as before.
+	adoptFailed := false
 	if fi, err := os.Lstat(filepath.Join(root, ".lets")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
 		if notice := adoptNotice(ctx, root, rulesPath); notice != "" {
-			return notice
+			notices, adoptFailed = append(notices, notice), true
 		}
 	}
 	// 5. linked: the main .lets/ as an additional directory (lets-urmfa). After an adopt
 	//    that already declared it this is one read and one check-ignore.
-	if st, kind := worktreecmd.EnsureLetsAdditionalDir(ctx, root, mainRoot); st.Status == worktreecmd.StepWarn && kind != worktreecmd.SettingsLocalTracked && kind != worktreecmd.SettingsLocalNotIgnored {
-		return st.Message
+	if !adoptFailed {
+		if st, kind := worktreecmd.EnsureLetsAdditionalDir(ctx, root, mainRoot); st.Status == worktreecmd.StepWarn && kind != worktreecmd.SettingsLocalTracked && kind != worktreecmd.SettingsLocalNotIgnored {
+			notices = append(notices, st.Message)
+		}
 	}
-	return ""
+	// 6. a team worktree: the team file loses its known stale lines (lets-taero K12)
+	notices = append(notices, teamMigrateNotices(root, mainRoot, sessionID)...)
+	return strings.Join(notices, "\n")
+}
+
+// teamMigrateNotices runs teamfile.Migrate for the team that claims the worktree at
+// root, and returns one Notice line per removed line (or one for a failure). No
+// team, a FindByWorktree error or a busy lock -> nothing. FindByWorktree's warnings
+// name only OTHER malformed files, so they never block this team's migration and
+// add no Notice here (`lets worktree info` and /lets:start report them). It never
+// blocks or fails the hook.
+//
+// The migration lock serialises hooks; it cannot stop a model's Edit, so the step
+// defers (nothing, the next start retries) unless the hook's own Claude Code process
+// is identified (ccregistry.CallerSession, its id equal to the payload's session_id)
+// and no OTHER live registry process carries the lead's name - the team file's
+// lead_name, else <c>-lead - another process with the same session id included.
+func teamMigrateNotices(root, mainRoot, sessionID string) []string {
+	gitDir, ok := gitutil.LinkedWorktreeGitDir(root)
+	if !ok {
+		return nil
+	}
+	teams := filepath.Join(mainRoot, ".lets", "teams")
+	team, ok, _, err := teamfile.FindByWorktree(teams, root, gitDir)
+	if err != nil || !ok {
+		return nil
+	}
+	if !noOtherLead(teams, team, sessionID) {
+		return nil
+	}
+	msgs, err := teamfile.Migrate(teams, team)
+	switch {
+	case errors.Is(err, teamfile.ErrMigrateBusy):
+		return nil
+	case err != nil:
+		return []string{fmt.Sprintf("Team file %s: not migrated (%v)", team, err)}
+	}
+	out := make([]string, 0, len(msgs))
+	for _, m := range msgs {
+		out = append(out, fmt.Sprintf("Team file %s: %s", team, m))
+	}
+	return out
+}
+
+// noOtherLead is the migration's liveness guard: true only when the hook's own
+// process is identified as session sessionID and no other live registry process is
+// named the team's lead. Every doubt (no lead_name read, a degraded registry, an
+// unidentified caller, a different id) is false - defer.
+func noOtherLead(teams, team, sessionID string) bool {
+	lead, err := teamfile.LeadName(teams, team)
+	if err != nil {
+		return false
+	}
+	if lead == "" {
+		lead = team + "-lead" // the fallback worktreecmd info applies
+	}
+	snap := ccregistry.Read(ccregistry.HomeDir())
+	if snap.Degraded != nil {
+		return false
+	}
+	self, err := snap.CallerSession()
+	if err != nil || sessionID == "" || self.SessionID != sessionID {
+		return false
+	}
+	for _, e := range snap.Entries {
+		if e.NameOK && e.Name == lead && e.Pid != self.Pid {
+			return false
+		}
+	}
+	return true
 }
 
 // adoptNotice runs the self-heal's adopt: "" when it linked the worktree, else the

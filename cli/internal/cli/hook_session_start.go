@@ -71,7 +71,7 @@ func NewHookSessionStartCmd() *cobra.Command {
 			switch source {
 			case "startup", "resume", "clear":
 				root := sessionstart.DetectProjectRoot()
-				notices = append(notices, selfHealFn(root, rulesPath))
+				notices = append(notices, selfHealFn(root, rulesPath, sid))
 				sessionNotices = sessionOwnerPass(root, sid, source)
 			}
 			notices = append(notices, rulesSyncFn(rulesPath)) // every source, after self-heal

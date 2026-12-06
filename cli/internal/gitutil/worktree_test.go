@@ -81,3 +81,36 @@ func TestLinkedWorktreeMain(t *testing.T) {
 		t.Errorf("DetectInsideWorktreeAt(wt) = %v %q", in, m)
 	}
 }
+
+// The git dir of a linked worktree, read from its .git file without forking git:
+// the value git itself reports; relative gitdir: lines are taken from the root.
+func TestLinkedWorktreeGitDir(t *testing.T) {
+	main := real(t, t.TempDir())
+	run(t, main, "init", "-q", "-b", "main")
+	run(t, main, "commit", "-q", "--allow-empty", "-m", "init")
+	wt := filepath.Join(real(t, t.TempDir()), "wt")
+	run(t, main, "worktree", "add", "-q", "-b", "x", wt)
+	want := filepath.Join(main, ".git", "worktrees", "wt")
+	if got, ok := LinkedWorktreeGitDir(wt); !ok || got != want {
+		t.Errorf("absolute gitdir: %q %v, want %q", got, ok, want)
+	}
+	rel, err := filepath.Rel(wt, want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, ".git"), []byte("gitdir: "+rel+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := LinkedWorktreeGitDir(wt); !ok || got != want {
+		t.Errorf("relative gitdir %q: %q %v, want %q", rel, got, ok, want)
+	}
+	if _, ok := LinkedWorktreeGitDir(main); ok {
+		t.Error("a .git directory must return ok=false")
+	}
+	if err := os.WriteFile(filepath.Join(wt, ".git"), []byte("nothing here\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := LinkedWorktreeGitDir(wt); ok {
+		t.Error("a .git file without gitdir: must return ok=false")
+	}
+}
