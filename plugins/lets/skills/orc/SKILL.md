@@ -61,7 +61,7 @@ A `not_running[]` name is never an option.
 Then, only when this branch's `.task` has a `task:` line and HEAD is not `{LETS_MERGE_BRANCH}`, ask in words whether to remember the pick for this branch; on yes `lets worktree task-state set --orc '<name>' --json` (single-quoted, `'\''` escaping) and name `rebound.from` in one line when reported.
 
 **Explicit name** -> `lets peers who --json` rows (every live session of the machine), exact `name` match; the first branch that holds decides:
-- a row with `duplicate_name` -> NOT SENT: `two live sessions are named <name> - /rename one of them`. Never pick a `ListAgents` `[ref]` yourself - a ref carries no repository identity. A `name [ref]` the user typed themselves counts as a user-typed name (the scope policy below).
+- a row with `duplicate_name` -> NOT SENT: `two live sessions are named <name> (<session6> of each such row) - /rename one of them`. Never pick a `ListAgents` `[ref]` yourself - a ref carries no repository identity. A `name [ref]` the user typed themselves counts as a user-typed name (the scope policy below).
 - one row whose `relation` is not `none` -> it. When the name equals this branch's bound orchestrator (`lets peers orchestrator` resolved `bound` with that `target.name` - resolve it once) and the row's `relation` is not `none`, carry that `target.standing`, so Step 4's standing grant applies to a `tell` by name too.
 - no row, or a row whose `relation` is `none` -> the **scope policy** (`strict`; at `standard` / `minimal` see **By level**). Sendable by name only when one of these holds:
   - it is this branch's bound `orc:` name (the `target.name` of a `bound` resolution);

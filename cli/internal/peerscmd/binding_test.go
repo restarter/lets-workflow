@@ -234,10 +234,17 @@ func TestResolveByName_BoundRefusals(t *testing.T) {
 		t.Errorf("bound dead: %+v", res)
 	}
 	bindBranch(t, root, "feature/x", "DUP")
-	claudeHome(t, []regRow{{1, sidM, "DUP", root}, {2, sidN, "DUP", gitRepo(t)}, {3, sidW, "W", root}})
+	const sidD1, sidD2 = "ad14bc00-0000-4000-8000-000000000011", "83992300-0000-4000-8000-000000000012" // distinct session6
+	claudeHome(t, []regRow{{1, sidD1, "DUP", root}, {2, sidD2, "DUP", gitRepo(t)}, {3, sidW, "W", root}})
 	res, _ = orcEnv(t, root, sidW)
-	if res.Target != nil || res.Reason != "target_unsendable" || res.Refused[0].Detail != "name_not_unique" || !strings.Contains(res.Remediation, "/rename") {
-		t.Errorf("bound duplicated: %+v", res)
+	if res.Target != nil || res.Reason != "target_unsendable" || len(res.Refused) != 2 || res.Refused[0].Detail != "name_not_unique" || !strings.Contains(res.Remediation, "/rename") ||
+		!strings.Contains(res.Remediation, "DUP (ad14bc, 839923)") && !strings.Contains(res.Remediation, "DUP (839923, ad14bc)") {
+		t.Errorf("bound duplicated: want both sessions named: %+v", res)
+	}
+	for _, r := range res.Refused {
+		if r.Session6 == "" || r.Name != "DUP" || r.Detail != "name_not_unique" {
+			t.Errorf("each duplicate is its own refusal with its session6: %+v", r)
+		}
 	}
 	bindBranch(t, root, "feature/x", "HIDDEN")
 	claudeHome(t, []regRow{{3, sidW, "W", root}}, 77)

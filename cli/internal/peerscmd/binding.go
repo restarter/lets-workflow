@@ -252,6 +252,13 @@ func ResolveOrchestrator(ctx context.Context, v *nameView, o ResolveOptions) *Re
 			if len(res.Refused) > 0 {
 				name, detail = res.Refused[0].Name, res.Refused[0].Detail
 			}
+			if len(res.Refused) > 1 { // name_not_unique: one refusal per session carrying the name
+				ids := make([]string, len(res.Refused))
+				for i, r := range res.Refused {
+					ids[i] = r.Session6
+				}
+				name += " (" + strings.Join(ids, ", ") + ")"
+			}
 			res.Remediation = remedy(res.Reason, detail, name)
 			// One post-step: a branch made outside `lets worktree switch` lost the
 			// binding its worktree's previous branch had - name it (never on ambiguous).
@@ -295,7 +302,9 @@ func ResolveOrchestrator(ctx context.Context, v *nameView, o ResolveOptions) *Re
 			res.Target = boundTarget(v, hits[0])
 		case len(hits) > 1:
 			res.Reason = "target_unsendable"
-			res.Refused = append(res.Refused, Refused{Name: name, Reason: "target_unsendable", Detail: "name_not_unique"})
+			for _, h := range hits {
+				res.Refused = append(res.Refused, Refused{Name: name, Session6: session6(h.SessionID), Reason: "target_unsendable", Detail: "name_not_unique"})
+			}
 		case v.snap.Degraded != nil:
 			// a live session the registry could not read may carry the name
 			res.Reason = "target_unsendable"
