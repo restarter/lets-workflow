@@ -89,7 +89,13 @@ var rolesTeamFlowRequired = []string{
 	"| any domain role |",
 	"respawned on first need",
 	"without being a choice",
+	"starts the code by typing `/lets:execute`",
+	"stops at an open PR - the merge is the owner's",
 }
+
+// rolesTeamFlowStaleMandate is the old approval sentence (lets-taero Step 8.2): the
+// lead runs to an open PR as far as LETS_GATES allows, not "the start of code always".
+const rolesTeamFlowStaleMandate = "the plan and the start of code always"
 
 const (
 	rolesTeamFlowForbidden = "better move"
@@ -112,6 +118,9 @@ func rolesSectionProblems(roles string) []string {
 	}
 	if strings.Contains(sec, rolesTeamFlowForbidden) {
 		p = append(p, fmt.Sprintf("protocol/roles.md `## Team flow` must not carry %q - the implementer is the team's only writer (lets-huhsd)", rolesTeamFlowForbidden))
+	}
+	if strings.Contains(sec, rolesTeamFlowStaleMandate) {
+		p = append(p, fmt.Sprintf("protocol/roles.md `## Team flow` must not carry %q - the lead runs to an open PR as LETS_GATES allows (lets-taero)", rolesTeamFlowStaleMandate))
 	}
 	disp := sectionSpan(roles, "\n## Who dispatches\n")
 	if disp == "" {
@@ -140,6 +149,7 @@ func TestPlainLead_RolesSection(t *testing.T) {
 	}
 	mutants = append(mutants,
 		mutant{"better move re-added", strings.Replace(roles, sec, sec+"The lead edits a file itself when that is the better move.\n", 1), "must not carry \"better move\""},
+		mutant{"stale mandate re-added", strings.Replace(roles, sec, sec+"The owner approves the plan and the start of code always.\n", 1), fmt.Sprintf("must not carry %q", rolesTeamFlowStaleMandate)},
 		mutant{"--fast dispatch literal dropped", strings.Replace(roles, rolesFastDispatch, "`/lets:plan --fast`", 1), fmt.Sprintf("lacks %q", rolesFastDispatch)},
 	)
 	for _, m := range mutants {

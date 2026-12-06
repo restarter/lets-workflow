@@ -131,8 +131,15 @@ func templateFlowProblems(out string) []string {
 			p = append(p, "the template carries a second role inventory ("+s+") - the role list is protocol/roles.md `## Team flow`'s (lets-huhsd)")
 		}
 	}
+	if strings.Contains(out, templateMandate) {
+		p = append(p, "the template carries the owner mandate ("+templateMandate+") - the rule is protocol/roles.md `## Team flow`'s (lets-taero K13)")
+	}
 	return p
 }
+
+// templateMandate is the section-1 approval line the template no longer writes: a
+// team file holds data and pointers, roles.md the rule (lets-taero K13).
+const templateMandate = "**Owner approves**"
 
 type templateMutant struct{ name, src, want string }
 
@@ -145,6 +152,7 @@ func templateFlowMutants(out string) []templateMutant {
 	for _, s := range templateFlowForbidden {
 		ms = append(ms, templateMutant{"add " + s, out + "\n" + s + "\n", "second role inventory (" + s + ")"})
 	}
+	ms = append(ms, templateMutant{"re-add the owner mandate", strings.Replace(out, "## 2. Workspace", "- **Owner approves** in the lead's pane: the plan.\n\n## 2. Workspace", 1), "owner mandate"})
 	return ms
 }
 

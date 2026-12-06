@@ -436,7 +436,7 @@ The launcher resolves as in Step C3.5 (an override, else `$LETS_LAUNCHER`). Go's
   lets orca terminal --worktree "<path>" --title '<lead_name>' --command "$CMD" --json
   ```
 
-  `terminal.launched=true` -> record `terminal.handle` in the team file's Workspace section (`Orca lead terminal: <handle>`). `launched=false` (Orca absent, not running or refusing) -> print its `fallback_command` for a terminal, prefixed with one line naming `reason` - never a worktree create.
+  `terminal.launched=true` -> print `terminal.handle` in one line. `launched=false` (Orca absent, not running or refusing) -> print its `fallback_command` for a terminal, prefixed with one line naming `reason` - never a worktree create.
 
 cmux / tmux `launched=false` -> print their `fallback_command` the same way. A second lead from an ambiguous success shares the name; the session guard keeps the boundary with whichever recorded it first.
 
