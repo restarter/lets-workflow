@@ -810,7 +810,7 @@ func paneNameProblems(peers string) []string {
 // TestTeamFile_SwitchKeepsSessionLines pins the same-session contract across a task
 // switch: the `## 7. Current task` rewrite replaces only the task-specific content and
 // keeps every line of the template's `## 7` forms - `Member:` (both), `Dismissed:`,
-// `Reports:`, `Members asked:` (lets-mpjhc) - take-task Step 2T (the writer) and the
+// `Reports:`, `Grant:` / `Grant revoked:` (lets-huhsd), `Members asked:` (lets-mpjhc) - take-task Step 2T (the writer) and the
 // template's section intro both say so.
 func TestTeamFile_SwitchKeepsSessionLines(t *testing.T) {
 	files := pluginTexts(t)
@@ -818,7 +818,7 @@ func TestTeamFile_SwitchKeepsSessionLines(t *testing.T) {
 	if p := switchKeepProblems(take, tmpl); len(p) > 0 {
 		t.Errorf("%v", p)
 	}
-	const takeKeep = "and KEEP every existing line of the five forms of templates/team.md `## 7`"
+	const takeKeep = "and KEEP every existing line of the forms templates/team.md `## 7` lists"
 	const tmplKeep = "These lines are KEPT as they are across a switch - other lead sessions' lines too"
 	if !strings.Contains(take, takeKeep) || !strings.Contains(tmpl, tmplKeep) {
 		t.Fatal("mutants cannot apply: a keep-rule sentence is missing")
@@ -838,6 +838,8 @@ var keptLineForms = []string{
 	"`Member: <name> = gone (lead <session6>)`",
 	"`Dismissed: <name> (lead <session6>)`",
 	"`Reports: <dir> (lead <session6>)`",
+	"`Grant: review-loop PR #<n> (lead <session6>)`",
+	"`Grant revoked: ...`",
 	"`Members asked: (lead <session6>)`",
 }
 
@@ -852,7 +854,7 @@ func switchKeepProblems(take, tmpl string) []string {
 	if j := strings.Index(rewrite, "Then Step 6."); j >= 0 {
 		rewrite = rewrite[:j]
 	}
-	for _, want := range append([]string{"replace only the task-specific content", "KEEP every existing line of the five forms of templates/team.md `## 7`", "other lead sessions' lines too"}, keptLineForms...) {
+	for _, want := range append([]string{"replace only the task-specific content", "KEEP every existing line of the forms templates/team.md `## 7` lists", "other lead sessions' lines too"}, keptLineForms...) {
 		if !strings.Contains(rewrite, want) {
 			bad = append(bad, "take-task Step 2T rewrite: missing "+want)
 		}

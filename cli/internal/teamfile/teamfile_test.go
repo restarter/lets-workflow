@@ -126,11 +126,22 @@ func TestRender_Template(t *testing.T) {
 		"team: \"snake\"\n", "lead_name: \"snake-lead\"\n", "orca_agent: \"claude-agent-teams\"\n",
 		"## 2. Workspace", "`DOCKER_PREFIX`", "`COMPOSE_PROJECT_NAME`", "<first>-<last>", "`.lets/hooks/team-setup`",
 		"Resume artefacts:", "Continuity = files only",
-		"launched as a plain session", "**The lead** delegates code and doc changes to implementers by default",
+		"launched as a plain session", "**The lead** follows `protocol/roles.md` `## Team flow`",
 		"| lead | team lead | (the lead session) | (inherited) | |", "The roster starts with the lead alone",
+		"Roster: lead only", "`protocol/roles.md` `## Team flow`",
 	} {
 		if !strings.Contains(string(out), s) {
 			t.Errorf("rendered template lacks %q", s)
+		}
+	}
+	// lets-huhsd: the role inventory is protocol/roles.md `## Team flow`'s - the
+	// template carries no second one.
+	if strings.Contains(string(out), "Available roles") {
+		t.Error("the template still carries an `Available roles` line - the role list is protocol/roles.md `## Team flow`'s (lets-huhsd)")
+	}
+	for _, list := range []string{"`architect`, `explorer`, `skeptic`, `implementer`", "`architect` (`lets:architect`), `skeptic` (`lets:skeptic`), `explorer` (`lets:explorer`), `implementer` (`lets:implementer`)"} {
+		if strings.Contains(string(out), list) {
+			t.Errorf("the template lists the core roles (%s) - the role inventory is protocol/roles.md `## Team flow`'s (lets-huhsd)", list)
 		}
 	}
 	if strings.Contains(string(out), "--agent lets:lead") {
