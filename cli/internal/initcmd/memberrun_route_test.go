@@ -22,7 +22,6 @@ var teamFileLiterals = []string{
 	"`Member: <name> = <agentId> lets:<role> (lead <session6>)`",
 	"`Member: <name> = gone (lead <session6>)`",
 	"`Dismissed: <name> (lead <session6>)`",
-	"`Members asked: (lead <session6>)`",
 }
 
 const (
@@ -32,6 +31,13 @@ const (
 	rule1GoesOn      = "a notification from that member - even in the same turn - a resumed session or the lead re-checking goes on"
 	membersByRole    = "every name whose LATEST line of this lead session is `Member: <name> = <agentId> lets:<role> (lead <session6>)`"
 	teamSkillCall    = `Skill(skill: "lets:team"`
+	r3Heading        = "**R3 Spawn on first need**"
+	r3Spawn          = "`ROUTE <role> spawn <name> [respawn]`"
+	r3Dismissed      = "its latest line of this lead session is `Dismissed: <name>` -> `ROUTE <role> <fallback> dismissed`"
+	r3Respawn        = "(`respawn` when this lead session has a `= gone` line for the role)"
+	r3Allocator      = "else the next `-N` suffix unused by any of those lines"
+	r3SpawnNo        = "`spawn=no` -> `ROUTE <role> <fallback> not-live`"
+	teamSpawnModel   = "a `spawn` with `scope=<callsign>` (a standing team) and no `model=` takes the `model` column of the team file's `## 3. Roster` row of that role"
 	nudgeFileFormula = "`N` = `.lets/cache/nudge-<scope>-<name>-<report dir basename>-<report basename without .md>.md`"
 	receiveDismissed = "2. `dismissed` passed -> nothing is sent; go to 4."
 	receiveNudgeItem = "3. The round's nudge file is"
@@ -137,7 +143,7 @@ func memberRunRouteProblems(skill string) []string {
 	}
 
 	// R2: the roster's role column first, then members by the lets:<role> of their Member: lines.
-	r2 := between(step5, "**R2 Per role**", "**R3 Members question**")
+	r2 := between(step5, "**R2 Per role**", r3Heading)
 	notInRoster, members := strings.Index(r2, "`ROUTE <role> <fallback> not-in-roster`"), strings.Index(r2, membersByRole)
 	if notInRoster < 0 || members < 0 || notInRoster > members || !strings.Contains(r2, "the `role` column") || !strings.Contains(r2, "whatever `Member:` lines exist") || !strings.Contains(r2, "has no roster row and is still the architect") {
 		add("member-run R2 must check the roster's role column first (not-in-roster whatever Member: lines exist), then find members by the lets:<role> of their Member: lines, not by roster name")
@@ -146,10 +152,37 @@ func memberRunRouteProblems(skill string) []string {
 		add("member-run R2 must route a role whose every reachable member is busy to its fallback (busy)")
 	}
 
-	// R3: the only lets:team call, with members.
-	r3 := sectionSpan(step5, "**R3 Members question**")
-	if strings.Count(skill, teamSkillCall) != 1 || !strings.Contains(r3, teamSkillCall+`, args: "members `) {
-		add("member-run R3 must be its only " + teamSkillCall + " call, and its args start with members - lets:team never calls op=route back")
+	if !strings.Contains(r2, "  - none reachable -> R3.") || strings.Contains(r2, "spawning") {
+		add("member-run R2: none reachable -> R3, with no `spawning` reason")
+	}
+
+	// R3 (lets-huhsd): spawn on first need - no lets:team call, a dismissed role stays out,
+	// a gone one is respawned under the next free name, spawn=no keeps the fallback.
+	r3 := sectionSpan(step5, r3Heading)
+	if strings.Contains(skill, teamSkillCall) {
+		add("member-run must not call " + teamSkillCall + " - R3 spawns on first need through the caller, no roster question")
+	}
+	if !strings.Contains(r3, r3Spawn) || !strings.Contains(r3, "the dispatch that needed the member is its first round") {
+		add("member-run R3 must answer ROUTE <role> spawn <name> [respawn] - the caller spawns the member with this dispatch's brief")
+	}
+	if d, sp := strings.Index(r3, r3Dismissed), strings.Index(r3, r3Spawn); d < 0 || sp < d || !strings.Contains(r3, "otherwise - no line yet, or `Member: <name> = gone`") {
+		add("member-run R3: a latest Dismissed: line gives dismissed (checked first), never spawn; only no line or a gone line spawns")
+	}
+	if !strings.Contains(r3, r3Respawn) {
+		add("member-run R3: a = gone line of this lead session marks the spawn respawn")
+	}
+	if !strings.Contains(r3, r3Allocator) || !strings.Contains(r3, "a name is spawned at most once per lead session and scope") {
+		add("member-run R3 allocator: a gone or dismissed name is never reused - the next -N suffix")
+	}
+	if !strings.Contains(r3, r3SpawnNo) || !strings.Contains(skill, "[solo] [spawn=no] [team=<c>]") || strings.Contains(skill, "ask=no") {
+		add("member-run: spawn=no (never ask=no) -> ROUTE <role> <fallback> not-live")
+	}
+	if !strings.Contains(skill, "- `op=route` reads and never writes; it calls no other skill.") {
+		add("member-run Rules: op=route reads, never writes, and calls no other skill")
+	}
+	// Step 3.2a: a team spawn without model= takes the roster row's model.
+	if !strings.Contains(skill, teamSpawnModel) || !strings.Contains(skill, "before the Step 1 panel") {
+		add("member-run: a standing-team spawn without model= takes the roster row's model column before the Step 1 panel")
 	}
 
 	// Step 2: the Agent block passes no name=; the prose makes it conditional.
@@ -193,12 +226,27 @@ func TestMemberRunRoute_Mutants(t *testing.T) {
 		{"unknown turns team mode on", "`unknown` -> `TEAM off lead-unknown`", "`unknown` -> `TEAM on <c>`", "TEAM on only after"},
 		{"an info failure stops", "or no top-level `team` -> `TEAM off no-team`", "or no top-level `team` -> stop", "ANY failure"},
 		{"busy route dropped", "  - every reachable member busy -> `ROUTE <role> <fallback> busy`;\n", "", "busy"},
-		{"lets:team args gain op=route", teamSkillCall + `, args: "members `, teamSkillCall + `, args: "op=route members `, "args start with members"},
+		{"R3 calls lets:team again", r3SpawnNo, r3SpawnNo + " Else " + teamSkillCall + `, args: "members")`, "must not call"},
+		{"a dismissed role is spawned", r3Dismissed, "its latest line of this lead session is `Dismissed: <name>` -> " + r3Spawn, "Dismissed: line gives dismissed"},
+		{"a gone name is reused", r3Allocator, "else the same name", "allocator"},
+		{"respawn marker dropped", r3Respawn, "", "respawn"},
+		{"ask=no back", "[solo] [spawn=no] [team=<c>]", "[solo] [ask=no] [team=<c>]", "spawn=no (never ask=no)"},
+		{"the roster model is ignored", teamSpawnModel, "a spawn takes the default model", "roster row's model"},
+		{"none reachable skips R3", "  - none reachable -> R3.", "  - none reachable -> `ROUTE <role> <fallback> not-live`.", "none reachable -> R3"},
+		{"spawning reason back", "  - none reachable -> R3.", "  - none reachable -> R3, then `ROUTE <role> <fallback> spawning`.", "none reachable -> R3"},
+		{"the dispatch is not the first round", "the dispatch that needed the member is its first round", "the member serves from the next dispatch", "R3 must answer ROUTE <role> spawn"},
+		{"R3 spawn answer dropped", "`ROUTE <role> spawn <name> [respawn]` (", "`ROUTE <role> <fallback> not-live` (", "R3 must answer ROUTE <role> spawn"},
+		{"R3 spawns only on no line", "otherwise - no line yet, or `Member: <name> = gone`", "otherwise - no line yet", "Dismissed: line gives dismissed"},
+		{"a name spawned twice", "a name is spawned at most once per lead session and scope", "a name may be spawned again", "allocator"},
+		{"spawn=no answer dropped", r3SpawnNo, "`spawn=no` -> ask the owner.", "spawn=no (never ask=no)"},
+		{"route calls another skill", "- `op=route` reads and never writes; it calls no other skill.", "- `op=route` reads and never writes; it calls `lets:team` only with `members`.", "calls no other skill"},
+		{"route writes", "- `op=route` reads and never writes; it calls no other skill.", "- `op=route` may write the team file; it calls no other skill.", "calls no other skill"},
+		{"roster model after the panel", "before the Step 1 panel", "after the Step 1 panel", "roster row's model"},
 		{"name= back in the Agent block", "     subagent_type=\"{role}\",\n", "     subagent_type=\"{role}\",\n     name=\"{agent}\",\n", "passes no name="},
 	}
 	// R2 looks up Member: lines before the roster check: the two R2 bullets swap places.
 	swapped := ""
-	if r2 := between(skill, "**R2 Per role**", "**R3 Members question**"); r2 != "" {
+	if r2 := between(skill, "**R2 Per role**", r3Heading); r2 != "" {
 		var roster, members string
 		for _, l := range strings.Split(r2, "\n") {
 			switch {

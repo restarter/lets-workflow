@@ -661,3 +661,91 @@ func TestDoneMergeLint(t *testing.T) {
 		})
 	}
 }
+
+// lets-huhsd K7 / K8 / K14: /lets:done re-reads the task's newer comments before the
+// scope checklist (every session), sends the team's orchestrator one branch summary
+// in a team worktree (it replaces the Ping offer), and the team promote step proposes
+// the close-out entry for ## 8.
+const (
+	doneNewerComments   = "**Newer comments first.** Read the task's comments (`comment-list`) posted after its latest plan file"
+	doneCommentListCall = "```lets-tracker\ncomment-list task=<task-id>"
+	doneSummaryHead     = "\n### Branch summary (team worktree)\n"
+	donePingHead        = "\n### Ping offer (every \"After PR\" variant below)\n"
+	doneSummaryTell     = "`Skill(skill: \"lets:orc\", args: \"verb=tell target=\\\"<target.name>\\\" footer=none text=<summary>\")`"
+	doneSummaryWhen     = "Only when `lets worktree info --json` reports a `team`, the Existing-PR Guard outcome is `fresh` or `open`, the PR exists, AUTO MODE is off"
+	donePingSkipped     = "(skipped in a team worktree when the Branch summary ran)"
+	doneCloseOut        = "`Proposed for .lets/teams/{callsign}.md ## 8: - {YYYY-MM-DD} - close-out {task-id}: worked {..}; hurt {..}; LETS idea {..}`"
+	doneCloseOutStrict  = "the close-out entry as the first option, then at most 2 candidate facts"
+	doneCloseOutOption  = "{ label: \"Close-out {task-id}\","
+)
+
+func doneTeamFlowProblems(done string) []string {
+	var p []string
+	add := func(s string) { p = append(p, s) }
+	step3 := region(done, doneStep3Head, "\n## Step 4")
+	nc, list, checklist := strings.Index(step3, doneNewerComments), strings.Index(step3, doneCommentListCall), strings.Index(step3, "Compare the task description against actual changes:")
+	if nc < 0 || list < nc || checklist < list {
+		add("done.md Step 3 must read the newer comments (Newer comments first, a comment-list block) before the scope checklist")
+	}
+	summary := region(done, doneSummaryHead, "\n### ")
+	s, ping := strings.Index(done, doneSummaryHead), strings.Index(done, donePingHead)
+	if summary == "" || s < 0 || ping < s {
+		add("done.md must carry ### Branch summary (team worktree) before ### Ping offer")
+	}
+	if !strings.Contains(summary, "Ask: gate peer-send\n") || strings.Contains(summary, "peer-send-own") || !strings.Contains(summary, "Ask: gate peer-send - the owner's typed `/lets:done`") {
+		add("the branch summary is the requested peer send (Ask: gate peer-send, never peer-send-own)")
+	}
+	if !strings.Contains(summary, doneSummaryTell) || !strings.Contains(summary, doneSummaryWhen) || !strings.Contains(summary, "It replaces the Ping offer below.") {
+		add("the branch summary sends one orc verb=tell to the bound / single orchestrator, only in a team worktree with a fresh / open PR, and replaces the Ping offer")
+	}
+	if !strings.Contains(summary, "- **Send** -> the `verb=tell` call above") || !strings.Contains(summary, `question: "Send the branch summary to {target.name}?"`) {
+		add("the branch summary's strict card asks Send / Skip and Send runs the verb=tell call")
+	}
+	if !strings.Contains(region(done, donePingHead, "\n### "), donePingSkipped) {
+		add("the Ping offer is skipped in a team worktree when the Branch summary ran")
+	}
+	promote := region(done, "\n### Team worktree: promote to Standing knowledge\n", "\n### ")
+	if !strings.Contains(promote, doneCloseOut) || !strings.Contains(promote, doneCloseOutStrict) || !strings.Contains(promote, doneCloseOutOption) {
+		add("the team promote step proposes the close-out entry for ## 8 - a proposed line, or the strict card's first option with at most 2 facts")
+	}
+	return p
+}
+
+func TestDoneTeamFlowLint(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "lets", "commands", "done.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := string(b)
+	for _, p := range doneTeamFlowProblems(done) {
+		t.Error(p)
+	}
+	for _, m := range []struct{ name, old, repl, want string }{
+		{"comments not read", doneNewerComments, "**Comments.**", "newer comments"},
+		{"comment-list block dropped", doneCommentListCall, "```lets-tracker\nshow task=<task-id>", "newer comments"},
+		{"summary after the Ping offer", doneSummaryHead, "\n### Branch digest\n", "before ### Ping offer"},
+		{"summary self-started", "Ask: gate peer-send\n```", "Ask: gate peer-send-own\n```", "never peer-send-own"},
+		{"summary pings instead of telling", doneSummaryTell, "`Skill(skill: \"lets:orc\", args: \"verb=ping footer=none text=<summary>\")`", "one orc verb=tell"},
+		{"summary outside a team worktree", doneSummaryWhen, "Always", "one orc verb=tell"},
+		{"summary request sentence dropped", "Ask: gate peer-send - the owner's typed `/lets:done`", "Ask: gate peer-send - optional", "never peer-send-own"},
+		{"summary keeps the Ping offer", "It replaces the Ping offer below.", "The Ping offer below also runs.", "one orc verb=tell"},
+		{"strict card loses its question", `question: "Send the branch summary to {target.name}?"`, `question: "Ping?"`, "Send runs the verb=tell"},
+		{"Send does nothing", "- **Send** -> the `verb=tell` call above", "- **Send** -> nothing", "Send runs the verb=tell"},
+		{"Ping offer still runs after the summary", donePingSkipped, "", "Ping offer is skipped"},
+		{"no close-out proposal", doneCloseOut, "`Proposed for ## 8`", "close-out entry"},
+		{"strict card loses the close-out option", doneCloseOutOption, "{ label: \"{fact 0}\",", "close-out entry"},
+		{"strict card offers 3 facts beside the close-out", doneCloseOutStrict, "the close-out entry as the first option, then at most 3 candidate facts", "close-out entry"},
+	} {
+		t.Run(m.name, func(t *testing.T) {
+			if !strings.Contains(done, m.old) {
+				t.Fatalf("mutant cannot apply: %q is not in done.md - update the mutant with the text it guards", m.old)
+			}
+			for _, p := range doneTeamFlowProblems(strings.Replace(done, m.old, m.repl, 1)) {
+				if strings.Contains(p, m.want) {
+					return
+				}
+			}
+			t.Errorf("mutant %q was not caught (want a problem naming %q)", m.name, m.want)
+		})
+	}
+}

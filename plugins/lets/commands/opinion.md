@@ -131,7 +131,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text
 
 **If `--workflow` was parsed:** skip this step (and Step 4.6 / the in-context aggregation) - go to `## Workflow Mode` below, then resume at Step 5 with the returned aggregate.
 
-**Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=opinion roles=<the panel, bare> fallback=one-shot")` first (`--solo` adds `solo`). A member line gets one item per panel role it takes - the opinion prompt below; the Task calls are the fallback's.
+**Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=opinion roles=<the panel plus the roster's domain roles, bare> fallback=one-shot")` first (`--solo` adds `solo`) - the panel plus the roster's domain roles (`protocol/agents.md` `## Team mode` item 8, announced `<roles> join from the team`). A member line gets one item per panel role it takes - the opinion prompt below; the Task calls are the fallback's.
 
 Open the run: `Skill(skill: "lets:agent-report", args: "op=open command=opinion task={task-id} names={comma-separated agent short names}")` (task omitted when none). Each prompt carries its agent's `REPORT_FILE:` line.
 

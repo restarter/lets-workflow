@@ -13,7 +13,7 @@ Turn a task or idea into a detailed implementation plan. Clarifies scope, explor
 
 ## --fast mode
 
-`/lets:plan --fast` (combinable with a task-id or feature description, e.g. `/lets:plan lets-abc --fast`) skips the three subagent-dispatch phases - **Step 4** (explorer agents), **Step 6** (architect agents), **Step 7** (expert agents) - and replaces them with orchestrator-only equivalents (read files yourself, draft approaches inline, self-evaluate risks). Use it when the user explicitly wants a collaborative talk-through without subagent budget: "let's just plan it together, I'll review". Everything else - clarifying questions, interactive discussion, plan format, tracker recording, the saved file - is identical to the full flow. The plan's shape doesn't change; only *how* it's built.
+`/lets:plan --fast` (combinable with a task-id or feature description, e.g. `/lets:plan lets-abc --fast`) skips the one-shot subagents of the three dispatch phases - **Step 4** (explorer agents), **Step 6** (architect agents), **Step 7** (expert agents). Outside a team worktree (or with `--solo`) it replaces them with orchestrator-only equivalents (read files yourself, draft approaches inline, self-evaluate risks); in a team worktree the team's members take part instead, as below. Use it when the user explicitly wants a collaborative talk-through without one-shot subagent budget: "let's just plan it together, I'll review". Everything else - clarifying questions, interactive discussion, plan format, tracker recording, the saved file - is identical to the full flow. The plan's shape doesn't change; only *how* it's built. In a team worktree `--fast` dispatches no one-shot agent, but the team's members take part: the Codebase Map from the explorer route, the designs from the architect route, the evaluation from the roster's domain roles - each through `op=route ... fallback=inline` (a member may be spawned on first need); outside a team worktree, or with `--solo`, it stays orchestrator-only.
 
 When `--fast` is **not** set, run the full flow exactly as written.
 
@@ -132,9 +132,9 @@ LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
 cat "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null | head -200
 ```
 
-### --fast: orchestrator-only exploration
+### --fast: exploration without one-shot agents
 
-**If `--fast` is set:** skip the explorer-dispatch phase below (Exploration Strategy, Show Exploration Plan, Launch Explorers). Instead, build the Codebase Map yourself:
+**If `--fast` is set:** skip the explorer-dispatch phase below (Exploration Strategy, Show Exploration Plan, Launch Explorers). In a team worktree `--fast` dispatches no one-shot agent, but the team's members take part: the Codebase Map from the explorer route, the designs from the architect route, the evaluation from the roster's domain roles - each through `op=route ... fallback=inline` (a member may be spawned on first need); outside a team worktree, or with `--solo`, it stays orchestrator-only. In a team worktree first `Skill(skill: "lets:member-run", args: "op=route command=plan roles=explorer fallback=inline")` (`--solo` adds `solo`): a `member` or `spawn` line -> the team's explorer maps every focus area as Launch Explorers' **Team mode** says (one brief, read with `op=receive`), and its map is the Codebase Map; an `inline` line or `TEAM off` -> build the Codebase Map yourself:
 
 - Read/Grep/Glob the files relevant to the feature goal + user clarifications, on demand - prioritize the entry points, the modules the feature touches, and the existing patterns it should follow.
 - Iterate: read a file, learn something, decide what to read next. Stop when you can describe the relevant surface confidently.
@@ -251,7 +251,7 @@ Focus ONLY on {focus area} - other explorers cover other areas."
 
 ### Synthesize Codebase Map
 
-When explorers were dispatched in this run (full mode): `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names=explorer-1,...,explorer-N")`, and each member with `op=receive` - READ EVERY REPORT IN FULL; an explorer `GAP` takes the "If any explorer fails" branch above. Keep every `GAP` for Step 9.
+When explorers were dispatched in this run - one-shot (full mode) or the team's explorer (any mode): `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names=explorer-1,...,explorer-N")`, and each member with `op=receive` - READ EVERY REPORT IN FULL; an explorer `GAP` takes the "If any explorer fails" branch above. Keep every `GAP` for Step 9.
 
 After all explorers return, synthesize a combined codebase map with one section per explorer:
 
@@ -350,9 +350,9 @@ AskUserQuestion(
 
 ## Step 6: Architecture Design
 
-### --fast: orchestrator-only design
+### --fast: design without one-shot agents
 
-**If `--fast` is set:** skip the architect dispatch (Architect Brief, parallel launch). Instead, draft the architecture yourself for each approach the user selected in Step 5 - using the codebase map, the user's clarifications, and your own analysis. Produce the same `## {Approach Name}` shape (Summary / Components / Files / Data Flow / Trade-offs) for each. Present the design(s) to the user, then go to **Checkpoint: Architecture Review** below (same checkpoint, same options).
+**If `--fast` is set:** skip the architect dispatch (Architect Brief, parallel launch). In a team worktree `--fast` dispatches no one-shot agent, but the team's members take part: the Codebase Map from the explorer route, the designs from the architect route, the evaluation from the roster's domain roles - each through `op=route ... fallback=inline` (a member may be spawned on first need); outside a team worktree, or with `--solo`, it stays orchestrator-only. In a team worktree first `Skill(skill: "lets:member-run", args: "op=route command=plan roles=architect fallback=inline")` (`--solo` adds `solo`; a later phase of this run passes `team=<c>`): a `member` or `spawn` line -> the team's architect designs each selected approach as the Architect Brief's **Team mode** says (one item per approach, read with `op=receive`); an `inline` line or `TEAM off` -> draft the architecture yourself for each approach the user selected in Step 5 - using the codebase map, the user's clarifications, and your own analysis. Produce the same `## {Approach Name}` shape (Summary / Components / Files / Data Flow / Trade-offs) for each. Present the design(s) to the user, then go to **Checkpoint: Architecture Review** below (same checkpoint, same options).
 
 Then jump to **Checkpoint: Architecture Review** (use the multi-approach or single-approach variant as applicable).
 
@@ -424,7 +424,7 @@ OUTPUT:
 
 ### Checkpoint: Architecture Review
 
-When architects were dispatched (full mode, not `--fast`): `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names=architect-a,...")`, and each member with `op=receive` - READ EVERY REPORT IN FULL; an architect `GAP` is the "If any architect fails" branch. Keep every `GAP` for Step 9.
+When architects were dispatched - one-shot (full mode) or the team's architect (any mode): `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names=architect-a,...")`, and each member with `op=receive` - READ EVERY REPORT IN FULL; an architect `GAP` is the "If any architect fails" branch. Keep every `GAP` for Step 9.
 
 After all architects return, present results.
 
@@ -493,9 +493,9 @@ AskUserQuestion(
 
 ## Step 7: Expert Evaluation
 
-### --fast / Self-evaluation: orchestrator-only evaluation
+### --fast / Self-evaluation: evaluation without one-shot experts
 
-**If `--fast` is set, OR the user picks "Self-evaluation" at the Expert Selection checkpoint below:** do an orchestrator-only evaluation - no expert subagents. (`--fast` skips the Suggest Experts / Expert Selection / Dispatch steps entirely; the gate option lands here as the chosen answer.) Self-evaluate the chosen architecture from project context: name the real risks, the proportionality concerns (overengineering / underspec), and the trade-offs. Present them in the same `## Expert Evaluation` shape (a short list of findings + a Risks & Suggestions list), then add:
+**If `--fast` is set, OR the user picks "Self-evaluation" at the Expert Selection checkpoint below:** no one-shot expert. In a team worktree `--fast` dispatches no one-shot agent, but the team's members take part: the Codebase Map from the explorer route, the designs from the architect route, the evaluation from the roster's domain roles - each through `op=route ... fallback=inline` (a member may be spawned on first need); outside a team worktree, or with `--solo`, it stays orchestrator-only. In a team worktree with roster domain roles (not `--solo`) route them first - `Skill(skill: "lets:member-run", args: "op=route command=plan roles=<the roster's domain roles, bare> fallback=inline")`, announced `<roles> join from the team` (`protocol/agents.md` `## Team mode` item 8) - one item each, collected as **Checkpoint: Evaluation Results** says; the lead's self-evaluation below sits beside their reports. (`--fast` skips the Suggest Experts / Expert Selection / Dispatch steps entirely; the gate option lands here as the chosen answer.) Self-evaluate the chosen architecture from project context: name the real risks, the proportionality concerns (overengineering / underspec), and the trade-offs. Present them in the same `## Expert Evaluation` shape (a short list of findings + a Risks & Suggestions list), then add:
 
 > *This evaluation skipped the expert agents. For a second opinion before executing, run `/lets:opinion` or `/lets:review --plan` after the plan is saved.*
 
@@ -531,7 +531,7 @@ AskUserQuestion(
     question: "Which experts should evaluate the architecture?",
     header: "Experts",
     options: [
-      { label: "Full panel (Recommended)", description: "Pragmatist + N domain experts based on feature. Separate rate limit." },
+      { label: "Full panel (Recommended)", description: "Pragmatist + N domain experts based on feature. Separate rate limit." },  /* in a team worktree with roster domain roles: "Pragmatist + N one-shot experts; {roles} join from the team either way" */
       { label: "Pragmatist only", description: "Quick evaluation, just overengineering check" },
       { label: "Self-evaluation", description: "No agents - orchestrator critiques its own architecture (risks, overengineering, trade-offs)" },
       { label: "Skip evaluation", description: "Architecture is solid, go straight to plan" }
@@ -544,13 +544,13 @@ AskUserQuestion(
 **Handle response:**
 - **Full panel** -> dispatch recommended experts
 - **Pragmatist only** -> dispatch only pragmatist
-- **Self-evaluation** -> no subagents: run the orchestrator-only evaluation from "### --fast / Self-evaluation: orchestrator-only evaluation" above (same `## Expert Evaluation` shape + the second-opinion note), then go to **Checkpoint: Evaluation Results**. Unlike **Skip**, this still produces an evaluation - it just spends no agent budget.
-- **Skip evaluation** -> proceed directly to Step 9 (Plan Generation)
+- **Self-evaluation** -> no subagents: run the self-evaluation from "### --fast / Self-evaluation: evaluation without one-shot experts" above (same `## Expert Evaluation` shape + the second-opinion note), then go to **Checkpoint: Evaluation Results**. Unlike **Skip**, this still produces an evaluation - it just spends no one-shot agent budget. In a team worktree the roster's domain roles are routed and collected beside it whatever the answer (`--solo` off).
+- **Skip evaluation** -> no one-shot expert. In a team worktree with roster domain roles (not `--solo`) they are routed and collected whatever the answer - Dispatch Experts' **Team mode** with no picked expert and `fallback=inline` (a busy or dismissed member never becomes a one-shot expert), then **Checkpoint: Evaluation Results** - else proceed directly to Step 9 (Plan Generation)
 - **Other** (free text) -> parse expert names from text, dispatch selected
 
 ### Dispatch Experts
 
-**Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=plan roles=<the picked experts, bare> fallback=one-shot")` first (`--solo` adds `solo`; a later phase of this run passes `team=<c>`). Roster roles go to members, one item each; the rest are announced one-shots. `lets:architect` stays never-suggested (Suggest Experts above).
+**Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=plan roles=<the picked experts plus the roster's domain roles, bare> fallback=one-shot")` first (`fallback=inline` on the Skip / Self-evaluation path, where no one-shot expert runs; `--solo` adds `solo`; a later phase of this run passes `team=<c>`) - the picked experts plus the roster's domain roles (`## Team mode` item 8: announced `<roles> join from the team`). Roster roles go to members, one item each; the rest are announced one-shots. `lets:architect` stays never-suggested (Suggest Experts above).
 
 Name the experts' report files first: `Skill(skill: "lets:agent-report", args: "op=add dir={REPORT_DIR} names={comma-separated agent short names}")` when this run already has a `REPORT_DIR`, else `op=open command=plan task={task-id} names=...`. Each prompt carries its `REPORT_FILE:` line right after `ultrathink`.
 
@@ -582,7 +582,7 @@ PERSONALITY:
 
 ### Checkpoint: Evaluation Results
 
-When experts were dispatched (Full panel / Pragmatist only / named experts - not `--fast`, Self-evaluation or Skip): `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names={the expert names}")`, and each member with `op=receive` - READ EVERY REPORT IN FULL; a gap renders as "**{Expert}:** no report ({state})". Keep every `GAP` for Step 9.
+When experts or roster domain members were dispatched (one-shot experts: Full panel / Pragmatist only / named; members: any mode): `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names={the expert names}")`, and each member with `op=receive` - READ EVERY REPORT IN FULL; a gap renders as "**{Expert}:** no report ({state})". Keep every `GAP` for Step 9.
 
 After all experts respond, present findings:
 
@@ -853,7 +853,7 @@ Plan: {saved plan path}
 ## Plan Ready: **{task title}** (`{task-id}`)
 
 Saved: `{ARTIFACT_FILE}`
-Built: {full flow (explorer + architect + expert agents) | fast mode (orchestrator-only - no subagents)}
+Built: {full flow (explorer + architect + expert agents) | fast mode (no one-shot agents; team: <roles that took part>) | fast mode (orchestrator-only - no subagents)}
 {when any GAP: one line per gap - {phase}: {name} did not report ({state})}
 
 ### Approach
@@ -881,7 +881,7 @@ Want a clean context before executing? Run `/clear` then `/lets:execute` - the t
 └────────────────────────────────────┘
 ```
 
-(In fast mode, nudge `/lets:check --plan` or `/lets:review --plan` first - the plan didn't get agent review.)
+(In fast mode, nudge `/lets:check --plan` or `/lets:review --plan` first - no one-shot agent reviewed the plan; in a team worktree name the members that did (`Built:`).)
 
 ## Rules
 
@@ -891,7 +891,7 @@ Want a clean context before executing? Run `/clear` then `/lets:execute` - the t
 - A phase transition that chooses between options asks; a pure Proceed? asks only at `strict`
 - **NEVER hardcode approach names** like "Minimal/Maximal/Pragmatic" - derive from exploration context
 - **ALL parallel agents in a SINGLE message** - never sequential when parallel is possible
-- **`--fast` skips Steps 4/6/7 subagent dispatch only** - it does NOT skip the clarifying questions, the checkpoints (each by its level), the discussion, or any user approval gate. Output plan format is identical; record which mode was used in the Plan Ready output.
+- **`--fast` skips one-shot subagent dispatch only; in a team worktree its members still take part** - it does NOT skip the clarifying questions, the checkpoints (each by its level), the discussion, or any user approval gate. Output plan format is identical; record which mode was used in the Plan Ready output.
 - **Exact file paths** in plan - verified against explorer findings (or orchestrator's own reads in fast mode)
 - **Complete code snippets** - no stubs, no "implement X here"
 - **Plan is the artifact** - session ends when plan is saved

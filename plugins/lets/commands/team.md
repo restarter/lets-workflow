@@ -22,7 +22,7 @@ Run several independent tasks at once: each task gets its own worktree and its o
 - `stop` -> go to Stop
 - `create [<callsign>] --area <a>` -> go to Create (carry `--orca` / `--cmux` / `--tmux`, `--launch-mode <m>` / `--auto` / `--all-in` and `--lead-name <n>` with it)
 - `disband <callsign>` -> go to Disband
-- `members [roles=<r,...>]` / `members restore [lean]` -> go to Step M6 (internal: member-run `op=route` calls `members roles=`, `/lets:start` calls `members restore`; not offered in the picker below)
+- `members` -> Step M6 (internal: `/lets:start` calls it; not offered in the picker)
 
 **If no argument**, Ask: input - use **AskUserQuestion**:
 
@@ -381,7 +381,7 @@ show task=<id>   # title + description for the worker spec
 
 Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text is in your current context (members only through member-run).
 
-Spawn, Roster and Dismiss manage a standing team: the `lets:*` agents its lead session runs, defined by the team file's roster. Continuity is files only - the harness restores no member after a lead restart, so a member is respawned from the team file, never resumed from memory; each spawn records `Member: <name> = <agentId> lets:<role> (lead <session6>)` in `## 7` (the forms of templates/team.md); a member is addressed by that id; a new lead session holds no `Member:` line of its own and respawns (`spawn --roster`). Every spawn and dismiss goes through the member-run skill; this command never calls an agent tool itself. Every member writes its report to a REPORT_FILE the lead names through the `agent-report` skill and reads in full (Step M5). With `link: peer` (lead restarted) members do not message each other; the lead restores the team with `spawn --roster` (D2, owner 2026-09-26).
+Spawn, Roster and Dismiss manage a standing team: the `lets:*` agents its lead session runs, defined by the team file's roster. Continuity is files only - the harness restores no member after a lead restart, so a member is respawned from the team file, never resumed from memory; each spawn records `Member: <name> = <agentId> lets:<role> (lead <session6>)` in `## 7` (the forms of templates/team.md); a member is addressed by that id; a new lead session holds no `Member:` line of its own, so each roster role is respawned when a command first needs it (`protocol/roles.md` `## Team flow`); `/lets:team spawn --roster` restores all at once on the owner's word. Every spawn and dismiss goes through the member-run skill; this command never calls an agent tool itself. Every member writes its report to a REPORT_FILE the lead names through the `agent-report` skill and reads in full (Step M5). With `link: peer` (lead restarted) members do not message each other; a gone member is respawned when a command first needs it (`protocol/roles.md` `## Team flow`), and `/lets:team spawn --roster` restores all at once on the owner's word (D2, owner 2026-09-26).
 
 ### Step M0: Team
 
@@ -401,7 +401,7 @@ The lead, from the same envelope's `team_lead`: `match` `lead` -> nothing; `othe
 
 ### Step M1: One Member (`spawn <role> [name]`)
 
-1. **Role.** `<role>` is a bare role (`architect`, `skeptic`, `explorer`, `implementer`, ... - the team file's Available roles); the agent is `lets:<role>`. `lets:actor` is never a member.
+1. **Role.** `<role>` is a bare role (`architect`, `skeptic`, `explorer`, `implementer`, ... - the roles of `protocol/roles.md` `## Team flow`); the agent is `lets:<role>`. `lets:actor` is never a member.
 2. **Name.** The `[name]` argument; else the name of the roster row for this role that is not reachable and has no `Dismissed: <name>` line by this lead session; else `<role>` under the same condition; else the next free `-N` suffix (`<role>-2`, ...) under the same condition. An explicit `[name]` that is reachable goes to the Step 4 gate; one that carries such a `Dismissed:` line takes Step 4's **Fresh name** path at once (the next free suffix; its line is already there) - a dismissed name is never spawned again by this lead session. A name is `[a-z0-9-]{1,40}` and bare - the agent runs as `<c>-<name>` where the Agent tool takes a name.
 3. **Model.** The roster row's `model`; else none, and member-run uses the role's default.
 4. **Same name reachable -> refused.** The name is reachable (Step M0), or a surviving peer pane carries it -> spawn nothing under it. This gate is the only guard: member-run does not refuse a duplicate name. The question names which case it is: a member, or a peer pane.
@@ -423,7 +423,7 @@ AskUserQuestion(
 
    **Fresh name** -> append `Dismissed: <name> (lead <session6>)` to the team file's `## 7. Current task`, then continue with `<name>-2`. A member: the survivor is recorded dismissed and never messaged again - an idle member cannot be closed (`TaskStop` answers "not running"). A peer pane: it keeps running until someone closes that pane by hand.
 5. **Report file.** Each `Reports:` line in the team file's `## 7. Current task` reads `Reports: <dir> (lead <session6>)`, `<session6>` = the first 6 characters of the lead session that opened it. Take the line whose `<session6>` is this session's (`$CLAUDE_CODE_SESSION_ID`); `<Reports dir>` below is its dir. None - no line, or only lines of an earlier lead session (a new lead session for the same task opens a NEW directory and APPENDS a second `Reports:` line, never reusing the old one) -> `Skill(skill: "lets:agent-report", args: "op=open command=team task={task-id} names=member-{name}-n0")`, then append `Reports: <REPORT_DIR> (lead <session6>)` to `## 7. Current task`. Present -> `Skill(skill: "lets:agent-report", args: "op=add dir=<dir> names=member-{name}-n0")`; a later round of the same member -> `op=add names=member-{name}-n{k}` (k = the next round). `TAKEN` (this lead session already gave that report name a file) -> the next `member-{name}-n{k}` that op=add does not answer `TAKEN`. The echoed `REPORT_FILE member-{name}-n{k}=<path>` is this round's report file; the member's prompt carries it as its own line `REPORT_FILE: <path>`.
-6. **Brief.** Write `.lets/cache/member-<c>-<name>.md` with the Write tool: "Read .lets/teams/<c>.md and the Resume artefacts listed in its section 7. You are <name> (lets:<role>) of team <c>. Your FIRST message to the lead, before any work, announces you: `STATUS: <c>-<name> online - <role> (lets:<role>)`, then `RESULT: the routes you answer and the task you read in section 7 (or no current task)`. Continue from those files; do not redo finished work. Answer in the team file's message format. Message another teammate directly when you need its input - its area, an answer only it has. A teammate's address is its agent id - the latest `Member: <name> = <agentId> lets:<role> (lead <session6>)` line in the team file's `## 7`. Re-read `## 7` right before you send - teammates spawned after you are not in what you read at spawn, and a teammate may have been dismissed since: send only when the name's latest line holds an id and no `Dismissed: <name>` line exists for that lead session; otherwise route the input through the lead with a `FOR <role>:` line. Approvals, task state, and anything outside your boundaries still go through the lead. A decision you reach with another teammate goes into your REPORT_FILE. With `link: peer` (the lead was restarted) send no member-to-member messages - the lead respawns the roster (`/lets:team spawn --roster`) to restore the team.", then its own last line `REPORT_FILE: <path>` (Step 5's path) - an implementer reads its REPORT_FILE from the brief.
+6. **Brief.** Write `.lets/cache/member-<c>-<name>.md` with the Write tool: "Read .lets/teams/<c>.md and the Resume artefacts listed in its section 7. You are <name> (lets:<role>) of team <c>. Your FIRST message to the lead, before any work, announces you: `STATUS: <c>-<name> online - <role> (lets:<role>)`, then `RESULT: the routes you answer and the task you read in section 7 (or no current task)`. Continue from those files; do not redo finished work. Answer in the team file's message format. Message another teammate directly when you need its input - its area, an answer only it has. A teammate's address is its agent id - the latest `Member: <name> = <agentId> lets:<role> (lead <session6>)` line in the team file's `## 7`. Re-read `## 7` right before you send - teammates spawned after you are not in what you read at spawn, and a teammate may have been dismissed since: send only when the name's latest line holds an id and no `Dismissed: <name>` line exists for that lead session; otherwise route the input through the lead with a `FOR <role>:` line. Approvals, task state, and anything outside your boundaries still go through the lead. A decision you reach with another teammate goes into your REPORT_FILE. With `link: peer` (the lead was restarted) send no member-to-member messages - a gone teammate is respawned when a command first needs it." (**Joining mid-task.** The team file's `## 7` names a task whose plan (`.lets/plans/*-<task-id>-plan*.md`, newest, not `-idea`) exists and is not executed (no `.lets/cache/delegated-run-<task-id>.json`, no task heading ending in `[DONE]`) -> the brief adds: `Your first round is a PLAN-mode review of <plan path> as <role>: after the STATUS line, write your findings to REPORT_FILE.` - no question, no second send. The spawn round's report is read through Step M5 as for any spawn, and the lead shows its findings. No such plan -> the brief is unchanged. Nothing follows the spawn as a separate message (a send would answer `member_busy` while the spawn round runs).), then its own last line `REPORT_FILE: <path>` (Step 5's path) - an implementer reads its REPORT_FILE from the brief.
 7. **Spawn.**
 
 ```
@@ -432,11 +432,11 @@ Skill(skill: "lets:member-run", args: "op=spawn scope=<c> name=<name> role=lets:
 
    Drop `model=` when Step 3 found none. `role_not_allowed` -> name it; stop. The report arrives as a `REPORT_WRITTEN` pointer - read it through Step M5, never from the message.
 8. **Record.** Append `Member: <name> = <agentId> lets:<role> (lead <session6>)` to `## 7`, the agentId from member-run's return and `<role>` the spawned role.
-9. **New role.** A role with no roster row -> after the spawn, show the row `| <name> | <role> | lets:<role> | <model> | |` and ask the lead in words; append it to the Roster table only on the lead's OK.
+9. **New role.** A role with no roster row -> after a SUCCESSFUL spawn (item 8 recorded its `Member:` line), append `| <name> | <role> | lets:<role> | <model> | |` to `## 3` and say so in one line - the typed `/lets:team spawn <role>` is the owner's word; no question. A refused or failed spawn (`role_not_allowed`, an error) writes no row.
 
 ### Step M2: The Whole Roster (`spawn --roster`)
 
-1. Every roster row except `lead` that is not reachable (Step M0) and has no `Dismissed: <name>` line by this lead session is a candidate - a surviving peer pane (`lets peers who`) stays a candidate, for item 2's re-use check. No candidate -> spawn nothing and ask nothing: called directly, one line `Nothing to respawn - every roster member of {c} is reachable or dismissed`; called from Step M6 `restore`, no line (its caller shows the roster).
+1. Every roster row except `lead` that is not reachable (Step M0) and has no `Dismissed: <name>` line by this lead session is a candidate - a surviving peer pane (`lets peers who`) stays a candidate, for item 2's re-use check. No candidate -> spawn nothing and ask nothing: called directly, one line `Nothing to respawn - every roster member of {c} is reachable or dismissed`.
 2. A **surviving pane**: a candidate whose `<c>-<name>` session still runs (Step M0's `lets peers who` test). It may be re-used only when exactly one live session carries that name.
 3. One confirm, naming the count and each `name (model)`. `{LETS_GATES}` is not `strict` (missing reads as `standard`) and Step 2 found no re-usable pane -> no question: print `Respawning {N} members of {c}: {name (model), ...}` and do **Respawn all**. Otherwise (`strict`, or a re-usable pane - a real choice) -> ask. The card declares both branches: the routine respawn at `strict` is `gate confirm` (asks only at `strict`); a re-usable surviving pane is `input` (whether to keep its old context only the owner knows - it asks at every level).
 
@@ -467,7 +467,7 @@ AskUserQuestion(
 
 After Step M0: the roster rows joined by name with this lead session's latest `Member:` lines and its `Dismissed:` lines in `## 7. Current task`, and `ListAgents` for the busy state; the lead row from `team_lead`. Status is `busy` (its id listed `running`), `idle` (reachable, not running), `gone` (its latest line is `= gone`), `dismissed`, or `not spawned`.
 
-Called by another command (`/lets:start`, Step M6 `restore`) -> the table only, no LETS box: that command's own output carries the footer.
+Called by another command (`/lets:start`) -> the table only, no LETS box: that command's own output carries the footer.
 
 ```
 ## Team {c}
@@ -510,44 +510,35 @@ On EVERY notification from a member - a message, an idle notification, a complet
 
 Every `GAP` line goes into the team file's `## 8. Decisions` as `{name}: no report ({state})` - a missing report is never read as "nothing to report". The order is fixed: peek, nudge once, collect - inside `op=receive`.
 
-### Step M6: Members question (`members`)
+### Step M6: Roster question (`members`)
 
-Called by member-run `op=route` as `members roles=<r,...>` (a roster role a dispatch needs is not reachable) and by `/lets:start` as `members restore [lean]` (a lead session starting, lets-6ll9s). It never calls `op=route`.
+Called by `/lets:start` only. It never calls `op=route` and spawns nothing: members are spawned when a command first needs them (`protocol/roles.md` `## Team flow`). After Step M0 (its lead line only when called directly). In this order, returning exactly one `ROSTER` line:
 
-**`restore`** (only when called as `members restore [lean]`; `members` and `members roles=` go straight to items 1-3) - after Step M0, before items 1-3, the first that applies; every branch ends with Step M3's table (no box) and returns one `MEMBERS` line:
-- Unattended turn (item 2's test) -> spawn nothing, no marker, one line `no member of {team} respawned - unattended turn; an interactive /lets:start restores the roster`; `MEMBERS skipped unattended`.
-- `lean` given (the owner started lean: `/lets:start --solo` or said so) -> spawn nothing; write item 3's marker unless `## 7` already holds it, so member-run's route does not ask this lead session; `MEMBERS lean`.
-- The roster holds a row besides `lead` -> Step M2 for the whole roster, with no Members question and no marker (M2's own rule still asks at `strict` or for a re-usable pane); `MEMBERS restored <names>` or `MEMBERS restored none`.
-- A lead-only roster -> items 1-3 below (the Members question - a new team's role picker).
-
-After Step M0 (its lead line only when called directly, not from `/lets:start` or `op=route`). In this order, returning exactly one `MEMBERS` line:
-
-1. `## 7` holds a `Members asked: (lead <session6>)` line -> one line `Members already asked in this lead session - /lets:team spawn <role> starts one`, ask nothing; `MEMBERS skipped asked`.
-2. Unattended turn - the current turn is a `/loop` iteration or a scheduled agent's turn, whichever command led here - nobody answers: ask nothing, spawn nothing, write NO marker, and print one line `no member of {team} is live - /lets:team spawn <role> or spawn --roster starts them; an interactive /lets:start asks`; `MEMBERS skipped unattended`. Every other turn asks - a permission mode (`auto`, `bypassPermissions`) or a `.lets/cache/pipeline-state-*` marker is not unattended.
-3. Ask. A `choice`: at `minimal` the `(Recommended)` option below is the answer - no question, say so in one line. `roles=` given -> the question names them: "{roles} of {team} not reachable. Which members should I spawn?"; none given -> "No member of {team} is reachable. Which members should I spawn?". After the answer - None included - append `Members asked: (lead <session6>)` to `## 7`, then `MEMBERS spawned <roles>` or `MEMBERS none`.
-
-The options, at most 4, in this order: **Team file's roster** - only when the team file's `## 3. Roster` holds a row besides `lead`, and then `(Recommended)`; **Architect + skeptic + explorer** - `(Recommended)` when the roster has no such row; **Skeptic + explorer**; **None**. A preset with exactly the roster's member roles is not shown a second time.
+1. The team file's `## 3. Roster` holds a row besides `lead`, or a `Roster: lead only` line -> ask nothing; `ROSTER <the roster's member roles>` or `ROSTER lead-only`. The roster is chosen once per team; a role is added later with `/lets:team spawn <role>`.
+2. Unattended turn - the current turn is a `/loop` iteration or a scheduled agent's turn, whichever command led here - nobody answers: ask nothing, write nothing, and print one line `roster not chosen - an interactive /lets:start asks`; `ROSTER skipped unattended`. Every other turn asks - a permission mode (`auto`, `bypassPermissions`) or a `.lets/cache/pipeline-state-*` marker is not unattended.
+3. Ask. A `choice`: at `minimal` the `(Recommended)` option below is the answer - no question, say so in one line.
 
 Ask: choice
 ```
 AskUserQuestion(
   questions=[{
-    question: "No member of {team} is reachable. Which members should I spawn?",  /* with roles=: "{roles} of {team} not reachable. Which members should I spawn?" */
-    header: "Members",
+    question: "Which roles does team {team} have? Members are spawned when a command first needs them.",
+    header: "Roster",
     options: [
-      { label: "Team file's roster (Recommended)", description: "Spawn {the roster's member rows} from the team file" },  /* only when the roster holds a member row; otherwise "(Recommended)" goes on "Architect + skeptic + explorer" */
-      { label: "Architect + skeptic + explorer", description: "The three standard members; missing rows are added to the roster" },
-      { label: "Skeptic + explorer", description: "The checker and the mapper; missing rows are added to the roster" },
-      { label: "None", description: "Spawn nothing now; asked again in a new lead session" }
+      { label: "Core roles (Recommended)", description: "architect, explorer, skeptic, implementer - each spawned on first need" },
+      { label: "Core + roles I name", description: "The core four plus the lets:* roles you name in the Other text" },
+      { label: "Lead only", description: "No member rows; add a role later with /lets:team spawn <role>" }
     ],
     multiSelect: false
   }]
 )
 ```
 
-- **Team file's roster** -> `Skill(skill: "lets:team", args: "spawn --roster")`.
-- **A preset** -> the pick is the lead's OK for the rows: append `| <role> | <role> | lets:<role> | | |` as a new last row of the team file's `## 3. Roster` table for each role of the preset that has no row there, then `Skill(skill: "lets:team", args: "spawn <role>")` for each role of the preset, in the order shown. A row is never deleted here - the lead deletes one by hand.
-- **None** -> nothing is spawned; asked again in a new lead session (item 3's marker).
+- **Core roles** -> append `| <role> | <role> | lets:<role> | | |` as a new last row of the team file's `## 3. Roster` table for `architect`, `explorer`, `skeptic`, `implementer`, each that has no row there; `ROSTER architect,explorer,skeptic,implementer`.
+- **Core + roles I name** -> the same rows, plus one row per role the Other text names - a shipped `lets:*` agent, never `lets:actor`; an unknown name is said in one line and skipped; no names given -> ask in one line which roles to add. `ROSTER <roles>`.
+- **Lead only** -> no row; append the line `Roster: lead only (<YYYY-MM-DD>)` under the table; `ROSTER lead-only`.
+
+The answer spawns nothing and writes no `Members asked:` line; the question never returns for this team. A row is never deleted here - the lead deletes one by hand.
 
 ---
 

@@ -109,6 +109,12 @@ Decision over the PRs the lookup kept - first matching row wins, so an open PR a
 show task=<task-id>   # returns {id,title,status,url,description}; read description - plus any field the adapter's `show` declares (beads: `type`) - to verify scope
 ```
 
+**Newer comments first.** Read the task's comments (`comment-list`) posted after its latest plan file (`.lets/plans/*-<task-id>-plan*.md`, by the date in its name; no plan -> after the date of the task-state `start:` commit). List each one that changes scope or the plan in one line, `{date} {author}: {gist}`, before the checklist - an owner decision posted mid-run overrides the plan, and a requirement it adds is checked like any other. None -> nothing printed.
+
+```lets-tracker
+comment-list task=<task-id>   # every comment with its date and author; only those newer than the plan file (or the start: commit) are read here
+```
+
 Compare the task description against actual changes:
 
 1. Read the full task description and any design/notes fields
@@ -398,15 +404,16 @@ comment-add task=<task-id> body-file=.lets/cache/comment-<task-id>.md
 
 ### Team worktree: promote to Standing knowledge
 
-Only when `lets worktree info --json` reports a `team`; otherwise skip this subsection. Before the close in Step 8, list the candidate facts - from the team file's `## 8. Decisions` and this task's notes and comments - that a future task of this team should know. A candidate `## 9. Standing knowledge` already holds - one `/lets:note --team` wrote mid-task - is skipped, not promoted again. `{LETS_GATES}` is `standard` or `minimal` (or missing) -> no card: the strongest (at most 3) are proposed, never written - one line each, `Proposed for .lets/teams/{callsign}.md ## 9: - {YYYY-MM-DD} ({task-id}) - {fact} - {why}` (core `## Discovery Logging`); the lead appends the ones the owner's reply accepts; no candidate -> nothing. `{LETS_GATES}` is `strict` -> one separate question - at most 3 candidates (more -> the 3 strongest, the rest named in the question text) and a last "None" option:
+Only when `lets worktree info --json` reports a `team`; otherwise skip this subsection. Before the close in Step 8, list the candidate facts - from the team file's `## 8. Decisions` and this task's notes and comments - that a future task of this team should know. A candidate `## 9. Standing knowledge` already holds - one `/lets:note --team` wrote mid-task - is skipped, not promoted again. It also proposes this task's close-out entry for `## 8. Decisions` (the team file's `## 10. Close-out`): `- {YYYY-MM-DD} - close-out {task-id}: worked {..}; hurt {..}; LETS idea {..}`. `{LETS_GATES}` is `standard` or `minimal` (or missing) -> no card: the close-out entry first, as `Proposed for .lets/teams/{callsign}.md ## 8: - {YYYY-MM-DD} - close-out {task-id}: worked {..}; hurt {..}; LETS idea {..}`, then the facts: the strongest (at most 3) are proposed, never written - one line each, `Proposed for .lets/teams/{callsign}.md ## 9: - {YYYY-MM-DD} ({task-id}) - {fact} - {why}` (core `## Discovery Logging`); the lead appends the ones the owner's reply accepts; no candidate fact -> only the close-out line. `{LETS_GATES}` is `strict` -> one separate question - at most 3 candidates: the close-out entry as the first option, then at most 2 candidate facts (more -> the 2 strongest, the rest named in the question text) and a last "None" option:
 
 Ask: gate confirm
 ```
 AskUserQuestion(
   questions=[{
-    question: "Promote any of these to the team's Standing knowledge?",
+    question: "Write any of these to the team file (close-out to ## 8, facts to ## 9)?",
     header: "Knowledge",
     options: [
+      { label: "Close-out {task-id}", description: "worked {..}; hurt {..}; LETS idea {..} - to ## 8" },
       { label: "{fact 1, one line}", description: "{where it came from}" },
       { label: "{fact 2, one line}", description: "{where it came from}" },
       { label: "None", description: "Promote nothing" }
@@ -416,7 +423,7 @@ AskUserQuestion(
 )
 ```
 
-The lead appends each picked fact to the team file's `## 9. Standing knowledge` as `- {YYYY-MM-DD} ({task-id}) - {fact} - {why}` (`.lets/teams/<team>.md`; the lead is its only writer). "None" (or nothing picked) -> nothing written. It never blocks the close.
+The lead appends a picked close-out entry to the team file's `## 8. Decisions` as `- {YYYY-MM-DD} - close-out {task-id}: worked {..}; hurt {..}; LETS idea {..}`, and each picked fact to its `## 9. Standing knowledge` as `- {YYYY-MM-DD} ({task-id}) - {fact} - {why}` (`.lets/teams/<team>.md`; the lead is its only writer). "None" (or nothing picked) -> nothing written. It never blocks the close.
 
 ### Remember
 
@@ -734,7 +741,33 @@ AskUserQuestion(
 - **Next task** -> show the tracker's `ready` view (top 5), ask user to pick. When picked: invoke `Skill(skill: "lets:take-task", args: "<task-id>")` for status update + branch setup. Do NOT inline take-task logic.
 - **End session** -> invoke `Skill(skill: "lets:end")`
 
+### Branch summary (team worktree)
+
+Only when `lets worktree info --json` reports a `team`, the Existing-PR Guard outcome is `fresh` or `open`, the PR exists, AUTO MODE is off, and `lets peers orchestrator` (the Ping offer's call below) returns `bound` / `single` with an alive target; otherwise skip silently. It replaces the Ping offer below. Ask: gate peer-send - the owner's typed `/lets:done` in a team worktree is the request for this summary (`protocol/roles.md` `## Team flow`): at `strict` ask `Send the branch summary to {target.name}?` (Send / Skip) in the same call as the variant's question; at `standard` / `minimal` send with orc's `sending:` preview, no question. On Send (or at `standard` / `minimal`) `Skill(skill: "lets:orc", args: "verb=tell target=\"<target.name>\" footer=none text=<summary>")` with the summary: `<team>-lead: branch summary - <task-id> PR #<n> <url>`, then `Commits (<N>):` and at most 10 subjects, `Plan: <path>` and its deviations (or `no plan`), `Checks:` as the Step 7 completion comment states them, `Open:` what remains (or `nothing`).
+
+Ask: gate peer-send
+```
+AskUserQuestion(
+  questions=[
+    { /* the variant's own question, unchanged */ },
+    {
+      question: "Send the branch summary to {target.name}?",
+      header: "Summary",
+      options: [
+        { label: "Send", description: "Tell the orchestrator: PR, commits, plan, checks, what is open" },
+        { label: "Skip", description: "Nothing is sent" }
+      ],
+      multiSelect: false
+    }
+  ]
+)
+```
+
+- **Send** -> the `verb=tell` call above, then handle the variant's answer as usual.
+
 ### Ping offer (every "After PR" variant below)
+
+(skipped in a team worktree when the Branch summary ran)
 
 Before the variant's "Next step" question, resolve this chat's orchestrator (skip entirely under AUTO MODE):
 

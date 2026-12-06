@@ -165,11 +165,11 @@ func delegatedContractProblems(f map[string]string) []string {
 			add("the Step 4.6 anchor check must be a warning against BASE naming " + need)
 		}
 	}
-	// lets-mpjhc: the anchor check routes (ask=no, fallback=inline - nothing is spawned
+	// lets-mpjhc: the anchor check routes (spawn=no, fallback=inline - nothing is spawned
 	// before Start) and reads a member through op=receive; receive's own order (peek,
 	// one nudge, collect retry=no) is pinned once, on member-run Step 6.
-	if !strings.Contains(anchor, "`Skill(skill: \"lets:member-run\", args: \"op=route command=execute roles=explorer ask=no fallback=inline\")`") || !strings.Contains(anchor, `args: "op=receive scope=<callsign> `) || !strings.Contains(anchor, "never a retry") {
-		add("the Step 4.6 anchor check routes with ask=no fallback=inline and reads a member explorer with member-run op=receive - never an agent-report retry")
+	if !strings.Contains(anchor, "`Skill(skill: \"lets:member-run\", args: \"op=route command=execute roles=explorer spawn=no fallback=inline\")`") || !strings.Contains(anchor, `args: "op=receive scope=<callsign> `) || !strings.Contains(anchor, "never a retry") {
+		add("the Step 4.6 anchor check routes with spawn=no fallback=inline and reads a member explorer with member-run op=receive - never an agent-report retry")
 	}
 	if !strings.Contains(split, "`CI CHECKS:`") || !strings.Contains(split, "CI workflow") || !strings.Contains(split, "Makefile") {
 		add("Step 4.6 must take the brief's CI CHECKS from the CI workflow and the Makefile")
@@ -298,10 +298,25 @@ func delegatedContractProblems(f map[string]string) []string {
 			groups = groups[:end]
 		}
 	}
-	for _, field := range []string{"agent_id", "dismissed"} {
+	for _, field := range []string{"agent_id", "dismissed", "team"} {
 		if !strings.Contains(groups, `"`+field+`":`) {
 			add("every group of the run record must carry " + field)
 		}
+	}
+	// lets-huhsd K6: in a team worktree the solo group's agent is the team's implementer -
+	// routed before the group's first spawn, recorded with `team`, never dismissed by execute.
+	teamImpl := between(exec, "**The team's implementer** (solo shape", "Every call passes `report-file=`")
+	if !strings.Contains(teamImpl, "Before the group's first spawn, "+executeTeamImplRoute) || !strings.Contains(teamImpl, "record `agent: <c>-<name>`, `agent_id`, `team: <c>`") {
+		add("5-D.4: the team's implementer is routed before the group's first spawn and recorded with team: <c> (lets-huhsd)")
+	}
+	if !strings.Contains(record, "`team` - the standing team's callsign when the group's agent is the team's `implementer` member") {
+		add("the run record must describe the group's team field (lets-huhsd)")
+	}
+	if !strings.Contains(sectionSpan(exec, "### 5-D.9 Completion"), "A group whose `team` is set is never dismissed here") || !strings.Contains(teamImpl, "Execute never dismisses a team group's member") {
+		add("execute never dismisses a team group's member - 5-D.9 and 5-D.4 say so (lets-huhsd)")
+	}
+	if !strings.Contains(sectionSpan(exec, "## Step 4.5: Choose Execution Mode"), "`--team` is a deprecated alias of `--implementers`, removed next release: it works, with one line `--team is deprecated: use --implementers`") {
+		add("Step 4.5: --team is a deprecated alias of --implementers with a one-line notice (lets-huhsd)")
 	}
 	if strings.Contains(exec, "members_scope") {
 		add("the run record must carry no members_scope - no registry scope exists (lets-gbfpd)")
@@ -572,6 +587,13 @@ func TestMemberRun(t *testing.T) {
 		{"plan.workflow.js drops Risk in review", "planWorkflowJS", "every task with a commit point states **Risk:** high|low", "every task with a commit point states a risk", "planReviewPrompt", 1},
 		{"plan.md drops the Risk template line", "plan", "**Risk:** {high|low}", "**Risk:** {level}", "Risk field", 1},
 		{"dispatch respawns every chunk", "execute", `args: "op=next scope=run-{RUN}`, `args: "op=spawn scope=run-{RUN}`, "op=next", 1},
+		{"the team route moves after the spawn", "execute", "Before the group's first spawn, " + executeTeamImplRoute, "After the group's first spawn, " + executeTeamImplRoute, "routed before the group's first spawn", 1},
+		{"the team implementer is not recorded with team", "execute", "record `agent: <c>-<name>`, `agent_id`, `team: <c>`", "record `agent: <c>-<name>`", "routed before the group's first spawn", 1},
+		{"the record forgets the team field", "execute", "`team` - the standing team's callsign when the group's agent is the team's `implementer` member", "`team` - reserved", "describe the group's team field", 1},
+		{"5-D.4 dismisses the team member", "execute", "Execute never dismisses a team group's member", "Execute dismisses a team group's member at the end", "never dismisses a team group's member", 1},
+		{"the group drops team", "execute", `"dismissed": false, "team": null, "agent_branch"`, `"dismissed": false, "agent_branch"`, "must carry team", 1},
+		{"completion dismisses the team member", "execute", "A group whose `team` is set is never dismissed here", "A group whose `team` is set is dismissed here", "never dismisses a team group's member", 1},
+		{"--team silently aliased", "execute", " - `--team` is a deprecated alias of `--implementers`, removed next release: it works, with one line `--team is deprecated: use --implementers`,", " or `--team`,", "deprecated alias", 1},
 		{"solo becomes a default allocation", "execute", "the shape the 4.7 proposal usually picks", "by default one implementer", "usually picks", 1},
 		{"Start gate loses Change the launch plan", "execute", `{ label: "Change the launch plan", `, `{ label: "Adjust", `, "Change the launch plan", 1},
 		{"record drops dismissed", "execute", `"dismissed": false, `, "", "dismissed", 1},
@@ -627,7 +649,7 @@ func TestMemberRun(t *testing.T) {
 		{"the team check retries an analyst", "execute", "A member-run member is never retried by agent-report", "A member-run member is retried once by agent-report", "never retried by agent-report", 1},
 		{"the team check reads its own way again", "execute", `args: "op=receive scope=<the line's scope> `, `args: "op=peek scope=<the line's scope> `, "read each verdict with member-run op=receive", 1},
 		{"the anchor check retries its explorer", "execute", `args: "op=receive scope=<callsign> name=<name> id=<agentId> brief-file=<its brief>`, `args: "op=collect scope=<callsign> name=<name> id=<agentId> brief-file=<its brief>`, "never an agent-report retry", 1},
-		{"the anchor check may spawn", "execute", "op=route command=execute roles=explorer ask=no fallback=inline", "op=route command=execute roles=explorer fallback=run", "never an agent-report retry", 1},
+		{"the anchor check may spawn", "execute", "op=route command=execute roles=explorer spawn=no fallback=inline", "op=route command=execute roles=explorer fallback=run", "never an agent-report retry", 1},
 		{"the architect is retried", "execute", "read with `op=receive` as the team check reads its members", "read with `op=collect` as the team check reads its members", "never retried", 1},
 	}
 	for _, m := range mutants {
@@ -654,6 +676,9 @@ func TestMemberRun(t *testing.T) {
 // (the REPORT_FILE line carries only the path): the member holds the earlier rounds'
 // lines in its context, so the newest must say it wins.
 const roundFileNote = "This round's report file; it replaces any earlier REPORT_FILE."
+
+// executeTeamImplRoute is the solo group's team route (lets-huhsd K6).
+const executeTeamImplRoute = "`Skill(skill: \"lets:member-run\", args: \"op=route command=execute roles=implementer fallback=run\")`"
 
 // runMemberCall matches a member-run call template of the execute run's scope:
 // op, member name, and the rest of its args.

@@ -32,7 +32,7 @@ The bar governs decisions a session makes. A command's own verification or accep
 
 ## Who dispatches
 
-A command or mode that promises no subagents - `/lets:check`, `/lets:plan --fast`, `/lets:plan --idea` - never dispatches: it names the route, marks the claim `[UNVERIFIED]`, and leaves the dispatch to the user. Otherwise the session dispatches `lets:skeptic`, `lets:explorer` and `lets:architect` itself - they are read-only - and shows the verdict. OWNER and CROSS-TASK never resolve without the user. The judging roles (skeptic, architect) run on the session's model - a cheaper one only when the owner picks it for the run, as `/lets:plan-workflow`'s model panel allows (with a warning); an implementer runs on the model the owner picks for the run. In a team worktree the lead's dispatches go to the team's members first (`protocol/agents.md` `## Team mode`); `/lets:check` hands its pass to the team's skeptic member - a message, not a spawn; `/lets:plan --fast` / `--idea` stay orchestrator-only.
+A command or mode that promises no subagents - `/lets:check`'s review pass, `/lets:plan --idea`, and `/lets:plan --fast` outside a team worktree or with `--solo` - never dispatches: it names the route, marks the claim `[UNVERIFIED]`, and leaves the dispatch to the user. Otherwise the session dispatches `lets:skeptic`, `lets:explorer` and `lets:architect` itself - they are read-only - and shows the verdict. OWNER and CROSS-TASK never resolve without the user. The judging roles (skeptic, architect) run on the session's model - a cheaper one only when the owner picks it for the run, as `/lets:plan-workflow`'s model panel allows (with a warning); an implementer runs on the model the owner picks for the run. `lets:pragmatist` advises: scope is never cut on its word; its points go to the owner. In a team worktree the lead's dispatches go to the team's members first (`protocol/agents.md` `## Team mode`); `/lets:check` hands its pass to the team's skeptic member - a message, not a spawn - and its `--fix` goes to the team's implementer through `apply-fixes` / `member-run`; `/lets:plan --fast` runs no one-shot agent but its team's members still take part (`## Team flow`); `--idea` stays orchestrator-only.
 
 A team member or an agent reached through `/lets:handoff` dispatches nothing itself: it names the route - to a teammate by `SendMessage` inside a team, otherwise in its report. An agent without `SendMessage` routes by ending its reply with `FOR <role>: <ROUTE> - <ask> - <evidence path>`; whoever spawned it forwards. Keep a reply to about 10 lines and put the detail in a file.
 
@@ -41,10 +41,29 @@ A team member or an agent reached through `/lets:handoff` dispatches nothing its
 - Two standing-team leads talk directly through `/lets:orc` about a question that concerns only their two teams - a shared file, an interface between their tasks, a sequencing detail. Anything that changes scope, priority or another team's queue goes through the orchestrator, and the orchestrator is told the outcome of a direct exchange when that outcome is a decision.
 - Overlapping work across teams or workers is resolved by rebase, never by coordination: no file freezes, no ownership negotiated per task, no file-list exchanges. The branch that merges second rebases on `origin/<merge>` and resolves the conflicts before its PR; a semantic hazard gets one line inside that rebase (e.g. "keep the other branch's restructuring, do not reintroduce text it removed").
 
-## The standing-team lead
+## Team flow
 
-A standing team's lead is the session its team file's `lead_name` names. It coordinates; members do the routed work; the owner decides.
+A standing team's lead is the session its team file's `lead_name` names. This section is the team's procedure; a team file's own section 6 paragraph, written by an older LETS, is history - this section wins. The owner approves in the lead's pane what the core rules' `## Gates` table lists at `LETS_GATES`, and - by the core rules' Development Workflow - the plan and the start of code always.
 
-- The owner approves in the lead's pane what the core rules' `## Gates` table lists at `LETS_GATES`, and - by the core rules' Development Workflow - the plan and the start of code always. A member never asks the owner; it writes a `FOR lead:` line.
-- Code goes to an implementer by default, through `member-run`; the lead edits a file itself only when that is the better move or the owner asks.
-- The lead is the team file's only writer. A member's finding goes into its REPORT_FILE; the lead copies what must survive into the team file or a file it lists - a finding left only in a message is lost at a restart.
+**The model.** The roster (the team file's `## 3`) declares which roles this team has; a member is a disposable process that serves a declared role; what a member knows lives in files - the team notebook, its reports, the plan - never in the agent. Core roles: `architect`, `explorer`, `skeptic`, `implementer`; any other `lets:*` role in the roster is a domain role. A member is spawned the first time a dispatch needs its role (member-run `op=route`), never at `/lets:start`, and is addressed by its recorded id from then on. Gone (a reboot, a crash, a new lead session) -> respawned on first need, one line reported, its brief pointing at the files above. Idle is the normal state: a working member is stopped or dismissed only on the owner's word in this session, except one doing harm - stop it and report; a dismissed role stays out until `/lets:team spawn <role>`.
+
+| Role | plan | execute | check / review | done |
+|---|---|---|---|---|
+| lead | writes the plan file | briefs, reads every diff, runs the checks, commits | renders the verdict | CHANGELOG entry, the PR, the branch summary to the orchestrator, the notebook |
+| architect | designs the approaches | answers a PLAN-CHANGE mid-run | - | - |
+| explorer | maps the codebase | CHECK on every chunk | mechanical checks | - |
+| skeptic | checks the plan | CLAIM on a `Risk: high` chunk | verifies every finding | - |
+| implementer | - | writes every chunk | applies `--fix` edits | - |
+| any domain role | evaluates the plan; joins the moment it is spawned while the plan is not executed | checks a `Risk: high` chunk in its area beside the skeptic | a lens on a diff in its area | - |
+
+A domain role in the roster joins every plan evaluation, review and opinion panel without being a choice (announced in one line); `/lets:ask <role>` goes to it first; its report is input to the lead. What each command does with a role is that command's own procedure.
+
+**Who edits.** In a team worktree the lead edits no repository file: the `implementer` edits, the lead reads the diff, runs the checks and commits. The lead writes only the team file and its `.lets/` artefacts - and a repository file for `/lets:done`'s CHANGELOG entry or on the owner's explicit word in this session. Implementer busy or gone after a respawn -> stop and say so (`/lets:team spawn implementer`, or the owner's word to edit inline - honoured at once, no second question); never a silent lead edit. Typed `/lets:execute --parallel` / `--pipelined` keep their run-scoped implementers.
+
+**Git.** The lead runs every git write - stage, commit, rebase, merge, push. In a conflict the lead stops at each one and hands the conflicted files to the implementer: the lead's brief names them on a `CONFLICTED:` line and every other dirty path on `PRE-EXISTING:`; the implementer edits only the conflicted files and runs no git write command (read-only status / diff stay allowed). One exception: an owner-typed `/lets:execute --pipelined` lets its run-scoped implementers commit locally (`--parallel`'s isolated implementers commit in their own worktrees); every other git write stays the lead's.
+
+**Questions.** A question about a plan, a design, scope, a new task or another team's work goes to the orchestrator through `/lets:orc ask` first, and to the owner only when it stays open or the orchestrator says so; a `## Gates` row still asks the owner. A member never asks the owner; it writes a `FOR lead:` line.
+
+**Notebook.** The lead is the team file's only writer: a member's finding goes into its REPORT_FILE, and the lead copies what must survive into the team file or a file it lists. After `/compact` or `/clear` the lead re-reads sections 7-9 before its next dispatch.
+
+`--solo` on any command: no team members for that run.

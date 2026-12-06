@@ -102,6 +102,52 @@ func TestRender_RefusesControlChars(t *testing.T) {
 	}
 }
 
+// templateFlowRequired are the lets-huhsd pointers the rendered team file must carry.
+var templateFlowRequired = []string{
+	"**The lead** follows `protocol/roles.md` `## Team flow`",
+	"Roster: lead only",
+	"`protocol/roles.md` `## Team flow`",
+}
+
+// templateFlowForbidden is a second role inventory the template must not carry - the
+// role list is protocol/roles.md `## Team flow`'s.
+var templateFlowForbidden = []string{
+	"Available roles",
+	"`architect`, `explorer`, `skeptic`, `implementer`",
+	"`architect` (`lets:architect`), `skeptic` (`lets:skeptic`), `explorer` (`lets:explorer`), `implementer` (`lets:implementer`)",
+}
+
+// templateFlowProblems validates the rendered team file's lets-huhsd text; it reads
+// only its argument, so TestRender_Template feeds it in-memory mutants.
+func templateFlowProblems(out string) []string {
+	var p []string
+	for _, s := range templateFlowRequired {
+		if !strings.Contains(out, s) {
+			p = append(p, "rendered template lacks "+s)
+		}
+	}
+	for _, s := range templateFlowForbidden {
+		if strings.Contains(out, s) {
+			p = append(p, "the template carries a second role inventory ("+s+") - the role list is protocol/roles.md `## Team flow`'s (lets-huhsd)")
+		}
+	}
+	return p
+}
+
+type templateMutant struct{ name, src, want string }
+
+// templateFlowMutants removes each required literal and introduces each forbidden form.
+func templateFlowMutants(out string) []templateMutant {
+	var ms []templateMutant
+	for _, s := range templateFlowRequired {
+		ms = append(ms, templateMutant{"drop " + s, strings.ReplaceAll(out, s, ""), "lacks " + s})
+	}
+	for _, s := range templateFlowForbidden {
+		ms = append(ms, templateMutant{"add " + s, out + "\n" + s + "\n", "second role inventory (" + s + ")"})
+	}
+	return ms
+}
+
 // The shipped template renders with exactly the documented keys, keeps its
 // Workspace section, and the result is found by FindByWorktree.
 func TestRender_Template(t *testing.T) {
@@ -126,12 +172,29 @@ func TestRender_Template(t *testing.T) {
 		"team: \"snake\"\n", "lead_name: \"snake-lead\"\n", "orca_agent: \"claude-agent-teams\"\n",
 		"## 2. Workspace", "`DOCKER_PREFIX`", "`COMPOSE_PROJECT_NAME`", "<first>-<last>", "`.lets/hooks/team-setup`",
 		"Resume artefacts:", "Continuity = files only",
-		"launched as a plain session", "**The lead** delegates code and doc changes to implementers by default",
+		"launched as a plain session",
 		"| lead | team lead | (the lead session) | (inherited) | |", "The roster starts with the lead alone",
 	} {
 		if !strings.Contains(string(out), s) {
 			t.Errorf("rendered template lacks %q", s)
 		}
+	}
+	// lets-huhsd: the team flow pointers and no second role inventory.
+	for _, problem := range templateFlowProblems(string(out)) {
+		t.Error(problem)
+	}
+	for _, m := range templateFlowMutants(string(out)) {
+		t.Run(m.name, func(t *testing.T) {
+			if m.src == string(out) {
+				t.Fatalf("mutant cannot apply: %s changed nothing", m.name)
+			}
+			for _, problem := range templateFlowProblems(m.src) {
+				if strings.Contains(problem, m.want) {
+					return
+				}
+			}
+			t.Errorf("mutant %q produced no problem containing %q", m.name, m.want)
+		})
 	}
 	if strings.Contains(string(out), "--agent lets:lead") {
 		t.Error("the lead launches as a plain session - the template still names --agent lets:lead (lets-eolec)")

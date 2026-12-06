@@ -84,7 +84,7 @@ If `--json` is present alongside any mode:
 - File: the path from the `artifact-path` skill (`kind=review-{local|branch|pr-{number}} ext=json`) - e.g. `.lets/reviews/2026-08-22-0210-lets-05c4s-review-branch.json`. Task-scoped + `-vN` on collision; `.lets/` is shared across worktrees, so never a hand-built `{date}-{mode}` path
 - Skip markdown report generation (Step 8)
 - Skip GitHub PR comment posting (Step 9) - JSON mode implies the caller handles output
-- In a team worktree `--json` passes `solo` to every route of the run (as `/lets:check`'s `--json` stays inline): a programmatic caller (`/lets:github-pr`) cannot answer the Members question or wait out a member's turn
+- In a team worktree `--json` passes `solo` to every route of the run (as `/lets:check`'s `--json` stays inline): a programmatic caller (`/lets:github-pr`) cannot wait out a member's turn
 
 ### Fix flag
 
@@ -92,7 +92,8 @@ If `--json` is present alongside any mode:
 
 - With `--json` -> refused, one line: `--fix edits files - --json has no side effects`; stop.
 - PR mode -> only when Step 2.5 found `HEAD == {headRefOid}` without switching. After `SWITCHED` / `CHECKOUT PARTIAL`, or from the diff, drop `--fix` with one line: Step 6.7 restores your branch, so the PR's files are not here to edit.
-- `--plan` -> supported, fixes go into the plan file only (P6.5). `--workflow` -> supported, the fix runs on the W4 aggregate.
+- `--plan` -> supported, fixes go into the plan file only (P6.5). A `--plan` fix (`mode=plan`) whose resolved plan path lies under the project's `.lets/` skips the route: the plan is the lead's `.lets/` artefact; any other plan path goes through the implementer route like a code target. Its route result goes to P6.5's apply-fixes call as for a code mode. `--workflow` -> supported, the fix runs on the W4 aggregate.
+- **Who edits** - code modes and a `--plan` outside `.lets/`, before Step 10.5's or P6.5's call: in a team worktree `Skill(skill: "lets:member-run", args: "op=route command=review roles=implementer fallback=inline")` first (no `spawn=no`: a missing implementer is spawned on first need), and pass its result to `apply-fixes` as `apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>`; `TEAM off` -> the lead edits, announced in one line `fix: inline - <reason>`; `TEAM on` with the implementer `busy` -> stop: `implementer busy - wait for its report, or the owner's word to edit inline`; `dismissed` -> stop: `implementer dismissed - /lets:team spawn implementer, or the owner's word to edit inline`; `TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> stop before apply-fixes: `no implementer row in the team file's ## 3 - add it, or the owner's word to edit inline` (`protocol/roles.md` `## Team flow`). On the owner's word, call `apply-fixes` without `apply=member`, announced `fix: inline - the owner's word`. The caller never spawns for `--fix` itself. `--solo` keeps the edits inline.
 
 ### Solo flag
 
@@ -692,7 +693,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text
 
 **If `--workflow` was parsed:** skip this step and Step 6 - go to the `## Workflow Mode (--workflow)` section below (no route; in a team worktree it prints `team worktree - --workflow runs its own agents, not the team's`), then resume at Step 6.5. The rest of Step 5 is the standard Task-based path.
 
-**Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=review roles=<the selected catalog roles, bare> fallback=one-shot")` first (`--solo` adds `solo`). In practice only roster roles (the architect) go to members, each with one item - its review prompt below; the rest are announced one-shots and run as the Task calls below.
+**Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=review roles=<the selected catalog roles plus the roster's domain roles, bare> fallback=one-shot")` first (`--solo` adds `solo`) - the selected lenses plus the roster's domain roles (`protocol/agents.md` `## Team mode` item 8, announced `<roles> join from the team`). Roster roles go to members, each with one item - its review prompt below; the rest are announced one-shots and run as the Task calls below.
 
 Open the run: `Skill(skill: "lets:agent-report", args: "op=open command=review task={task-id} names={comma-separated selected agent short names}")` (task omitted when none). Each agent's prompt carries its own `REPORT_FILE:` line - the path `op=open` printed for that agent.
 
@@ -1159,7 +1160,7 @@ Build the `apply-fixes` findings table from the verified set - Remedy in your ow
 | downgraded, a split vote, no usable vote (`verify_failed`), or not verified | `UNCLEAR` |
 | dropped (`refuted_findings[]` in `--workflow`) | `REFUTED` |
 
-Systemic findings and `[NIT]`s never enter the table: Step 6.5 only measures how far a pattern spreads, it does not verify the defect, and a systemic finding spans files outside the scope. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=<local|staged|last-commit|branch|pr|file> base=<BASE> path=<path>")` - `base` is the Step 2 `BASE` for `--branch`; in PR mode list the changed files of the PR diff Step 2 fetched, taken from that diff, in the conversation (`apply-fixes` PR scope) - never a new fetch, never a local merge-base; `path` for `--file`. Its output replaces the Output box.
+Systemic findings and `[NIT]`s never enter the table: Step 6.5 only measures how far a pattern spreads, it does not verify the defect, and a systemic finding spans files outside the scope. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=<local|staged|last-commit|branch|pr|file> base=<BASE> path=<path> [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]")` - `apply=member` from the Fix flag's **Who edits** route - `base` is the Step 2 `BASE` for `--branch`; in PR mode list the changed files of the PR diff Step 2 fetched, taken from that diff, in the conversation (`apply-fixes` PR scope) - never a new fetch, never a local merge-base; `path` for `--file`. Its output replaces the Output box.
 
 ---
 
@@ -1258,7 +1259,7 @@ Selected agents ({N}):
 
 Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text is in your current context.
 
-**Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=review roles=pragmatist,<domain roles, bare> fallback=one-shot")` first (`--solo` adds `solo`) - never `architect`: the architect lens stays a one-shot, announced `architect: one-shot - the plan's designer does not review its own plan`. A member line gets its role's template below as its one item.
+**Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=review roles=pragmatist,<the selected domain roles plus the roster's domain roles, bare> fallback=one-shot")` first (`--solo` adds `solo`; the roster's domain roles join as `## Team mode` item 8 says, announced `<roles> join from the team`) - never `architect`: the architect lens stays a one-shot, announced `architect: one-shot - the plan's designer does not review its own plan`. A member line gets its role's template below as its one item.
 
 Open the run: `Skill(skill: "lets:agent-report", args: "op=open command=review task={task-id} names=architect,pragmatist,{domain agent short names}")`. Each prompt below carries its agent's `REPORT_FILE:` line right after `ultrathink`.
 
@@ -1467,7 +1468,7 @@ comment-add task=<task-id> body="Plan review: {verdict}. {N} issues found."
 
 ### P6.5: Apply Fixes (--fix, plan review)
 
-Plan review has no skeptic, so verify inline: for each Action Item Read the plan section it names and mark `CONFIRMED` / `REFUTED` / `UNCLEAR`, with the plan line as evidence. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=plan path=<plan path>")`. Fixing the plan is not executing it - the STOP banner stays, and the next step is still `/lets:execute`.
+Plan review has no skeptic, so verify inline: for each Action Item Read the plan section it names and mark `CONFIRMED` / `REFUTED` / `UNCLEAR`, with the plan line as evidence. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=plan path=<plan path> [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]")` - `apply=member` only for a plan outside `.lets/` (Fix flag **Who edits**). Fixing the plan is not executing it - the STOP banner stays, and the next step is still `/lets:execute`.
 
 ### Plan Review Output
 
