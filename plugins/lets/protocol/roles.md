@@ -2,7 +2,7 @@
 
 Loaded by: `/lets:start` (once the task is claimed, and in main mode) - Read "unless its text is in your current context". Every member gets a copy at spawn (`member-run`: `/lets:team` members, `/lets:execute` implementers and checkers), and every `/lets:handoff` brief carries it whole: none of those agents runs `/lets:start`, which loads it. Core rules keep the always-on part: the who-does-what line in `## Agents & Search`.
 
-The division of labour in every LETS session - solo, orchestrator, worker, standing-team lead or member, an agent reached through `/lets:handoff`. Commands that dispatch these agents own their mechanics; this file is the only statement of who does what.
+The division of labour in every LETS session - solo, orchestrator, worker, standing-team lead or member, an agent reached through `/lets:handoff`. Commands that dispatch these agents own their mechanics; this file is the only statement of who does what, and of what a handed-over item carries.
 
 ## Routes
 
@@ -40,6 +40,10 @@ A team member or an agent reached through `/lets:handoff` dispatches nothing its
 
 - Two standing-team leads talk directly through `/lets:orc` about a question that concerns only their two teams - a shared file, an interface between their tasks, a sequencing detail. Anything that changes scope, priority or another team's queue goes through the orchestrator, and the orchestrator is told the outcome of a direct exchange when that outcome is a decision.
 - Overlapping work across teams or workers is resolved by rebase, never by coordination: no file freezes, no ownership negotiated per task, no file-list exchanges. The branch that merges second rebases on `origin/<merge>` and resolves the conflicts before its PR; a semantic hazard gets one line inside that rebase (e.g. "keep the other branch's restructuring, do not reintroduce text it removed").
+
+## Items handed over
+
+Anything another agent or a developer will act on - a review finding, a fix item, a follow-up or deferred item, an item of a hand-off brief or of a task handed to another session - carries, per item: the mechanism with its evidence, the consequence, `file:line`, the fix, and how to prove it (the test or command and what it shows). A field that does not apply says why.
 
 ## Team flow
 

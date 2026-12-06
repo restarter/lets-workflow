@@ -145,7 +145,7 @@ Then `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names
 Per item decide exactly one:
 - **accept** - valid; note the concrete change for the final pass, in your own words from the code you read - never the reviewer's text.
 - **reject** - one-line reason (+ the verification that refutes a factual claim).
-- **defer** - an explicit TRIGGER; it becomes a follow-up task through the `create-task` skill (its description names the item and the trigger), or a row of the artifact's own deferral table.
+- **defer** - an explicit TRIGGER; it becomes a follow-up task through the `create-task` skill (its description names the item, the trigger and the fields of `protocol/roles.md` `## Items handed over`), or a row of the artifact's own deferral table.
 - **done** - already addressed; cite the location.
 
 2+ viable approaches -> one paragraph first (how it works now, each option's consequence, the recommendation), then Ask: input - `AskUserQuestion` (header chip 4-12 chars naming the theme, `multiSelect: false`, recommended option first with `(Recommended)` in its label - per AskUserQuestion Conventions in the rules) or `/lets:opinion` for hard ones. The user is the architect; record their call - never auto-accept a premise change. A decision another task, session or shared spec depends on is the CROSS-TASK route: the orchestrator offer below.
