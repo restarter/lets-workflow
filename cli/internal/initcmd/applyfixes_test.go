@@ -32,16 +32,35 @@ func fixContractProblems(f map[string]string) []string {
 			add("apply-fixes apply=member: " + c.name)
 		}
 	}
-	if !strings.Contains(sectionSpan(skill, "## Input"), "passed by `/lets:review-round`'s final pass, `/lets:check --fix` and `/lets:handoff --fix`") {
-		add("apply-fixes ## Input: apply=member must name check --fix and handoff --fix as callers, not only review-round")
+	if !strings.Contains(sectionSpan(skill, "## Input"), "passed by `/lets:review-round`'s final pass, `/lets:check --fix`, `/lets:review --fix` and `/lets:handoff --fix`") || !strings.Contains(sectionSpan(skill, "## Input"), "[apply=member "+applyRouteArg+"]") {
+		add("apply-fixes ## Input: apply=member must name check, review and handoff --fix as callers, not only review-round, and take route=")
 	}
-	for key, need := range map[string]string{
-		"check":   `Skill(skill: "lets:member-run", args: "op=route command=check roles=implementer fallback=inline")`,
-		"handoff": `Skill(skill: "lets:member-run", args: "op=route command=handoff roles=implementer fallback=inline")`,
-	} {
-		if !strings.Contains(f[key], need) || !strings.Contains(f[key], "apply=member team=<c> member=<name> id=<agentId>") {
-			add(key + ".md --fix must route the edit to the team implementer (apply=member)")
+	// lets-huhsd K4: every --fix caller routes to the implementer, passes the route result
+	// (member or spawn) and stops - never edits inline - when TEAM on finds no implementer.
+	for key, cmd := range map[string]string{"check": "check", "handoff": "handoff", "review": "review", "review-round": "review-round"} {
+		need := `Skill(skill: "lets:member-run", args: "op=route command=` + cmd + ` roles=implementer fallback=inline")`
+		if !strings.Contains(f[key], need) || !strings.Contains(f[key], "apply=member "+applyRouteArg) {
+			add(key + ".md --fix must route the edit to the team implementer (apply=member " + applyRouteArg + ")")
 		}
+		for _, stop := range fixCallerStops {
+			if !strings.Contains(f[key], stop) {
+				add(key + ".md --fix must stop, not edit inline, under TEAM on: " + stop)
+			}
+		}
+		if !strings.Contains(f[key], "[apply=member "+applyRouteArg+"]\")`") {
+			add(key + ".md --fix must pass the route result to its apply-fixes call ([apply=member " + applyRouteArg + "])")
+		}
+		if strings.Contains(f[key], "or no member line -> ") {
+			add(key + ".md --fix must not edit inline when TEAM on has no member line")
+		}
+	}
+	for _, c := range applyFixesTeamCases {
+		if !strings.Contains(step2, c.needle) {
+			add("apply-fixes apply=member under TEAM on: " + c.name)
+		}
+	}
+	if strings.Contains(step2, "-> inline, announced") || strings.Count(step2, "args: \"op=next ")+strings.Count(step2, "args: \"op=spawn ") != 2 {
+		add("apply-fixes apply=member: exactly one initial dispatch (op=next for a member route, op=spawn for a spawn route) and no inline fallback")
 	}
 	// lets-x2z9a: review-round's final pass has three authorization paths -
 	// the owner's Apply at strict / standard with no grant, the displayed list at
@@ -144,6 +163,33 @@ func fixContractProblems(f map[string]string) []string {
 	return p
 }
 
+// applyRouteArg is the apply=member route result every --fix caller passes (lets-huhsd).
+const applyRouteArg = "team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>"
+
+// fixCallerStops are the --fix caller's stops under TEAM on - never a silent lead edit.
+var fixCallerStops = []string{
+	"`TEAM on` with the implementer `busy` -> stop: `implementer busy - wait for its report, or the owner's word to edit inline`",
+	"`TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> stop before apply-fixes: `no implementer row in the team file's ## 3 - add it, or the owner's word to edit inline`",
+	"`dismissed` -> stop: `implementer dismissed - /lets:team spawn implementer, or the owner's word to edit inline`",
+	"`TEAM off` -> the lead edits, announced in one line",
+	"The caller never spawns for `--fix` itself.",
+}
+
+// applyFixesTeamCases are apply=member's TEAM on branches: one initial dispatch by route,
+// and a stop - nothing edited - wherever today's run fell back to inline.
+var applyFixesTeamCases = []struct{ name, needle string }{
+	{"every branch that cannot send stops, nothing edited", "every branch below that cannot hand the rows to the member STOPS with its reason and remedy - nothing is edited, never a silent inline run"},
+	{"inline only on the owner's word", "Inline under `TEAM on` only on the owner's explicit word in this session"},
+	{"a dirty Scope path stops", "no brief goes out and the run stops, nothing is edited"},
+	{"a member route sends op=next", "`member <name> <agentId>` -> `Skill(skill: \"lets:member-run\", args: \"op=next scope=<team> name=<name> id=<agentId> "},
+	{"a spawn route sends op=spawn", "`spawn <name>` -> `Skill(skill: \"lets:member-run\", args: \"op=spawn scope=<team> name=<name> role=lets:implementer "},
+	{"a spawn brief opens with CONTEXT:", "for a `spawn` route its first line is the `CONTEXT:` line of `protocol/agents.md` `## Team mode` item 4"},
+	{"a respawn is announced", "a `respawn` route is announced `respawned implementer - the previous one is gone`"},
+	{"member_busy edits nothing", "`member_busy` on the send -> stop, nothing is edited"},
+	{"agent_gone edits nothing", "`agent_gone` on the send -> record `Member: <name> = gone (lead <session6>)` (as member-run asks) and stop, nothing is edited"},
+	{"a failed report stops, no inline retry", "a `deviation-stopped` report after the send -> stop with the reason and the report path, the changes kept - nothing is reverted, never an inline retry"},
+}
+
 // applyFixesDirtCases are the three tree states before an apply=member send.
 var applyFixesDirtCases = []struct{ name, needle string }{
 	{"pre-existing changes are recorded before the send", "record each pre-existing change - path and content hash"},
@@ -197,7 +243,16 @@ func TestApplyFixes(t *testing.T) {
 		{"unrelated dirt is reverted", "skill", "Changes only outside the Scope are kept as they are", "Changes only outside the Scope are reverted", "unrelated pre-existing dirt is kept"},
 		{"ACCEPT ignores the recorded changes", "skill", "every recorded pre-existing change unchanged (same path, same content hash, same staged state); ", "", "unrelated dirt kept unchanged is accepted"},
 		{"a moved pre-existing change passes", "skill", "a recorded pre-existing change that moved, a newly staged path", "a newly staged path", "unrelated dirt modified by the member stops the run"},
-		{"apply=member only for review-round", "skill", "passed by `/lets:review-round`'s final pass, `/lets:check --fix` and `/lets:handoff --fix`", "passed only by `/lets:review-round`", "not only review-round"},
+		{"apply=member only for review-round", "skill", "passed by `/lets:review-round`'s final pass, `/lets:check --fix`, `/lets:review --fix` and `/lets:handoff --fix`", "passed only by `/lets:review-round`", "not only review-round"},
+		{"review --fix edits inline only", "review", `Skill(skill: "lets:member-run", args: "op=route command=review roles=implementer fallback=inline")`, "", "review.md --fix must route"},
+		{"check falls back inline on busy", "check", "`TEAM on` with the implementer `busy` -> stop:", "`TEAM on` with the implementer `busy` -> inline:", "check.md --fix must stop"},
+		{"handoff edits for a dismissed implementer", "handoff", "; `dismissed` -> stop: `implementer dismissed - /lets:team spawn implementer, or the owner's word to edit inline`", "", "handoff.md --fix must stop"},
+		{"review-round edits a lead-only roster inline", "review-round", "`TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> stop before apply-fixes", "`TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> edit inline", "review-round.md --fix must stop"},
+		{"handoff passes the old member= args", "handoff", "[apply=member " + applyRouteArg + "]", "[apply=member team=<c> member=<name> id=<agentId>]", "handoff.md --fix must pass the route result"},
+		{"member_busy falls back inline", "skill", "`member_busy` on the send -> stop, nothing is edited", "`member_busy` on the send -> inline, announced", "member_busy edits nothing"},
+		{"a spawn route is sent as op=next", "skill", "`spawn <name>` -> `Skill(skill: \"lets:member-run\", args: \"op=spawn ", "`spawn <name>` -> `Skill(skill: \"lets:member-run\", args: \"op=next ", "a spawn route sends op=spawn"},
+		{"spawn brief without CONTEXT:", "skill", "its first line is the `CONTEXT:` line", "its first line is the task line", "CONTEXT:"},
+		{"a failed report retried inline", "skill", "nothing is reverted, never an inline retry", "then inline", "no inline retry"},
 		{"check --fix edits inline only", "check", `Skill(skill: "lets:member-run", args: "op=route command=check roles=implementer fallback=inline")`, "", "check.md --fix must route"},
 		{"handoff --fix edits inline only", "handoff", `Skill(skill: "lets:member-run", args: "op=route command=handoff roles=implementer fallback=inline")`, "", "handoff.md --fix must route"},
 		{"Files scope ignores the grant", "skill", "as the owner approved it (**Apply**) - or, at `minimal` or under a live review-loop grant, as review-round displayed it", "as the owner approved it", "Files scope"},

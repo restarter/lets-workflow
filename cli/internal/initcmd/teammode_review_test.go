@@ -28,6 +28,9 @@ const (
 	checkJSONInline     = "- `--solo` or `--json` -> inline"
 	rolesCheckSentence  = "`/lets:check` hands its pass to the team's skeptic member - a message, not a spawn"
 	skepticCheckMode    = "### CHECK (a team's quick check)"
+	checkFixStop        = "`TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> stop before apply-fixes: `no implementer row in the team file's ## 3 - add it, or the owner's word to edit inline`"
+	reviewFixRoute      = `Skill(skill: "lets:member-run", args: "op=route command=review roles=implementer fallback=inline")`
+	checkNoSpawnScope   = "check spawns no subagent to find or verify"
 	prContextBan        = "**The PR CONTEXT block NEVER goes to a skeptic**"
 	memberReportRoute   = "the drop rule below runs over the fresh skeptics' reports; the member's report goes through the **Member-verdict rule** above"
 	reviewJSONSolo      = "- In a team worktree `--json` passes `solo` to every route of the run"
@@ -79,6 +82,18 @@ func teamModeReviewProblems(f map[string]string) []string {
 	}
 	if n := strings.Count(check, "op=route"); n == 0 || n != strings.Count(team, "op=route") || !strings.Contains(team, checkRoute) {
 		add("check.md must route only inside its Team mode branch, with spawn=no and fallback=inline")
+	}
+	// lets-huhsd K4: check --fix in a team worktree stops, never edits inline, without an
+	// implementer row; its no-spawn promise covers finding and verifying, not the --fix edit.
+	if !strings.Contains(team, checkFixStop) {
+		add("check.md's Team mode --fix must stop before apply-fixes on a lead-only roster (not-in-roster)")
+	}
+	if strings.Count(check, checkNoSpawnScope) < 3 || !strings.Contains(check, "may spawn it on first need and ask its model") {
+		add("check.md's no-spawn promise must be narrowed to finding and verifying, naming the --fix implementer spawn")
+	}
+	// review --fix routes to the team implementer (K16) and stops the same way.
+	if fix := sectionSpan(review, "### Fix flag"); !strings.Contains(fix, reviewFixRoute) || !strings.Contains(fix, checkFixStop) {
+		add("review.md's Fix flag must route --fix to the team implementer (command=review roles=implementer) and stop on a lead-only roster")
 	}
 	if !strings.Contains(team, "Runs for the local modes, `--file` and `--plan`") || !strings.Contains(team, "- PR mode stays inline:") {
 		add("check.md's Team mode branch must cover --plan and keep PR mode inline")
@@ -143,6 +158,9 @@ func TestTeamModeReview_Mutants(t *testing.T) {
 		{"skeptic intro back to ONE finding", "skeptic", "You are handed one or more review findings", "You are handed ONE review finding", "ONE review finding"},
 		{"the member report enters the drop rule", "review", memberReportRoute, "the drop rule below runs over the reports read", "never to the drop rule"},
 		{"--json routes to members", "review", reviewJSONSolo, "- In a team worktree `--json` routes like any run", "pass solo to every route"},
+		{"check --fix edits a lead-only roster inline", "check", checkFixStop, "`TEAM on` with `ROUTE implementer inline not-in-roster` -> the lead edits", "lead-only roster (not-in-roster)"},
+		{"check promises no spawn at all", "check", checkNoSpawnScope, "check spawns no subagent", "narrowed to finding and verifying"},
+		{"review --fix loses its route", "review", reviewFixRoute, "the lead edits", "Fix flag must route --fix"},
 		{"review loses the PR CONTEXT ban", "review", prContextBan, "**The PR CONTEXT block may go to a skeptic**", "PR CONTEXT block NEVER"},
 	}
 	for _, m := range mutants {

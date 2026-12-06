@@ -57,6 +57,9 @@ var reviewRoundGrant = []struct{ section, name, needle string }{
 	{"## Step 6: Final edit pass - ONE batch, at the very end", "the reread after the push compares against the recorded set", "any comment whose id is not in the recorded `indexed:` set (one posted between the index and the push included) is a new item: name it in one line and triage it (Step 4) before Step 7 completes the round."},
 	{"## Step 7: Respond to the reviewer", "round closed compares against the recorded set", "any comment whose id is not in the round's recorded `indexed:` set is an item, and the round is not closed"},
 	{"## Step 7: Respond to the reviewer", "the comments are re-read before round closed", "**Before `round closed`**"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "the final pass routes to the team implementer and passes the route result", "`Skill(skill: \"lets:member-run\", args: \"op=route command=review-round roles=implementer fallback=inline\")` first (no `spawn=no`: a missing implementer is spawned on first need), and pass its result to `apply-fixes` as `apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>`"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "a lead-only roster stops the final pass", "`TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> stop before apply-fixes: `no implementer row in the team file's ## 3 - add it, or the owner's word to edit inline`"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "a busy implementer stops the final pass", "`TEAM on` with the implementer `busy` -> stop: `implementer busy - wait for its report, or the owner's word to edit inline`"},
 }
 
 func reviewRoundProblems(rr string) []string {
@@ -112,6 +115,8 @@ func TestReviewRound(t *testing.T) {
 		{"staged B is committed with the fix", "**The commit set is exactly the final-pass files:** `git diff --cached --name-only` lists a path outside them -> stop the continuation", "**The commit set is whatever is staged:** go on", "staged B stops it"},
 		{"the push runs with A uncommitted", "`git status --porcelain -- <the final-pass files>` must print nothing (every final-pass file is committed) - otherwise stop before the push", "the push follows the commit", "unstaged A stops it"},
 		{"a plan final pass is committed and pushed", "-> `Skill(skill: \"lets:check\", args: \"--plan <the plan>\")`, no commit and no push", "-> the code path", "a plan-only final pass checks the plan"},
+		{"a lead-only roster edits inline", "(an older lead-only roster) -> stop before apply-fixes:", "(an older lead-only roster) -> you edit inline:", "a lead-only roster stops the final pass"},
+		{"a busy implementer edits inline", "`TEAM on` with the implementer `busy` -> stop:", "`TEAM on` with the implementer `busy` -> you edit:", "a busy implementer stops the final pass"},
 		{"the grant covers another PR's push", "(any other branch is `push-shared` and asks)", "(any branch)", "pushes only the task's own PR"},
 	}
 	for _, m := range mutants {
