@@ -34,7 +34,7 @@ If `gh` is not authenticated, it offers a local merge for this task or cancellin
 | Option | What it does |
 |--------|--------------|
 | Merge & close (GitHub) | Merges the PR, then closes the task and switches back to the merge branch only once GitHub reports the PR `MERGED` - a PR added to a merge queue, or a merge that did not complete, leaves the task open and says so; a later `/lets:done` closes it after the merge. It asks at every level (the core rules' `## Gates` `merge` row): at `strict` it is one of the options, at `standard` / `minimal` its own question. It never merges on its own, never arms GitHub auto-merge, and never merges a PR whose scope check chose **PR only, keep open** |
-| Stay on branch / Stay here | Keeps you on the branch for PR fixes or follow-up work. At `standard` / `minimal` the next steps are a box of commands to type rather than a question |
+| Stay on branch / Stay here | Keeps you on the branch for PR fixes or follow-up work. At `standard` / `minimal` the next steps are a box of commands to type rather than a question; while the PR stays open it also arms `/lets:review-round <PR> --watch` - this session is woken on new comments, a failed or all-green check, or a merge, and the watch ends with the session |
 | Next task | Back to the merge branch, then claims another task |
 | End session | Runs `/lets:end` |
 
