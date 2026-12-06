@@ -9,7 +9,7 @@ import (
 
 // lets-mpjhc / lets-kwd6e: /lets:execute on the id model. The team check and the
 // allowlist architect route through member-run op=route (fallback=run), the Step 4.6
-// anchor check routes with ask=no (nothing is spawned before Start), every analyst
+// anchor check routes with spawn=no (nothing is spawned before Start), every analyst
 // call carries its recorded id, liveness is a send to that id (never "not listed"),
 // implementers keep the command's own record-based nudge - with a resume text for a
 // stopped implementer - and never go through op=receive. teamModeExecuteProblems
@@ -19,15 +19,16 @@ import (
 // ../../../plugins/.
 
 const (
-	executeWhoRoute    = "op=route command=execute roles=explorer,skeptic fallback=run"
-	executeAnchorRoute = "op=route command=execute roles=explorer ask=no fallback=inline"
-	oldLivenessRule    = "`{agent}` not listed counts as gone"
-	resumeText         = "You stopped before your report. Continue chunk {chunk} from where you stopped - do not redo finished work - then write REPORT_FILE {path}"
-	oldSingleNudge     = "or, if you have not finished, write a report saying why"
-	stopNeverNudged    = "the owner-ordered 5-D.6 stop - `phase: stopping`, or `blocked` with `reason: stopped` - is never nudged"
-	busyNextPending    = "It returns `member_busy` (the implementer is still in a round) -> record the chunk back to `phase: pending`"
-	anchorAgentsLoad   = "Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` (`## Team mode`) before this dispatch unless its text is in your current context."
-	anchorDismissed    = "before every `op=receive` re-read the team file's `## 7` and pass `dismissed` when it now holds a `Dismissed: <name> (lead <session6>)` line for that member"
+	executeWhoRoute     = "op=route command=execute roles=explorer,skeptic fallback=run"
+	executeAnchorRoute  = "op=route command=execute roles=explorer spawn=no fallback=inline"
+	oldLivenessRule     = "`{agent}` not listed counts as gone"
+	resumeText          = "You stopped before your report. Continue chunk {chunk} from where you stopped - do not redo finished work - then write REPORT_FILE {path}"
+	oldSingleNudge      = "or, if you have not finished, write a report saying why"
+	stopNeverNudged     = "the owner-ordered 5-D.6 stop - `phase: stopping`, or `blocked` with `reason: stopped` - is never nudged"
+	busyNextPending     = "It returns `member_busy` (the implementer is still in a round) -> record the chunk back to `phase: pending`"
+	anchorAgentsLoad    = "Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` (`## Team mode`) before this dispatch unless its text is in your current context."
+	executeRiskLowRoute = "per chunk check on a `Risk: high` or unmarked chunk, and `roles=explorer` alone on a `Risk: low` chunk - a route never names a role the chunk does not run"
+	anchorDismissed     = "before every `op=receive` re-read the team file's `## 7` and pass `dismissed` when it now holds a `Dismissed: <name> (lead <session6>)` line for that member"
 )
 
 // analystCall matches a member-run Skill call (op=next|correct|dismiss) addressed to a
@@ -57,6 +58,31 @@ func teamModeExecuteProblems(exec string) []string {
 		add("Who checks must queue a busy run analyst's check and send it on that analyst's RECEIVED / GAP")
 	}
 
+	// lets-huhsd: a `spawn` line (first need, or a gone member respawned) -> the caller spawns the
+	// team member with this check's brief, records it, reads it with op=receive; CONTEXT: and the
+	// respawned announcement - in Who checks and in the allowlist architect route.
+	arch := ""
+	for _, l := range strings.Split(exec, "\n") {
+		if strings.Contains(l, "op=route command=execute roles=architect fallback=run") {
+			arch = l
+		}
+	}
+	// A Risk: low chunk runs no skeptic, so its route asks the explorer alone - a spawn line
+	// never names a role the chunk does not run.
+	if !strings.Contains(who, executeRiskLowRoute) {
+		add("Who checks must route roles=explorer alone on a Risk: low chunk and explorer,skeptic on high or unmarked")
+	}
+	for name, sec := range map[string]string{"Who checks": who, "the allowlist architect route": arch} {
+		if !strings.Contains(sec, "a `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=spawn scope=<c> name=<name> role=lets:") && !strings.Contains(sec, "A `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=spawn scope=<c> name=<name> role=lets:") {
+			add(name + " must spawn the team member on a `spawn` line through member-run op=spawn scope=<c>")
+		}
+		for _, need := range []string{"`CONTEXT:`", "respawned ", "read its verdict with `op=receive` like a `member` line", "append its `Member:` line to the team file `## 7`"} {
+			if !strings.Contains(sec, need) {
+				add(name + " must carry, for a `spawn` line, " + need)
+			}
+		}
+	}
+
 	// Every analyst call carries an id.
 	calls := analystCall.FindAllStringSubmatch(exec, -1)
 	if len(calls) == 0 {
@@ -68,10 +94,10 @@ func teamModeExecuteProblems(exec string) []string {
 		}
 	}
 
-	// Step 4.6 anchor check: ask=no.
+	// Step 4.6 anchor check: spawn=no.
 	anchor := between(exec, "**Anchor check against BASE - a WARNING only.**", "**CI checks.**")
 	if !strings.Contains(anchor, executeAnchorRoute) {
-		add("the Step 4.6 anchor check must route with ask=no - nothing is spawned before Start")
+		add("the Step 4.6 anchor check must route with spawn=no - nothing is spawned before Start")
 	}
 	// H1: the anchor check runs before 5-D.4 loads protocol/agents.md - it loads it itself, and
 	// never nudges a member the owner dismissed meanwhile.
@@ -154,10 +180,13 @@ func TestTeamModeExecute(t *testing.T) {
 func TestTeamModeExecute_Mutants(t *testing.T) {
 	exec := readPlugin(t, filepath.Join("commands", "execute.md"))
 	mutants := []struct{ name, old, repl, want string }{
+		{"Who checks routes the skeptic on Risk low", executeRiskLowRoute, "per chunk check", "roles=explorer alone on a Risk: low chunk"},
+		{"Who checks drops the spawn line", "A `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=spawn scope=<c>", "A `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=next scope=<c>", "Who checks must spawn"},
+		{"the architect route drops CONTEXT:", "the spawn brief opens with the `CONTEXT:` line", "the spawn brief opens with the context line", "allowlist architect route must carry, for a `spawn` line, `CONTEXT:`"},
 		{"Who checks loses its route", executeWhoRoute, "op=next scope=<callsign> name=explorer", "Who checks must route"},
 		{"the listing test returns", "**Who checks.** ", "**Who checks.** The standing member when `ListAgents` lists `<callsign>-<name>`. ", "ListAgents name test"},
 		{"the skeptic-{RUN} call loses its id", `name=skeptic-{RUN} id={agent_id} brief-file=`, `name=skeptic-{RUN} brief-file=`, "carries id="},
-		{"the anchor check drops ask=no", executeAnchorRoute, "op=route command=execute roles=explorer fallback=inline", "ask=no"},
+		{"the anchor check drops spawn=no", executeAnchorRoute, "op=route command=execute roles=explorer fallback=inline", "spawn=no"},
 		{"the old liveness rule returns", "**Liveness comes from the recorded id**", "**Liveness comes from `ListAgents`**: " + oldLivenessRule + ". **Liveness comes from the recorded id**", "drop the old rule"},
 		{"agent_gone no longer the gone signal", "a member is gone only when a send to its recorded `agent_id` returns `agent_gone`", "a member is gone when it is not listed", "agent_gone on a send"},
 		{"an implementer goes through op=receive", "| `stopping` | - | 5-D.6 again |", "| `stopping` | - | `Skill(skill: \"lets:member-run\", args: \"op=receive scope=run-{RUN} name=impl-{RUN} id={agent_id} brief-file=b report-file=r\")` |", "no op=receive call may name an implementer"},

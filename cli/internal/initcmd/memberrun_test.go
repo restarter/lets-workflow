@@ -165,11 +165,11 @@ func delegatedContractProblems(f map[string]string) []string {
 			add("the Step 4.6 anchor check must be a warning against BASE naming " + need)
 		}
 	}
-	// lets-mpjhc: the anchor check routes (ask=no, fallback=inline - nothing is spawned
+	// lets-mpjhc: the anchor check routes (spawn=no, fallback=inline - nothing is spawned
 	// before Start) and reads a member through op=receive; receive's own order (peek,
 	// one nudge, collect retry=no) is pinned once, on member-run Step 6.
-	if !strings.Contains(anchor, "`Skill(skill: \"lets:member-run\", args: \"op=route command=execute roles=explorer ask=no fallback=inline\")`") || !strings.Contains(anchor, `args: "op=receive scope=<callsign> `) || !strings.Contains(anchor, "never a retry") {
-		add("the Step 4.6 anchor check routes with ask=no fallback=inline and reads a member explorer with member-run op=receive - never an agent-report retry")
+	if !strings.Contains(anchor, "`Skill(skill: \"lets:member-run\", args: \"op=route command=execute roles=explorer spawn=no fallback=inline\")`") || !strings.Contains(anchor, `args: "op=receive scope=<callsign> `) || !strings.Contains(anchor, "never a retry") {
+		add("the Step 4.6 anchor check routes with spawn=no fallback=inline and reads a member explorer with member-run op=receive - never an agent-report retry")
 	}
 	if !strings.Contains(split, "`CI CHECKS:`") || !strings.Contains(split, "CI workflow") || !strings.Contains(split, "Makefile") {
 		add("Step 4.6 must take the brief's CI CHECKS from the CI workflow and the Makefile")
@@ -627,7 +627,7 @@ func TestMemberRun(t *testing.T) {
 		{"the team check retries an analyst", "execute", "A member-run member is never retried by agent-report", "A member-run member is retried once by agent-report", "never retried by agent-report", 1},
 		{"the team check reads its own way again", "execute", `args: "op=receive scope=<the line's scope> `, `args: "op=peek scope=<the line's scope> `, "read each verdict with member-run op=receive", 1},
 		{"the anchor check retries its explorer", "execute", `args: "op=receive scope=<callsign> name=<name> id=<agentId> brief-file=<its brief>`, `args: "op=collect scope=<callsign> name=<name> id=<agentId> brief-file=<its brief>`, "never an agent-report retry", 1},
-		{"the anchor check may spawn", "execute", "op=route command=execute roles=explorer ask=no fallback=inline", "op=route command=execute roles=explorer fallback=run", "never an agent-report retry", 1},
+		{"the anchor check may spawn", "execute", "op=route command=execute roles=explorer spawn=no fallback=inline", "op=route command=execute roles=explorer fallback=run", "never an agent-report retry", 1},
 		{"the architect is retried", "execute", "read with `op=receive` as the team check reads its members", "read with `op=collect` as the team check reads its members", "never retried", 1},
 	}
 	for _, m := range mutants {

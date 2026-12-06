@@ -19,14 +19,14 @@ Restore context and prepare for work. **User MUST select a task before working.*
 /lets:start --continue     # Resume last in_progress task with session context
 /lets:start --main         # Project-assistant / PM mode - no task, read + triage on merge-branch
 /lets:start --assistant    # Alias of --main
-/lets:start --solo         # Team lead: start lean - read the team notebook, respawn no members
+/lets:start --solo         # Deprecated on start: start spawns no members; on other commands it turns team mode off
 ```
 
 ## Step 0: Argument Parsing
 
 ### Step 0a: Parse
 
-Parse the arguments only - a task id (it goes through the detect-task id gate before any use), `--continue`, `--main` / `--assistant`, `--scope "<text>"` (main mode: the part of the repo this orchestrator owns), `--solo` (a team lead starts lean: Step 4T respawns no member; dropped silently outside a team worktree - on the dispatch commands `--solo` turns team mode off for one run, here it only skips the respawn). `--orc` is stripped per the detect-task explicit-argument convention before the task-id test and forwarded to take-task; with `--main` it is dropped with a one-line note (an orchestrator is never bound). No tracker verb runs here. Every path below runs **Step 0.5 first**, then its own steps.
+Parse the arguments only - a task id (it goes through the detect-task id gate before any use), `--continue`, `--main` / `--assistant`, `--scope "<text>"` (main mode: the part of the repo this orchestrator owns), `--solo` (deprecated on start: start spawns no members - accepted with one line `--solo: start spawns no members any more; on other commands it still turns team mode off`; dropped silently outside a team worktree). `--orc` is stripped per the detect-task explicit-argument convention before the task-id test and forwarded to take-task; with `--main` it is dropped with a one-line note (an orchestrator is never bound). No tracker verb runs here. Every path below runs **Step 0.5 first**, then its own steps.
 
 **`--orc` without a task id** (not `--main` - e.g. the lead `/lets:team create` launched with `'/lets:start --orc="<name>"'`): after Step 0.5, record the binding on the current branch right away, single-quoting the name (`'\''` for a quote inside it) - the same call detect-task uses for an in-progress task:
 
@@ -57,7 +57,7 @@ So a `team_<c>` lead is a bound row of its orchestrator's `lets peers who --orc`
 - Deliberate **NO-TASK** session stance. Do NOT select, claim, or auto-create a task.
 - **Precedence:** mutually exclusive with `<task-id>` and `--continue`. If an explicit task-id or `--continue` is ALSO present, the explicit task **wins** (run the normal task flow) and `--main` is ignored - tell the user it was dropped because a task was specified.
 - **Skip** Step 5 (Task Selection), Step 6 (Take Task), Step 8 (Task Size Assessment) - all task-bound.
-- **Run** Step 1 (session history - its **main-mode block**, not the generic one: only this orchestrator's own snapshots), Step 2 (git state), Step 4T (team worktree only: the notebook and the table, no respawn). The orient snapshot is rendered once by Main Mode M1 (below), AFTER the session-boundary write - do NOT also run Step 3 (that would render orient twice).
+- **Run** Step 1 (session history - its **main-mode block**, not the generic one: only this orchestrator's own snapshots), Step 2 (git state), Step 4T (team worktree only: the notebook and the table). The orient snapshot is rendered once by Main Mode M1 (below), AFTER the session-boundary write - do NOT also run Step 3 (that would render orient twice).
 - Then go to `## Main Mode` (below) instead of Steps 4-9.
 
 **If no arguments** -> Step 0.5, then the full flow (Steps 1-9 as below)
@@ -195,18 +195,17 @@ The orient snapshot (Step 3) already shows In flight + Next up - don't repeat th
 
 Runs on every path before a task is selected: the full flow after Step 4, the `<task-id>` and `--continue` paths before Step 6 (a `--continue` with several in-progress tasks before its selection), and `--main`. `lets worktree info --json` reports no `team` -> skip this step.
 
-**Team worktree** (`lets worktree info --json` reports a `team`): read its `team_lead` - `match` `lead` -> Read the team file `.lets/teams/<team>.md` whole - every start, no question, unattended turns too: its `**The lead**` paragraph (section 6) is this session's procedure, and the team notebook - `## 8. Decisions`, `## 9. Standing knowledge`, `## 10. Close-out`, `/lets:note --team` entries included - is in context before any task is selected; `unknown` -> the same Read, then the table without a restore; `other` -> one line "This session is `{team_lead.self|unnamed}`, not the team's lead `{team_lead.name}` - /rename {team_lead.name} if it is the lead", never blocking, and the rest of this step is skipped.
+**Team worktree** (`lets worktree info --json` reports a `team`): read its `team_lead` - `match` `lead` -> Read the team file `.lets/teams/<team>.md` whole - every start, no question, unattended turns too: the team notebook - `## 8. Decisions`, `## 9. Standing knowledge`, `## 10. Close-out`, `/lets:note --team` entries included - is in context before any task is selected; the lead's procedure is `protocol/roles.md` `## Team flow` (Step 8 loads it; a team file's own section 6 paragraph is history); `unknown` -> the same Read, then the table; `other` -> one line "This session is `{team_lead.self|unnamed}`, not the team's lead `{team_lead.name}` - /rename {team_lead.name} if it is the lead", never blocking, and the rest of this step is skipped.
 
-**Restore.** One call, after the Read:
-- `match` `lead`, not `--main`, no `--solo`, and the owner did not ask to start lean -> `Skill(skill: "lets:team", args: "members restore")`: Step M6 brings the roster back with no question when it holds members beyond the lead, asks the Members question for a lead-only roster, respawns nothing in an unattended turn, and renders the roster table.
-- `match` `lead`, not `--main`, with `--solo` or "start lean" -> `Skill(skill: "lets:team", args: "members restore lean")`: no member is respawned, and the lead session is not asked the Members question later.
-- `match` `unknown`, or `--main` (it wins over `--solo`) -> `Skill(skill: "lets:team", args: "roster")`: the table only.
+**Roster.** After the Read:
+- `match` `lead`, not `--main`, `## 3` holds the lead alone and no `Roster: lead only` line -> `Skill(skill: "lets:team", args: "members")` (the roster question, once per team).
+- Then, `match` `lead` or `unknown`, or `--main` -> `Skill(skill: "lets:team", args: "roster")` - the table only; no member is spawned here (`protocol/roles.md` `## Team flow`: first need).
 
 Then print the Team block:
 
     ## Team {team}
     {the roster table team.md rendered}
-    Members: {respawned {names} | nothing to respawn | not respawned - unattended | lean start | Members question: {answer} | not respawned ({unknown | main mode}) | already asked this lead session}
+    Roster: {chosen now: <roles> | lead only | not chosen - unattended | declared, spawned on first need}
     Current task (section 7): {**{title}** (`{id}`) - {phase}; resume artefacts: {N} | none}
     Notebook: {N} decisions, {M} standing facts, newest dated entry {YYYY-MM-DD | none}
 

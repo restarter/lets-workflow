@@ -36,8 +36,8 @@ func fixContractProblems(f map[string]string) []string {
 		add("apply-fixes ## Input: apply=member must name check --fix and handoff --fix as callers, not only review-round")
 	}
 	for key, need := range map[string]string{
-		"check":   `Skill(skill: "lets:member-run", args: "op=route command=check roles=implementer ask=no fallback=inline")`,
-		"handoff": `Skill(skill: "lets:member-run", args: "op=route command=handoff roles=implementer ask=no fallback=inline")`,
+		"check":   `Skill(skill: "lets:member-run", args: "op=route command=check roles=implementer fallback=inline")`,
+		"handoff": `Skill(skill: "lets:member-run", args: "op=route command=handoff roles=implementer fallback=inline")`,
 	} {
 		if !strings.Contains(f[key], need) || !strings.Contains(f[key], "apply=member team=<c> member=<name> id=<agentId>") {
 			add(key + ".md --fix must route the edit to the team implementer (apply=member)")
@@ -198,8 +198,8 @@ func TestApplyFixes(t *testing.T) {
 		{"ACCEPT ignores the recorded changes", "skill", "every recorded pre-existing change unchanged (same path, same content hash, same staged state); ", "", "unrelated dirt kept unchanged is accepted"},
 		{"a moved pre-existing change passes", "skill", "a recorded pre-existing change that moved, a newly staged path", "a newly staged path", "unrelated dirt modified by the member stops the run"},
 		{"apply=member only for review-round", "skill", "passed by `/lets:review-round`'s final pass, `/lets:check --fix` and `/lets:handoff --fix`", "passed only by `/lets:review-round`", "not only review-round"},
-		{"check --fix edits inline only", "check", `Skill(skill: "lets:member-run", args: "op=route command=check roles=implementer ask=no fallback=inline")`, "", "check.md --fix must route"},
-		{"handoff --fix edits inline only", "handoff", `Skill(skill: "lets:member-run", args: "op=route command=handoff roles=implementer ask=no fallback=inline")`, "", "handoff.md --fix must route"},
+		{"check --fix edits inline only", "check", `Skill(skill: "lets:member-run", args: "op=route command=check roles=implementer fallback=inline")`, "", "check.md --fix must route"},
+		{"handoff --fix edits inline only", "handoff", `Skill(skill: "lets:member-run", args: "op=route command=handoff roles=implementer fallback=inline")`, "", "handoff.md --fix must route"},
 		{"Files scope ignores the grant", "skill", "as the owner approved it (**Apply**) - or, at `minimal` or under a live review-loop grant, as review-round displayed it", "as the owner approved it", "Files scope"},
 	}
 	for _, m := range mutants {

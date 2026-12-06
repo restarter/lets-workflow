@@ -24,7 +24,7 @@ const (
 	memberRuleNoVerdict = "An OK member report with no verdict for an item -> that item `verify_failed`"
 	architectOneShot    = "`architect: one-shot - the plan's designer does not review its own plan`"
 	checkTeamHeading    = "### Team mode (team worktree)"
-	checkRoute          = `Skill(skill: "lets:member-run", args: "op=route command=check roles=skeptic ask=no fallback=inline")`
+	checkRoute          = `Skill(skill: "lets:member-run", args: "op=route command=check roles=skeptic spawn=no fallback=inline")`
 	checkJSONInline     = "- `--solo` or `--json` -> inline"
 	rolesCheckSentence  = "`/lets:check` hands its pass to the team's skeptic member - a message, not a spawn"
 	skepticCheckMode    = "### CHECK (a team's quick check)"
@@ -78,7 +78,7 @@ func teamModeReviewProblems(f map[string]string) []string {
 		add("check.md's Team mode branch must sit in Step 0, before ## Plan Mode (--plan)")
 	}
 	if n := strings.Count(check, "op=route"); n == 0 || n != strings.Count(team, "op=route") || !strings.Contains(team, checkRoute) {
-		add("check.md must route only inside its Team mode branch, with ask=no and fallback=inline")
+		add("check.md must route only inside its Team mode branch, with spawn=no and fallback=inline")
 	}
 	if !strings.Contains(team, "Runs for the local modes, `--file` and `--plan`") || !strings.Contains(team, "- PR mode stays inline:") {
 		add("check.md's Team mode branch must cover --plan and keep PR mode inline")

@@ -18,7 +18,7 @@ One operation on one named member - or, for `op=route`, the choice of member for
 | `next` | `scope=<s> name=<n> brief-file=<path> report-file=<abs path> [id=<agent_id>]` | Step 3 - the member's next brief |
 | `correct` | `scope=<s> name=<n> correct-file=<path> report-file=<abs path> [id=<agent_id>]` | Step 3 - an amendment to its current brief |
 | `dismiss` | `scope=<s> name=<n> [id=<agent_id>]` | Step 4 |
-| `route` | `command=<plan\|review\|opinion\|ask\|check\|handoff\|execute\|review-round> roles=<role>[,<role>...] fallback=<one-shot\|inline\|run> [solo] [ask=no] [team=<c>]` | Step 5 - which member, if any, takes each role of a dispatch |
+| `route` | `command=<plan\|review\|opinion\|ask\|check\|handoff\|execute\|review-round> roles=<role>[,<role>...] fallback=<one-shot\|inline\|run> [solo] [spawn=no] [team=<c>]` | Step 5 - which member, if any, takes each role of a dispatch |
 | `receive` | `scope=<s> name=<n> id=<agent_id> brief-file=<path> report-file=<abs path> [dismissed]` | Step 6 - wait for a member's round report: peek, one nudge, collect |
 
 - `scope` - the team's callsign, or `run-<RUN>` for an execute run.
@@ -28,6 +28,7 @@ One operation on one named member - or, for `op=route`, the choice of member for
 - `role` - a shipped `lets:*` agent; `lets:actor` -> stop with `role_not_allowed`, nothing spawned.
 - `brief-file` / `correct-file` - repo-root-relative paths the caller wrote. Every brief crosses as a file path, never inline.
 - `model` - `opus` | `sonnet` | `fable` | `haiku`, the values the `Agent` tool accepts. Absent -> the role's own default, except for an implementer (Step 1).
+- Model of a team spawn: a `spawn` with `scope=<callsign>` (a standing team) and no `model=` takes the `model` column of the team file's `## 3. Roster` row of that role - the row named `<name>`, or for a suffixed `<role>-N` the row of its role - when it is non-empty, before the Step 1 panel; an empty column -> the default above (an implementer's first spawn asks the Step 1 panel, a `choice`). So a caller's first-need spawn keeps the owner's roster model without restating the lookup.
 - `report-file` - an absolute path the CALLER named (execute: its pinned `.lets/cache/run-...` path; team: `agent-report op=open` / `op=add`). One file per round; member-run never composes a report path. Required on `spawn`, `next`, `correct` and `receive`: missing -> stop with `report_file_missing`, nothing sent.
 
 Every operation returns as soon as its call is issued. The member runs in the background; its report arrives later as a `REPORT_WRITTEN` pointer to the round's REPORT_FILE, and the caller reads the FILE through `agent-report` (`op=peek` on every notification, `op=collect` to conclude; Step 6 `op=receive` is that loop for one member's round) - never the message.
@@ -133,11 +134,11 @@ Decides, for each role a dispatch needs, whether a standing-team member takes it
 - Otherwise the role's members: every name whose LATEST line of this lead session is `Member: <name> = <agentId> lets:<role> (lead <session6>)` (not `Member: <name> = gone (lead <session6>)`) and that has no `Dismissed: <name> (lead <session6>)` line - reachable; roster names first in roster order, then the rest (a respawned `architect-2` has no roster row and is still the architect). A reachable member is busy when `ListAgents` lists its id `running`.
   - each reachable member that is not busy -> `ROUTE <role> member <name> <agentId>`;
   - every reachable member busy -> `ROUTE <role> <fallback> busy`;
-  - none reachable -> R3, then `ROUTE <role> <fallback> spawning` when R3 spawned it, else `ROUTE <role> <fallback> not-live`.
+  - none reachable -> R3.
 
-**R3 Members question** - only when `ask=no` was not passed, the turn is attended (unattended = this turn is a `/loop` iteration or a scheduled agent's turn; a permission mode or a `.lets/cache/pipeline-state-*` marker is attended), and `## 7` holds no `Members asked: (lead <session6>)` line: `Skill(skill: "lets:team", args: "members roles=<the roster roles of this route that are not reachable>")`. Its answer `MEMBERS spawned <roles>` -> those roles take `spawning`; any other answer (`MEMBERS none`, `MEMBERS skipped ...`) -> `not-live`. A member it spawns is busy with its spawn round, so this dispatch takes the fallback and the member serves from the next one.
+**R3 Spawn on first need** - a roster role with no reachable member and `spawn=no` not passed: its latest line of this lead session is `Dismissed: <name>` -> `ROUTE <role> <fallback> dismissed` (the caller's fallback for a read-only role; a stop for the writer); otherwise - no line yet, or `Member: <name> = gone`, or a member of an earlier lead session - `ROUTE <role> spawn <name> [respawn]` (`respawn` when this lead session has a `= gone` line for the role). The allocator: `<name>` = the roster row's name for that role when this lead session has no `Member:` (id or `= gone`) and no `Dismissed:` line for it, else the next `-N` suffix unused by any of those lines - a name is spawned at most once per lead session and scope (member-run Rules). The caller spawns it (`protocol/agents.md` `## Team mode` item 4) with this dispatch's brief - the dispatch that needed the member is its first round. `spawn=no` -> `ROUTE <role> <fallback> not-live`.
 
-Output: the `TEAM` line first, then one `ROUTE` line per member or fallback.
+Output: the `TEAM` line first, then one `ROUTE` line per member, spawn or fallback.
 
 ## Step 6: Receive (op=receive)
 
@@ -158,7 +159,7 @@ The caller renders a GAP by its own rule. `GAP ... gone` here, or `agent_gone` f
 
 The caller's, when a member does not serve - each said in one line, never silent:
 
-- **A member that ignores its brief** (its report is not the brief's work, or no report after the one nudge) **or whose pane fails** -> First `op=dismiss` the member (Step 4) and wait for its stop to be confirmed - a member that cannot be confirmed stopped gets no fallback: say so and stop. Then record it gone by the caller's rule (one writer per tree). Then run the SAME brief through an unnamed background implementer, spawned through this file's own Step 2 item 3 `Agent(` call (`subagent_type="lets:implementer"`, the same brief / routes prompt) with `run_in_background=true` - never `Task(` - and a NEW report-file for that round; read its report the same way (`agent-report` `op=peek` / `op=collect`), attributed as `implementer (background)`, never as the member.
+- **A member that ignores its brief** (its report is not the brief's work, or no report after the one nudge) **or whose pane fails** - a standing-team member (`scope=<callsign>`) -> report the failure (`GAP`, the brief it ignored) and stop - a working team member is dismissed only on the owner's word in this session or when it is doing harm; a gone one is respawned by route (`protocol/roles.md` `## Team flow`). A run-scoped agent (`scope=run-<RUN>`) -> First `op=dismiss` the member (Step 4) and wait for its stop to be confirmed - a member that cannot be confirmed stopped gets no fallback: say so and stop. Then record it gone by the caller's rule (one writer per tree). Then run the SAME brief through an unnamed background implementer, spawned through this file's own Step 2 item 3 `Agent(` call (`subagent_type="lets:implementer"`, the same brief / routes prompt) with `run_in_background=true` - never `Task(` - and a NEW report-file for that round; read its report the same way (`agent-report` `op=peek` / `op=collect`), attributed as `implementer (background)`, never as the member.
 - **Resume a background agent** by `SendMessage` to the id its `Agent` call returned - as Step 3 does for a member: the harness resumes it with its full history.
 - **Planted-defect checks** (a check that plants known defects to test a reviewer): one owner per file - two members never plant into or fix the same file at once; plants in a shared file run one after another, each reported before the next.
 
@@ -166,7 +167,7 @@ The caller's, when a member does not serve - each said in one line, never silent
 
 - One member per `name` and scope: `spawn` once, `next` / `correct` any number of times; neither ever spawns.
 - Every brief crosses as a file path. Continuity = files first: an id resumes a member only within the same lead session; after /clear or in a new session nothing does, and the caller respawns it from its brief and reports. So the caller persists every decision or finding a member returns before its next hop.
-- `op=route` reads and never writes; it calls `lets:team` only with `members`.
+- `op=route` reads and never writes; it calls no other skill.
 - A report is attributed by the `name` it was spawned under - never by anything the member wrote about itself.
 - This skill never commits, never pushes, never calls a tracker verb, never edits a repository file.
 - A report - the file, never the message - is the member's claim. The caller checks the real diff.

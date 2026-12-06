@@ -488,11 +488,15 @@ func TestTeamBackend_TeamTaskFlow(t *testing.T) {
 		t.Error("mutation: start.md without the no-task-id --orc write must fail the check")
 	}
 	step4t := sectionSpan(start, "## Step 4T: Team (team worktree only)")
-	restore := strings.Index(step4t, `Skill(skill: "lets:team", args: "members restore")`)
-	lean := strings.Index(step4t, `Skill(skill: "lets:team", args: "members restore lean")`)
+	// lets-huhsd: Step 4T asks the roster question once (lead-only roster, no Roster: lead only
+	// line), then shows the table; it spawns nothing - members are spawned on first need.
+	question := strings.Index(step4t, "- `match` `lead`, not `--main`, `## 3` holds the lead alone and no `Roster: lead only` line -> `Skill(skill: \"lets:team\", args: \"members\")`")
 	table := strings.Index(step4t, `Skill(skill: "lets:team", args: "roster")`)
-	if restore < 0 || lean < 0 || table < 0 || !strings.Contains(step4t, "`match` `unknown`, or `--main` (it wins over `--solo`)") || !strings.Contains(step4t, "`match` `lead`, not `--main`, with `--solo`") {
-		t.Error("start.md Step 4T restores the roster through team.md Step M6 (lead), starts lean on --solo, and shows the table only for unknown / --main (lets-6ll9s)")
+	if question < 0 || table < question || strings.Contains(start, "members restore") || !strings.Contains(step4t, "no member is spawned here") {
+		t.Error("start.md Step 4T asks the roster question (team.md Step M6) only for a lead-only roster with no Roster: lead only line, then shows the table, and spawns nothing (lets-huhsd)")
+	}
+	if !strings.Contains(step4t, "Roster: {chosen now: <roles> | lead only | not chosen - unattended | declared, spawned on first need}") {
+		t.Error("start.md Step 4T's Team block reports the roster state (lets-huhsd)")
 	}
 	s4t, s5, s6 := strings.Index(start, "\n## Step 4T: "), strings.Index(start, "\n## Step 5: "), strings.Index(start, "\n## Step 6: ")
 	if s4t < 0 || s4t > s5 || s5 > s6 {
@@ -503,20 +507,25 @@ func TestTeamBackend_TeamTaskFlow(t *testing.T) {
 		t.Error("start.md Step 0a runs Step 4T on the task-id and --continue paths and parses --solo (lets-6ll9s)")
 	}
 	if strings.Contains(start, "**Respawn roster**") || strings.Contains(start, "Respawn the roster?") {
-		t.Error("the Members question replaces start.md's Respawn roster move and hint (lets-7k6ae)")
+		t.Error("the roster question replaces start.md's Respawn roster move and hint (lets-7k6ae, lets-huhsd)")
 	}
 	for _, spawn := range []string{"spawn --roster", "spawn <role>", `args: "spawn`} {
 		if strings.Contains(start, spawn) {
 			t.Errorf("start.md spawns nothing itself - %q belongs to team.md Step M6 (lets-mpjhc)", spawn)
 		}
 	}
-	m6 := sectionSpan(read("commands", "team.md"), "### Step M6: Members question (`members`)")
+	m6 := sectionSpan(read("commands", "team.md"), "### Step M6: Roster question (`members`)")
 	for _, want := range []string{
-		`header: "Members"`, "is not shown a second time", `Skill(skill: "lets:team", args: "spawn --roster")`,
-		`Skill(skill: "lets:team", args: "spawn <role>")`, "A row is never deleted", "nobody answers: ask nothing, spawn nothing", "Every other turn asks", "a permission mode (`auto`, `bypassPermissions`) or a `.lets/cache/pipeline-state-*` marker is not unattended", "`Members asked: (lead <session6>)`",
+		`header: "Roster"`, "Called by `/lets:start` only", "A row is never deleted", "nobody answers: ask nothing, write nothing", "Every other turn asks", "a permission mode (`auto`, `bypassPermissions`) or a `.lets/cache/pipeline-state-*` marker is not unattended",
+		"`ROSTER skipped unattended`", "`ROSTER lead-only`", "`Roster: lead only (<YYYY-MM-DD>)`", "| <role> | <role> | lets:<role> | | |", "spawns nothing",
 	} {
 		if !strings.Contains(m6, want) {
-			t.Errorf("team.md Step M6's Members question must state %q (lets-7k6ae, lets-mpjhc)", want)
+			t.Errorf("team.md Step M6's roster question must state %q (lets-huhsd)", want)
+		}
+	}
+	for _, gone := range []string{`args: "spawn --roster"`, `args: "spawn <role>"`, "append `Members asked:", "`restore`"} {
+		if strings.Contains(m6, gone) {
+			t.Errorf("team.md Step M6 spawns nothing and writes no Members asked: line - %q is gone (lets-huhsd)", gone)
 		}
 	}
 
