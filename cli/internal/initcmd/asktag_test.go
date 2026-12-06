@@ -22,19 +22,16 @@ import (
 //     tag on the same line, unless it is one of the lines that only talk about
 //     the tool (askTagToolLines);
 //   - every prose ask phrase (askTagPhrases) shares its line with a tag;
-//   - every `Ask: gate <id>` names an id of the core table (gatesIDs) - checked
-//     in every file, allowlisted or not.
+//   - every `Ask: gate <id>` names an id of the core table (gatesIDs).
 //
-// The allowlist is a ratchet: it started as every file that held an ask and
-// only shrinks, one tagging commit at a time. The four lets-taero files stay on
-// it for good (askTagPermanent), and every listed file must still hold an ask.
+// Every file is tagged: the allowlist ratchet that let files in untagged ended
+// with lets-taero (K16), which tagged the last four.
 //
 // The run-to-end pin (askTagRunToEnd): on the normal execution and completion
 // path of execute, commit, done Steps 2-8 and review-round, every tag is a kind
 // whose minimal cell is `no`, except `gate merge`, `gate commit-new-file` and
 // `input`. Execute's "Discard it and replace" recovery and its isolated-worktree
-// cleanup are `gate destroy`, skipped by name and pinned on their own. Both
-// pins skip a file while it is on the allowlist.
+// cleanup are `gate destroy`, skipped by name and pinned on their own.
 
 // askTagRe is a tag; its group 2 is the gate id when the kind is a gate.
 var askTagRe = regexp.MustCompile(`Ask: (gate ([a-z][a-z0-9-]*)|choice|input)\b`)
@@ -61,22 +58,6 @@ var askTagToolLines = []string{
 	"`AskUserQuestion` needs 2-4 options",          // review.md: how the tool takes options
 }
 
-// askTagAllow is the ratchet: files not yet tagged. It only shrinks.
-var askTagAllow = map[string]bool{
-	"commands/update.md":                          true,
-	"protocol/peers.md":                           true,
-	"skills/orc/SKILL.md":                         true,
-	"skills/protocol-orchestrator-offer/SKILL.md": true,
-}
-
-// askTagPermanent are the lets-taero files: on the allowlist for good.
-var askTagPermanent = []string{
-	"commands/update.md",
-	"protocol/peers.md",
-	"skills/orc/SKILL.md",
-	"skills/protocol-orchestrator-offer/SKILL.md",
-}
-
 // askTagRunToEnd names the regions of the run-to-end pin: a file and the span
 // of it on the normal execution and completion path ("" = the whole file).
 var askTagRunToEnd = []struct{ file, from, to string }{
@@ -99,18 +80,12 @@ var askTagDestroySites = []struct{ name, from, to string }{
 
 const askTagCleanupMinimal = "At `minimal` the completion does not stop on this question: it skips the cleanup, finishes the run, and reports each kept worktree and branch"
 
-// askTagHasAsk reports whether a file holds an ask: it names the tool or a
-// prose ask phrase.
-func askTagHasAsk(s string) bool {
-	return strings.Contains(s, "AskUserQuestion") || askTagPhrases.MatchString(s)
-}
-
 func askTagIsFence(line string) bool {
 	return strings.HasPrefix(strings.TrimSpace(line), "```")
 }
 
 // askTagFileProblems lints one file's tags.
-func askTagFileProblems(rel, s string, ids map[string]bool, allowed bool) []string {
+func askTagFileProblems(rel, s string, ids map[string]bool) []string {
 	var bad []string
 	lines := strings.Split(s, "\n")
 	inFence, fenceAt := false, -1
@@ -126,9 +101,6 @@ func askTagFileProblems(rel, s string, ids map[string]bool, allowed bool) []stri
 				fenceAt = i
 			}
 			inFence = !inFence
-			continue
-		}
-		if allowed {
 			continue
 		}
 		if inFence {
@@ -171,43 +143,13 @@ func askTagProblems(files map[string]string, rules string) []string {
 	}
 	sort.Strings(names)
 	for _, n := range names {
-		bad = append(bad, askTagFileProblems(n, files[n], ids, askTagAllow[n])...)
-	}
-	// the ratchet: a listed file still holds an ask, and the permanent ones stay listed
-	for _, n := range sortedKeys(askTagAllow) {
-		s, ok := files[n]
-		if !ok {
-			bad = append(bad, "asktag allowlist: "+n+" does not exist - drop it")
-			continue
-		}
-		if !askTagHasAsk(s) {
-			bad = append(bad, "asktag allowlist: "+n+" holds no ask any more - drop it from the allowlist")
-		}
-	}
-	return append(bad, askTagAllowProblems(askTagAllow)...)
-}
-
-// askTagAllowProblems pins the finished ratchet: the allowlist is exactly the
-// four lets-taero files - a fifth entry, or a missing one, fails.
-func askTagAllowProblems(allow map[string]bool) []string {
-	var bad []string
-	perm := map[string]bool{}
-	for _, n := range askTagPermanent {
-		perm[n] = true
-		if !allow[n] {
-			bad = append(bad, "asktag allowlist: "+n+" is a lets-taero file - it stays on the allowlist")
-		}
-	}
-	for _, n := range sortedKeys(allow) {
-		if !perm[n] {
-			bad = append(bad, "asktag allowlist: "+n+" is not a lets-taero file - the migration is done, the allowlist holds exactly the four permanent files; tag the file instead")
-		}
+		bad = append(bad, askTagFileProblems(n, files[n], ids)...)
 	}
 	return bad
 }
 
 // askTagRunToEndProblems applies the run-to-end pin and the destroy pins.
-func askTagRunToEndProblems(files map[string]string, rules string, allow map[string]bool) []string {
+func askTagRunToEndProblems(files map[string]string, rules string) []string {
 	minimal := map[string]string{}
 	for _, r := range gatesRows(sectionSpan(rules, "\n## Gates\n")) {
 		if len(r) == 5 {
@@ -217,9 +159,6 @@ func askTagRunToEndProblems(files map[string]string, rules string, allow map[str
 	var bad []string
 	exec := files["commands/execute.md"]
 	for _, region := range askTagRunToEnd {
-		if allow[region.file] {
-			continue
-		}
 		s := files[region.file]
 		if region.from != "" {
 			s = askTagBetween(s, region.from, region.to)
@@ -250,15 +189,13 @@ func askTagRunToEndProblems(files map[string]string, rules string, allow map[str
 			}
 		}
 	}
-	if !allow["commands/execute.md"] {
-		for _, d := range askTagDestroySites {
-			if !strings.Contains(askTagBetween(exec, d.from, d.to), "Ask: gate destroy") {
-				bad = append(bad, "run-to-end: execute.md - "+d.name+" (`Ask: gate destroy`)")
-			}
+	for _, d := range askTagDestroySites {
+		if !strings.Contains(askTagBetween(exec, d.from, d.to), "Ask: gate destroy") {
+			bad = append(bad, "run-to-end: execute.md - "+d.name+" (`Ask: gate destroy`)")
 		}
-		if !strings.Contains(askTagBetween(exec, askTagDestroySites[1].from, askTagDestroySites[1].to), askTagCleanupMinimal) {
-			bad = append(bad, "run-to-end: execute.md - the isolated cleanup is skipped and reported at minimal")
-		}
+	}
+	if !strings.Contains(askTagBetween(exec, askTagDestroySites[1].from, askTagDestroySites[1].to), askTagCleanupMinimal) {
+		bad = append(bad, "run-to-end: execute.md - the isolated cleanup is skipped and reported at minimal")
 	}
 	return bad
 }
@@ -324,25 +261,20 @@ func TestAskTagLint(t *testing.T) {
 	for _, p := range askTagProblems(files, rules) {
 		t.Error(p)
 	}
-	for _, p := range askTagRunToEndProblems(files, rules, askTagAllow) {
+	for _, p := range askTagRunToEndProblems(files, rules) {
 		t.Error(p)
-	}
-	for _, n := range askTagPermanent {
-		if !askTagHasAsk(files[n]) {
-			t.Errorf("asktag: permanent %s holds no ask any more - drop it from the allowlist and askTagPermanent", n)
-		}
 	}
 }
 
-// TestAskTagLint_Mutants proves each guard can fail. A fixture file outside
-// the allowlist carries tagged and untagged asks.
+// TestAskTagLint_Mutants proves each guard can fail. A fixture file carries
+// tagged and untagged asks; one mutant drops a real tag from skills/orc/SKILL.md.
 func TestAskTagLint_Mutants(t *testing.T) {
 	_, rules := askTagScope(t)
 	const clean = "# Fixture\n\n> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`), you MUST load and call it.\n\nAsk: gate push\n```\nAskUserQuestion(\n  questions=[]\n)\n```\n\nAsk: choice - 2+ viable approaches -> `AskUserQuestion` with the recommendation.\n\nAsk: input - ask in words which path holds the secret.\n"
 	fixture := func(s string) map[string]string {
 		return map[string]string{"commands/zz-fixture.md": s}
 	}
-	if p := askTagFileProblems("commands/zz-fixture.md", clean, gatesIDs(rules), false); len(p) != 0 {
+	if p := askTagFileProblems("commands/zz-fixture.md", clean, gatesIDs(rules)); len(p) != 0 {
 		t.Fatalf("the clean fixture must pass, got %v", p)
 	}
 	for _, m := range []struct{ name, old, repl, want string }{
@@ -365,36 +297,23 @@ func TestAskTagLint_Mutants(t *testing.T) {
 		})
 	}
 
-	// an unknown id is caught in an allowlisted file too
-	if p := askTagFileProblems("commands/done.md", "Ask: gate shove\n", gatesIDs(rules), true); len(p) != 1 {
-		t.Errorf("an unknown gate id in an allowlisted file must fail, got %v", p)
+	// the four lets-taero files are tagged too: dropping one real tag from the orc
+	// skill fails the lint
+	files, _ := askTagScope(t)
+	orc := files["skills/orc/SKILL.md"]
+	const orcTag = "Ask: input\n```\nAskUserQuestion(" // the orchestrator picker
+	if !strings.Contains(orc, orcTag) {
+		t.Fatalf("mutant cannot apply: skills/orc/SKILL.md has no %q", orcTag)
 	}
-	// the finished ratchet: a fifth entry fails, so does a dropped permanent one
-	grown := map[string]bool{"commands/done.md": true}
-	for _, n := range askTagPermanent {
-		grown[n] = true
-	}
-	if !askTagContains(askTagAllowProblems(grown), "commands/done.md is not a lets-taero file") {
-		t.Error("a fifth allowlist entry must fail")
-	}
-	shrunk := map[string]bool{}
-	for _, n := range askTagPermanent[1:] {
-		shrunk[n] = true
-	}
-	if !askTagContains(askTagAllowProblems(shrunk), askTagPermanent[0]+" is a lets-taero file") {
-		t.Error("a dropped permanent allowlist entry must fail")
-	}
-	// a listed file with no ask must leave the allowlist
-	if p := askTagProblems(map[string]string{"commands/update.md": "no asks here"}, rules); !askTagContains(p, "commands/update.md holds no ask any more") {
-		t.Errorf("an allowlisted file with no ask must be reported, got %v", p)
+	mutated := map[string]string{"skills/orc/SKILL.md": strings.Replace(orc, orcTag, "```\nAskUserQuestion(", 1)}
+	if p := askTagProblems(mutated, rules); len(p) == 0 {
+		t.Error("an orc skill line that lost its tag must fail the lint")
 	}
 }
 
-// TestAskTagRunToEnd_Mutants runs the run-to-end pin on fixtures with an empty
-// allowlist, so it can fail while the real files are still listed.
+// TestAskTagRunToEnd_Mutants runs the run-to-end pin on fixtures.
 func TestAskTagRunToEnd_Mutants(t *testing.T) {
 	_, rules := askTagScope(t)
-	none := map[string]bool{}
 	exec := "Ask: choice\n```\nAskUserQuestion(\n```\nAsk: input\n- **Discard it and replace** -> Ask: gate destroy - ask in words.\n- **Keep it and stop** -> nothing.\n**Isolated groups' worktrees.** Equal -> Ask: gate destroy - it asks at every level.\n\n" + askTagCleanupMinimal + ".\n\n## Step 6: Record\n"
 	files := map[string]string{
 		"commands/execute.md":      exec,
@@ -402,7 +321,7 @@ func TestAskTagRunToEnd_Mutants(t *testing.T) {
 		"commands/done.md":         "## Step 1: x\nAsk: gate destroy\n## Step 2: y\nAsk: gate merge\n## Step 9: z\nAsk: gate outward\n",
 		"commands/review-round.md": "Ask: choice\nAsk: gate own-pr-reply / Ask: gate outward\n",
 	}
-	if p := askTagRunToEndProblems(files, rules, none); len(p) != 0 {
+	if p := askTagRunToEndProblems(files, rules); len(p) != 0 {
 		t.Fatalf("the clean run-to-end fixture must pass, got %v", p)
 	}
 	for _, m := range []struct{ name, file, old, repl, want string }{
@@ -424,7 +343,7 @@ func TestAskTagRunToEnd_Mutants(t *testing.T) {
 				mutated[k] = v
 			}
 			mutated[m.file] = strings.Replace(files[m.file], m.old, m.repl, 1)
-			if !askTagContains(askTagRunToEndProblems(mutated, rules, none), m.want) {
+			if !askTagContains(askTagRunToEndProblems(mutated, rules), m.want) {
 				t.Errorf("mutant %q was not caught (want %q)", m.name, m.want)
 			}
 		})

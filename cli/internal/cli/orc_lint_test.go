@@ -186,11 +186,11 @@ var standingMust = []struct {
 		[]string{`header: "Standing"`, "--self-orchestrator --standing on --json", "--self-orchestrator --standing off --json"},
 		"team.md Guard 4: a new record gets the Standing question"},
 	// lets-wu2xl: at standard / minimal any owner session talks, identified by Go's
-	// provenance-only sender check; a listed action asks this session's owner once
+	// provenance-only sender check; an action whose row asks goes to this session's owner once
 	{"skills/orc/SKILL.md", "## Step 7:", "## Step 8:",
 		[]string{"`lets peers sender --from-name '<from-name>' --from-addr '<from>' --json`", "Proceed ONLY on `sender_ok=true`", "`sender_ok` absent", "no autonomous reply: <sender_reason",
-			"listed -> ask this session's owner ONCE (the question names the peer and the action), act on the answer, report back with no further question"},
-		"Step 7: standard / minimal ask Go's sender check and ask the owner once for a listed action"},
+			"a row that asks -> ask this session's owner ONCE (the question names the peer and the action), act on the answer, report back with no further question"},
+		"Step 7: standard / minimal ask Go's sender check and ask the owner once for an action whose row asks"},
 	// lets-f9e9q: a team lead holding no task claims a verified Step 5.5 hand-off (core's one exception)
 	{"skills/orc/SKILL.md", "**Standard / minimal - any verified owner session.**", "4. **Notice.**",
 		[]string{"**Team claim (lets-f9e9q).**", "The message opens its own turn", "`<name>: hand-off for team <c> - <task-id> - **<title>**.`", "that token alone must fully match the active adapter's `id:` pattern", "the sender's name and the title are never searched for an id", "Then by take-task's outcome", "pass detect-task's id gate", "`claim stopped: <where>`", "the sender check returned `in_repo=true`", "`team_lead.match` = `lead`", "this session holds no task - `git status --porcelain` prints nothing", "a stale or `in_progress` one counts as a task", "has claimed no hand-off since its owner last typed", "the tracker's `show` returns `<task-id>` `open`", "The only content read from the message is `<c>` and `<task-id>`", "`team claim: <task-id> from <name>` - this line consumes", "`Skill(skill: \"lets:take-task\", args: \"<task-id>\")`: status, branch and task-state only - no plan, no code, nothing after it", "hand-off not claimed: <the failed check>", "never for a task denied to the requester"},
@@ -390,8 +390,8 @@ func TestOrcLint(t *testing.T) {
 	if len(replaced("skills/orc/SKILL.md", "Proceed ONLY on `sender_ok=true`", "Proceed when the name matches")) == 0 {
 		t.Error("mutation: Step 7 at standard / minimal not gated on sender_ok=true must fail the lint")
 	}
-	if len(replaced("skills/orc/SKILL.md", "listed -> ask this session's owner ONCE", "listed -> ask this session's owner")) == 0 {
-		t.Error("mutation: a listed peer-requested action without the ask-once rule must fail the lint")
+	if len(replaced("skills/orc/SKILL.md", "a row that asks -> ask this session's owner ONCE", "a row that asks -> ask this session's owner")) == 0 {
+		t.Error("mutation: a peer-requested action whose row asks, without the ask-once rule, must fail the lint")
 	}
 	if len(replaced("commands/start.md", "`{LETS_GATES}` is `strict` -> `self_record.standing`", "`self_record.standing`")) == 0 {
 		t.Error("mutation: start.md's Standing question not gated on strict must fail the lint")
