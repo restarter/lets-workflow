@@ -4,6 +4,7 @@ package peerscmd
 
 import (
 	"context"
+	"fmt"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -111,6 +112,38 @@ var branchOf = func(ctx context.Context, cwd string) string {
 	return strings.TrimSpace(string(out))
 }
 
+// prevBranchOf is the branch cwd had checked out before the current one (git's
+// @{-1}); "" when there is none or git fails. A var: tests supply it.
+var prevBranchOf = func(ctx context.Context, cwd string) string {
+	out, err := exec.CommandContext(ctx, "git", "-C", cwd, "rev-parse", "--abbrev-ref", "@{-1}").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// prevBranchHint names the binding a worktree's previous branch had, for a branch
+// made outside `lets worktree switch` (which carries orc: itself). --create: such a
+// branch usually has no task-state file yet.
+const prevBranchHint = " This branch has no orc: binding; the worktree's previous branch %s was bound to %s - bind this one: lets worktree task-state set --create --orc '%s' --json"
+
+// prevBranchBinding is the hint for an unbound caller whose worktree's previous
+// branch carried an orc: binding ("" when it did not, or anything could not be read).
+func prevBranchBinding(ctx context.Context, v *nameView, cwd, branch string) string {
+	if branch == "" || branch == v.merge {
+		return ""
+	}
+	prev := prevBranchOf(ctx, cwd)
+	if prev == "" || prev == branch || prev == v.merge {
+		return ""
+	}
+	orc, ok := boundName(v.mainRoot, v.merge, prev)
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf(prevBranchHint, prev, orc, orc)
+}
+
 // nameView is what the name resolution reads: every live session of the machine (as
 // `who` builds them, each with its relation), the machine-wide registry snapshot, the
 // caller repo's merge-branch `orchestrator:` records, and the merge-branch name.
@@ -211,6 +244,8 @@ func ResolveOrchestrator(ctx context.Context, v *nameView, o ResolveOptions) *Re
 	// (no_orchestrator): refused[] keeps meaning "an orchestrator this caller cannot
 	// address", so it stays empty for none.
 	var remName, remDetail string
+	// branch is read below; the post-step reads it only on the unbound none path.
+	var branch string
 	defer func() {
 		if res.Reason != "" && res.Remediation == "" {
 			name, detail := remName, remDetail
@@ -218,6 +253,11 @@ func ResolveOrchestrator(ctx context.Context, v *nameView, o ResolveOptions) *Re
 				name, detail = res.Refused[0].Name, res.Refused[0].Detail
 			}
 			res.Remediation = remedy(res.Reason, detail, name)
+			// One post-step: a branch made outside `lets worktree switch` lost the
+			// binding its worktree's previous branch had - name it (never on ambiguous).
+			if res.Reason == "no_orchestrator" && (detail == "" || detail == "not_running") {
+				res.Remediation += prevBranchBinding(ctx, v, o.Cwd, branch)
+			}
 		}
 	}()
 	self := callerRow(v, o.Session)
@@ -236,7 +276,7 @@ func ResolveOrchestrator(ctx context.Context, v *nameView, o ResolveOptions) *Re
 			break
 		}
 	}
-	branch := o.Branch
+	branch = o.Branch
 	if branch == "" {
 		branch = branchOf(ctx, o.Cwd)
 	}

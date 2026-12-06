@@ -111,3 +111,21 @@ func TestRemedy_HubCapabilityMatchesHubSpec(t *testing.T) {
 		}
 	}
 }
+
+// The previous-branch sentence is appended to a no_orchestrator remediation: it
+// names no slash command (only the task-state writer, which can act on an unbound
+// branch) and fills every verb it declares.
+func TestRemedy_PrevBranchHint(t *testing.T) {
+	if n := strings.Count(prevBranchHint, "%s"); n != 3 || strings.Count(prevBranchHint, "%") != 3 {
+		t.Errorf("prevBranchHint must carry exactly three %%s verbs: %q", prevBranchHint)
+	}
+	line := fmt.Sprintf(prevBranchHint, "feature/x", "MAIN-LETS", "MAIN-LETS")
+	if m := commandRe.FindAllString(line, -1); len(m) != 0 {
+		t.Errorf("the hint names a slash command: %v in %q", m, line)
+	}
+	for _, want := range []string{"lets worktree task-state set --create --orc 'MAIN-LETS' --json", "feature/x"} {
+		if !strings.Contains(line, want) {
+			t.Errorf("hint misses %q: %q", want, line)
+		}
+	}
+}

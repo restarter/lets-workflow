@@ -5,6 +5,7 @@ package peerscmd
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -504,5 +505,64 @@ func TestResolve_BoundTargetByPid(t *testing.T) {
 	}
 	if skillStanding(env) {
 		t.Error("an unrelated bound process never carries standing")
+	}
+}
+
+// withPrevBranch makes the worktree's previous branch (git's @{-1}) prev and counts
+// the calls.
+func withPrevBranch(t *testing.T, prev string) *int {
+	t.Helper()
+	calls := 0
+	old := prevBranchOf
+	prevBranchOf = func(context.Context, string) string { calls++; return prev }
+	t.Cleanup(func() { prevBranchOf = old })
+	return &calls
+}
+
+// An unbound branch made outside `lets worktree switch`: when the worktree's
+// previous branch was bound, none's remediation ends naming that binding and the
+// --create command; any other case adds nothing.
+func TestResolveByName_PrevBranchHint(t *testing.T) {
+	root := repoWithLets(t, "")
+	withBranch(t, "feature/y")
+	bindBranch(t, root, "feature/x", "MAIN-LETS")
+	recordOrchestrators(t, root, "")
+	claudeHome(t, []regRow{{3, sidW, "W", root}})
+	hint := fmt.Sprintf(prevBranchHint, "feature/x", "MAIN-LETS", "MAIN-LETS")
+
+	withPrevBranch(t, "feature/x")
+	res, _ := orcEnv(t, root, sidW)
+	if res.Source != "none" || res.Reason != "no_orchestrator" || !strings.HasSuffix(res.Remediation, hint) || !strings.Contains(res.Remediation, "--create") ||
+		!strings.HasPrefix(res.Remediation, remedy("no_orchestrator", "", "")) {
+		t.Errorf("previous branch bound: %q", res.Remediation)
+	}
+
+	recordOrchestrators(t, root, "orchestrator: MAIN-GONE\n")
+	res, _ = orcEnv(t, root, sidW)
+	if !strings.HasSuffix(res.Remediation, hint) || !strings.Contains(res.Remediation, "MAIN-GONE") {
+		t.Errorf("not_running keeps the hint: %q", res.Remediation)
+	}
+	recordOrchestrators(t, root, "")
+
+	withPrevBranch(t, "") // git failed, or no previous branch
+	if res, _ = orcEnv(t, root, sidW); res.Remediation != remedy("no_orchestrator", "", "") {
+		t.Errorf("no previous branch: %q", res.Remediation)
+	}
+
+	bindBranch(t, root, "main", "MAIN-LETS")
+	withPrevBranch(t, "main")
+	if res, _ = orcEnv(t, root, sidW); res.Remediation != remedy("no_orchestrator", "", "") {
+		t.Errorf("the merge branch is never a previous binding: %q", res.Remediation)
+	}
+
+	withPrevBranch(t, "feature/z") // no task-state at all
+	if res, _ = orcEnv(t, root, sidW); res.Remediation != remedy("no_orchestrator", "", "") {
+		t.Errorf("an unbound previous branch: %q", res.Remediation)
+	}
+
+	calls := withPrevBranch(t, "feature/x")
+	bindBranch(t, root, "feature/y", "GONE")
+	if res, _ = orcEnv(t, root, sidW); res.Reason != "target_not_alive" || strings.Contains(res.Remediation, "previous branch") || *calls != 0 {
+		t.Errorf("a bound branch never reaches the hint: calls=%d %q", *calls, res.Remediation)
 	}
 }
