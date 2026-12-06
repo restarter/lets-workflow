@@ -34,6 +34,8 @@ LETS ships 15 specialized agents. You don't have to pick them — the commands t
 
 **Which model they run on.** Agents use the model of your session - no agent is pinned to a named model, so a newer model in your session is a newer model everywhere. There are two exceptions. `explorer` is pinned *down* to Sonnet: mapping a codebase is mechanical work, and a cheaper model there costs nothing in quality. `implementer` in a delegated `/lets:execute` run takes the model you pick once at the start of the run (Opus by default, Fable for the hardest chunks, Sonnet or Haiku when the work is mechanical). The verifier (`skeptic`) deliberately stays on the session model - a weaker verifier tends to answer "not real" when it cannot follow a deep finding, and that would drop genuine `[BLOCKER]`s.
 
+**`CLAUDE_CODE_SUBAGENT_MODEL`.** Claude Code's own environment variable sets the model of every subagent that has no model of its own - LETS adds no key for it. A live test (an Opus session with `CLAUDE_CODE_SUBAGENT_MODEL=haiku`) showed it applies to an agent without a frontmatter pin - `skeptic` ran on Haiku, not the session's Opus - while an agent's own pin wins over it: `explorer` stayed on Sonnet. So setting it moves the verifier off the session model too, with the risk described above. A model passed explicitly on the call - the implementer model you pick for a delegated `/lets:execute` run - is expected to win as well, but that case was not tested.
+
 **Asking one expert.** `/lets:ask <expert> <question>` goes straight to the agent you name (`security`, `architect`, `docs`, `pragmatist`, ...); bare `/lets:ask` offers the four most relevant to the conversation.
 
 ## Team mode
