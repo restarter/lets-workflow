@@ -284,6 +284,46 @@ func TestApplyFixes(t *testing.T) {
 		{"handoff --fix edits inline only", "handoff", `Skill(skill: "lets:member-run", args: "op=route command=handoff roles=implementer fallback=inline")`, "", "handoff.md --fix must route"},
 		{"Files scope ignores the grant", "skill", "as the owner approved it (**Apply**) - or, at `minimal` or under a live review-loop grant, as review-round displayed it", "as the owner approved it", "Files scope"},
 	}
+	// lets-huhsd: every TEAM on branch of apply=member, every caller stop, every caller's
+	// route call and route result - each dropped (everywhere in its file) must be caught.
+	type drop struct{ name, key, old, repl, want string }
+	var drops []drop
+	for _, c := range applyFixesTeamCases {
+		drops = append(drops, drop{"apply=member loses: " + c.name, "skill", c.needle, "", "apply-fixes apply=member under TEAM on: " + c.name})
+	}
+	for _, key := range []string{"check", "review", "handoff", "review-round"} {
+		for _, stop := range fixCallerStops {
+			drops = append(drops, drop{key + " loses stop: " + stop, key, stop, "", key + ".md --fix must stop, not edit inline, under TEAM on: " + stop})
+		}
+		drops = append(drops,
+			drop{key + " loses the route result", key, "[apply=member " + applyRouteArg + "]\")`", "\")`", key + ".md --fix must pass the route result"},
+			drop{key + " edits inline on no member line", key, "The caller never spawns for `--fix` itself.", "The caller never spawns for `--fix` itself; or no member line -> the lead edits.", key + ".md --fix must not edit inline"},
+		)
+	}
+	drops = append(drops,
+		drop{"review-round loses its route", "review-round", `Skill(skill: "lets:member-run", args: "op=route command=review-round roles=implementer fallback=inline")`, "", "review-round.md --fix must route"},
+		drop{"Input loses route=", "skill", "[apply=member " + applyRouteArg + "]`", "[apply=member team=<c> member=<name> id=<agentId>]`", "take route="},
+		drop{"apply=member falls back inline again", "skill", "`member_busy` on the send -> stop, nothing is edited", "`member_busy` on the send -> inline, announced", "no inline fallback"},
+		drop{"apply=member sends twice", "skill", "Then read it with `op=receive`", "Then `Skill(skill: \"lets:member-run\", args: \"op=next scope=<team> name=<name>\")`. Then read it with `op=receive`", "exactly one initial dispatch"},
+	)
+	for _, m := range drops {
+		t.Run(m.name, func(t *testing.T) {
+			if !strings.Contains(files[m.key], m.old) {
+				t.Fatalf("mutant cannot apply: %q is not in %s", m.old, m.key)
+			}
+			mutated := make(map[string]string, len(files))
+			for k, v := range files {
+				mutated[k] = v
+			}
+			mutated[m.key] = strings.ReplaceAll(files[m.key], m.old, m.repl)
+			for _, problem := range fixContractProblems(mutated) {
+				if strings.Contains(problem, m.want) {
+					return
+				}
+			}
+			t.Errorf("mutant %q produced no problem containing %q", m.name, m.want)
+		})
+	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {
 			if !strings.Contains(files[m.key], m.old) {

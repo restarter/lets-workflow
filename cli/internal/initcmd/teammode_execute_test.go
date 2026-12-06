@@ -301,7 +301,46 @@ func TestTeamModeExecute_Mutants(t *testing.T) {
 		{"member_busy only ends the turn", busyNextPending, "It returns `member_busy` (the implementer is still in a round) -> end the turn", "set the chunk back to pending"},
 		{"a stopping round is nudged", stopNeverNudged, "the owner-ordered 5-D.6 stop (`reason: stopped`) is never nudged", "never reach the owner-ordered"},
 		{"the deferred NEXT is not recorded", "while a chunk of its group holds `next_pending: true`", "while a chunk of its group is `pending` after a `member_busy`", "next_pending: true in the run record"},
+		{"Who checks respawn not announced", "a `respawn` line is announced `respawned <role> - the previous one is gone`", "a `respawn` line is quiet", "Who checks must carry, for a `spawn` line, respawned"},
+		{"architect respawn not announced", "and a `respawn` line is announced `respawned architect - the previous one is gone`", "and a `respawn` line is quiet", "architect route must carry, for a `spawn` line, respawned"},
+		{"Who checks spawn not read by op=receive", "read its verdict with `op=receive` like a `member` line, and treat it as that role", "read its verdict yourself, and treat it as that role", "Who checks must carry, for a `spawn` line, read its verdict"},
+		{"architect spawn not read by op=receive", "read its verdict with `op=receive` like a `member` line, and treat it as the architect", "read its verdict yourself, and treat it as the architect", "architect route must carry, for a `spawn` line, read its verdict"},
+		{"Who checks spawn not recorded", "`, append its `Member:` line to the team file `## 7`, read its verdict with `op=receive` like a `member` line, and treat it as that role", "`, read its verdict with `op=receive` like a `member` line, and treat it as that role", "Who checks must carry, for a `spawn` line, append its `Member:` line"},
+		{"architect spawn not recorded", "`, append its `Member:` line to the team file `## 7`, read its verdict with `op=receive` like a `member` line, and treat it as the architect", "`, read its verdict with `op=receive` like a `member` line, and treat it as the architect", "architect route must carry, for a `spawn` line, append its `Member:` line"},
+		{"architect spawn line dropped", "; a `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=spawn scope=<c> name=<name> role=lets:architect", "; a `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=next scope=<c> name=<name> role=lets:architect", "architect route must spawn"},
+		{"Who checks spawn brief loses CONTEXT:", "The spawn brief opens with the `CONTEXT:` line of `protocol/agents.md` `## Team mode` item 4; a `respawn` line", "The spawn brief opens with the task; a `respawn` line", "Who checks must carry, for a `spawn` line, `CONTEXT:`"},
+		{"team implementer not routed", "Before the group's first spawn, `Skill(skill: \"lets:member-run\", args: \"op=route command=execute roles=implementer fallback=run\")`", "Before the group's first spawn, `impl-{RUN}`", "op=route command=execute roles=implementer fallback=run"},
+		{"team implementer spawn line dropped", "- a `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=spawn scope=<c> name=<name> role=lets:implementer ", "- a `spawn` line -> `impl-{RUN}` ", "op=spawn scope=<c> name=<name> role=lets:implementer"},
+		{"team implementer spawn not recorded", "AND append its `Member: <name> = <agentId> lets:implementer (lead <session6>)` line to the team file `## 7`", "only", "AND append its `Member:"},
+		{"a run line bypasses the writer rule", "A `run` line is never read as permission to bypass the writer rule", "A `run` line runs run-scoped", "never read as permission"},
+		{"replacement not a respawn", "R3 answers `spawn <name-N> respawn`", "R3 answers anything", "Start a replacement of a team group must route again"},
+		{"replacement brief loses CONTEXT:", "opened by its `CONTEXT:` line", "opened by the task line", "Start a replacement of a team group must route again"},
+		{"replacement not recorded in the team file", "and a `Member:` line in the team file `## 7`", "only", "Start a replacement of a team group must route again"},
+		{"5-D.6 stop not recorded Dismissed:", "append `Dismissed: <bare name> (lead <session6>)` to the team file `## 7`", "say so", "records Dismissed: in the team file"},
+		{"Domain bullet loses its trigger", "Risk high or missing, in a team worktree (not `--solo`). The lead adds to the route", "Always. The lead adds to the route", "5-D.5 Domain must state"},
+		{"Domain bullet loses the none-relevant rule", "none relevant -> the route is today's `explorer,skeptic`", "none relevant -> no route", "5-D.5 Domain must state"},
+		{"Domain role not handled like the skeptic", "Each added role is handled exactly like the skeptic line", "Each added role is a one-shot", "5-D.5 Domain must state"},
+		{"Domain busy role not run-scoped", "a `run` line or `member_busy` -> the run's own `<role>-{RUN}` analyst as for the skeptic", "a `run` line or `member_busy` -> skip it", "5-D.5 Domain must state"},
+		{"Domain adds an accept row", "The accept table gains no row.", "The accept table gains a domain row.", "5-D.5 Domain must state"},
+		{"Domain never queues", "`queued` while a busy run analyst holds that check back, as for the skeptic", "dropped while a run analyst is busy", "queued domain.<role>"},
 		{"a busy run analyst is not queued", "-> record `queued` as that check's value", "-> drop that check", "queue a busy run analyst's check"},
+	}
+	// lets-huhsd: a literal that appears in several handlers is dropped everywhere.
+	for _, m := range []struct{ name, old, want string }{
+		{"agent_gone handlers forget the gone line", "It returns `agent_gone` -> a team group first appends its `= gone` line", "record a team group's = gone line first"},
+		{"the nudge handler forgets the gone line", "An `agent_gone` (the agent is gone; a team group first appends its `= gone` line)", "record a team group's = gone line first"},
+	} {
+		t.Run(m.name, func(t *testing.T) {
+			if !strings.Contains(exec, m.old) {
+				t.Fatalf("mutant cannot apply: %q is not in execute.md", m.old)
+			}
+			for _, problem := range teamModeExecuteProblems(strings.ReplaceAll(exec, m.old, "")) {
+				if strings.Contains(problem, m.want) {
+					return
+				}
+			}
+			t.Errorf("mutant %q produced no problem containing %q", m.name, m.want)
+		})
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {
