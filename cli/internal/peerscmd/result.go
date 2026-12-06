@@ -40,8 +40,10 @@ type WhoResult struct {
 	Self              *Peer              `json:"self,omitempty"`
 	LastOrchestrators []LastOrchestrator `json:"last_orchestrators,omitempty"`
 	// NotRunning: this repo's recorded orchestrators with no live process - never a row.
-	NotRunning []NotRunning       `json:"not_running,omitempty"`
-	Repos      []orcacmd.RepoInfo `json:"repos,omitempty"`
+	NotRunning []NotRunning `json:"not_running,omitempty"`
+	// Orca: what Orca's agent list added (LETS_LAUNCHER=orca only) - never degraded[].
+	Orca  *OrcaView          `json:"orca,omitempty"`
+	Repos []orcacmd.RepoInfo `json:"repos,omitempty"`
 	// RepoSlug is <repo> of every role name (peername.RepoSlug of the main checkout).
 	RepoSlug string `json:"repo_slug"`
 	Standing
@@ -145,5 +147,6 @@ type OrchestratorResult struct {
 	Reason      string       `json:"reason,omitempty"`
 	Remediation string       `json:"remediation,omitempty"` // the exact line to show the user; set with every Reason
 	Refused     []Refused    `json:"refused,omitempty"`
+	Orca        *OrcaView    `json:"orca,omitempty"` // read only for none / target_not_alive with LETS_LAUNCHER=orca - never degraded[]
 	Standing
 }

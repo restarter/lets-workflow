@@ -51,6 +51,7 @@ type Resolution struct {
 	Remediation string       `json:"remediation,omitempty"` // the exact line to show the user; set with every Reason
 	Refused     []Refused    `json:"refused,omitempty"`
 	Degraded    []Degraded   `json:"degraded"`
+	detail      string       // the remediation's detail (no_orchestrator: "", not_running, ...); never in the JSON
 }
 
 // refusalDetails is every reason a resolution can end on, with the details each
@@ -259,7 +260,7 @@ func ResolveOrchestrator(ctx context.Context, v *nameView, o ResolveOptions) *Re
 				}
 				name += " (" + strings.Join(ids, ", ") + ")"
 			}
-			res.Remediation = remedy(res.Reason, detail, name)
+			res.Remediation, res.detail = remedy(res.Reason, detail, name), detail
 			// One post-step: a branch made outside `lets worktree switch` lost the
 			// binding its worktree's previous branch had - name it (never on ambiguous).
 			if res.Reason == "no_orchestrator" && (detail == "" || detail == "not_running") {

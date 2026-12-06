@@ -27,6 +27,8 @@ type Peer struct {
 	InRepo       bool   `json:"in_repo"`                  // relation same or shared_lets: this LETS project
 	pid          int    // the registry pid this row was built from (unexported: never in the JSON)
 	RepoIndex    *int   `json:"repo_index,omitempty"` // who --orca-repos: which Orca repo this row belongs to
+	Surface      string `json:"surface,omitempty"`    // Orca's view (LETS_LAUNCHER=orca): chat | terminal - informational, never provenance
+	OrcaState    string `json:"orca_state,omitempty"` // Orca's agent state: working | blocked | waiting | done
 }
 
 // LastOrchestrator is an orchestrator that is not running, as the hub needs it to

@@ -88,7 +88,9 @@ Then, only when this branch's `.task` has a `task:` line and HEAD is not `{LETS_
 - `orchestrator=true` rows show `orchestrator` plus `scope` when set, and `standing` when it is `true`; a row with `orc` shows `-> <orc>`.
 - A `duplicate_name` row is marked `duplicate name - /rename one`.
 - One line per `not_running[]` entry: `not running: <name> - open its session and write one line in it`.
+- Orca's view (present only with `LETS_LAUNCHER=orca`; informational, never an address): a live row with `surface` shows `(Orca <surface>, <orca_state>)` after its name; a `not running:` line with `surface` ends with `(Orca <surface>, <orca_state>)`.
 - One line per `degraded[]` entry: `<source>: <reason> (<detail>)`.
+- One line `Orca: <orca.status> <orca.detail>` when `orca.status` is not `ok` (`verb_missing` reads `Orca: this Orca has no agent list - nothing added`) - never folded into the `degraded[]` line.
 - `ListAgents` is not merged in: it carries no cwd, so it cannot say which repo a row belongs to.
 
 ## Step 3: read [N]

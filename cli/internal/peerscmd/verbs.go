@@ -71,6 +71,36 @@ func Orchestrator(ctx context.Context, cwd, session string) (*OrchestratorResult
 	return OrchestratorWith(ctx, cwd, session, StandingProbe{})
 }
 
+// orcaAfterResolution reads Orca for a resolution with no live orchestrator: it marks
+// not_running[], joins the bound name of a target_not_alive directly, and appends the
+// Orca remediation suffix on target_not_alive and no_orchestrator/not_running.
+func orcaAfterResolution(r *Resolution, res *OrchestratorResult) *OrcaView {
+	matches, view := orcaRead()
+	markOrca(matches, nil, res.NotRunning)
+	var names []string
+	switch {
+	case r.Reason == "target_not_alive" && len(r.Refused) > 0:
+		names = []string{r.Refused[0].Name}
+	case r.Reason == "no_orchestrator" && r.detail == "not_running":
+		for _, n := range res.NotRunning {
+			names = append(names, n.Name)
+		}
+	default:
+		return view
+	}
+	var surfaces []string
+	for _, n := range names {
+		if m, ok := matches[n]; ok {
+			surfaces = append(surfaces, m.Surface)
+		}
+	}
+	if len(surfaces) < len(names) { // a name nothing matched: the chat hint
+		surfaces = append(surfaces, "")
+	}
+	res.Remediation += orcaHint(surfaces)
+	return view
+}
+
 // OrchestratorWith is Orchestrator answering, for a probe (the harness envelope of a
 // message this worker or lead received), whether its bound orchestrator sent it under
 // a standing grant: standing_ok / standing_reason (standingFromOrchestrator).
@@ -106,6 +136,10 @@ func OrchestratorWith(ctx context.Context, cwd, session string, probe StandingPr
 	res.Source, res.Scope, res.Target, res.Candidates, res.Reason, res.Refused, res.Degraded = r.Source, r.Scope, r.Target, r.Candidates, r.Reason, r.Refused, r.Degraded
 	res.Remediation, res.SelfRecord = r.Remediation, r.SelfRecord
 	res.Elsewhere, res.NotRunning = r.Elsewhere, r.NotRunning
+	// Orca annotates a dead end only, after the resolution, on its own cap (K9).
+	if (r.Source == "none" || r.Reason == "target_not_alive") && orcaEnabled(mainRoot) {
+		res.Orca = orcaAfterResolution(r, res)
+	}
 	if probe.given() {
 		res.Standing = standingOf(standingFromOrchestrator(v, r, probe))
 	}

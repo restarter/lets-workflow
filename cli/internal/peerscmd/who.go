@@ -171,6 +171,9 @@ func Who(ctx context.Context, o WhoOptions) (*WhoResult, error) {
 		res.Peers = append(res.Peers, p)
 	}
 	res.NotRunning = notRunningOrchestrators(v)
+	if orcaEnabled(mainRoot) { // after the rows: Orca only annotates them, on its own cap
+		res.Orca = orcaJoin(res.Peers, res.NotRunning)
+	}
 	if o.Probe.given() {
 		caller := nonEmpty(o.Session, o.Caller)
 		res.Standing = standingOf(standingFromWorker(v, caller, o.Orc, o.Probe))
@@ -184,8 +187,10 @@ func Who(ctx context.Context, o WhoOptions) (*WhoResult, error) {
 // with no live process. It is never a candidate and never addressable: opening its
 // session brings it back.
 type NotRunning struct {
-	Name  string `json:"name"`
-	Scope string `json:"scope,omitempty"`
+	Name      string `json:"name"`
+	Scope     string `json:"scope,omitempty"`
+	Surface   string `json:"surface,omitempty"`    // Orca's view, as on Peer
+	OrcaState string `json:"orca_state,omitempty"` // Orca's view, as on Peer
 }
 
 // notRunningOrchestrators lists the caller repo's recorded orchestrator names with

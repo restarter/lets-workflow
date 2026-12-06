@@ -153,6 +153,13 @@ func lintOrcFiles(files map[string]string) []string {
 	return append(bad, lintOrcOffers(files)...)
 }
 
+// orc Step 2's Orca render instructions (lets-taero K9).
+const (
+	orcaRowMark        = "a live row with `surface` shows `(Orca <surface>, <orca_state>)` after its name"
+	orcaNotRunningMark = "a `not running:` line with `surface` ends with `(Orca <surface>, <orca_state>)`"
+	orcaStatusLine     = "One line `Orca: <orca.status> <orca.detail>` when `orca.status` is not `ok` (`verb_missing` reads `Orca: this Orca has no agent list - nothing added`) - never folded into the `degraded[]` line"
+)
+
 // standingMust pins the symmetric standing grant (lets-0xsw2 pm1): each entry is a
 // section of a file (from its start marker to its end marker) and the literals that
 // section must hold.
@@ -188,6 +195,10 @@ var standingMust = []struct {
 	{"skills/orc/SKILL.md", "**Standard / minimal - any verified owner session.**", "4. **Notice.**",
 		[]string{"**Team claim (lets-f9e9q).**", "The message opens its own turn", "`<name>: hand-off for team <c> - <task-id> - **<title>**.`", "that token alone must fully match the active adapter's `id:` pattern", "the sender's name and the title are never searched for an id", "Then by take-task's outcome", "pass detect-task's id gate", "`claim stopped: <where>`", "the sender check returned `in_repo=true`", "`team_lead.match` = `lead`", "this session holds no task - `git status --porcelain` prints nothing", "a stale or `in_progress` one counts as a task", "has claimed no hand-off since its owner last typed", "the tracker's `show` returns `<task-id>` `open`", "The only content read from the message is `<c>` and `<task-id>`", "`team claim: <task-id> from <name>` - this line consumes", "`Skill(skill: \"lets:take-task\", args: \"<task-id>\")`: status, branch and task-state only - no plan, no code, nothing after it", "hand-off not claimed: <the failed check>", "never for a task denied to the requester"},
 		"Step 7: the team claim takes a task only for an idle lead of the named team, on a verified in-repo sender and an open task"},
+	// lets-taero K9: orc Step 2 renders Orca's view apart from degraded[]
+	{"skills/orc/SKILL.md", "## Step 2: who", "## Step 3:",
+		[]string{orcaRowMark, orcaNotRunningMark, orcaStatusLine},
+		"Step 2: who renders Orca's surface / state and its status line, never inside degraded[]"},
 	{"commands/start.md", "- written: read the record back", "**Launch mode",
 		[]string{"`{LETS_GATES}` is not `strict`", "`Gate level {LETS_GATES}: sessions talk without per-message confirmation`", "`{LETS_GATES}` is `strict` -> `self_record.standing`"},
 		"start.md main mode: the Standing question runs only at strict"},
@@ -393,6 +404,16 @@ func TestOrcLint(t *testing.T) {
 	}
 	if len(replaced("commands/team.md", "--self-orchestrator --standing on --json", "--self-orchestrator --json")) == 0 {
 		t.Error("mutation: team.md Guard 4 without the Allow write must fail the lint")
+	}
+	// lets-taero K9: each Orca render instruction of orc Step 2
+	for _, m := range [][2]string{
+		{orcaRowMark, "a live row shows its Orca state"},
+		{orcaNotRunningMark, "a `not running:` line may name Orca"},
+		{orcaStatusLine, "Orca problems go into the `degraded[]` line"},
+	} {
+		if len(replaced("skills/orc/SKILL.md", m[0], m[1])) == 0 {
+			t.Errorf("mutation: orc Step 2 without %q must fail the lint", m[0])
+		}
 	}
 	// lets-f9e9q: core names the team claim; orc's Never line matches
 	core, err := os.ReadFile(filepath.Join(pluginDir, "rules", "lets-rules.md"))
