@@ -444,7 +444,6 @@ func askTagContains(ps []string, want string) bool {
 // line declares every branch, so a reader that resolves the gate from the tag
 // alone never skips the branch that asks at more levels.
 var askTagSharedCards = []struct{ file, tags, question string }{
-	{"commands/github-pr.md", "Ask: gate push / Ask: gate push-shared / Ask: gate outward", "Fixes ready. How to proceed?"},
 	{"commands/done.md", "Ask: gate confirm / Ask: gate commit-new-file", "You have uncommitted changes. What to do?"},
 	{"skills/commit/SKILL.md", "Ask: gate commit / Ask: gate commit-new-file", "Commit with this message?"},
 }

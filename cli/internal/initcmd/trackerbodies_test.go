@@ -113,8 +113,7 @@ func TestNoExecutableBdInCommandBodies(t *testing.T) {
 			// and skipped by both tiers, and the parity stays inverted for the rest of the
 			// file. That is a coverage REGRESSION - the pre-lets-x1rnx machine, which only
 			// ever tracked bash openers, caught a bd inside `worktree.md`'s nested block and
-			// the toggle version did not. Live examples: commands/worktree.md:165-174,
-			// commands/github-pr.md:956-969.
+			// the toggle version did not. Live example: commands/worktree.md:165-174.
 			//
 			// Known limitation, unchanged: a heredoc BODY carrying a ``` line pops a fence
 			// early - acceptable, heredoc-carried markdown is data, not commands to run.
