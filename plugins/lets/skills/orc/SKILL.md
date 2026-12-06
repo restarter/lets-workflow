@@ -36,7 +36,7 @@ Every send addresses the target's **name** - the `SendMessage` address. A name i
 | `bound` with `refused[]` and no `target` | say `<name> cannot be addressed - <refused[0].reason>` and send NOTHING - never re-route to another orchestrator |
 | `ambiguous` | ask which (below) |
 | `self` | this session IS an orchestrator: `ask` / `ping` need an explicit target; `who` lists its bound workers first |
-| `none`, no `reason` | say no orchestrator of this or a related repo is alive, with each `degraded[]` reason; when `elsewhere[]` lists any, add one line `running elsewhere: <name> (<basename of repo_root>), ...` - never pick one, never send to one |
+| `none` with no `reason`, or `reason` `no_orchestrator` | with a non-empty `degraded[]` (any source), say no live orchestrator could be resolved; otherwise say no orchestrator of this or a related repo is alive; either way with each `degraded[]` reason; when `not_running[]` lists any, add `recorded, not running: <name>, ...`; when `elsewhere[]` lists any, add one line `running elsewhere: <name> (<basename of repo_root>), ...` - never pick one, never send to one; then print the remediation |
 | `none` with `reason` `budget_exhausted` / `branch_unreadable` | resolution did NOT complete - this is NOT "no orchestrator is alive", it is "nothing is known yet". Say so with the reason and the `degraded[]` entry, send NOTHING, and note that retrying may resolve it |
 
 A `refused[].reason` (`target_not_alive` / `target_unsendable`) is final - never fall back to another orchestrator, never retry with a different verb.
@@ -48,13 +48,15 @@ A `refused[].reason` (`target_not_alive` / `target_unsendable`) is final - never
 ```
 AskUserQuestion(
   questions=[{
-    question: "This branch is not bound to an orchestrator. Which one? {more candidates, if over 3, listed here}",
+    question: "This branch is not bound to an orchestrator. Which one? {more candidates, if over 3, listed here} {when not_running[] is non-empty: recorded, not running: <names>}",
     header: "Orchestrator",
     options: [ /* up to 3: label = candidate name, description = "{scope or no scope} - {alive}" */ ],
     multiSelect: false
   }]
 )
 ```
+
+A `not_running[]` name is never an option.
 
 Then, only when this branch's `.task` has a `task:` line and HEAD is not `{LETS_MERGE_BRANCH}`, ask in words whether to remember the pick for this branch; on yes `lets worktree task-state set --orc '<name>' --json` (single-quoted, `'\''` escaping) and name `rebound.from` in one line when reported.
 
@@ -85,6 +87,7 @@ Then, only when this branch's `.task` has a `task:` line and HEAD is not `{LETS_
 - `repo` is `this` for a `same` row, else the row's `relation`. Rows whose `relation` is `none` are not in the table: list them after it in one line `elsewhere on this machine: <name> (<basename of repo_root>), ...`.
 - `orchestrator=true` rows show `orchestrator` plus `scope` when set, and `standing` when it is `true`; a row with `orc` shows `-> <orc>`.
 - A `duplicate_name` row is marked `duplicate name - /rename one`.
+- One line per `not_running[]` entry: `not running: <name> - open its session and write one line in it`.
 - One line per `degraded[]` entry: `<source>: <reason> (<detail>)`.
 - `ListAgents` is not merged in: it carries no cwd, so it cannot say which repo a row belongs to.
 

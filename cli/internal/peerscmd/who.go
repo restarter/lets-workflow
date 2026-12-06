@@ -155,6 +155,7 @@ func Who(ctx context.Context, o WhoOptions) (*WhoResult, error) {
 		}
 		res.Peers = append(res.Peers, p)
 	}
+	res.NotRunning = notRunningOrchestrators(v)
 	if o.Probe.given() {
 		caller := nonEmpty(o.Session, o.Caller)
 		res.Standing = standingOf(standingFromWorker(v, caller, o.Orc, o.Probe))
@@ -162,6 +163,31 @@ func Who(ctx context.Context, o WhoOptions) (*WhoResult, error) {
 	refreshLastSeen(mainRoot, ownRows(v.rows))
 	res.OK = true
 	return res, nil
+}
+
+// NotRunning is an orchestrator recorded in this repo's merge-branch task-state
+// with no live process. It is never a candidate and never addressable: opening its
+// session brings it back.
+type NotRunning struct {
+	Name  string `json:"name"`
+	Scope string `json:"scope,omitempty"`
+}
+
+// notRunningOrchestrators lists the caller repo's recorded orchestrator names with
+// no live registry entry. Empty when the registry was not read in full: a live
+// entry it could not read may carry the name.
+func notRunningOrchestrators(v *nameView) []NotRunning {
+	out := []NotRunning{}
+	if v.snap.Degraded != nil {
+		return out
+	}
+	for _, r := range v.recs {
+		if len(v.snap.Named(r.Name)) == 0 {
+			out = append(out, NotRunning{Name: r.Name, Scope: r.Scope})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
 }
 
 // mergeBranchOf is the repo's merge-branch, resolved the way the task-state writer

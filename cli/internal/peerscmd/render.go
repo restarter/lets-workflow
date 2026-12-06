@@ -41,6 +41,9 @@ func RenderWho(w io.Writer, res *WhoResult) {
 		}
 		fmt.Fprintf(w, "%-12s %-24s %-8s %-8s %s\n", kind, nonEmpty(p.Name, "(no name)"), p.Session6, p.Alive, strings.Join(nonEmptyList(append([]string{p.Task, p.Branch}, marks...)...), " "))
 	}
+	for _, n := range res.NotRunning {
+		fmt.Fprintf(w, "not running  %s  open its session and write one line in it\n", n.Name)
+	}
 	for _, d := range res.Degraded {
 		fmt.Fprintf(w, "degraded %s: %s %s\n", d.Source, d.Reason, d.Detail)
 	}

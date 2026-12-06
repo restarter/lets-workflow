@@ -39,7 +39,9 @@ type WhoResult struct {
 	Peers             []Peer             `json:"peers"`
 	Self              *Peer              `json:"self,omitempty"`
 	LastOrchestrators []LastOrchestrator `json:"last_orchestrators,omitempty"`
-	Repos             []orcacmd.RepoInfo `json:"repos,omitempty"`
+	// NotRunning: this repo's recorded orchestrators with no live process - never a row.
+	NotRunning []NotRunning       `json:"not_running,omitempty"`
+	Repos      []orcacmd.RepoInfo `json:"repos,omitempty"`
 	// RepoSlug is <repo> of every role name (peername.RepoSlug of the main checkout).
 	RepoSlug string `json:"repo_slug"`
 	Standing
@@ -133,14 +135,15 @@ type SenderResult struct {
 // Target answer "whom do my messages go to".
 type OrchestratorResult struct {
 	Envelope
-	SelfRecord  *SelfRecord `json:"self_record"`
-	Source      string      `json:"source"`
-	Scope       string      `json:"scope"`
-	Target      *Peer       `json:"target,omitempty"`
-	Candidates  []Candidate `json:"candidates"`
-	Elsewhere   []Candidate `json:"elsewhere"` // live orchestrators outside the deciding tier, unrelated ones included - informational, never picked
-	Reason      string      `json:"reason,omitempty"`
-	Remediation string      `json:"remediation,omitempty"` // the exact line to show the user; set with every Reason
-	Refused     []Refused   `json:"refused,omitempty"`
+	SelfRecord  *SelfRecord  `json:"self_record"`
+	Source      string       `json:"source"`
+	Scope       string       `json:"scope"`
+	Target      *Peer        `json:"target,omitempty"`
+	Candidates  []Candidate  `json:"candidates"`
+	Elsewhere   []Candidate  `json:"elsewhere"`   // live orchestrators outside the deciding tier, unrelated ones included - informational, never picked
+	NotRunning  []NotRunning `json:"not_running"` // recorded here, no live process - never a candidate, never addressable
+	Reason      string       `json:"reason,omitempty"`
+	Remediation string       `json:"remediation,omitempty"` // the exact line to show the user; set with every Reason
+	Refused     []Refused    `json:"refused,omitempty"`
 	Standing
 }

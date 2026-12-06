@@ -229,7 +229,7 @@ func TestResolveByName_BoundRefusals(t *testing.T) {
 	claudeHome(t, []regRow{{3, sidW, "W", root}})
 	res, _ := orcEnv(t, root, sidW)
 	if res.Source != "bound" || res.Target != nil || res.Reason != "target_not_alive" || len(res.Refused) != 1 || res.Refused[0].Name != "GONE" ||
-		!strings.Contains(res.Remediation, "GONE") || !strings.Contains(res.Remediation, "/lets:start") {
+		!strings.Contains(res.Remediation, "GONE") || !strings.Contains(res.Remediation, "/lets:start") || !strings.Contains(res.Remediation, "has no running process") {
 		t.Errorf("bound dead: %+v", res)
 	}
 	bindBranch(t, root, "feature/x", "DUP")
@@ -279,6 +279,57 @@ func TestResolveByName_Unbound(t *testing.T) {
 		if sr, present := env["self_record"]; !present || sr != nil {
 			t.Errorf("%s: self_record must be null for a worker: %v", c.name, sr)
 		}
+	}
+}
+
+// none explains itself: no_orchestrator with a remediation that fits why - nothing
+// recorded, a recorded name with no process, or a registry not read in full. A
+// recorded name that is not running is listed in not_running[], never a candidate,
+// and refused[] stays empty.
+func TestResolveByName_NoneExplainsItself(t *testing.T) {
+	root := repoWithLets(t, "")
+	withBranch(t, "feature/x")
+
+	recordOrchestrators(t, root, "")
+	claudeHome(t, []regRow{{3, sidW, "W", root}})
+	res, env := orcEnv(t, root, sidW)
+	if res.Source != "none" || res.Reason != "no_orchestrator" || len(res.Refused) != 0 || len(res.NotRunning) != 0 ||
+		!strings.Contains(res.Remediation, "start one with /lets:start --main") {
+		t.Errorf("no record, no live: %+v", res)
+	}
+	if nr, present := env["not_running"]; !present || nr == nil {
+		t.Errorf("not_running is always in the envelope: %v", env["not_running"])
+	}
+
+	recordOrchestrators(t, root, "orchestrator: MAIN-GONE\n")
+	res, _ = orcEnv(t, root, sidW)
+	if res.Source != "none" || res.Reason != "no_orchestrator" || len(res.Refused) != 0 || len(res.Candidates) != 0 ||
+		len(res.NotRunning) != 1 || res.NotRunning[0].Name != "MAIN-GONE" ||
+		!strings.Contains(res.Remediation, "MAIN-GONE") || !strings.Contains(res.Remediation, "open its session") {
+		t.Errorf("recorded, not running: %+v", res)
+	}
+
+	claudeHome(t, []regRow{{3, sidW, "W", root}}, 77)
+	res, _ = orcEnv(t, root, sidW)
+	if res.Source != "none" || res.Reason != "no_orchestrator" || len(res.NotRunning) != 0 ||
+		!strings.Contains(res.Remediation, "could not be read in full") || strings.Contains(res.Remediation, "start one") {
+		t.Errorf("recorded, registry degraded: %+v", res)
+	}
+
+	recordOrchestrators(t, root, "orchestrator: MAIN-LETS standing=maybe\n")
+	claudeHome(t, []regRow{{3, sidW, "W", root}})
+	res, _ = orcEnv(t, root, sidW)
+	if res.Source != "none" || res.Reason != "no_orchestrator" || len(res.Refused) != 0 ||
+		!strings.Contains(res.Remediation, "orchestrator records could not be read") || strings.Contains(res.Remediation, "start one") {
+		t.Errorf("records unreadable, nothing live: %+v", res)
+	}
+
+	recordOrchestrators(t, root, "orchestrator: MAIN-LETS\norchestrator: MAIN-GONE scope=docs\n")
+	claudeHome(t, []regRow{{1, sidM, "MAIN-LETS", root}, {3, sidW, "W", root}})
+	res, _ = orcEnv(t, root, sidW)
+	if res.Source != "single" || res.Target == nil || res.Target.Session != sidM || res.Reason != "" ||
+		len(res.NotRunning) != 1 || res.NotRunning[0] != (NotRunning{Name: "MAIN-GONE", Scope: "docs"}) {
+		t.Errorf("recorded not live beside a live one: %+v", res)
 	}
 }
 

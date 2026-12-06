@@ -39,16 +39,17 @@ type Candidate struct {
 // Resolution is which orchestrator a caller's /lets:orc talks to. It never writes.
 // SelfRecord is the caller's own recorded `orchestrator:` line (nil when none).
 type Resolution struct {
-	SelfRecord  *SelfRecord `json:"self_record"`
-	Source      string      `json:"source"` // self | bound | single | ambiguous | none
-	Scope       string      `json:"scope"`  // branch: the binding belongs to the branch
-	Target      *Peer       `json:"target,omitempty"`
-	Candidates  []Candidate `json:"candidates"`
-	Elsewhere   []Candidate `json:"elsewhere"` // live orchestrators outside the deciding tier, unrelated ones included - informational, never picked
-	Reason      string      `json:"reason,omitempty"`
-	Remediation string      `json:"remediation,omitempty"` // the exact line to show the user; set with every Reason
-	Refused     []Refused   `json:"refused,omitempty"`
-	Degraded    []Degraded  `json:"degraded"`
+	SelfRecord  *SelfRecord  `json:"self_record"`
+	Source      string       `json:"source"` // self | bound | single | ambiguous | none
+	Scope       string       `json:"scope"`  // branch: the binding belongs to the branch
+	Target      *Peer        `json:"target,omitempty"`
+	Candidates  []Candidate  `json:"candidates"`
+	Elsewhere   []Candidate  `json:"elsewhere"`   // live orchestrators outside the deciding tier, unrelated ones included - informational, never picked
+	NotRunning  []NotRunning `json:"not_running"` // recorded here, no live process - never a candidate, never addressable
+	Reason      string       `json:"reason,omitempty"`
+	Remediation string       `json:"remediation,omitempty"` // the exact line to show the user; set with every Reason
+	Refused     []Refused    `json:"refused,omitempty"`
+	Degraded    []Degraded   `json:"degraded"`
 }
 
 // refusalDetails is every reason a resolution can end on, with the details each
@@ -56,6 +57,7 @@ type Resolution struct {
 // table and scans the package source so it cannot fall behind.
 var refusalDetails = map[string][]string{
 	"target_not_alive":  {""},
+	"no_orchestrator":   {"", "not_running", "liveness_unknown", "records_unreadable"},
 	"target_unsendable": {"name_not_unique", "liveness_unknown"},
 	"branch_unreadable": {""},
 	"budget_exhausted":  {""},
@@ -67,7 +69,15 @@ var refusalDetails = map[string][]string{
 func remedy(reason, detail, name string) string {
 	switch reason + "/" + detail {
 	case "target_not_alive/":
-		return "Orchestrator " + name + " is not running - start it, or bind this branch to a live one: /lets:start <id> --orc=\"<name>\""
+		return "Orchestrator " + name + " has no running process - open its session and write one line in it to bring it back, or bind this branch to a live one: /lets:start <id> --orc=\"<name>\""
+	case "no_orchestrator/":
+		return "No orchestrator is recorded or running for this repo - start one with /lets:start --main in the main checkout, then bind this branch: /lets:start <id> --orc=\"<name>\""
+	case "no_orchestrator/not_running":
+		return "Orchestrator " + name + " is recorded here but has no running process - open its session and write one line in it to bring it back, or bind this branch to a live one: /lets:start <id> --orc=\"<name>\""
+	case "no_orchestrator/liveness_unknown":
+		return "The Claude session registry could not be read in full - retry"
+	case "no_orchestrator/records_unreadable":
+		return "This repo's orchestrator records could not be read - fix the task-state line degraded[] names, then retry"
 	case "target_unsendable/name_not_unique":
 		return "Two live sessions are named " + name + " - /rename one of them"
 	case "target_unsendable/liveness_unknown":
@@ -196,10 +206,14 @@ func boundName(mainRoot, merge, branch string) (string, bool) {
 // carried by one live session machine-wide (else nil, and degraded[] names
 // self_name_not_unique). It never writes.
 func ResolveOrchestrator(ctx context.Context, v *nameView, o ResolveOptions) *Resolution {
-	res := &Resolution{Scope: "branch", Candidates: []Candidate{}, Elsewhere: []Candidate{}, Refused: []Refused{}, Degraded: append([]Degraded{}, v.degraded...)}
+	res := &Resolution{Scope: "branch", Candidates: []Candidate{}, Elsewhere: []Candidate{}, NotRunning: notRunningOrchestrators(v), Refused: []Refused{}, Degraded: append([]Degraded{}, v.degraded...)}
+	// remName / remDetail feed the remediation of a reason that refuses nobody
+	// (no_orchestrator): refused[] keeps meaning "an orchestrator this caller cannot
+	// address", so it stays empty for none.
+	var remName, remDetail string
 	defer func() {
 		if res.Reason != "" && res.Remediation == "" {
-			name, detail := "", ""
+			name, detail := remName, remDetail
 			if len(res.Refused) > 0 {
 				name, detail = res.Refused[0].Name, res.Refused[0].Detail
 			}
@@ -301,6 +315,20 @@ func ResolveOrchestrator(ctx context.Context, v *nameView, o ResolveOptions) *Re
 	switch orchs := byTier[decide]; {
 	case decide == 0:
 		res.Source = "none"
+		res.Reason = "no_orchestrator" // its own statement: remedy_test.go reads the first literal after `=`
+		switch {
+		case v.snap.Degraded != nil:
+			remDetail = "liveness_unknown"
+		case hasDegradedSource(res.Degraded, "taskstate"):
+			// a record that could not be read may name a live orchestrator: never "start one"
+			remDetail = "records_unreadable"
+		case len(res.NotRunning) > 0:
+			names := make([]string, len(res.NotRunning))
+			for i, n := range res.NotRunning {
+				names[i] = n.Name
+			}
+			remName, remDetail = strings.Join(names, ", "), "not_running"
+		}
 	case len(orchs) == 1 && v.snap.Degraded == nil:
 		t := orchs[0]
 		res.Source, res.Target = "single", &t
@@ -310,6 +338,16 @@ func ResolveOrchestrator(ctx context.Context, v *nameView, o ResolveOptions) *Re
 		res.Source = "ambiguous"
 	}
 	return res
+}
+
+// hasDegradedSource reports whether any degraded[] entry comes from source.
+func hasDegradedSource(ds []Degraded, source string) bool {
+	for _, d := range ds {
+		if d.Source == source {
+			return true
+		}
+	}
+	return false
 }
 
 // boundTarget is the Peer a bound name resolves to: the row built from that very

@@ -75,7 +75,7 @@ func Orchestrator(ctx context.Context, cwd, session string) (*OrchestratorResult
 // message this worker or lead received), whether its bound orchestrator sent it under
 // a standing grant: standing_ok / standing_reason (standingFromOrchestrator).
 func OrchestratorWith(ctx context.Context, cwd, session string, probe StandingProbe) (*OrchestratorResult, error) {
-	res := &OrchestratorResult{Envelope: newEnvelope("orchestrator"), Candidates: []Candidate{}, Elsewhere: []Candidate{}}
+	res := &OrchestratorResult{Envelope: newEnvelope("orchestrator"), Candidates: []Candidate{}, Elsewhere: []Candidate{}, NotRunning: []NotRunning{}}
 	if probe.given() {
 		// every return carries the answer once the probe was passed: an error is false
 		defer func() { standingOnError(&res.Standing, res.Error) }()
@@ -105,7 +105,7 @@ func OrchestratorWith(ctx context.Context, cwd, session string, probe StandingPr
 	res.OK = true
 	res.Source, res.Scope, res.Target, res.Candidates, res.Reason, res.Refused, res.Degraded = r.Source, r.Scope, r.Target, r.Candidates, r.Reason, r.Refused, r.Degraded
 	res.Remediation, res.SelfRecord = r.Remediation, r.SelfRecord
-	res.Elsewhere = r.Elsewhere
+	res.Elsewhere, res.NotRunning = r.Elsewhere, r.NotRunning
 	if probe.given() {
 		res.Standing = standingOf(standingFromOrchestrator(v, r, probe))
 	}

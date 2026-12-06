@@ -20,7 +20,7 @@ var capability = map[string]func(reason, detail string) bool{
 	// wakes a STOPPED orchestrator
 	"/lets:hub": func(r, _ string) bool { return r == "target_not_alive" },
 	// rebinds this branch to a live orchestrator
-	"/lets:start": func(r, _ string) bool { return r == "target_not_alive" },
+	"/lets:start": func(r, _ string) bool { return r == "target_not_alive" || r == "no_orchestrator" },
 	// a name two live sessions share
 	"/rename": func(r, d string) bool { return r == "target_unsendable" && d == "name_not_unique" },
 }

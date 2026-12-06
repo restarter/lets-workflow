@@ -171,6 +171,14 @@ func TestWho_RecordedOrchestrators(t *testing.T) {
 	if !res.Peers[0].Orchestrator || !res.Peers[1].Orchestrator || res.Peers[2].Orchestrator {
 		t.Errorf("orchestrators sort first: %+v", res.Peers)
 	}
+	for _, p := range res.Peers {
+		if p.Name == "MAIN-GONE" {
+			t.Errorf("a recorded name with no process is never a row: %+v", p)
+		}
+	}
+	if len(res.NotRunning) != 1 || res.NotRunning[0].Name != "MAIN-GONE" {
+		t.Errorf("not_running: %+v", res.NotRunning)
+	}
 }
 
 // With no recorded name live, <repo>-orc[-scope] is an orchestrator (scope from the
