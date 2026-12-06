@@ -852,6 +852,26 @@ func TestTeamFile_SwitchKeepsSessionLines(t *testing.T) {
 	if len(switchKeepProblems(take, strings.Replace(tmpl, tmplKeep, "The lead rewrites the whole section", 1))) == 0 {
 		t.Error("mutation: the template without the keep-rule must fail the check")
 	}
+	// lets-huhsd: each Grant form is required on both sides, independently.
+	for _, form := range []string{"`Grant: review-loop PR #<n> (lead <session6>)`", "`Grant revoked: ...`"} {
+		if !strings.Contains(take, form) || !strings.Contains(tmpl, form) {
+			t.Fatalf("mutant cannot apply: %s is missing from take-task or the template", form)
+		}
+		for side, pair := range map[string][2]string{
+			"take-task Step 2T rewrite: missing ": {strings.ReplaceAll(take, form, ""), tmpl},
+			"templates/team.md ## 7: missing ":    {take, strings.ReplaceAll(tmpl, form, "")},
+		} {
+			found := false
+			for _, p := range switchKeepProblems(pair[0], pair[1]) {
+				if p == side+form {
+					found = true
+				}
+			}
+			if !found {
+				t.Errorf("mutation: removing %s must give %q", form, side+form)
+			}
+		}
+	}
 }
 
 // keptLineForms are the team file's `## 7` lines a task switch keeps, in the exact

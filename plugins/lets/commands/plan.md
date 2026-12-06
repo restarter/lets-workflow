@@ -545,12 +545,12 @@ AskUserQuestion(
 - **Full panel** -> dispatch recommended experts
 - **Pragmatist only** -> dispatch only pragmatist
 - **Self-evaluation** -> no subagents: run the self-evaluation from "### --fast / Self-evaluation: evaluation without one-shot experts" above (same `## Expert Evaluation` shape + the second-opinion note), then go to **Checkpoint: Evaluation Results**. Unlike **Skip**, this still produces an evaluation - it just spends no one-shot agent budget. In a team worktree the roster's domain roles are routed and collected beside it whatever the answer (`--solo` off).
-- **Skip evaluation** -> no one-shot expert. In a team worktree with roster domain roles (not `--solo`) they are routed and collected whatever the answer - Dispatch Experts' **Team mode** with no picked expert, then **Checkpoint: Evaluation Results** - else proceed directly to Step 9 (Plan Generation)
+- **Skip evaluation** -> no one-shot expert. In a team worktree with roster domain roles (not `--solo`) they are routed and collected whatever the answer - Dispatch Experts' **Team mode** with no picked expert and `fallback=inline` (a busy or dismissed member never becomes a one-shot expert), then **Checkpoint: Evaluation Results** - else proceed directly to Step 9 (Plan Generation)
 - **Other** (free text) -> parse expert names from text, dispatch selected
 
 ### Dispatch Experts
 
-**Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=plan roles=<the picked experts plus the roster's domain roles, bare> fallback=one-shot")` first (`--solo` adds `solo`; a later phase of this run passes `team=<c>`) - the picked experts plus the roster's domain roles (`## Team mode` item 8: announced `<roles> join from the team`). Roster roles go to members, one item each; the rest are announced one-shots. `lets:architect` stays never-suggested (Suggest Experts above).
+**Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=plan roles=<the picked experts plus the roster's domain roles, bare> fallback=one-shot")` first (`fallback=inline` on the Skip / Self-evaluation path, where no one-shot expert runs; `--solo` adds `solo`; a later phase of this run passes `team=<c>`) - the picked experts plus the roster's domain roles (`## Team mode` item 8: announced `<roles> join from the team`). Roster roles go to members, one item each; the rest are announced one-shots. `lets:architect` stays never-suggested (Suggest Experts above).
 
 Name the experts' report files first: `Skill(skill: "lets:agent-report", args: "op=add dir={REPORT_DIR} names={comma-separated agent short names}")` when this run already has a `REPORT_DIR`, else `op=open command=plan task={task-id} names=...`. Each prompt carries its `REPORT_FILE:` line right after `ultrathink`.
 

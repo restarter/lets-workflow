@@ -37,6 +37,8 @@ const (
 	planSelectionJoin     = "/* in a team worktree with roster domain roles: \"Pragmatist + N one-shot experts; {roles} join from the team either way\" */"
 	planFastOpening       = "skips the one-shot subagents of the three dispatch phases - **Step 4** (explorer agents), **Step 6** (architect agents), **Step 7** (expert agents). Outside a team worktree (or with `--solo`) it replaces them with orchestrator-only equivalents"
 	planFastNudge         = "first - no one-shot agent reviewed the plan; in a team worktree name the members that did (`Built:`).)"
+	planSkipInline        = "Dispatch Experts' **Team mode** with no picked expert and `fallback=inline` (a busy or dismissed member never becomes a one-shot expert)"
+	planDispatchInline    = "(`fallback=inline` on the Skip / Self-evaluation path, where no one-shot expert runs;"
 	opinionUnion          = "roles=<the panel plus the roster's domain roles, bare> fallback=one-shot"
 	agentsOneShotHint     = "`<role> ran as a one-shot - /lets:team spawn <role> keeps it for this task`"
 )
@@ -136,6 +138,9 @@ func teamModeCommandProblems(f map[string]string) []string {
 	if !strings.Contains(f["plan"], planFastNudge) || strings.Contains(f["plan"], "the plan didn't get agent review") {
 		add("plan.md Plan Ready's fast-mode nudge must say no one-shot agent reviewed the plan and name the members that did")
 	}
+	if !strings.Contains(f["plan"], planSkipInline) || !strings.Contains(sectionSpan(f["plan"], "### Dispatch Experts"), planDispatchInline) {
+		add("plan.md Skip evaluation must route the roster's domain roles with fallback=inline - never a one-shot expert")
+	}
 	if !strings.Contains(f["opinion"], opinionUnion) {
 		add("opinion.md Step 4 must route the panel plus the roster's domain roles")
 	}
@@ -194,6 +199,8 @@ func TestTeamModeCommands_Mutants(t *testing.T) {
 		{"Expert Selection forgets the roster", "plan", planSelectionJoin, "", "Expert Selection must name"},
 		{"--fast opening back to agent-free", "plan", planFastOpening, "skips the three subagent-dispatch phases - **Step 4** (explorer agents), **Step 6** (architect agents), **Step 7** (expert agents) - and replaces them with orchestrator-only equivalents", "must open with one-shot subagents only"},
 		{"fast nudge back to no agent review", "plan", planFastNudge, "first - the plan didn't get agent review.)", "fast-mode nudge"},
+		{"Skip falls back to one-shot experts", "plan", planSkipInline, "Dispatch Experts' **Team mode** with no picked expert", "Skip evaluation must route"},
+		{"Dispatch forgets the Skip fallback", "plan", planDispatchInline, "(", "Skip evaluation must route"},
 		{"opinion panel without the roster", "opinion", opinionUnion, "roles=<the panel, bare> fallback=one-shot", "opinion.md Step 4 must route the panel plus"},
 		{"ask loses the role sentence", "ask", "The expert named is a role; a roster member of that role answers first.", "", "ask.md must say"},
 		{"item 8 loses the one-shot hint", "agents", agentsOneShotHint, "nothing", "item 8"},

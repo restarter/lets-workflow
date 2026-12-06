@@ -54,9 +54,14 @@ func fixContractProblems(f map[string]string) []string {
 			if !strings.Contains(f[key], fixPlanSkip) {
 				add(key + ".md --fix must skip the route for a plan fix (mode=plan): " + fixPlanSkip)
 			}
-			if key == "handoff" && !strings.Contains(f[key], handoffPlanScope) {
-				add("handoff.md --fix must skip the route only for a plan under the project's .lets/ - any other plan path goes through the implementer")
+		}
+		if key == "handoff" || key == "check" || key == "review" {
+			if !strings.Contains(f[key], handoffPlanScope) {
+				add(key + ".md --fix must skip the route only for a plan under the project's .lets/ - any other plan path goes through the implementer")
 			}
+		}
+		if key == "review" && !strings.Contains(f[key], "source=review mode=plan path=<plan path> [apply=member "+applyRouteArg+"]\")`") {
+			add("review.md --fix must pass the route result to its plan apply-fixes call (a plan outside .lets/)")
 		}
 		if strings.Contains(f[key], "or no member line -> ") {
 			add(key + ".md --fix must not edit inline when TEAM on has no member line")
@@ -263,6 +268,10 @@ func TestApplyFixes(t *testing.T) {
 		{"check falls back inline on busy", "check", "`TEAM on` with the implementer `busy` -> stop:", "`TEAM on` with the implementer `busy` -> inline:", "check.md --fix must stop"},
 		{"handoff edits for a dismissed implementer", "handoff", "; `dismissed` -> stop: `implementer dismissed - /lets:team spawn implementer, or the owner's word to edit inline`", "", "handoff.md --fix must stop"},
 		{"handoff routes a plan fix", "handoff", handoffPlanScope, "", "handoff.md --fix must skip the route for a plan fix"},
+		{"check skips the route for any plan path", "check", "whose resolved plan path lies under the project's `.lets/` skips the route", "skips the route", "check.md --fix must skip the route only for a plan under the project's .lets/"},
+		{"check edits every plan inline", "check", handoffPlanScope, "`--plan` (a gitignored plan file) is edited by the lead - a `.lets/` artefact.", "check.md --fix must skip the route only"},
+		{"review skips the route for any plan path", "review", "whose resolved plan path lies under the project's `.lets/` skips the route", "skips the route", "review.md --fix must skip the route only for a plan under the project's .lets/"},
+		{"review plan call drops the route result", "review", "path=<plan path> [apply=member " + applyRouteArg + "]\")`", "path=<plan path>\")`", "review.md --fix must pass the route result to its plan apply-fixes call"},
 		{"handoff skips the route for any plan path", "handoff", "whose resolved plan path lies under the project's `.lets/` skips the route", "skips the route", "only for a plan under the project's .lets/"},
 		{"review-round routes a plan final pass", "review-round", fixPlanSkip, "goes through the route.", "review-round.md --fix must skip the route for a plan fix"},
 		{"review-round edits a lead-only roster inline", "review-round", "`TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> stop before apply-fixes", "`TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> edit inline", "review-round.md --fix must stop"},
