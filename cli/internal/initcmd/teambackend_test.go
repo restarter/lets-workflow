@@ -649,8 +649,13 @@ const goldenT2 = "\nGo resolves the base: `<remote>/{LETS_MERGE_BRANCH}` after a
 func membersLinkProblems(team string) []string {
 	var p []string
 	intro := between(team, "\n## Members\n", "### Step M0: Team")
-	if !strings.Contains(intro, "`link: peer`") || !strings.Contains(intro, "`spawn --roster`") || !strings.Contains(intro, "members do not message each other") {
-		p = append(p, "the ## Members intro must state D2: with link: peer members do not message each other, the lead respawns the roster")
+	if !strings.Contains(intro, "`link: peer`") || !strings.Contains(intro, "`/lets:team spawn --roster`") || !strings.Contains(intro, "members do not message each other") {
+		p = append(p, "the ## Members intro must state D2: with link: peer members do not message each other; a gone member is respawned on first need, spawn --roster restores all on the owner's word")
+	}
+	// lets-huhsd K3: a gone member is respawned when a command first needs it - the intro and the
+	// member brief no longer promise a full roster respawn by the lead.
+	if !strings.Contains(intro, "a gone member is respawned when a command first needs it (`protocol/roles.md` `## Team flow`)") || !strings.Contains(intro, "each roster role is respawned when a command first needs it") || strings.Contains(team, "the lead restores the team with `spawn --roster`") || strings.Contains(team, "the lead respawns the roster (`/lets:team spawn --roster`) to restore the team") {
+		p = append(p, "team.md: a gone member is respawned on first need (## Team flow) - no 'the lead restores the team with spawn --roster'")
 	}
 	m1 := sectionSpan(team, "### Step M1: One Member (`spawn <role> [name]`)")
 	for _, need := range []string{"Message another teammate directly when you need its input", "A decision you reach with another teammate goes into your REPORT_FILE.", "With `link: peer` (the lead was restarted) send no member-to-member messages", "APPENDS a second `Reports:` line"} {
@@ -662,6 +667,9 @@ func membersLinkProblems(team string) []string {
 	// carries the REPORT_FILE an implementer reads from it (implementer.md ## Output).
 	if !strings.Contains(m1, "Take the line whose `<session6>` is this session's (`$CLAUDE_CODE_SESSION_ID`)") {
 		p = append(p, "Step M1.5 must read only the Reports line this lead session opened")
+	}
+	if !strings.Contains(m1, "send no member-to-member messages - a gone teammate is respawned when a command first needs it.") {
+		p = append(p, "the Step M1 member brief must say a gone teammate is respawned when a command first needs it")
 	}
 	if !strings.Contains(m1, "then its own last line `REPORT_FILE: <path>`") {
 		p = append(p, "the Step M1 brief file must carry its REPORT_FILE line")
@@ -697,7 +705,7 @@ func TestTeamBackend_MembersLink(t *testing.T) {
 	for _, problem := range membersLinkProblems(team) {
 		t.Error(problem)
 	}
-	const d2 = "With `link: peer` (lead restarted) members do not message each other; the lead restores the team with `spawn --roster` (D2, owner 2026-09-26)."
+	const d2 = "With `link: peer` (lead restarted) members do not message each other; a gone member is respawned when a command first needs it (`protocol/roles.md` `## Team flow`), and `/lets:team spawn --roster` restores all at once on the owner's word (D2, owner 2026-09-26)."
 	if !strings.Contains(team, d2) {
 		t.Fatal("mutant cannot apply: the D2 line is missing")
 	}
@@ -705,6 +713,9 @@ func TestTeamBackend_MembersLink(t *testing.T) {
 		t.Error("removing the D2 line must fail the pin")
 	}
 	mutants := []struct{ name, old, repl, want string }{
+		{"D2 back to the lead's roster respawn", "a gone member is respawned when a command first needs it (`protocol/roles.md` `## Team flow`), and `/lets:team spawn --roster` restores all at once", "the lead restores the team with `spawn --roster`", "a gone member is respawned on first need"},
+		{"the intro respawns the roster again", "so each roster role is respawned when a command first needs it", "and respawns (`spawn --roster`)", "a gone member is respawned on first need"},
+		{"the member brief promises a roster respawn", "a gone teammate is respawned when a command first needs it.\"", "the lead respawns the roster (`/lets:team spawn --roster`) to restore the team.\"", "a gone teammate is respawned"},
 		{"a reader takes any Reports line", "Take the line whose `<session6>` is this session's (`$CLAUDE_CODE_SESSION_ID`)", "Take the latest line", "only the Reports line this lead session opened"},
 		{"the brief loses its REPORT_FILE", ", then its own last line `REPORT_FILE: <path>` (Step 5's path)", "", "brief file must carry its REPORT_FILE"},
 		{"M2 skips the M1.5 rule", "first the report files, by Step M1.5's rule, for every name at once", "first the report files for every name at once", "Step M2 must open or add"},

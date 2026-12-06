@@ -5,7 +5,7 @@ argument-hint: "[PR-url-or-number|--local|--staged|--last-commit|--branch|--plan
 
 # Quick Local Code Check
 
-Fast inline sanity check from 6 perspectives. Same target selection as `/lets:review` - the difference is depth: `/lets:check` asks no AskUserQuestion gate and spawns no subagent - one reviewer verifies its own findings, inline or, in a team worktree, the team's live skeptic member (a message to an existing agent, never a spawn); `/lets:review` dispatches expert agents.
+Fast inline sanity check from 6 perspectives. Same target selection as `/lets:review` - the difference is depth: `/lets:check` asks no AskUserQuestion gate and spawns no subagent to find or verify (with `--fix` in a team worktree its edits go to the team's implementer) - one reviewer verifies its own findings, inline or, in a team worktree, the team's live skeptic member (a message to an existing agent, never a spawn); `/lets:review` dispatches expert agents.
 
 ## Usage
 

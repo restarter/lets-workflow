@@ -12,9 +12,9 @@ import (
 // lets-eolec: a standing team's lead is a plain Claude Code session - launched
 // `{agent_command} --name '<lead_name>' '/lets:start'`, never `--agent lets:lead`,
 // so the default system prompt and native memory stay. agents/lead.md is
-// retired; what a member or a briefed agent needs to know about the lead lives in
-// protocol/roles.md, the lead-only procedure in the team template's lead
-// paragraph, which /lets:start has a `match=lead` session read.
+// retired; what a member or a briefed agent needs to know about the lead, and the
+// lead's whole procedure, live in protocol/roles.md `## Team flow`; the team
+// template's lead paragraph is only a pointer to it (lets-huhsd).
 //
 // Re-verify with `-count=1`: Go's test cache does not track files reached via
 // ../../../plugins/.

@@ -501,7 +501,7 @@ var tips = []string{
 	"Long session? Finish current work and /lets:end for a fresh window.",
 	"Curious about context use? Run /context — don't guess.",
 	"Rename your session: /rename <slug> keeps the statusline meaningful.",
-	"/lets:plan --fast skips subagents for a quick orchestrator-only plan.",
+	"/lets:plan --fast skips one-shot subagents for a quick plan (in a team worktree the team's members still take part).",
 	"Plan ready? /lets:execute runs it step by step in plan mode.",
 	"Mention a task with its title, not just the id.",
 	"/lets:opinion shows a cost note before it launches the agents.",
