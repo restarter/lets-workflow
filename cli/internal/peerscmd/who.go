@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -57,8 +58,13 @@ func repoByIndex(ctx context.Context, idx int) (string, *orcacmd.Failure) {
 	return "", &orcacmd.Failure{Reason: "repo_index_unknown", Verb: "repo list"}
 }
 
-// mainRootOf is the main checkout of cwd (the current directory when empty), or a
-// not_in_repo error. The repository check is git's (ProjectRoot); the main checkout
+// projectRootOf is gitutil.ProjectRootErr, a seam so tests supply git's failure.
+var projectRootOf = gitutil.ProjectRootErr
+
+// mainRootOf is the main checkout of cwd (the current directory when empty), or an
+// error whose kind names why (exit 10 for each): not_in_repo (git said so),
+// git_timeout, git_failed (git missing, or any other git failure with git's
+// diagnostic - a removed or unreadable cwd, a safe.directory refusal). The repository check is git's (ProjectRoot); the main checkout
 // comes from gitutil.MainCheckoutOf - the SAME resolver every registry row goes
 // through - so the caller and its rows always agree: a caller inside a submodule is
 // the superproject's, as its peers there are, not `<super>/.git/modules` (lets-t5cfa,
@@ -69,8 +75,17 @@ func mainRootOf(cwd string) (string, *Error) {
 		cwd, _ = os.Getwd()
 	}
 	notInRepo := &Error{Code: ExitNotInRepo, Kind: "not_in_repo", Message: "not inside a git repository"}
-	if gitutil.ProjectRoot(cwd, 2*time.Second) == "" {
-		return "", notInRepo
+	if _, err := projectRootOf(cwd, 2*time.Second); err != nil {
+		switch {
+		case errors.Is(err, gitutil.ErrNotARepo):
+			return "", notInRepo
+		case errors.Is(err, gitutil.ErrGitTimeout):
+			return "", &Error{Code: ExitNotInRepo, Kind: "git_timeout", Message: "git did not answer", Remediation: "git did not answer within 2 s - retry", Cause: err}
+		case errors.Is(err, exec.ErrNotFound):
+			return "", &Error{Code: ExitNotInRepo, Kind: "git_failed", Message: "git could not run here", Remediation: "git is not installed or not on PATH - install it", Cause: err}
+		default:
+			return "", &Error{Code: ExitNotInRepo, Kind: "git_failed", Message: "git could not run here", Remediation: "git could not read this directory (" + err.Error() + ") - check that it exists, is readable and is a repository git trusts (safe.directory)", Cause: err}
+		}
 	}
 	if main, ok := gitutil.MainCheckoutOf(cwd); ok {
 		return main, nil
@@ -137,7 +152,7 @@ func Who(ctx context.Context, o WhoOptions) (*WhoResult, error) {
 	defer cancel()
 	mainRoot, e := mainRootOf(o.Cwd)
 	if e != nil {
-		res.Error = &ErrorInfo{Kind: e.Kind, Message: e.Message}
+		res.Error = &ErrorInfo{Kind: e.Kind, Message: e.Message, Remediation: e.Remediation}
 		return res, e
 	}
 	res.RepoSlug = peername.RepoSlug(mainRoot)

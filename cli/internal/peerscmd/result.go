@@ -127,7 +127,7 @@ type SenderResult struct {
 	Session6     string `json:"session6,omitempty"`
 	Cwd          string `json:"cwd,omitempty"`
 	InRepo       bool   `json:"in_repo"`
-	Relation     string `json:"relation,omitempty"` // the sender's repo to this one (same | shared_lets | parent | nested | none); in_repo stays same / shared_lets
+	Relation     string `json:"relation,omitempty"` // the sender's repo to this one (same | shared_lets | parent | nested | none), or unknown when the caller could not place itself (degraded[] names the repo reason); in_repo stays same / shared_lets
 }
 
 // OrchestratorResult is the resolver's answer. SelfRecord ("is this session an

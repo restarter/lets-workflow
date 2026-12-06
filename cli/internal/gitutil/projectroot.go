@@ -6,11 +6,57 @@
 package gitutil
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
 )
+
+// ErrGitTimeout is ProjectRootErr's answer when git did not finish in time.
+var ErrGitTimeout = errors.New("git timed out")
+
+// ErrNotARepo is ProjectRootErr's answer when git positively said dir is not in
+// a git repository ("not a git repository" on its stderr).
+var ErrNotARepo = errors.New("not inside a git repository")
+
+// ProjectRootErr is ProjectRoot with the reason it failed: ErrGitTimeout,
+// ErrNotARepo, or any other git failure (a safe.directory refusal, an
+// inaccessible dir, git missing) as an error carrying git's own diagnostic.
+func ProjectRootErr(dir string, timeout time.Duration) (string, error) {
+	args := []string{"rev-parse", "--show-toplevel"}
+	if dir != "" {
+		args = append([]string{"-C", dir}, args...)
+	}
+	ctx := context.Background()
+	if timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Env = append(os.Environ(), "LC_ALL=C") // git's diagnostics in English, whatever the locale
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err == nil { // a git that finished as the deadline passed still answered
+		return strings.TrimSpace(string(out)), nil
+	}
+	if ctx.Err() == context.DeadlineExceeded { // git failed and the budget is spent
+		return "", ErrGitTimeout
+	}
+	msg := strings.TrimSpace(stderr.String())
+	if strings.Contains(msg, "not a git repository") {
+		return "", ErrNotARepo
+	}
+	if msg == "" {
+		return "", err // git missing, or no diagnostic at all
+	}
+	return "", fmt.Errorf("%w: %s", err, msg)
+}
 
 // ProjectRoot returns the git repository toplevel.
 //
@@ -27,25 +73,8 @@ import (
 // arbitrary cwd as "project root" can mislead downstream commands that trust
 // the value.
 func ProjectRoot(dir string, timeout time.Duration) string {
-	args := []string{"rev-parse", "--show-toplevel"}
-	if dir != "" {
-		args = append([]string{"-C", dir}, args...)
-	}
-
-	var cmd *exec.Cmd
-	if timeout > 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), timeout)
-		defer cancel()
-		cmd = exec.CommandContext(ctx, "git", args...)
-	} else {
-		cmd = exec.Command("git", args...)
-	}
-
-	out, err := cmd.Output()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(out))
+	root, _ := ProjectRootErr(dir, timeout)
+	return root
 }
 
 // Branch returns the current git branch name in dir (or cwd if dir == "").

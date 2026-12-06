@@ -101,6 +101,14 @@ func standingSender(v *nameView, p StandingProbe) (ccregistry.Entry, string) {
 	return hits[0], ""
 }
 
+// registryOnlyView is the view of a caller that could not place itself in a repo:
+// the registry snapshot and its degraded entry, read as registryPeers reads them,
+// and nothing repo-shaped (no repo, no records, no rows). Provenance needs no more.
+func registryOnlyView() *nameView {
+	snap, degraded := registrySnapshot()
+	return &nameView{snap: snap, repos: map[int]repoInfo{}, degraded: append([]Degraded{}, degraded...)}
+}
+
 // rowOf is v's row of process e: same session, same name, and the row was built from
 // that very pid. nil when e has no row (a view that keeps one repo's sessions only).
 func rowOf(v *nameView, e ccregistry.Entry) *Peer {
@@ -189,8 +197,12 @@ func standingFromOrchestrator(v *nameView, r *Resolution, p StandingProbe) (bool
 }
 
 // Sender is `lets peers sender`: provenance of one inbound message, any repo.
-// Both probe halves are required; every failure answers sender_ok=false with the
-// reason (fail closed). Mirrors OrchestratorWith's error handling.
+// Both probe halves are required (usage is a hard error). Provenance needs only the
+// registry: when the caller's own repo lookup fails, the envelope stays ok=true,
+// sender_ok follows provenance, relation is "unknown", in_repo false, and one
+// degraded[] entry (source repo) names the caller-side reason - a failure here is
+// never a verdict on the sender. Every provenance failure answers sender_ok=false
+// with the reason (fail closed).
 func Sender(ctx context.Context, cwd string, p StandingProbe) (*SenderResult, error) {
 	res := &SenderResult{Envelope: newEnvelope("sender")}
 	if !p.given() {
@@ -208,11 +220,13 @@ func Sender(ctx context.Context, cwd string, p StandingProbe) (*SenderResult, er
 	ctx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
 	defer cancel()
 	mainRoot, e := mainRootOf(cwd)
+	var v *nameView
 	if e != nil {
-		res.Error, res.SenderReason = &ErrorInfo{Kind: e.Kind, Message: e.Message}, e.Kind
-		return res, e
+		v = registryOnlyView() // snapshot + its degraded; no repo, no records, no rows
+		v.degraded = append(v.degraded, Degraded{Source: "repo", Reason: e.Kind})
+	} else {
+		v = loadNameView(ctx, mainRoot)
 	}
-	v := loadNameView(ctx, mainRoot)
 	res.OK, res.Degraded = true, v.degraded
 	sender, why := standingSender(v, p)
 	if why != "" {
@@ -225,7 +239,9 @@ func Sender(ctx context.Context, cwd string, p StandingProbe) (*SenderResult, er
 		res.Session6 = sender.SessionID[:6]
 	}
 	res.Relation = relNone
-	if row := rowOf(v, sender); row != nil {
+	if e != nil {
+		res.Relation = "unknown" // the caller could not place itself: in_repo stays false
+	} else if row := rowOf(v, sender); row != nil {
 		res.Relation, res.InRepo = row.Relation, row.InRepo
 	}
 	return res, nil

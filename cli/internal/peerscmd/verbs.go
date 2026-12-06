@@ -96,7 +96,7 @@ func OrchestratorWith(ctx context.Context, cwd, session string, probe StandingPr
 	defer cancel()
 	mainRoot, e := mainRootOf(cwd)
 	if e != nil {
-		res.Error = &ErrorInfo{Kind: e.Kind, Message: e.Message}
+		res.Error = &ErrorInfo{Kind: e.Kind, Message: e.Message, Remediation: e.Remediation}
 		return res, e
 	}
 	v := loadNameView(ctx, mainRoot)
