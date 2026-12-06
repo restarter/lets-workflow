@@ -83,14 +83,35 @@ func TestPlainLead_RolesSection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sec := sectionSpan(string(b), "\n## The standing-team lead\n")
+	sec := sectionSpan(string(b), "\n## Team flow\n")
 	if sec == "" {
-		t.Fatal("protocol/roles.md must carry `## The standing-team lead` - what every member and briefed agent knows about the lead")
+		t.Fatal("protocol/roles.md must carry `## Team flow` - the one source of a standing team's procedure (lets-huhsd)")
 	}
-	for _, s := range []string{"only writer", "Code goes to an implementer by default"} {
+	for _, s := range []string{
+		"only writer",
+		"the lead edits no repository file",
+		"section 6 paragraph, written by an older LETS, is history",
+		"never at `/lets:start`",
+		"runs every git write",
+		"| any domain role |",
+		"respawned on first need",
+		"without being a choice",
+	} {
 		if !strings.Contains(sec, s) {
-			t.Errorf("protocol/roles.md `## The standing-team lead` lacks %q", s)
+			t.Errorf("protocol/roles.md `## Team flow` lacks %q", s)
 		}
+	}
+	for _, s := range []string{"better move"} {
+		if strings.Contains(sec, s) {
+			t.Errorf("protocol/roles.md `## Team flow` must not carry %q - the implementer is the team's only writer (lets-huhsd)", s)
+		}
+	}
+	disp := sectionSpan(string(b), "\n## Who dispatches\n")
+	if disp == "" {
+		t.Fatal("protocol/roles.md must carry `## Who dispatches`")
+	}
+	if want := "`/lets:plan --fast` outside a team worktree"; !strings.Contains(disp, want) {
+		t.Errorf("protocol/roles.md `## Who dispatches` lacks %q - the dispatch policy for --fast lives there (lets-huhsd)", want)
 	}
 }
 
