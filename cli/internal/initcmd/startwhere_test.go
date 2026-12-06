@@ -40,7 +40,7 @@ func startWhereProblems(start string) []string {
 		"this session keeps no claim",
 		"held elsewhere",
 		"hand-off for team <c> - <task-id> - **<title>**.",
-		"a lead holding no task claims it itself",
+		"orc's prediction line",
 		`Skill(skill: "lets:worktree", args: "create <task-id> --title-file .lets/cache/title-<session6>.txt")`,
 	} {
 		if !strings.Contains(s55, want) {

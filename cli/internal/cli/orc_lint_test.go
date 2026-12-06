@@ -160,6 +160,18 @@ const (
 	orcaStatusLine     = "One line `Orca: <orca.status> <orca.detail>` when `orca.status` is not `ok` (`verb_missing` reads `Orca: this Orca has no agent list - nothing added`) - never folded into the `degraded[]` line"
 )
 
+// handoffPrediction is every reason of orc Step 4's hand-off prediction (lets-taero F3).
+var handoffPrediction = []string{
+	"because at strict a lead acts on no peer request",
+	"because this session is not in the lead's repo",
+	"because the target is not team <c>'s lead",
+	"team identity could not be verified",
+	"lets worktree info --dir '<target_cwd>' --json",
+	"because the lead holds",
+	"because the task is",
+	"the lead may claim it itself - only if",
+}
+
 // standingMust pins the symmetric standing grant (lets-0xsw2 pm1): each entry is a
 // section of a file (from its start marker to its end marker) and the literals that
 // section must hold.
@@ -199,6 +211,9 @@ var standingMust = []struct {
 	{"skills/orc/SKILL.md", "## Step 2: who", "## Step 3:",
 		[]string{orcaRowMark, orcaNotRunningMark, orcaStatusLine},
 		"Step 2: who renders Orca's surface / state and its status line, never inside degraded[]"},
+	// lets-taero F3: the hand-off's predicted outcome lives in orc Step 4 only
+	{"skills/orc/SKILL.md", "## Step 4:", "## Step 5:", handoffPrediction,
+		"Step 4: a hand-off send prints the receiver's predicted outcome, in Step 7's order"},
 	{"commands/start.md", "- written: read the record back", "**Launch mode",
 		[]string{"`{LETS_GATES}` is not `strict`", "`Gate level {LETS_GATES}: sessions talk without per-message confirmation`", "`{LETS_GATES}` is `strict` -> `self_record.standing`"},
 		"start.md main mode: the Standing question runs only at strict"},
@@ -413,6 +428,12 @@ func TestOrcLint(t *testing.T) {
 	} {
 		if len(replaced("skills/orc/SKILL.md", m[0], m[1])) == 0 {
 			t.Errorf("mutation: orc Step 2 without %q must fail the lint", m[0])
+		}
+	}
+	// lets-taero F3: each reason of the hand-off prediction
+	for _, lit := range handoffPrediction {
+		if len(replaced("skills/orc/SKILL.md", lit, "")) == 0 {
+			t.Errorf("mutation: orc Step 4 without %q must fail the lint", lit)
 		}
 	}
 	// lets-f9e9q: core names the team claim; orc's Never line matches

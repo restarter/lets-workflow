@@ -9,10 +9,10 @@ version: 0.0.0
 
 Binds the neutral task-tracker verbs for ONE `tracker × transport`. Commands call a NEUTRAL VERB through a ` ```lets-tracker ` block (`verb key=value`, one per line) - never inline `bd`; the orchestrator finds the verb in the table below and runs ITS binding. How a block resolves (adapter lookup, read shape, bodies, degradation, preflight) lives in the `lets:protocol-tracker` skill - this file carries only this tracker's bindings.
 
-- **Budget: adapter <= 8,192 B, board profile <= 4,096 B.** The adapter rides in the model's context every turn - every byte is paid. Keep bindings, cut prose.
-- **Bindings are trusted, executed code.** Each cell runs as written. Keep it to the tracker's own transport (a CLI command, an `mcp__*` tool, a REST call) - never a destructive or exfiltrating command. The contract test pins this table's SHAPE, not a binding's SAFETY.
+- **Budget: adapter <= 8,192 B, board profile <= 4,096 B.** The adapter rides in context every turn: keep bindings, cut prose.
+- **Bindings are trusted, executed code.** Each cell runs as written. Use only the tracker's own transport (a CLI, an `mcp__*` tool, REST) - never a destructive or exfiltrating command. The contract test pins the table's SHAPE, not its SAFETY.
 - **Orchestrator-only.** Subagents never get this file or call tracker verbs.
-- **No "not loaded" fallback here** - a file that is not loaded cannot instruct anything; that rule lives in `lets:protocol-tracker`.
+- **No "not loaded" fallback here** - an unloaded file instructs nothing; that rule lives in `lets:protocol-tracker`.
 
 ## Neutral statuses
 
@@ -21,7 +21,7 @@ A DECLARATION - prune it to this board. Naming an optional status AUTHORIZES a c
 Required: `open`, `in_progress`, `closed`.
 Optional - keep ONLY what this board has: {`in_review`, `blocked`}.
 
-`show` / `list-by-status` MUST return status as one of these neutral names (the adapter translates native -> neutral) in the neutral shape `{id, title, status}` (+ `description` on `show`, + `url` only if the tracker has per-task links).
+`show` / `list-by-status` MUST return status as one of these neutral names (the adapter translates native -> neutral; several native statuses may map to one neutral name, e.g. backlog and sprint -> `open`) in the neutral shape `{id, title, status}` (+ `description` on `show`, + `url` only if the tracker has per-task links).
 
 ## Capabilities + bindings
 
@@ -47,7 +47,7 @@ Optional - keep ONLY what this board has: {`in_review`, `blocked`}.
 
 ## Degradation
 
-- OPTIONAL verb absent (`supported = no`) -> the command continues and tells the user; never crash.
+- OPTIONAL verb absent (`supported = no`) -> the command continues and says so; never crash.
 - CORE verb failing at runtime (e.g. MCP tool not connected) -> HARD-FAIL loud ("close FAILED - task NOT closed"); never report success.
 
 ## Worktree
