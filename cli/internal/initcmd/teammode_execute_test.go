@@ -19,16 +19,19 @@ import (
 // ../../../plugins/.
 
 const (
-	executeWhoRoute     = "op=route command=execute roles=explorer,skeptic fallback=run"
-	executeAnchorRoute  = "op=route command=execute roles=explorer spawn=no fallback=inline"
-	oldLivenessRule     = "`{agent}` not listed counts as gone"
-	resumeText          = "You stopped before your report. Continue chunk {chunk} from where you stopped - do not redo finished work - then write REPORT_FILE {path}"
-	oldSingleNudge      = "or, if you have not finished, write a report saying why"
-	stopNeverNudged     = "the owner-ordered 5-D.6 stop - `phase: stopping`, or `blocked` with `reason: stopped` - is never nudged"
-	busyNextPending     = "It returns `member_busy` (the implementer is still in a round) -> record the chunk back to `phase: pending`"
-	anchorAgentsLoad    = "Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` (`## Team mode`) before this dispatch unless its text is in your current context."
-	executeRiskLowRoute = "per chunk check on a `Risk: high` or unmarked chunk, and `roles=explorer` alone on a `Risk: low` chunk - a route never names a role the chunk does not run"
-	anchorDismissed     = "before every `op=receive` re-read the team file's `## 7` and pass `dismissed` when it now holds a `Dismissed: <name> (lead <session6>)` line for that member"
+	executeWhoRoute          = "op=route command=execute roles=explorer,skeptic fallback=run"
+	executeAnchorRoute       = "op=route command=execute roles=explorer spawn=no fallback=inline"
+	oldLivenessRule          = "`{agent}` not listed counts as gone"
+	resumeText               = "You stopped before your report. Continue chunk {chunk} from where you stopped - do not redo finished work - then write REPORT_FILE {path}"
+	oldSingleNudge           = "or, if you have not finished, write a report saying why"
+	stopNeverNudged          = "the owner-ordered 5-D.6 stop - `phase: stopping`, or `blocked` with `reason: stopped` - is never nudged"
+	busyNextPending          = "It returns `member_busy` (the implementer is still in a round) -> record the chunk back to `phase: pending`"
+	anchorAgentsLoad         = "Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` (`## Team mode`) before this dispatch unless its text is in your current context."
+	executeRiskLowRoute      = "per chunk check on a `Risk: high` or unmarked chunk, and `roles=explorer` alone on a `Risk: low` chunk - a route never names a role the chunk does not run"
+	executeTeamBusyStop      = "`ROUTE implementer run busy` under `TEAM on` -> stop before Start's first spawn: `implementer busy - wait for its report, or the owner's word to run run-scoped`"
+	executeTeamDismissedStop = "`ROUTE implementer run dismissed` (the owner stopped it) -> stop the same way: `implementer dismissed - /lets:team spawn implementer, or the owner's word to run run-scoped`"
+	executeTeamGone          = "Every such send that returns `agent_gone` first appends `Member: <bare name> = gone (lead <session6>)` to the team file `## 7`"
+	anchorDismissed          = "before every `op=receive` re-read the team file's `## 7` and pass `dismissed` when it now holds a `Dismissed: <name> (lead <session6>)` line for that member"
 )
 
 // analystCall matches a member-run Skill call (op=next|correct|dismiss) addressed to a
@@ -81,6 +84,41 @@ func teamModeExecuteProblems(exec string) []string {
 				add(name + " must carry, for a `spawn` line, " + need)
 			}
 		}
+	}
+
+	// lets-huhsd K6: the solo group's agent in a team worktree is the team's implementer -
+	// routed roles=implementer fallback=run, spawned with CONTEXT:, stopped when busy, a gone
+	// member recorded before recovery, and the replacement routed again (a respawn).
+	impl := between(exec, "**The team's implementer** (solo shape", "Every call passes `report-file=`")
+	for _, need := range []string{
+		"op=route command=execute roles=implementer fallback=run",
+		"a `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=spawn scope=<c> name=<name> role=lets:implementer ",
+		"opened by the `CONTEXT:` line of `protocol/agents.md` `## Team mode` item 4",
+		"AND append its `Member: <name> = <agentId> lets:implementer (lead <session6>)` line to the team file `## 7`",
+		executeTeamBusyStop,
+		executeTeamDismissedStop,
+		"A `run` line is never read as permission to bypass the writer rule",
+		executeTeamGone,
+	} {
+		if !strings.Contains(impl, need) {
+			add("5-D.4 The team's implementer must state " + need)
+		}
+	}
+	if strings.Contains(impl, "op=receive") {
+		add("the team's implementer never goes through op=receive - implementers keep the record-based nudge")
+	}
+	repl := lineStarting(exec, "- **Start a replacement** -> ")
+	reroute, respawn, recordAt := strings.Index(repl, "route again, `Skill(skill: \"lets:member-run\", args: \"op=route command=execute roles=implementer fallback=run\")`"), strings.Index(repl, "R3 answers `spawn <name-N> respawn`"), strings.Index(repl, "record the replacement in BOTH the group")
+	if reroute < 0 || respawn < reroute || recordAt < respawn || !strings.Contains(repl, "`CONTEXT:` line") || !strings.Contains(repl, "a `Member:` line in the team file `## 7`") {
+		add("5-D.7 Start a replacement of a team group must route again, spawn the respawn with CONTEXT:, and record it in the group and a Member: line")
+	}
+	for _, h := range []string{"It returns `agent_gone` -> a team group first appends its `= gone` line", "An `agent_gone` (the agent is gone; a team group first appends its `= gone` line)"} {
+		if !strings.Contains(exec, h) {
+			add("every implementer agent_gone handler must record a team group's = gone line first: " + h)
+		}
+	}
+	if !strings.Contains(sectionSpan(exec, "### 5-D.6 Stop while an agent is running"), "append `Dismissed: <bare name> (lead <session6>)` to the team file `## 7`") {
+		add("5-D.6: the owner's stop of a team group records Dismissed: in the team file")
 	}
 
 	// Every analyst call carries an id.
@@ -181,6 +219,12 @@ func TestTeamModeExecute_Mutants(t *testing.T) {
 	exec := readPlugin(t, filepath.Join("commands", "execute.md"))
 	mutants := []struct{ name, old, repl, want string }{
 		{"Who checks routes the skeptic on Risk low", executeRiskLowRoute, "per chunk check", "roles=explorer alone on a Risk: low chunk"},
+		{"a dismissed team implementer falls back run-scoped", executeTeamDismissedStop, "`ROUTE implementer run dismissed` -> today's `impl-{RUN}`", "dismissed"},
+		{"a busy team implementer falls back run-scoped", executeTeamBusyStop, "`ROUTE implementer run busy` -> today's `impl-{RUN}`", "busy"},
+		{"the team spawn brief loses CONTEXT:", "opened by the `CONTEXT:` line of `protocol/agents.md` `## Team mode` item 4 (a `respawn` line", "opened by the task line (a `respawn` line", "CONTEXT:"},
+		{"a gone team member is not recorded", executeTeamGone, "Every such send that returns `agent_gone`", "agent_gone"},
+		{"the team replacement is a run-scoped impl", "A group whose `team` is set: route again,", "A group whose `team` is set: spawn `impl-{RUN}-r{generation}`,", "Start a replacement of a team group"},
+		{"the team implementer read with op=receive", "and send each chunk with `op=next scope=<c> name=<name> id=<agentId>`;", "and read each chunk with `op=receive scope=<c> name=<name> id=<agentId>`;", "never goes through op=receive"},
 		{"Who checks drops the spawn line", "A `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=spawn scope=<c>", "A `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=next scope=<c>", "Who checks must spawn"},
 		{"the architect route drops CONTEXT:", "the spawn brief opens with the `CONTEXT:` line", "the spawn brief opens with the context line", "allowlist architect route must carry, for a `spawn` line, `CONTEXT:`"},
 		{"Who checks loses its route", executeWhoRoute, "op=next scope=<callsign> name=explorer", "Who checks must route"},
