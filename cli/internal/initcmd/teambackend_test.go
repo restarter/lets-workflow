@@ -1,6 +1,7 @@
 package initcmd
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -246,13 +247,13 @@ func TestTeamBackend_Members(t *testing.T) {
 	if refuse < 0 || call < 0 || refuse > call {
 		t.Error("the same-name reachable refusal comes before the spawn call")
 	}
-	for _, want := range []string{`label: "Close it first (Recommended)"`, "the survivor is recorded dismissed", "the survivor keeps running - close it by hand", ".lets/cache/member-<c>-<name>.md", "after a SUCCESSFUL spawn", "the typed `/lets:team spawn <role>` is the owner's word; no question", "A refused or failed spawn (`role_not_allowed`, an error) writes no row", "**Fresh name** -> append `Dismissed: <name> (lead <session6>)`", "This gate is the only guard: member-run does not refuse a duplicate name."} {
+	for _, want := range []string{`label: "Close it first (Recommended)"`, "the survivor is recorded dismissed", "the survivor keeps running - close it by hand", ".lets/cache/member-<c>-<name>.md", "**Fresh name** -> append `Dismissed: <name> (lead <session6>)`", "This gate is the only guard: member-run does not refuse a duplicate name."} {
 		if !strings.Contains(spawn, want) {
 			t.Errorf("spawn must carry %q", want)
 		}
 	}
-	if strings.Contains(spawn, "on the lead's OK") {
-		t.Error("spawn must not ask the lead's OK for a new role's roster row - the typed /lets:team spawn <role> is the owner's word (lets-huhsd K24)")
+	for _, p := range huhsdSpawnRowProblems(spawn) {
+		t.Error(p)
 	}
 	respawn := strings.Index(spawn, `label: "Respawn all (Recommended)"`)
 	reuse := strings.Index(spawn, `label: "Re-use panes (keeps old context)"`)
@@ -490,16 +491,10 @@ func TestTeamBackend_TeamTaskFlow(t *testing.T) {
 	if len(orcNoTaskProblems(strings.Replace(start, "command -v lets >/dev/null 2>&1 && lets worktree task-state set --create --orc '<name>' --json", "", 1))) == 0 {
 		t.Error("mutation: start.md without the no-task-id --orc write must fail the check")
 	}
-	step4t := sectionSpan(start, "## Step 4T: Team (team worktree only)")
 	// lets-huhsd: Step 4T asks the roster question once (lead-only roster, no Roster: lead only
 	// line), then shows the table; it spawns nothing - members are spawned on first need.
-	question := strings.Index(step4t, "- `match` `lead`, not `--main`, `## 3` holds the lead alone and no `Roster: lead only` line -> `Skill(skill: \"lets:team\", args: \"members\")`")
-	table := strings.Index(step4t, `Skill(skill: "lets:team", args: "roster")`)
-	if question < 0 || table < question || strings.Contains(start, "members restore") || !strings.Contains(step4t, "no member is spawned here") {
-		t.Error("start.md Step 4T asks the roster question (team.md Step M6) only for a lead-only roster with no Roster: lead only line, then shows the table, and spawns nothing (lets-huhsd)")
-	}
-	if !strings.Contains(step4t, "Roster: {chosen now: <roles> | lead only | not chosen - unattended | declared, spawned on first need}") {
-		t.Error("start.md Step 4T's Team block reports the roster state (lets-huhsd)")
+	for _, p := range huhsdStep4TProblems(start) {
+		t.Error(p)
 	}
 	s4t, s5, s6 := strings.Index(start, "\n## Step 4T: "), strings.Index(start, "\n## Step 5: "), strings.Index(start, "\n## Step 6: ")
 	if s4t < 0 || s4t > s5 || s5 > s6 {
@@ -517,19 +512,8 @@ func TestTeamBackend_TeamTaskFlow(t *testing.T) {
 			t.Errorf("start.md spawns nothing itself - %q belongs to team.md Step M6 (lets-mpjhc)", spawn)
 		}
 	}
-	m6 := sectionSpan(read("commands", "team.md"), "### Step M6: Roster question (`members`)")
-	for _, want := range []string{
-		`header: "Roster"`, "Called by `/lets:start` only", "A row is never deleted", "nobody answers: ask nothing, write nothing", "Every other turn asks", "a permission mode (`auto`, `bypassPermissions`) or a `.lets/cache/pipeline-state-*` marker is not unattended",
-		"`ROSTER skipped unattended`", "`ROSTER lead-only`", "`Roster: lead only (<YYYY-MM-DD>)`", "| <role> | <role> | lets:<role> | | |", "spawns nothing",
-	} {
-		if !strings.Contains(m6, want) {
-			t.Errorf("team.md Step M6's roster question must state %q (lets-huhsd)", want)
-		}
-	}
-	for _, gone := range []string{`args: "spawn --roster"`, `args: "spawn <role>"`, "append `Members asked:", "`restore`"} {
-		if strings.Contains(m6, gone) {
-			t.Errorf("team.md Step M6 spawns nothing and writes no Members asked: line - %q is gone (lets-huhsd)", gone)
-		}
+	for _, p := range huhsdM6Problems(read("commands", "team.md")) {
+		t.Error(p)
 	}
 
 	done := read("commands", "done.md")
@@ -711,6 +695,9 @@ func TestTeamBackend_MembersLink(t *testing.T) {
 	}
 	if len(membersLinkProblems(strings.Replace(team, d2, "", 1))) == 0 {
 		t.Error("removing the D2 line must fail the pin")
+	}
+	if len(membersLinkProblems(strings.ReplaceAll(team, "`/lets:team spawn --roster`", "a full respawn"))) == 0 {
+		t.Error("an intro without `/lets:team spawn --roster` must fail the D2 pin")
 	}
 	mutants := []struct{ name, old, repl, want string }{
 		{"D2 back to the lead's roster respawn", "a gone member is respawned when a command first needs it (`protocol/roles.md` `## Team flow`), and `/lets:team spawn --roster` restores all at once", "the lead restores the team with `spawn --roster`", "a gone member is respawned on first need"},
@@ -969,5 +956,121 @@ func TestTeamBackend_RespawnTags(t *testing.T) {
 		if !found {
 			t.Errorf("mutant %q was not caught (want %q)", m.name, m.want)
 		}
+	}
+}
+
+// lets-huhsd: the typed spawn writes the roster row after a successful spawn, with no
+// question (K24, K2).
+var huhsdSpawnRowWants = []string{
+	"after a SUCCESSFUL spawn",
+	"the typed `/lets:team spawn <role>` is the owner's word; no question",
+	"A refused or failed spawn (`role_not_allowed`, an error) writes no row",
+}
+
+func huhsdSpawnRowProblems(spawn string) []string {
+	var p []string
+	for _, want := range huhsdSpawnRowWants {
+		if !strings.Contains(spawn, want) {
+			p = append(p, fmt.Sprintf("spawn must carry %q", want))
+		}
+	}
+	if strings.Contains(spawn, "on the lead's OK") {
+		p = append(p, "spawn must not ask the lead's OK for a new role's roster row - the typed /lets:team spawn <role> is the owner's word (lets-huhsd K24)")
+	}
+	return p
+}
+
+// lets-huhsd: start.md Step 4T asks the roster question once (lead-only roster, no Roster:
+// lead only line), then shows the table; it spawns nothing - members spawn on first need.
+const (
+	huhsdStep4TQuestion = "- `match` `lead`, not `--main`, `## 3` holds the lead alone and no `Roster: lead only` line -> `Skill(skill: \"lets:team\", args: \"members\")`"
+	huhsdStep4TTable    = `Skill(skill: "lets:team", args: "roster")`
+	huhsdStep4TNoSpawn  = "no member is spawned here"
+	huhsdStep4TRoster   = "Roster: {chosen now: <roles> | lead only | not chosen - unattended | declared, spawned on first need}"
+)
+
+func huhsdStep4TProblems(start string) []string {
+	var p []string
+	step4t := sectionSpan(start, "## Step 4T: Team (team worktree only)")
+	question, table := strings.Index(step4t, huhsdStep4TQuestion), strings.Index(step4t, huhsdStep4TTable)
+	if question < 0 || table < question || strings.Contains(start, "members restore") || !strings.Contains(step4t, huhsdStep4TNoSpawn) {
+		p = append(p, "start.md Step 4T asks the roster question (team.md Step M6) only for a lead-only roster with no Roster: lead only line, then shows the table, and spawns nothing (lets-huhsd)")
+	}
+	if !strings.Contains(step4t, huhsdStep4TRoster) {
+		p = append(p, "start.md Step 4T's Team block reports the roster state (lets-huhsd)")
+	}
+	return p
+}
+
+// lets-huhsd: team.md Step M6 is the roster question - once per team, spawns nothing.
+var (
+	huhsdM6Wants = []string{
+		`header: "Roster"`, "Called by `/lets:start` only", "A row is never deleted", "nobody answers: ask nothing, write nothing", "Every other turn asks", "a permission mode (`auto`, `bypassPermissions`) or a `.lets/cache/pipeline-state-*` marker is not unattended",
+		"`ROSTER skipped unattended`", "`ROSTER lead-only`", "`Roster: lead only (<YYYY-MM-DD>)`", "| <role> | <role> | lets:<role> | | |", "spawns nothing",
+	}
+	huhsdM6Gone = []string{`args: "spawn --roster"`, `args: "spawn <role>"`, "append `Members asked:", "`restore`"}
+)
+
+func huhsdM6Problems(team string) []string {
+	var p []string
+	m6 := sectionSpan(team, "### Step M6: Roster question (`members`)")
+	for _, want := range huhsdM6Wants {
+		if !strings.Contains(m6, want) {
+			p = append(p, fmt.Sprintf("team.md Step M6's roster question must state %q (lets-huhsd)", want))
+		}
+	}
+	for _, gone := range huhsdM6Gone {
+		if strings.Contains(m6, gone) {
+			p = append(p, fmt.Sprintf("team.md Step M6 spawns nothing and writes no Members asked: line - %q is gone (lets-huhsd)", gone))
+		}
+	}
+	return p
+}
+
+// TestTeamBackend_HuhsdMutants proves each lets-huhsd guard above can fail: every required
+// literal dropped (everywhere in its file) and every forbidden form introduced.
+func TestTeamBackend_HuhsdMutants(t *testing.T) {
+	team := readPlugin(t, filepath.Join("commands", "team.md"))
+	start := readPlugin(t, filepath.Join("commands", "start.md"))
+	spawn := func(s string) string { return sectionSpan(s, "\n## Spawn\n") }
+	type mutant struct {
+		name  string
+		check func(string) []string
+		src   string
+		mut   string
+		want  string
+	}
+	var ms []mutant
+	for _, w := range huhsdSpawnRowWants {
+		ms = append(ms, mutant{"spawn drops " + w, func(s string) []string { return huhsdSpawnRowProblems(spawn(s)) }, team, strings.ReplaceAll(team, w, ""), fmt.Sprintf("spawn must carry %q", w)})
+	}
+	ms = append(ms, mutant{"spawn asks the lead's OK", func(s string) []string { return huhsdSpawnRowProblems(spawn(s)) }, team, strings.Replace(team, "writes no row.", "writes no row. Append it only on the lead's OK.", 1), "must not ask the lead's OK"})
+	for _, w := range []string{huhsdStep4TQuestion, huhsdStep4TTable, huhsdStep4TNoSpawn} {
+		ms = append(ms, mutant{"Step 4T drops " + w, huhsdStep4TProblems, start, strings.ReplaceAll(start, w, ""), "asks the roster question"})
+	}
+	ms = append(ms,
+		mutant{"Step 4T restores members", huhsdStep4TProblems, start, strings.Replace(start, huhsdStep4TNoSpawn, huhsdStep4TNoSpawn+" (`members restore` respawns them)", 1), "asks the roster question"},
+		mutant{"Step 4T table before the question", huhsdStep4TProblems, start, strings.Replace(strings.Replace(start, huhsdStep4TTable, "TABLE", 1), "**Roster.** After the Read:", "**Roster.** After the Read: "+huhsdStep4TTable, 1), "asks the roster question"},
+		mutant{"Step 4T drops the Roster line", huhsdStep4TProblems, start, strings.ReplaceAll(start, huhsdStep4TRoster, ""), "reports the roster state"},
+	)
+	for _, w := range huhsdM6Wants {
+		m6 := sectionSpan(team, "### Step M6: Roster question (`members`)")
+		ms = append(ms, mutant{"M6 drops " + w, huhsdM6Problems, team, strings.Replace(team, m6, strings.ReplaceAll(m6, w, ""), 1), fmt.Sprintf("must state %q", w)})
+	}
+	for _, g := range huhsdM6Gone {
+		ms = append(ms, mutant{"M6 adds " + g, huhsdM6Problems, team, strings.Replace(team, "### Step M6: Roster question (`members`)\n", "### Step M6: Roster question (`members`)\n\n"+g+"\n", 1), fmt.Sprintf("%q is gone", g)})
+	}
+	for _, m := range ms {
+		t.Run(m.name, func(t *testing.T) {
+			if m.mut == m.src {
+				t.Fatalf("mutant cannot apply: %s changed nothing", m.name)
+			}
+			for _, p := range m.check(m.mut) {
+				if strings.Contains(p, m.want) {
+					return
+				}
+			}
+			t.Errorf("mutant %q produced no problem containing %q", m.name, m.want)
+		})
 	}
 }

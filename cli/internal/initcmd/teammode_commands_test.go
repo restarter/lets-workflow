@@ -174,6 +174,41 @@ func TestTeamModeCommands(t *testing.T) {
 // TestTeamModeCommands_Mutants proves each guard of teamModeCommandProblems can fail.
 func TestTeamModeCommands_Mutants(t *testing.T) {
 	files := teamModeCommandFiles(t)
+	// lets-huhsd: per-section --fast pins - the orchestrator-only sentence dropped inside each
+	// renamed section, and each old heading reintroduced.
+	for _, h := range []string{fastExplore, fastDesign, fastEval} {
+		sec := sectionSpan(files["plan"], h)
+		mutated := map[string]string{}
+		for k, v := range files {
+			mutated[k] = v
+		}
+		mutated["plan"] = strings.Replace(files["plan"], sec, strings.ReplaceAll(sec, fastOutside, "it is orchestrator-only"), 1)
+		found := false
+		for _, p := range teamModeCommandProblems(mutated) {
+			if strings.Contains(p, "plan.md "+h+" must say") {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("mutant: %s without %q must fail", h, fastOutside)
+		}
+	}
+	for _, old := range []string{"### --fast: orchestrator-only exploration", "### --fast / Self-evaluation: orchestrator-only evaluation"} {
+		mutated := map[string]string{}
+		for k, v := range files {
+			mutated[k] = v
+		}
+		mutated["plan"] = files["plan"] + "\n" + old + "\n"
+		found := false
+		for _, p := range teamModeCommandProblems(mutated) {
+			if strings.Contains(p, "old heading "+old) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("mutant: the old heading %q back must fail", old)
+		}
+	}
 	mutants := []struct{ name, key, old, repl, want string }{
 		{"opinion Step 4 loses its route", "opinion", memberRunRoute + " command=opinion ", "`Skill(skill: \"lets:member-run\", args: \"op=skip command=opinion ", "Step 4: Launch Agents in Parallel must route"},
 		{"plan routes after op=add", "plan", "**Team mode** (`protocol/agents.md` `## Team mode`): `" + memberRunRoute + " command=plan roles=architect", "Name them first with op=add. **Team mode** (`protocol/agents.md` `## Team mode`): `" + memberRunRoute + " command=plan roles=architect", "Architect Brief must route"},
@@ -204,6 +239,7 @@ func TestTeamModeCommands_Mutants(t *testing.T) {
 		{"opinion panel without the roster", "opinion", opinionUnion, "roles=<the panel, bare> fallback=one-shot", "opinion.md Step 4 must route the panel plus"},
 		{"ask loses the role sentence", "ask", "The expert named is a role; a roster member of that role answers first.", "", "ask.md must say"},
 		{"item 8 loses the one-shot hint", "agents", agentsOneShotHint, "nothing", "item 8"},
+		{"item 8 not announced", "agents", "announced in one line `<roles> join from the team`", "silently", "item 8"},
 		{"item 8 ignores --solo", "agents", "`--solo` skips it.", "", "item 8"},
 		{"review-round Step 3 loses its route", "review-round", memberRunRoute + " command=review-round ", `Skill(skill: "lets:member-run", args: "op=skip command=review-round `, "Step 3: Verify falsifiable claims against code must route"},
 	}

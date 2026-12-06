@@ -232,6 +232,16 @@ func TestMemberRunRoute_Mutants(t *testing.T) {
 		{"respawn marker dropped", r3Respawn, "", "respawn"},
 		{"ask=no back", "[solo] [spawn=no] [team=<c>]", "[solo] [ask=no] [team=<c>]", "spawn=no (never ask=no)"},
 		{"the roster model is ignored", teamSpawnModel, "a spawn takes the default model", "roster row's model"},
+		{"none reachable skips R3", "  - none reachable -> R3.", "  - none reachable -> `ROUTE <role> <fallback> not-live`.", "none reachable -> R3"},
+		{"spawning reason back", "  - none reachable -> R3.", "  - none reachable -> R3, then `ROUTE <role> <fallback> spawning`.", "none reachable -> R3"},
+		{"the dispatch is not the first round", "the dispatch that needed the member is its first round", "the member serves from the next dispatch", "R3 must answer ROUTE <role> spawn"},
+		{"R3 spawn answer dropped", "`ROUTE <role> spawn <name> [respawn]` (", "`ROUTE <role> <fallback> not-live` (", "R3 must answer ROUTE <role> spawn"},
+		{"R3 spawns only on no line", "otherwise - no line yet, or `Member: <name> = gone`", "otherwise - no line yet", "Dismissed: line gives dismissed"},
+		{"a name spawned twice", "a name is spawned at most once per lead session and scope", "a name may be spawned again", "allocator"},
+		{"spawn=no answer dropped", r3SpawnNo, "`spawn=no` -> ask the owner.", "spawn=no (never ask=no)"},
+		{"route calls another skill", "- `op=route` reads and never writes; it calls no other skill.", "- `op=route` reads and never writes; it calls `lets:team` only with `members`.", "calls no other skill"},
+		{"route writes", "- `op=route` reads and never writes; it calls no other skill.", "- `op=route` may write the team file; it calls no other skill.", "calls no other skill"},
+		{"roster model after the panel", "before the Step 1 panel", "after the Step 1 panel", "roster row's model"},
 		{"name= back in the Agent block", "     subagent_type=\"{role}\",\n", "     subagent_type=\"{role}\",\n     name=\"{agent}\",\n", "passes no name="},
 	}
 	// R2 looks up Member: lines before the roster check: the two R2 bullets swap places.

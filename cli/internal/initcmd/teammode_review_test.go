@@ -150,6 +150,23 @@ func TestTeamModeReview(t *testing.T) {
 // TestTeamModeReview_Mutants proves each guard of teamModeReviewProblems can fail.
 func TestTeamModeReview_Mutants(t *testing.T) {
 	files := teamModeReviewFiles(t)
+	// lets-huhsd: the --fix spawn mention appears in three places; dropping it everywhere must fail.
+	{
+		mutated := map[string]string{}
+		for k, v := range files {
+			mutated[k] = v
+		}
+		mutated["check"] = strings.ReplaceAll(files["check"], "may spawn it on first need and ask its model", "spawns nothing")
+		found := false
+		for _, p := range teamModeReviewProblems(mutated) {
+			if strings.Contains(p, "narrowed to finding and verifying") {
+				found = true
+			}
+		}
+		if !found {
+			t.Error("mutant: check.md without the --fix implementer spawn mention must fail the narrowed no-spawn pin")
+		}
+	}
 	mutants := []struct{ name, key, old, repl, want string }{
 		{"member rule drops a BLOCKER", "review", memberRuleDowngrade, "`real=false` from the team skeptic drops a SUGGESTION and drops a BLOCKER.", "never dropped on one vote"},
 		{"member rule loses REPLACES", "review", memberRuleReplaces, "This rule sits beside the Asymmetric drop rule for member verdicts", "REPLACES"},
@@ -170,6 +187,8 @@ func TestTeamModeReview_Mutants(t *testing.T) {
 		{"review lenses without the roster", "review", reviewLensUnion, "roles=<the selected catalog roles, bare> fallback=one-shot", "selected lenses plus the roster's domain roles"},
 		{"plan review without the roster", "review", reviewPlanUnion, "roles=pragmatist,<domain roles, bare> fallback=one-shot", "selected lenses plus the roster's domain roles"},
 		{"review lens route goes back to the architect only", "review", "Roster roles go to members, each with one item", "In practice only roster roles (the architect) go to members, each with one item", "selected lenses plus the roster's domain roles"},
+		{"check skeptic route may spawn", "check", "roles=skeptic spawn=no fallback=inline", "roles=skeptic fallback=inline", "route only inside its Team mode branch, with spawn=no"},
+		{"review --fix edits a lead-only roster inline", "review", checkFixStop, "`TEAM on` with `ROUTE implementer inline not-in-roster` -> the lead edits", "Fix flag must route --fix"},
 		{"review --fix loses its route", "review", reviewFixRoute, "the lead edits", "Fix flag must route --fix"},
 		{"review loses the PR CONTEXT ban", "review", prContextBan, "**The PR CONTEXT block may go to a skeptic**", "PR CONTEXT block NEVER"},
 	}

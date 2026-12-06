@@ -115,6 +115,7 @@ func TestReviewRound(t *testing.T) {
 		{"staged B is committed with the fix", "**The commit set is exactly the final-pass files:** `git diff --cached --name-only` lists a path outside them -> stop the continuation", "**The commit set is whatever is staged:** go on", "staged B stops it"},
 		{"the push runs with A uncommitted", "`git status --porcelain -- <the final-pass files>` must print nothing (every final-pass file is committed) - otherwise stop before the push", "the push follows the commit", "unstaged A stops it"},
 		{"a plan final pass is committed and pushed", "-> `Skill(skill: \"lets:check\", args: \"--plan <the plan>\")`, no commit and no push", "-> the code path", "a plan-only final pass checks the plan"},
+		{"the final pass drops the route result", "and pass its result to `apply-fixes` as `apply=member team=<c> route=", "and edit with `route=", "the final pass routes to the team implementer"},
 		{"a lead-only roster edits inline", "(an older lead-only roster) -> stop before apply-fixes:", "(an older lead-only roster) -> you edit inline:", "a lead-only roster stops the final pass"},
 		{"a busy implementer edits inline", "`TEAM on` with the implementer `busy` -> stop:", "`TEAM on` with the implementer `busy` -> you edit:", "a busy implementer stops the final pass"},
 		{"the grant covers another PR's push", "(any other branch is `push-shared` and asks)", "(any branch)", "pushes only the task's own PR"},
