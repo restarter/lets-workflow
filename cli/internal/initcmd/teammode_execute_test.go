@@ -32,6 +32,7 @@ const (
 	executeTeamDismissedStop = "`ROUTE implementer run dismissed` (the owner stopped it) -> stop the same way: `implementer dismissed - /lets:team spawn implementer, or the owner's word to run run-scoped`"
 	executeTeamGone          = "Every such send that returns `agent_gone` first appends `Member: <bare name> = gone (lead <session6>)` to the team file `## 7`"
 	executeOwnerDomain       = "- **owner** -> Render review and the status gate below, the domain findings shown with the skeptic's (Correct folds them into the fix chunk);"
+	executeReplMember        = "a `member <name> <agentId>` line (the owner's `/lets:team spawn implementer` after a Stop already spawned one) -> record it as the new generation (group `agent: <c>-<name>`, `agent_id`) and send the `g{generation}` brief below with `op=next scope=<c> name=<name> id=<agentId>`"
 	executeDomainReport      = "report path `.lets/cache/run-{TASK_ID}-{RUN}-{chunk}-<role>-n{round}.md`, read with `op=receive`"
 	executeTeamAccept        = "- **team** -> every verdict clean (`check: clean`, `skeptic: confirmed` where it ran, every required `domain` verdict `confirmed`) - a pending domain verdict blocks automatic acceptance like a pending skeptic one ->"
 	executeDomainCorrect     = "- a domain finding included -> Correct, with the lead writing the AMENDMENT, and the team check - domain roles included - runs again on the next report."
@@ -116,6 +117,9 @@ func teamModeExecuteProblems(exec string) []string {
 	reroute, respawn, recordAt := strings.Index(repl, "route again, `Skill(skill: \"lets:member-run\", args: \"op=route command=execute roles=implementer fallback=run\")`"), strings.Index(repl, "R3 answers `spawn <name-N> respawn`"), strings.Index(repl, "record the replacement in BOTH the group")
 	if reroute < 0 || respawn < reroute || recordAt < respawn || !strings.Contains(repl, "`CONTEXT:` line") || !strings.Contains(repl, "a `Member:` line in the team file `## 7`") {
 		add("5-D.7 Start a replacement of a team group must route again, spawn the respawn with CONTEXT:, and record it in the group and a Member: line")
+	}
+	if !strings.Contains(repl, executeReplMember) {
+		add("5-D.7 Start a replacement of a team group must accept a member route line (a member already spawned after a Stop) and send it the g{generation} brief by op=next")
 	}
 	for _, h := range []string{"It returns `agent_gone` -> a team group first appends its `= gone` line", "An `agent_gone` (the agent is gone; a team group first appends its `= gone` line)"} {
 		if !strings.Contains(exec, h) {
@@ -267,6 +271,7 @@ func TestTeamModeExecute_Mutants(t *testing.T) {
 		{"low-risk chunks get domain checks", "A `Risk: low` chunk gets no domain check", "A `Risk: low` chunk gets a domain check too", "5-D.5 Domain must state"},
 		{"owner gate hides domain findings", executeOwnerDomain, "- **owner** -> Render review and the status gate below;", "domain findings are shown"},
 		{"domain analyst unrecorded", "(recorded under `analysts.<role>`)", "", "5-D.5 Domain must state"},
+		{"the replacement rejects a member line", "; " + executeReplMember, "", "accept a member route line"},
 		{"the record drops domain", `"skeptic": null, "domain": {}, "accepted_by"`, `"skeptic": null, "accepted_by"`, "domain: {<role>"},
 		{"Who checks drops the spawn line", "A `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=spawn scope=<c>", "A `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=next scope=<c>", "Who checks must spawn"},
 		{"the architect route drops CONTEXT:", "the spawn brief opens with the `CONTEXT:` line", "the spawn brief opens with the context line", "allowlist architect route must carry, for a `spawn` line, `CONTEXT:`"},

@@ -1,6 +1,7 @@
 package initcmd
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -78,40 +79,81 @@ func TestPlainLead_AgentFileRetired(t *testing.T) {
 	}
 }
 
+// rolesTeamFlowRequired are the literals `## Team flow` must carry (lets-huhsd).
+var rolesTeamFlowRequired = []string{
+	"only writer",
+	"the lead edits no repository file",
+	"section 6 paragraph, written by an older LETS, is history",
+	"never at `/lets:start`",
+	"runs every git write",
+	"| any domain role |",
+	"respawned on first need",
+	"without being a choice",
+}
+
+const (
+	rolesTeamFlowForbidden = "better move"
+	rolesFastDispatch      = "`/lets:plan --fast` outside a team worktree"
+)
+
+// rolesSectionProblems validates protocol/roles.md's `## Team flow` and `## Who
+// dispatches`; it reads only its argument, so TestPlainLead_RolesSection feeds it
+// in-memory mutants.
+func rolesSectionProblems(roles string) []string {
+	var p []string
+	sec := sectionSpan(roles, "\n## Team flow\n")
+	if sec == "" {
+		return []string{"protocol/roles.md must carry `## Team flow` - the one source of a standing team's procedure (lets-huhsd)"}
+	}
+	for _, s := range rolesTeamFlowRequired {
+		if !strings.Contains(sec, s) {
+			p = append(p, fmt.Sprintf("protocol/roles.md `## Team flow` lacks %q", s))
+		}
+	}
+	if strings.Contains(sec, rolesTeamFlowForbidden) {
+		p = append(p, fmt.Sprintf("protocol/roles.md `## Team flow` must not carry %q - the implementer is the team's only writer (lets-huhsd)", rolesTeamFlowForbidden))
+	}
+	disp := sectionSpan(roles, "\n## Who dispatches\n")
+	if disp == "" {
+		return append(p, "protocol/roles.md must carry `## Who dispatches`")
+	}
+	if !strings.Contains(disp, rolesFastDispatch) {
+		p = append(p, fmt.Sprintf("protocol/roles.md `## Who dispatches` lacks %q - the dispatch policy for --fast lives there (lets-huhsd)", rolesFastDispatch))
+	}
+	return p
+}
+
 func TestPlainLead_RolesSection(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(pluginDir(t), "protocol", "roles.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	sec := sectionSpan(string(b), "\n## Team flow\n")
-	if sec == "" {
-		t.Fatal("protocol/roles.md must carry `## Team flow` - the one source of a standing team's procedure (lets-huhsd)")
+	roles := string(b)
+	for _, problem := range rolesSectionProblems(roles) {
+		t.Error(problem)
 	}
-	for _, s := range []string{
-		"only writer",
-		"the lead edits no repository file",
-		"section 6 paragraph, written by an older LETS, is history",
-		"never at `/lets:start`",
-		"runs every git write",
-		"| any domain role |",
-		"respawned on first need",
-		"without being a choice",
-	} {
-		if !strings.Contains(sec, s) {
-			t.Errorf("protocol/roles.md `## Team flow` lacks %q", s)
-		}
+	type mutant struct{ name, src, want string }
+	var mutants []mutant
+	sec := sectionSpan(roles, "\n## Team flow\n")
+	for _, req := range rolesTeamFlowRequired {
+		mutants = append(mutants, mutant{"drop " + req, strings.Replace(roles, sec, strings.ReplaceAll(sec, req, ""), 1), fmt.Sprintf("lacks %q", req)})
 	}
-	for _, s := range []string{"better move"} {
-		if strings.Contains(sec, s) {
-			t.Errorf("protocol/roles.md `## Team flow` must not carry %q - the implementer is the team's only writer (lets-huhsd)", s)
-		}
-	}
-	disp := sectionSpan(string(b), "\n## Who dispatches\n")
-	if disp == "" {
-		t.Fatal("protocol/roles.md must carry `## Who dispatches`")
-	}
-	if want := "`/lets:plan --fast` outside a team worktree"; !strings.Contains(disp, want) {
-		t.Errorf("protocol/roles.md `## Who dispatches` lacks %q - the dispatch policy for --fast lives there (lets-huhsd)", want)
+	mutants = append(mutants,
+		mutant{"better move re-added", strings.Replace(roles, sec, sec+"The lead edits a file itself when that is the better move.\n", 1), "must not carry \"better move\""},
+		mutant{"--fast dispatch literal dropped", strings.Replace(roles, rolesFastDispatch, "`/lets:plan --fast`", 1), fmt.Sprintf("lacks %q", rolesFastDispatch)},
+	)
+	for _, m := range mutants {
+		t.Run(m.name, func(t *testing.T) {
+			if m.src == roles {
+				t.Fatalf("mutant cannot apply: %s changed nothing", m.name)
+			}
+			for _, problem := range rolesSectionProblems(m.src) {
+				if strings.Contains(problem, m.want) {
+					return
+				}
+			}
+			t.Errorf("mutant %q produced no problem containing %q", m.name, m.want)
+		})
 	}
 }
 

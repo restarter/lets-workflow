@@ -50,6 +50,11 @@ func fixContractProblems(f map[string]string) []string {
 		if !strings.Contains(f[key], "[apply=member "+applyRouteArg+"]\")`") {
 			add(key + ".md --fix must pass the route result to its apply-fixes call ([apply=member " + applyRouteArg + "])")
 		}
+		if key == "handoff" || key == "review-round" {
+			if !strings.Contains(f[key], fixPlanSkip) {
+				add(key + ".md --fix must skip the route for a plan fix (mode=plan): " + fixPlanSkip)
+			}
+		}
 		if strings.Contains(f[key], "or no member line -> ") {
 			add(key + ".md --fix must not edit inline when TEAM on has no member line")
 		}
@@ -166,6 +171,10 @@ func fixContractProblems(f map[string]string) []string {
 // applyRouteArg is the apply=member route result every --fix caller passes (lets-huhsd).
 const applyRouteArg = "team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>"
 
+// fixPlanSkip is the plan exemption of the --fix callers whose route sits before a
+// plan-capable apply-fixes call: the plan is the lead's .lets/ artefact (lets-huhsd).
+const fixPlanSkip = "skips the route: the plan is the lead's `.lets/` artefact."
+
 // fixCallerStops are the --fix caller's stops under TEAM on - never a silent lead edit.
 var fixCallerStops = []string{
 	"`TEAM on` with the implementer `busy` -> stop: `implementer busy - wait for its report, or the owner's word to edit inline`",
@@ -247,6 +256,8 @@ func TestApplyFixes(t *testing.T) {
 		{"review --fix edits inline only", "review", `Skill(skill: "lets:member-run", args: "op=route command=review roles=implementer fallback=inline")`, "", "review.md --fix must route"},
 		{"check falls back inline on busy", "check", "`TEAM on` with the implementer `busy` -> stop:", "`TEAM on` with the implementer `busy` -> inline:", "check.md --fix must stop"},
 		{"handoff edits for a dismissed implementer", "handoff", "; `dismissed` -> stop: `implementer dismissed - /lets:team spawn implementer, or the owner's word to edit inline`", "", "handoff.md --fix must stop"},
+		{"handoff routes a plan fix", "handoff", "A `--plan` fix (`mode=plan`) " + fixPlanSkip, "", "handoff.md --fix must skip the route for a plan fix"},
+		{"review-round routes a plan final pass", "review-round", fixPlanSkip, "goes through the route.", "review-round.md --fix must skip the route for a plan fix"},
 		{"review-round edits a lead-only roster inline", "review-round", "`TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> stop before apply-fixes", "`TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> edit inline", "review-round.md --fix must stop"},
 		{"handoff passes the old member= args", "handoff", "[apply=member " + applyRouteArg + "]", "[apply=member team=<c> member=<name> id=<agentId>]", "handoff.md --fix must pass the route result"},
 		{"member_busy falls back inline", "skill", "`member_busy` on the send -> stop, nothing is edited", "`member_busy` on the send -> inline, announced", "member_busy edits nothing"},

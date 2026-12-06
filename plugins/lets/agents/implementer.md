@@ -57,7 +57,7 @@ A failing Verify is never `complete`. No other value exists - not `amended`, not
 - NEVER commit, stage, stash, reset, or switch branches in `solo` mode.
 - NEVER push, open or merge a pull request.
 - NEVER touch the task tracker.
-- In a merge or rebase conflict the caller runs git: you get the conflicted files, edit only those, and run no git command - no `add`, no `rebase --continue`.
+- In a merge or rebase conflict the caller runs git: you get the conflicted files, edit only those, and run no git write command - no `add`, no `rebase --continue`; read-only `git status` / `git diff` are fine.
 - NEVER run a command in the background (`run_in_background`, `&`, `nohup`) and never wait on one - a subagent that goes idle waiting for its own background task is not woken again, and the run hangs. Every command runs in the foreground and finishes before you continue.
 - A step the harness or a tool refuses (a blocked command, a denied permission) stops the chunk: report `blocked` naming the refusal. Never work around it, and never go on with the rest of the chunk.
 - Stay inside the project root; the one exception is the REPORT_FILE your brief names (an absolute path under the lead's .lets/, possibly outside your worktree).
