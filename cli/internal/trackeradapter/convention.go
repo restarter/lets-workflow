@@ -349,7 +349,7 @@ func LoadConventionDiagnosed(mainRoot, tracker, pluginRoot string) (Convention, 
 		if _, declared := raw.keys["id"]; !declared {
 			if praw, ok := loadPlugin(); ok {
 				if declaresKeys(raw, "branch", "worktree-branch") {
-					warn(ReasonAdapterLagsPlugin, "branch: / worktree-branch: in "+adapterRel+" are ignored - the plugin's copy, which declares id:, is used instead. Run /lets:update, or: "+IDLineHint(adapterRel))
+					warn(ReasonAdapterLagsPlugin, "branch: / worktree-branch: in "+adapterRel+" are ignored - the plugin's copy, which declares id:, is used instead. Run /lets:update; a branch: / worktree-branch: of your own goes in "+boardRel+" (user-owned; it overlays the adapter per key)")
 				}
 				base, baseSource = praw, SourcePlugin
 				d.Reasons = append(d.Reasons, ReasonAdapterLagsPlugin)

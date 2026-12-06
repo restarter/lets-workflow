@@ -232,7 +232,7 @@ func TestLoadConvention_AdapterTemplatesWithoutID(t *testing.T) {
 				t.Errorf("plugin must be used: %+v", c)
 			}
 			if len(d.Warnings) != 1 || !strings.HasPrefix(d.Warnings[0], ReasonAdapterLagsPlugin+": ") ||
-				!strings.Contains(d.Warnings[0], ".claude/rules/tracker-beads.md") || !strings.Contains(d.Warnings[0], "id: `[0-9]+`.") {
+				!strings.Contains(d.Warnings[0], ".claude/rules/tracker-beads.md") || !strings.Contains(d.Warnings[0], ".claude/rules/tracker-beads.board.md") || strings.Contains(d.Warnings[0], "Add one line under ## Worktree in .claude/rules/tracker-beads.md") {
 				t.Errorf("warnings = %q", d.Warnings)
 			}
 		}},

@@ -17,16 +17,23 @@ import (
 	"github.com/restarter/lets-workflow/cli/internal/trackeradapter"
 )
 
-// conventionOf loads the active tracker convention of a main checkout with its
-// diagnosis. callerRoot (the caller's checkout, "" = mainRoot) adds one warning
-// when a board file there differs from the main checkout's - LETS reads only the
-// main checkout's .claude/rules. pluginRoot "" reads $CLAUDE_PLUGIN_ROOT.
-func conventionOf(callerRoot, mainRoot, pluginRoot string) (trackeradapter.Convention, trackeradapter.Diagnosis) {
+// activeTracker is the main checkout's LETS_TRACKER (project over user env),
+// "beads" when unset.
+func activeTracker(mainRoot string) string {
 	home, _ := os.UserHomeDir()
 	tracker := letsconfig.ResolvedEnv(mainRoot, home, nil)["LETS_TRACKER"]
 	if tracker == "" {
 		tracker = "beads"
 	}
+	return tracker
+}
+
+// conventionOf loads the active tracker convention of a main checkout with its
+// diagnosis. callerRoot (the caller's checkout, "" = mainRoot) adds one warning
+// when a board file there differs from the main checkout's - LETS reads only the
+// main checkout's .claude/rules. pluginRoot "" reads $CLAUDE_PLUGIN_ROOT.
+func conventionOf(callerRoot, mainRoot, pluginRoot string) (trackeradapter.Convention, trackeradapter.Diagnosis) {
+	tracker := activeTracker(mainRoot)
 	pr, err := initcmd.DetectPluginRoot(pluginRoot)
 	if err != nil {
 		pr = ""
@@ -102,7 +109,7 @@ func Sweep(ctx context.Context, dir string, apply bool) (*SweepResult, error) {
 			if conv.Source[k] == trackeradapter.SourceDefault || strings.HasPrefix(p, "feature/") || strings.HasPrefix(p, "worktree-") {
 				continue
 			}
-			res.Steps = append(res.Steps, Step{Status: StepWarn, Message: "convention_templates_without_id: no id: is declared, so sweep only looks at feature/ and worktree- branches - branches named by " + tmpl + " are never swept. " + trackeradapter.IDLineHint("the tracker's board file (.claude/rules/tracker-<name>.board.md)")})
+			res.Steps = append(res.Steps, Step{Status: StepWarn, Message: "convention_templates_without_id: no id: is declared, so sweep only looks at feature/ and worktree- branches - branches named by " + tmpl + " are never swept. " + trackeradapter.IDLineHint(filepath.Join(".claude", "rules", "tracker-"+activeTracker(mainRoot)+".board.md"))})
 		}
 	}
 	merged, unmerged := SweepCandidates(ctx, mainRoot, merge, prefixes)

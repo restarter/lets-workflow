@@ -37,7 +37,7 @@ func TestSweep_TemplatesWithoutIDHint(t *testing.T) {
 	}
 	var hinted bool
 	for _, s := range res.Steps {
-		if s.Status == worktreecmd.StepWarn && strings.HasPrefix(s.Message, "convention_templates_without_id: ") && strings.Contains(s.Message, "id: `[0-9]+`.") {
+		if s.Status == worktreecmd.StepWarn && strings.HasPrefix(s.Message, "convention_templates_without_id: ") && strings.Contains(s.Message, "id: `[0-9]+`.") && strings.Contains(s.Message, ".claude/rules/tracker-beads.board.md") {
 			hinted = true
 		}
 	}
