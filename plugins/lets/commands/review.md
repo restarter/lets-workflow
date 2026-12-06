@@ -693,7 +693,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text
 
 **If `--workflow` was parsed:** skip this step and Step 6 - go to the `## Workflow Mode (--workflow)` section below (no route; in a team worktree it prints `team worktree - --workflow runs its own agents, not the team's`), then resume at Step 6.5. The rest of Step 5 is the standard Task-based path.
 
-**Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=review roles=<the selected catalog roles, bare> fallback=one-shot")` first (`--solo` adds `solo`). In practice only roster roles (the architect) go to members, each with one item - its review prompt below; the rest are announced one-shots and run as the Task calls below.
+**Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=review roles=<the selected catalog roles plus the roster's domain roles, bare> fallback=one-shot")` first (`--solo` adds `solo`) - the selected lenses plus the roster's domain roles (`protocol/agents.md` `## Team mode` item 8, announced `<roles> join from the team`). Roster roles go to members, each with one item - its review prompt below; the rest are announced one-shots and run as the Task calls below.
 
 Open the run: `Skill(skill: "lets:agent-report", args: "op=open command=review task={task-id} names={comma-separated selected agent short names}")` (task omitted when none). Each agent's prompt carries its own `REPORT_FILE:` line - the path `op=open` printed for that agent.
 
@@ -1259,7 +1259,7 @@ Selected agents ({N}):
 
 Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text is in your current context.
 
-**Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=review roles=pragmatist,<domain roles, bare> fallback=one-shot")` first (`--solo` adds `solo`) - never `architect`: the architect lens stays a one-shot, announced `architect: one-shot - the plan's designer does not review its own plan`. A member line gets its role's template below as its one item.
+**Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=review roles=pragmatist,<the selected domain roles plus the roster's domain roles, bare> fallback=one-shot")` first (`--solo` adds `solo`; the roster's domain roles join as `## Team mode` item 8 says, announced `<roles> join from the team`) - never `architect`: the architect lens stays a one-shot, announced `architect: one-shot - the plan's designer does not review its own plan`. A member line gets its role's template below as its one item.
 
 Open the run: `Skill(skill: "lets:agent-report", args: "op=open command=review task={task-id} names=architect,pragmatist,{domain agent short names}")`. Each prompt below carries its agent's `REPORT_FILE:` line right after `ultrathink`.
 

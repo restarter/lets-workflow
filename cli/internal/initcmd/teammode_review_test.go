@@ -31,6 +31,8 @@ const (
 	checkFixStop        = "`TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> stop before apply-fixes: `no implementer row in the team file's ## 3 - add it, or the owner's word to edit inline`"
 	reviewFixRoute      = `Skill(skill: "lets:member-run", args: "op=route command=review roles=implementer fallback=inline")`
 	checkNoSpawnScope   = "check spawns no subagent to find or verify"
+	reviewLensUnion     = "roles=<the selected catalog roles plus the roster's domain roles, bare> fallback=one-shot"
+	reviewPlanUnion     = "roles=pragmatist,<the selected domain roles plus the roster's domain roles, bare> fallback=one-shot"
 	prContextBan        = "**The PR CONTEXT block NEVER goes to a skeptic**"
 	memberReportRoute   = "the drop rule below runs over the fresh skeptics' reports; the member's report goes through the **Member-verdict rule** above"
 	reviewJSONSolo      = "- In a team worktree `--json` passes `solo` to every route of the run"
@@ -59,6 +61,11 @@ func teamModeReviewProblems(f map[string]string) []string {
 	}
 	if !strings.Contains(verify, prContextBan) {
 		add("review.md 6.6 must keep the ban: the PR CONTEXT block NEVER goes to a skeptic")
+	}
+
+	// lets-huhsd K22: the roster's domain roles join review's lenses (code and plan review).
+	if !strings.Contains(review, reviewLensUnion) || !strings.Contains(review, reviewPlanUnion) || strings.Contains(review, "In practice only roster roles (the architect) go to members") {
+		add("review.md must route the selected lenses plus the roster's domain roles (code and plan review)")
 	}
 
 	// review P4: the architect lens is never routed.
@@ -160,6 +167,9 @@ func TestTeamModeReview_Mutants(t *testing.T) {
 		{"--json routes to members", "review", reviewJSONSolo, "- In a team worktree `--json` routes like any run", "pass solo to every route"},
 		{"check --fix edits a lead-only roster inline", "check", checkFixStop, "`TEAM on` with `ROUTE implementer inline not-in-roster` -> the lead edits", "lead-only roster (not-in-roster)"},
 		{"check promises no spawn at all", "check", checkNoSpawnScope, "check spawns no subagent", "narrowed to finding and verifying"},
+		{"review lenses without the roster", "review", reviewLensUnion, "roles=<the selected catalog roles, bare> fallback=one-shot", "selected lenses plus the roster's domain roles"},
+		{"plan review without the roster", "review", reviewPlanUnion, "roles=pragmatist,<domain roles, bare> fallback=one-shot", "selected lenses plus the roster's domain roles"},
+		{"review lens route goes back to the architect only", "review", "Roster roles go to members, each with one item", "In practice only roster roles (the architect) go to members, each with one item", "selected lenses plus the roster's domain roles"},
 		{"review --fix loses its route", "review", reviewFixRoute, "the lead edits", "Fix flag must route --fix"},
 		{"review loses the PR CONTEXT ban", "review", prContextBan, "**The PR CONTEXT block may go to a skeptic**", "PR CONTEXT block NEVER"},
 	}
