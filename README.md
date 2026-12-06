@@ -137,7 +137,7 @@ Then, inside the Claude Code session:
 | `/lets:check` | Inline 6-perspective sanity check, no subagents |
 | `/lets:review` | Full code review with dynamic agent selection + verify pass |
 | `/lets:github-pr` | GitHub PR review lifecycle - analyze, discuss, post inline, follow-up, approve |
-| `/lets:review-round` | Work through a received review round - comments, review reports, PR threads; each decision on its own task, one final edit pass through the `--fix` gates, replies to the reviewer after one confirmation |
+| `/lets:review-round` | Work through a received review round - comments, review reports, PR threads; each decision on its own task, one final edit pass through the `--fix` gates, replies to the reviewer after one confirmation; `--watch` keeps watching your PR |
 | `/lets:opinion` | Technical decision analysis (dynamic expert agents in parallel) |
 | `/lets:ask` | Quick expert consultation (single agent) - `/lets:ask <expert> <question>` |
 | `/lets:research` | Web-sourced cited answer to an external/technical question - cross-check flags weak/contradicted claims (`--workflow` off-context, `--project` repo-grounded) |
@@ -262,7 +262,7 @@ This is where LETS shines. Instead of reviewing PRs in a browser, you do it from
 4. **Follow up** - after the author pushes fixes, `/lets:github-pr --follow-up` checks each finding: fixed, not fixed, or needs discussion
 5. **Approve** - `/lets:github-pr --approve` when ready, or request changes
 
-Authors can respond with `/lets:github-pr --respond` - triage comments, auto-fix mechanical issues, post replies.
+Authors work through the comments on their PR with `/lets:review-round <PR>` - add `--watch` to be woken when new ones arrive.
 
 ### Working in parallel
 

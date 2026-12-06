@@ -1,6 +1,6 @@
 ---
-description: GitHub PR review lifecycle - analyze, discuss, post inline comments, follow-up, respond, approve
-argument-hint: "[PR-url-or-number|--respond|--follow-up|--approve|--merge|--status|--cancel]"
+description: GitHub PR review lifecycle - analyze, discuss, post inline comments, follow-up, approve
+argument-hint: "[PR-url-or-number|--follow-up|--approve|--merge|--status|--cancel]"
 ---
 
 # GitHub PR Review Lifecycle
@@ -19,7 +19,7 @@ Full GitHub PR review lifecycle: analyze code, discuss findings with user, post 
 /lets:github-pr <PR-url-or-number>     # Start new review
 /lets:github-pr                        # Resume from saved state
 /lets:github-pr --follow-up            # Check if fixes addressed comments
-/lets:github-pr --respond [PR]         # Author: triage review comments, fix, reply
+/lets:github-pr --respond [PR]         # moved: /lets:review-round <PR>
 /lets:github-pr --approve              # Approve PR
 /lets:github-pr --merge                # Merge PR
 /lets:github-pr --status               # Show current review state
@@ -27,6 +27,8 @@ Full GitHub PR review lifecycle: analyze code, discuss findings with user, post 
 ```
 
 ## Step 1: Detect Mode
+
+**`--respond` moved.** An argument `--respond` -> one line `--respond moved to /lets:review-round <PR> - the author side of a PR's review, github and bitbucket` and stop.
 
 ### Verify gh CLI
 
@@ -41,7 +43,6 @@ If gh not available or not authenticated, stop: "gh CLI required. Run `gh auth l
 Interpret user intent:
 - PR URL or number -> extract PR number
 - `--follow-up` -> Phase 3
-- `--respond` -> Phase R (author respond)
 - `--approve` -> Phase 4
 - `--merge` -> merge only
 - `--status` -> show state and exit
@@ -71,7 +72,7 @@ If --cancel:
 
 ### Route to phase
 
-**State guard:** If `--follow-up`, `--approve`, `--merge`, or `--respond` is specified but no state file exists:
+**State guard:** If `--follow-up`, `--approve` or `--merge` is specified but no state file exists:
 1. If a PR number is also provided (e.g., `/lets:github-pr --approve 2`), create a minimal state from `gh pr view`:
    ```bash
    REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner) || { echo "ERROR: gh repo view failed - check 'gh auth status'"; exit 1; }
@@ -79,10 +80,6 @@ If --cancel:
    gh pr view <PR> --json title,headRefOid,headRefName,baseRefName
    ```
    Write minimal state (pr_number, repo, title, branch, head_sha, findings: [], findings_posted: false) and continue.
-
-   For `--respond` specifically, create a minimal response state (not review state):
-   - If PR number provided: fetch PR info, create `$PR_DIR/response.json`, continue to Phase R
-   - If no PR number: check for existing `pr-[0-9]*/response.json` files, or stop
 2. If no PR number - stop: "No active PR review found. Run `/lets:github-pr <PR>` to start one."
 
 | State | Action |
@@ -93,7 +90,6 @@ If --cancel:
 | State exists, findings_posted: true, no new commits | Show status, ask what to do |
 | --follow-up flag (state required) | Phase 3 |
 | --approve flag (state required) | Phase 4 |
-| --respond flag (PR number or existing state) | Phase R |
 | --merge flag (state required) | Merge only (Step 5.4) |
 
 ### No argument, no flag
@@ -106,9 +102,8 @@ ls -d "$LETS_PROJECT_ROOT/.lets/execution/pr-"[0-9]*/ 2>/dev/null
 ```
 
 For each found folder, check which state files exist:
-- `review.json` only -> resume review (Phase 2/3/4)
-- `response.json` only -> resume respond (Phase R)
-- Both exist -> Ask: input - AskUserQuestion: "PR #{number} has both review and response state. Resume as reviewer or author?"
+- `review.json` (an old `response.json` beside it is ignored) -> resume review (Phase 2/3/4)
+- `response.json` only (an earlier `--respond`) -> not a review: one line `PR #<n>: author state from the retired --respond - use /lets:review-round <n>`, and not offered for resume
 - Multiple PR folders -> Ask: input - AskUserQuestion which PR to resume
 - None -> ask user for PR number
 
@@ -792,364 +787,7 @@ If not merging and not cleaning up (review posted, waiting for fixes):
 - Keep state file for follow-up
 - Switch back to previous_branch
 
-## Step 6: Phase R - Author Respond
-
-Triggered by `--respond` flag. This is the author's flow - mirror of reviewer phases.
-
-### 6.1 Verify author context
-
-```bash
-CURRENT_BRANCH=$(git branch --show-current)
-PR_BRANCH=$(gh pr view <PR> --json headRefName -q .headRefName)
-```
-
-If not on PR branch:
-
-Ask: input
-```
-AskUserQuestion(
-  questions=[{
-    question: "You're on '{CURRENT_BRANCH}', PR branch is '{PR_BRANCH}'. Switch?",
-    header: "Branch",
-    options: [
-      { label: "Checkout", description: "Switch to {PR_BRANCH}" },
-      { label: "Stay", description: "Continue on current branch" },
-      { label: "Cancel", description: "Abort" }
-    ],
-    multiSelect: false
-  }]
-)
-```
-
-If Checkout:
-```bash
-GIT_DIR=$(git rev-parse --git-dir 2>/dev/null)
-```
-If in worktree (`$GIT_DIR` contains `worktrees/`): warn "Already in a worktree - cannot checkout PR branch here. Proceeding on current branch." Stay on current branch, skip stash handling.
-Else: `gh pr checkout <PR>` (same stash handling as Step 2.3).
-
-**Detect active task** (before branch switch, same as Step 2.2):
-Use the **detect-task** skill: `Skill(skill: "lets:detect-task")`.
-Store detected task_id for tracker logging in 6.6.
-
-Check for existing `$PR_DIR/response.json`:
-- If exists and `replies_posted: false` -> offer to resume (skip to 6.3, only triage comments where `decision == null`)
-- If exists and `replies_posted: true` -> "Already responded to this PR. Run again to respond to new comments since last response."
-- If not exists -> continue to 6.2
-
-### 6.2 Fetch review comments from GitHub
-
-**Step 1: Resolve REPO first.** All subsequent API calls depend on this value. Do NOT run API calls in parallel with this - resolve REPO, then use it.
-
-```bash
-REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner) || { echo "ERROR: gh repo view failed - check 'gh auth status'"; exit 1; }
-[ -z "$REPO" ] && { echo "ERROR: gh repo view returned empty REPO"; exit 1; }
-HEAD_SHA=$(gh pr view <PR> --json headRefOid -q .headRefOid)
-```
-
-**Step 2: Fetch comments.** Three API calls (can run in parallel - they all use REPO). Use `--paginate` on all calls.
-
-```bash
-# 1. Review submissions (review body text + verdict)
-gh api repos/${REPO}/pulls/{PR}/reviews --paginate
-
-# 2. Inline review comments (attached to specific lines)
-gh api repos/${REPO}/pulls/{PR}/comments --paginate
-
-# 3. General PR comments (issue-style, flat thread)
-gh api repos/${REPO}/issues/{PR}/comments --paginate
-```
-
-**Filter reviews:** Exclude `PENDING` state reviews (drafts not yet submitted). Keep: `APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`, `DISMISSED`.
-
-**No self-filter:** Fetch all comments for full context. Author skips their own during triage if needed.
-
-**Thread context for inline comments:**
-- If a comment has `in_reply_to_id`, fetch the thread for display during triage (show conversation context).
-- Always reply directly to the comment's own `github_id` via `in_reply_to`. No thread chain reconstruction needed - GitHub handles threading.
-
-**Separate review verdicts from actionable comments:**
-- Review submissions (type `review_body`) are **context, not actionable items**. They contain the reviewer's overall verdict and summary. Show them as a header in the overview (Step 6.3), but do NOT include them in the triage loop.
-- Only inline comments and general comments go into the `comments` array for triage.
-
-**Build comment list for triage (inline + general only):**
-
-For each inline or general comment, create an entry:
-
-```json
-{
-  "id": "inline-{comment_id}" | "general-{comment_id}",
-  "github_id": 12345678,
-  "type": "inline" | "general",
-  "reviewer": "username",
-  "path": "src/file.py",
-  "line": 42,
-  "body": "Full comment text",
-  "decision": null,
-  "decision_note": null,
-  "reply_text": null,
-  "reply_posted": false,
-  "reply_posted_id": null
-}
-```
-
-Field details:
-- `reply_posted`: per-comment flag for idempotent resume.
-
-Write to `$PR_DIR/response.json`:
-
-```json
-{
-  "pr_number": 42,
-  "repo": "owner/repo",
-  "title": "Add feature X",
-  "branch": "feature/xyz",
-  "head_sha": "abc1234",
-  "previous_branch": "feature/my-current-work",
-  "stashed": false,
-  "task_id": "project-0nf.26",
-  "respond_started": "2026-02-26",
-  "reviews": [
-    { "reviewer": "username", "state": "CHANGES_REQUESTED", "body": "Review summary..." }
-  ],
-  "comments": [ ... ],
-  "fixes_committed": false,
-  "fix_commit_sha": null,
-  "replies_posted": false
-}
-```
-
-Note: `reviews` array stores review verdicts for display context. `comments` array stores only triageable items (inline + general).
-
-### 6.3 Show overview and triage
-
-Show review context (from `reviews` array), then comment table (from `comments` array):
-
-```
-## PR #{number}: {title} - Responding to Review
-
-**Review by @{reviewer}:** {state} (e.g., CHANGES_REQUESTED)
-> {review body, first 2-3 lines}
-
----
-
-Comments to triage: {N} inline, {M} general
-
-| # | Type | Location | Reviewer | Preview |
-|---|------|----------|----------|---------|
-| 1 | inline | src/search.py:42 | @user | SQL injection risk... |
-| 2 | inline | src/auth.py:15 | @user | Missing rate limiting... |
-| 3 | general | - | @user | Additional observations... |
-```
-
-Then offer bulk vs individual triage:
-
-Ask: choice
-```
-AskUserQuestion(
-  questions=[{
-    question: "{N} review comments. How to triage?",
-    header: "PR Response",
-    options: [
-      { label: "Triage individually (Recommended)", description: "Decide per comment (fix/agree/disagree/skip)" },
-      { label: "Agree to all", description: "Mark all as 'Agree' - will fix everything" },
-      { label: "Skip all", description: "No replies needed" }
-    ],
-    multiSelect: false
-  }]
-)
-```
-
-**Agree to all:** Set all comments to `decision: "agree"`, generate default reply "Agreed, will fix." for each. Skip to 6.4.
-
-**Skip all:** Set all to `decision: "skip"`, `reply_posted: true`. Skip to output (done).
-
-**Triage individually:** For each comment (inline first grouped by file, then general):
-
-```
-## Comment {N}/{total}: [{type}] by @{reviewer}
-
-{If inline with thread:}
-File: `{path}:{line}`
-
-Thread:
-> **@{author1}:** {message 1}
-> **@{author2}:** {reply 1}
-> **@{author3}:** {latest message}
-
-{If inline without thread:}
-File: `{path}:{line}`
-```{language}
-{Read 5-10 lines of actual code around the line using Read tool}
-```
-> {comment body}
-
-{If general:}
-> {comment body}
-```
-
-Ask: input
-```
-AskUserQuestion(
-  questions=[{
-    question: "Comment {N}: {first 60 chars of body}",
-    header: "PR Response",
-    options: [
-      { label: "Fix", description: "AI will fix this (mechanical change)" },
-      { label: "Agree", description: "Will reply 'agreed' (manual fix or no code change needed)" },
-      { label: "Disagree", description: "Push back with your explanation" },
-      { label: "Skip", description: "No reply needed" }
-    ],
-    multiSelect: false
-  }]
-)
-```
-
-Handle response:
-- **Fix**: Set `decision: "fix"`. AI will fix in step 6.4. Reply text: "Fixed." (updated with commit SHA after push)
-- **Agree**: Set `decision: "agree"`. Ask: "Brief note? (optional, Enter to skip)". Reply: "Agreed." or "Agreed - {note}."
-- **Disagree**: Set `decision: "disagree"`. Ask: "Why? (this becomes your reply)". Reply: user's text directly.
-- **Skip**: Set `decision: "skip"`, `reply_posted: true`.
-
-Save state after each decision (crash recovery).
-
-### 6.4 Fix code
-
-If any comments have `decision: "fix"`:
-
-Show fix summary:
-
-```
-## Fix Plan
-
-{N} items marked for AI fix:
-1. {path}:{line} - {first line of comment}
-2. ...
-
-{M} items agreed (reply only, no code change):
-1. {comment preview}
-...
-```
-
-For each "fix" comment:
-- Read the file and code context
-- Understand the reviewer's suggestion
-- Make the fix using Edit tool
-- **Guard rail:** Only attempt mechanical fixes. If the comment is architectural, inform user: "This comment is too broad for auto-fix. Changing to 'Agree' - you may want to fix manually."
-  - **Mechanical (AI fixes):** typo, null check, missing import, variable rename, add error handling, fix off-by-one, add missing validation
-  - **Too complex (decline):** redesign module, change architecture, refactor approach, "consider using X instead", performance optimization
-
-After all fixes - the push decides this card (`push` for the task's own PR; another task's or another author's PR is `push-shared` / `outward` and asks at every level). `{LETS_GATES}` is `minimal` and the PR is the task's own -> no card: **Commit & push**, named in one line. Otherwise the card:
-
-Ask: gate push / Ask: gate push-shared / Ask: gate outward
-```
-AskUserQuestion(
-  questions=[{
-    question: "Fixes ready. How to proceed?",
-    header: "Fixes",
-    options: [
-      { label: "Commit & push", description: "git add, commit, push to PR branch" },
-      { label: "Commit only", description: "Commit locally, push later" },
-      { label: "Review first", description: "Show diff before committing" }
-    ],
-    multiSelect: false
-  }]
-)
-```
-
-If "Review first": show `git diff`, then ask again.
-
-If "Commit & push" or "Commit only": `Skill(skill: "lets:commit")` for the fixed files - it stages the reviewed files by name (never `git add -A`), writes the project's convention with the task footer, and asks only as its level says; the subject reads like `fix: address PR review comments`.
-
-If "Commit & push": `git push`
-
-Save `fix_commit_sha` in response.json. Update "fix" reply texts: "Fixed in {short_sha}."
-Set `fixes_committed: true`.
-
-If no "fix" comments (all agree/disagree/skip): skip this step entirely.
-
-### 6.5 Post replies
-
-Each reply is written in the language of the comment it answers (see `## Rules`) - read that from the comment text fetched in 6.2, never from `$LETS_LANGUAGE` or the chat.
-
-Show reply plan (skip entries with `decision: "skip"`):
-
-```
-## Reply Plan
-
-| # | Type | Decision | Reply |
-|---|------|----------|-------|
-| 1 | inline | Fix | "Fixed in abc1234." |
-| 2 | inline | Disagree | "This is intentional because..." |
-| 3 | general | Agree | "Agreed, good catch." |
-```
-
-A reply is a public post in the owner's name, published at once. On the task's own PR it is `own-pr-reply`: it asks at `strict` / `standard`; at `minimal` no question - post as below and name the replies in one line. On any other PR it is `outward` and asks at every level.
-
-Ask: gate own-pr-reply / Ask: gate outward
-```
-AskUserQuestion(
-  questions=[{
-    question: "Post {N} replies to PR #{number}?",
-    header: "Replies",
-    options: [
-      { label: "Post all", description: "Post {N} replies to GitHub" },
-      { label: "Review individually", description: "Edit each reply before posting" },
-      { label: "Save for later", description: "Keep state, post next session" }
-    ],
-    multiSelect: false
-  }]
-)
-```
-
-If "Review individually": show each reply, Ask: input - allow editing via AskUserQuestion (Other option) before posting.
-
-If "Save for later": save state, exit with resume LETS box.
-
-If "Post all": post each reply by type.
-
-**Inline comments** (threaded reply). Re-derive REPO (fresh shell) and write the body to a file so multi-line replies post literally, not with an escaped `\n`:
-```bash
-REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
-PR_DIR="$LETS_PROJECT_ROOT/.lets/execution/pr-{PR}"
-printf '%s\n' "{reply_text}" > "$PR_DIR/reply-{n}.md"
-gh api "repos/$REPO/pulls/{PR}/comments" \
-  --method POST \
-  --field body=@"$PR_DIR/reply-{n}.md" \
-  -F in_reply_to={github_id}
-```
-
-**General comments** (new top-level comment with quote) - build the quote + reply with real newlines via `printf`, then post with `--body-file`:
-```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
-PR_DIR="$LETS_PROJECT_ROOT/.lets/execution/pr-{PR}"
-printf '> %s\n\n%s\n' "{first 2 lines of original}" "{reply_text}" > "$PR_DIR/reply-{n}.md"
-gh pr comment {PR} --body-file "$PR_DIR/reply-{n}.md"
-```
-
-**Per-reply error handling:** If a reply fails (404 - comment deleted, 422 - validation error):
-1. Log: "Reply to comment {id} failed: {error}. Skipping."
-2. Mark entry with error in state, continue with remaining replies.
-3. Do NOT abort the batch.
-
-Mark each as `reply_posted: true` and save `reply_posted_id` after successful post. Save state after each reply (idempotent resume).
-
-### 6.6 Update state
-
-After all replies posted:
-- Set `replies_posted: true`
-- Log to the tracker:
-
-Skip if `task_id` is null.
-
-```lets-tracker
-comment-add task={task_id} body="Responded to PR #{number} review: {N} fixed, {M} agreed, {K} disagreed"
-```
-
-Switch back to previous branch if we checked out the PR branch in 6.1.
-
-## Step 7: Output
+## Step 6: Output
 
 ### After Phase 1 (findings shown):
 Transition directly to Phase 2 (discuss findings).
@@ -1183,27 +821,6 @@ PR #{number} {approved/merged/changes requested}
 ┌─ LETS ───────────────────────────────────┐
 │  Done?  /lets:done                       │
 │  End?   /lets:end                        │
-└──────────────────────────────────────────┘
-```
-
-### After Phase R (replies posted):
-
-```
-Replied to {N} comments on PR #{number} ({X} fixed, {Y} agreed, {Z} disagreed)
-
-┌─ LETS ───────────────────────────────────┐
-│  Done?    /lets:done                     │
-│  Status?  /lets:github-pr --status       │
-└──────────────────────────────────────────┘
-```
-
-### After Phase R (saved for later):
-
-```
-Response saved to .lets/execution/pr-{number}/response.json
-
-┌─ LETS ───────────────────────────────────┐
-│  Resume?  /lets:github-pr --respond {PR} │
 └──────────────────────────────────────────┘
 ```
 

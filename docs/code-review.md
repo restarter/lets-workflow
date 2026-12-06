@@ -116,7 +116,7 @@ This is where LETS shines: reviewing a PR from the terminal with expert agents i
 
 ### Responding to a review
 
-If you're the PR author, `/lets:github-pr --respond <PR>` triages the comments on your PR, auto-fixes the mechanical ones, and posts replies.
+If you're the PR author, `/lets:review-round <PR>` works through the comments on your PR; `--watch` keeps watching it and wakes your session on new comments, check results or a merge. `/lets:github-pr --respond` now points there.
 
 **Received a whole review round** - an annotated copy of your spec, a review file, a saved review or hand-off report, a PR with many threads? `/lets:review-round` triages every comment first, records each decision on the task it belongs to, keeps the artifact frozen, applies all edits in one final pass - through the team's implementer in a team worktree - and then drafts the replies, posting them only after you confirm the batch.
 

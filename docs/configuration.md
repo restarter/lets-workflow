@@ -78,7 +78,7 @@ The same **not-for-secrets** warning applies — with a bigger blast radius: thi
 | `/lets:done` | Push + PR, task stays open until merge | Push + PR, task stays open until the reviewer merges | Local merge, task closed |
 | Merge & close after the PR | Yes | No - merged in Bitbucket | - |
 | `/lets:review <PR>`, `/lets:check <PR>` | Yes | Yes - summary comment posted via `bbb` | - |
-| `/lets:github-pr` (inline comments, follow-up, approve, merge, respond) | Yes | No | - |
+| `/lets:github-pr` (inline comments, follow-up, approve, merge) | Yes | No | - |
 | `/lets:handoff <PR>` | Yes | Yes | - |
 
 An unrecognized `LETS_PR_FLOW` value behaves as `local`, so a typo never leaves `/lets:done` with nowhere to go. Trunk-mode (working on the merge branch) pushes and closes without a PR on any flow. More in **[commands/done.md](commands/done.md)** and **[code-review.md](code-review.md)**.
