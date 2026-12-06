@@ -203,10 +203,18 @@ func TaskCandidateFor(ctx context.Context, dir, refFile, pluginRoot string) (*In
 	if err != nil {
 		pluginRoot = ""
 	}
-	conv, reasons := trackeradapter.LoadConvention(mainRoot, tracker, pluginRoot)
+	conv, diag := trackeradapter.LoadConventionDiagnosed(mainRoot, tracker, pluginRoot)
+	// The same warn steps branch-name and switch print (lets-3ii73): a reason
+	// alone never told a board author which line to add.
+	for _, w := range diag.Warnings {
+		res.Steps = append(res.Steps, Step{Status: StepWarn, Message: w})
+	}
+	if diag.Invalid != "" {
+		res.Steps = append(res.Steps, Step{Status: StepWarn, Message: trackeradapter.ReasonConventionDeclarationInvalid + ": " + diag.Invalid})
+	}
 	if !conv.Declared {
 		cand.Reason = trackeradapter.ReasonConventionUndeclared
-		if slices.Contains(reasons, trackeradapter.ReasonConventionDeclarationInvalid) {
+		if slices.Contains(diag.Reasons, trackeradapter.ReasonConventionDeclarationInvalid) {
 			cand.Reason = trackeradapter.ReasonConventionDeclarationInvalid
 		}
 		return res, nil

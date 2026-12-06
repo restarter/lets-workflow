@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/restarter/lets-workflow/cli/internal/worktreecmd"
@@ -23,6 +24,26 @@ func mergedUpstreamBranch(t *testing.T, repo, branch string) {
 	runIn(t, repo, "git", "push", "-q", "origin", "tmp-after-"+filepath.Base(branch)+":main")
 	runIn(t, repo, "git", "branch", "-D", "tmp-after-"+filepath.Base(branch))
 	runIn(t, repo, "git", "fetch", "-q", "origin")
+}
+
+func TestSweep_TemplatesWithoutIDHint(t *testing.T) {
+	t.Setenv("CLAUDE_PLUGIN_ROOT", "") // no plugin copy may supply id: (initcmd.DetectPluginRoot reads only this)
+	repo := initRepoWithOrigin(t)
+	mustMkdir(t, filepath.Join(repo, ".lets"))
+	installAdapter(t, repo, "beads", "links: `.beads/.env` (0600).\nbranch: `bug/{id}-{slug}`.")
+	res, err := worktreecmd.Sweep(context.Background(), repo, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var hinted bool
+	for _, s := range res.Steps {
+		if s.Status == worktreecmd.StepWarn && strings.HasPrefix(s.Message, "convention_templates_without_id: ") && strings.Contains(s.Message, "id: `[0-9]+`.") {
+			hinted = true
+		}
+	}
+	if !hinted {
+		t.Errorf("sweep must show the exact id: line: %+v", res.Steps)
+	}
 }
 
 func TestSweep_ConventionShapesOnly(t *testing.T) {

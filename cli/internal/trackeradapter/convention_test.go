@@ -178,7 +178,7 @@ func TestLoadConvention_TemplatesWithoutID(t *testing.T) {
 		t.Errorf("reasons = %v, want %v", d.Reasons, want)
 	}
 	if len(d.Warnings) != 1 || !strings.HasPrefix(d.Warnings[0], ReasonTemplatesWithoutID+": ") ||
-		!strings.Contains(d.Warnings[0], ".claude/rules/tracker-planfix-mcp.board.md") || !strings.Contains(d.Warnings[0], "id:") {
+		!strings.Contains(d.Warnings[0], ".claude/rules/tracker-planfix-mcp.board.md") || !strings.Contains(d.Warnings[0], "id:") || !strings.Contains(d.Warnings[0], "id: `[0-9]+`.") {
 		t.Errorf("warnings = %q", d.Warnings)
 	}
 	if got, err := c.Render(c.Branch, "49514", "x"); err != nil || got != "feature/pwa-49514" {
@@ -232,7 +232,7 @@ func TestLoadConvention_AdapterTemplatesWithoutID(t *testing.T) {
 				t.Errorf("plugin must be used: %+v", c)
 			}
 			if len(d.Warnings) != 1 || !strings.HasPrefix(d.Warnings[0], ReasonAdapterLagsPlugin+": ") ||
-				!strings.Contains(d.Warnings[0], ".claude/rules/tracker-beads.md") {
+				!strings.Contains(d.Warnings[0], ".claude/rules/tracker-beads.md") || !strings.Contains(d.Warnings[0], "id: `[0-9]+`.") {
 				t.Errorf("warnings = %q", d.Warnings)
 			}
 		}},

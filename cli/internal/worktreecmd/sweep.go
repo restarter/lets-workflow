@@ -102,7 +102,7 @@ func Sweep(ctx context.Context, dir string, apply bool) (*SweepResult, error) {
 			if conv.Source[k] == trackeradapter.SourceDefault || strings.HasPrefix(p, "feature/") || strings.HasPrefix(p, "worktree-") {
 				continue
 			}
-			res.Steps = append(res.Steps, Step{Status: StepWarn, Message: "convention_templates_without_id: no id: is declared, so sweep only looks at feature/ and worktree- branches - branches named by " + tmpl + " are never swept. Declare id: to sweep them"})
+			res.Steps = append(res.Steps, Step{Status: StepWarn, Message: "convention_templates_without_id: no id: is declared, so sweep only looks at feature/ and worktree- branches - branches named by " + tmpl + " are never swept. " + trackeradapter.IDLineHint("the tracker's board file (.claude/rules/tracker-<name>.board.md)")})
 		}
 	}
 	merged, unmerged := SweepCandidates(ctx, mainRoot, merge, prefixes)

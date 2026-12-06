@@ -291,6 +291,16 @@ func TestTaskCandidateFor(t *testing.T) {
 	if res, _ := worktreecmd.TaskCandidateFor(context.Background(), wt, "", ""); res.TaskCandidate.ID != "" || res.TaskCandidate.Reason != "convention_undeclared" {
 		t.Errorf("undeclared with a board template: %+v", res.TaskCandidate)
 	}
+	cres, _ := worktreecmd.TaskCandidateFor(context.Background(), wt, "", "")
+	var warned bool
+	for _, s := range cres.Steps {
+		if s.Status == worktreecmd.StepWarn && strings.HasPrefix(s.Message, "convention_templates_without_id: ") && strings.Contains(s.Message, "id: `[0-9]+`.") {
+			warned = true
+		}
+	}
+	if !warned {
+		t.Errorf("task-candidate must carry the convention warning with the exact id: line: %+v", cres.Steps)
+	}
 	if err := os.Remove(boardFile); err != nil {
 		t.Fatal(err)
 	}
