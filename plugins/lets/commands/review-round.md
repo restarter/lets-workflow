@@ -244,7 +244,7 @@ AskUserQuestion(
 - **Defer = an explicit trigger + a follow-up task or a deferral-table row**, never "later" in chat.
 - **The user decides**; you triage and recommend.
 - **Nothing is committed or posted without its gate.** At `strict` / `standard` with no live review-loop grant the round commits nothing and posts only after Step 7's confirmation; at `minimal` or under a live grant it runs commit, push (the task's own PR only) and replies.
-- Respond in the user's language; task content and project artifacts in English; a reply to a reviewer follows the language of what it answers (lets-rules `## Language & Communication`).
+- Respond in the user's language; task content and project artifacts in English (task content: the board's `content-language:` when it declares one); a reply to a reviewer follows the language of what it answers (lets-rules `## Language & Communication`).
 
 ## Output
 Mid-round - no file changed yet:

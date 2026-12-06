@@ -1,6 +1,6 @@
 ---
 name: create-task
-description: This skill should be used when creating a task in the active tracker - "create task", "create issue", "bd create", "new task", "add task", "add issue". Ensures all required fields are provided, enforces English-only task content, and suggests epic labels. Triggers on any task creation in any context - commands, planning, or direct conversation.
+description: This skill should be used when creating a task in the active tracker - "create task", "create issue", "bd create", "new task", "add task", "add issue". Ensures all required fields are provided, enforces English task content (or the board file's content-language:), and suggests epic labels. Triggers on any task creation in any context - commands, planning, or direct conversation.
 ---
 
 # Create Task
@@ -11,7 +11,7 @@ Standardized task creation that enforces required fields and suggests labels. Fi
 
 ## IMPORTANT: Language
 
-**All task content MUST be in English regardless of conversation language.** If the user is speaking another language, translate to English before creating the task.
+**All task content MUST be in English regardless of conversation language** - unless the tracker's board file (`tracker-<name>.board.md`) declares `content-language: <language>`; then it is in that language. If the user is speaking another language, translate before creating the task.
 
 Applies to every field:
 - `title`
