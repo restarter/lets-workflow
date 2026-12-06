@@ -26,16 +26,19 @@ var teamLineForms = []string{
 }
 
 const (
-	m1Record     = "8. **Record.** Append `Member: <name> = <agentId> lets:<role> (lead <session6>)` to `## 7`"
-	m16Address   = "A teammate's address is its agent id - the latest `Member: <name> = <agentId> lets:<role> (lead <session6>)` line in the team file's `## 7`. Re-read `## 7` right before you send"
-	m6Heading    = "### Step M6: Roster question (`members`)"
-	m6Unattended = "the current turn is a `/loop` iteration or a scheduled agent's turn"
-	m6LeadOnly   = "append the line `Roster: lead only (<YYYY-MM-DD>)` under the table"
-	m6NoMarker   = "The answer spawns nothing and writes no `Members asked:` line"
-	m6Question   = `question: "Which roles does team {team} have? Members are spawned when a command first needs them."`
-	agentsSpawn  = "A `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=spawn scope=<c> name=<name> role=lets:<role> brief-file=<brief> report-file=<path>\")`"
-	routeCall    = `Skill(skill: "lets:member-run", args: "op=route`
-	oldLiveRule  = "a name is live when `listagents` lists `<c>-<name>`"
+	m1Record        = "8. **Record.** Append `Member: <name> = <agentId> lets:<role> (lead <session6>)` to `## 7`"
+	m16Address      = "A teammate's address is its agent id - the latest `Member: <name> = <agentId> lets:<role> (lead <session6>)` line in the team file's `## 7`. Re-read `## 7` right before you send"
+	m1Joining       = "**Joining mid-task.** The team file's `## 7` names a task whose plan"
+	m1PlanReview    = "`Your first round is a PLAN-mode review of <plan path> as <role>: after the STATUS line, write your findings to REPORT_FILE.`"
+	m1RowAfterSpawn = "after a SUCCESSFUL spawn (item 8 recorded its `Member:` line), append `| <name> | <role> | lets:<role> | <model> | |` to `## 3`"
+	m6Heading       = "### Step M6: Roster question (`members`)"
+	m6Unattended    = "the current turn is a `/loop` iteration or a scheduled agent's turn"
+	m6LeadOnly      = "append the line `Roster: lead only (<YYYY-MM-DD>)` under the table"
+	m6NoMarker      = "The answer spawns nothing and writes no `Members asked:` line"
+	m6Question      = `question: "Which roles does team {team} have? Members are spawned when a command first needs them."`
+	agentsSpawn     = "A `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=spawn scope=<c> name=<name> role=lets:<role> brief-file=<brief> report-file=<path>\")`"
+	routeCall       = `Skill(skill: "lets:member-run", args: "op=route`
+	oldLiveRule     = "a name is live when `listagents` lists `<c>-<name>`"
 )
 
 // lineStarting returns the first line of s that starts with prefix ("" when none).
@@ -61,6 +64,24 @@ func teamRouteProblems(f map[string]string) []string {
 	}
 	if !strings.Contains(between(m1, "6. **Brief.**", "7. **Spawn.**"), m16Address) {
 		add("team.md M1.6 brief must name the latest Member: line in ## 7 as a teammate's address, re-read before a send")
+	}
+
+	// lets-huhsd K24: a member spawned mid-task reviews the plan in its spawn brief (no
+	// second send), and the typed spawn of a new role writes its roster row on success.
+	item6, item7 := strings.Index(m1, "6. **Brief.**"), strings.Index(m1, "7. **Spawn.**")
+	join := strings.Index(m1, m1Joining)
+	if join < 0 || item6 < 0 || item7 < 0 || join < item6 || join > item7 || !strings.Contains(m1, m1PlanReview) || !strings.Contains(m1, "no question, no second send") {
+		add("team.md M1 item 6 must carry Joining mid-task (a PLAN-mode review in the spawn brief, no second send) before item 7 Spawn")
+	}
+	if join >= 0 && item7 > join && strings.Contains(m1[join:item7], "op=next") {
+		add("team.md M1 Joining mid-task sends nothing with op=next - the spawn round is busy")
+	}
+	item9 := lineStarting(m1, "9. **New role.**")
+	if !strings.Contains(item9, m1RowAfterSpawn) || !strings.Contains(item9, "no question") || strings.Contains(item9, "only on the lead's OK") || !strings.Contains(item9, "A refused or failed spawn (`role_not_allowed`, an error) writes no row.") {
+		add("team.md M1 item 9 must append the roster row after a SUCCESSFUL spawn, with no question, and write no row on a failed spawn")
+	}
+	if strings.Contains(team, "Available roles") || !strings.Contains(lineStarting(m1, "1. **Role.**"), "the roles of `protocol/roles.md` `## Team flow`") {
+		add("team.md M1 item 1 must point at protocol/roles.md ## Team flow, not the deleted Available roles")
 	}
 
 	// M5: op=receive only.
@@ -184,6 +205,11 @@ func TestTeamRoute(t *testing.T) {
 func TestTeamRoute_Mutants(t *testing.T) {
 	files := teamRouteFiles(t)
 	mutants := []struct{ name, key, old, repl, want string }{
+		{"M1 row back to the lead's OK", "team", m1RowAfterSpawn + " and say so in one line - the typed `/lets:team spawn <role>` is the owner's word; no question.", "after the spawn, show the row and ask the lead in words; append it only on the lead's OK.", "after a SUCCESSFUL spawn"},
+		{"M1 joining dropped", "team", "(" + m1Joining, "(", "Joining mid-task"},
+		{"M1 joining sends a NEXT", "team", "Nothing follows the spawn as a separate message", "Then send the review with `op=next`", "sends nothing with op=next"},
+		{"M1 failed spawn writes the row", "team", "A refused or failed spawn (`role_not_allowed`, an error) writes no row.", "", "write no row on a failed spawn"},
+		{"M1 role list back to Available roles", "team", "the roles of `protocol/roles.md` `## Team flow`", "the team file's Available roles", "not the deleted Available roles"},
 		{"M1 drops the Record item", "team", m1Record + ", the agentId from member-run's return and `<role>` the spawned role.\n9. ", "8. ", "record `Member:"},
 		{"M6 calls op=route", "team", "It never calls `op=route` and spawns nothing:", "It never calls `op=route` and spawns nothing: " + routeCall + ` command=team roles=x fallback=inline")`, "never calls member-run op=route"},
 		{"M6 writes a Members asked: marker", "team", m6NoMarker, "After the answer append `Members asked: (lead <session6>)` to `## 7`", "writes no Members asked:"},

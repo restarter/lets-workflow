@@ -246,10 +246,13 @@ func TestTeamBackend_Members(t *testing.T) {
 	if refuse < 0 || call < 0 || refuse > call {
 		t.Error("the same-name reachable refusal comes before the spawn call")
 	}
-	for _, want := range []string{`label: "Close it first (Recommended)"`, "the survivor is recorded dismissed", "the survivor keeps running - close it by hand", ".lets/cache/member-<c>-<name>.md", "on the lead's OK", "**Fresh name** -> append `Dismissed: <name> (lead <session6>)`", "This gate is the only guard: member-run does not refuse a duplicate name."} {
+	for _, want := range []string{`label: "Close it first (Recommended)"`, "the survivor is recorded dismissed", "the survivor keeps running - close it by hand", ".lets/cache/member-<c>-<name>.md", "after a SUCCESSFUL spawn", "the typed `/lets:team spawn <role>` is the owner's word; no question", "A refused or failed spawn (`role_not_allowed`, an error) writes no row", "**Fresh name** -> append `Dismissed: <name> (lead <session6>)`", "This gate is the only guard: member-run does not refuse a duplicate name."} {
 		if !strings.Contains(spawn, want) {
 			t.Errorf("spawn must carry %q", want)
 		}
+	}
+	if strings.Contains(spawn, "on the lead's OK") {
+		t.Error("spawn must not ask the lead's OK for a new role's roster row - the typed /lets:team spawn <role> is the owner's word (lets-huhsd K24)")
 	}
 	respawn := strings.Index(spawn, `label: "Respawn all (Recommended)"`)
 	reuse := strings.Index(spawn, `label: "Re-use panes (keeps old context)"`)
