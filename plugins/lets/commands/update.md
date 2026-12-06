@@ -110,7 +110,7 @@ Before asking, show the exact command:
 claude plugin marketplace update lets-workflow && claude plugin update lets@lets-workflow
 ```
 
-Always print: "Refreshing the plugin on disk does not change this session - /reload-plugins (or a new session) is still needed; this saves one round trip, not the reload."
+Always print: "Refreshing the plugin on disk does not change this session - the reload `next_action.message` above is still needed; this saves one round trip, not the reload."
 
 ```
 AskUserQuestion(
@@ -118,7 +118,7 @@ AskUserQuestion(
     question: "Plugin behind. Refresh it on disk now?",
     header: "Plugin",
     options: [
-      { label: "Run it (Recommended)", description: "Updates the plugin on disk; this session keeps its loaded version until /reload-plugins" },
+      { label: "Run it (Recommended)", description: "Updates the plugin on disk; the reload `next_action.message` above is still needed" },
       { label: "I'll do it", description: "Show the /plugin commands only" }
     ],
     multiSelect: false

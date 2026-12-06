@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/restarter/lets-workflow/cli/internal/cchint"
 	"github.com/restarter/lets-workflow/cli/internal/fsutil"
 	"github.com/restarter/lets-workflow/cli/internal/gitutil"
 	"github.com/restarter/lets-workflow/cli/internal/initcmd"
@@ -159,7 +160,7 @@ func Adopt(ctx context.Context, dir string, o AdoptOptions) (*AdoptResult, error
 		wtCopy := filepath.Join(wtRoot, ".claude", "rules", f.name)
 		if _, err := os.Stat(mainCopy); err == nil {
 			if _, err := os.Stat(wtCopy); err != nil {
-				add(StepWarn, fmt.Sprintf("%s: %s is in the main checkout but not in this worktree's branch, so this worktree's sessions do not load it (commit .claude/rules or restart)", f.kind, f.name))
+				add(StepWarn, fmt.Sprintf("%s: %s is in the main checkout but not in this worktree's branch, so this worktree's sessions do not load it (commit .claude/rules, or %s)", f.kind, f.name, cchint.Restart))
 			}
 		}
 	}

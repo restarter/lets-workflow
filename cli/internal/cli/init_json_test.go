@@ -280,6 +280,7 @@ func TestResult_SchemaContract(t *testing.T) {
 		"env_action":     true,
 		"drift":          true,
 		"summary":        true,
+		"restart_hint":   true, // always present; "" when no restart is needed
 		// "error" omitempty - absent when ok=true
 	}
 	for k := range m {

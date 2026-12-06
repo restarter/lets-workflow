@@ -14,6 +14,7 @@ import (
 
 	"golang.org/x/mod/semver"
 
+	"github.com/restarter/lets-workflow/cli/internal/cchint"
 	"github.com/restarter/lets-workflow/cli/internal/drift"
 	"github.com/restarter/lets-workflow/cli/internal/envfile"
 	"github.com/restarter/lets-workflow/cli/internal/frontmatter"
@@ -31,7 +32,7 @@ const (
 	// const - never fmt.Sprintf'd with a version or any dynamic/untrusted data.
 	installScriptCmd   = "curl -fsSL https://raw.githubusercontent.com/restarter/lets-workflow/main/scripts/install.sh | bash"
 	binaryUpdateAction = "Update the lets binary: `" + installScriptCmd + "`"
-	pluginUpdateAction = "Update the plugin: `/plugin marketplace update lets-workflow`, then `/reload-plugins` (or start a new session) - all in Claude Code, no terminal."
+	pluginUpdateAction = "Update the plugin: `/plugin marketplace update lets-workflow`, then " + cchint.ReloadPlugins + " - all in Claude Code, no terminal."
 )
 
 // Options carries injectable dependencies. LatestFn resolves the latest stable
@@ -534,21 +535,21 @@ func computeNextAction(r *Result, binaryVer string, latest LatestInfo) {
 		_, p := status("plugin")
 		r.NextAction = &NextAction{
 			Kind:    "reload",
-			Message: fmt.Sprintf("v%s is already installed; this session still runs v%s. Run /reload-plugins or start a new session - re-running /lets:update before that reports the same.", p.CurrentVersion, r.LoadedPluginVersion),
+			Message: fmt.Sprintf("v%s is already installed; this session still runs v%s. %s - re-running /lets:update before that reports the same.", p.CurrentVersion, r.LoadedPluginVersion, cchint.ReloadPlugins),
 		}
 		return
 	}
 	if pluginOutdated() || rulesDeferred() {
 		r.NextAction = &NextAction{
 			Kind:    "plugin",
-			Message: "Update the plugin: /plugin marketplace update lets-workflow, then /reload-plugins (or start a new session).",
+			Message: pluginUpdateAction,
 		}
 		return
 	}
 	// 4. Rules were just synced - reload so the running session picks them up.
 	for _, a := range r.Artifacts {
 		if (a.Name == "rules" || a.Name == "tracker-rules") && a.Status == StatusUpdated {
-			r.NextAction = &NextAction{Kind: "reload", Message: "Restart Claude Code so the updated rules load - /exit, then reopen."}
+			r.NextAction = &NextAction{Kind: "reload", Message: cchint.Restart + " so the updated rules load."}
 			return
 		}
 	}
