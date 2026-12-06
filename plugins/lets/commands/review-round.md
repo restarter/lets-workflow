@@ -263,4 +263,4 @@ Resume note: on {task-id}
 
 After the final pass, `apply-fixes` renders the output and its box. After Step 7: one prose line - what was posted, what failed, what stays with the user.
 
-With `--watch`, the turn's last line is the watch line (`## Watch` **Arm**).
+With `--watch`, the watch line (`## Watch` **Arm**) ends the turn - only an open question goes after it (`## Watch` **Questions while armed**).

@@ -102,7 +102,7 @@ ls -d "$LETS_PROJECT_ROOT/.lets/execution/pr-"[0-9]*/ 2>/dev/null
 ```
 
 For each found folder, check which state files exist:
-- `review.json` only -> resume review (Phase 2/3/4)
+- `review.json` (an old `response.json` beside it is ignored) -> resume review (Phase 2/3/4)
 - `response.json` only (an earlier `--respond`) -> not a review: one line `PR #<n>: author state from the retired --respond - use /lets:review-round <n>`, and not offered for resume
 - Multiple PR folders -> Ask: input - AskUserQuestion which PR to resume
 - None -> ask user for PR number
