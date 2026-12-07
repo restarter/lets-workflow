@@ -315,6 +315,8 @@ Show summary line: `<ok_count> ok · <skip_count> skip · <migrate_count> migrat
 
 If `drift.detected: true` AND `drift.message != ""`, show `drift.message` directly (canonical wording from binary, no slash command formatting needed).
 
+With `{LAUNCHER}` = `orca`: run `lets orca status --json` and print each `steps[]` entry whose status is `warn` as `[warn] <message>`; nothing else, no question.
+
 **Restart hint** — by the JSON's top-level `restart_hint`, shown right before the LETS box:
 
 - present and non-empty → print it verbatim, prefixed by `⚠️  `. The binary sets it when this run wrote the statusLine command, the workflow rules or the tracker adapter (all read at session start); never compose your own wording.
