@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/restarter/lets-workflow/cli/internal/fsutil"
+	"github.com/restarter/lets-workflow/cli/internal/gitutil"
 )
 
 // settingsLocalRel is a checkout's personal Claude Code settings file.
@@ -445,23 +446,11 @@ func readSettingsObject(path string) ([]byte, map[string]any, error) {
 // settingsTracked reports whether git tracks the settings file in wtRoot. Any git
 // failure is an error - never read as "untracked".
 func settingsTracked(ctx context.Context, wtRoot string) (bool, error) {
-	out, err := exec.CommandContext(ctx, "git", "-C", wtRoot, "ls-files", "--cached", "--", settingsLocalRel).Output()
-	if err != nil {
-		return false, err
-	}
-	return strings.TrimSpace(string(out)) != "", nil
+	return gitutil.Tracked(ctx, wtRoot, settingsLocalRel)
 }
 
 // settingsIgnored reports whether git ignores the settings file in wtRoot: exit 0 is
 // ignored, exit 1 is not; any other failure is an error - never read as "not ignored".
 func settingsIgnored(ctx context.Context, wtRoot string) (bool, error) {
-	err := exec.CommandContext(ctx, "git", "-C", wtRoot, "check-ignore", "-q", settingsLocalRel).Run()
-	if err == nil {
-		return true, nil
-	}
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
-		return false, nil
-	}
-	return false, err
+	return gitutil.Ignored(ctx, wtRoot, settingsLocalRel)
 }
