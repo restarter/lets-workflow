@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -515,7 +516,7 @@ func TestDoneKeepOpenLint(t *testing.T) {
 }
 
 // lets-wu2xl (Codex round 1): a `gh pr merge` can queue a PR, arm auto-merge or
-// fail. Every squash merge in Step 8 / Step 9 must be followed by the MERGED
+// fail. Every merge in Step 8 / Step 9 must be followed by the MERGED
 // state check before the task is closed.
 //
 // lets-x2z9a: merging into the merge branch is owner-only at every level (the
@@ -527,7 +528,13 @@ func TestDoneKeepOpenLint(t *testing.T) {
 const (
 	doneCommentsFirst = "**Comments first (the task's own PR).**"
 	doneCommentsSet   = "every comment whose id is not in the last review round's recorded `indexed:` set"
-	doneMergeCmd      = "gh pr merge {number} --squash"
+	doneMergeCmd      = "gh pr merge {number} "
+	doneMergeHandler  = "gh pr merge {number} {merge-method} --delete-branch"
+	doneMergeMethod   = "**Merge method (every merge handler).**"
+	doneMergeFallback = "Nothing stated -> `--merge`"
+	doneMainGuarded   = "if [ \"$MAIN_CURRENT\" = \"{LETS_MERGE_BRANCH}\" ]; then\n  git -C \"$MAIN_ROOT\" merge \"$BRANCH\"\nelse"
+	doneMainStop      = "`MAIN_NOT_ON_MERGE_BRANCH` -> STOP"
+	doneMergeCard     = "{ label: \"Merge & close\""
 	doneMergedCheck   = "`state` is `MERGED`"
 	doneMergeTag      = "Ask: gate merge\n```\nAskUserQuestion("
 	doneMergeAskAll   = "- `standard` / `minimal` -> \"Merge & close\" is its own question (`merge` asks at every level)"
@@ -541,6 +548,9 @@ const (
 	doneStep8Local    = "\n### If $LETS_PR_FLOW == local / fallback (local merge) AND NOT in worktree:"
 	doneStep8LocalWt  = "\n### If $LETS_PR_FLOW == local / fallback (local merge) AND in worktree:"
 )
+
+// doneMainSwitch catches a switch of the main checkout from a worktree.
+var doneMainSwitch = regexp.MustCompile(`git -C\s+"?\$MAIN_ROOT"?\s+(checkout|switch)`)
 
 // doneMergeMust are the sections that merge today; each must still be found merging.
 var doneMergeMust = []string{
@@ -563,6 +573,9 @@ func doneMergeProblems(done string) []string {
 					break
 				}
 				merging[heading] = true
+				if !strings.HasPrefix(rest[i:], doneMergeHandler) {
+					bad = append(bad, f+"merge method: "+heading+" hardcodes a gh pr merge method - use {merge-method}")
+				}
 				after := rest[i+len(doneMergeCmd):]
 				end := len(after)
 				for _, c := range []string{"close task=", "close the task"} {
@@ -591,6 +604,24 @@ func doneMergeProblems(done string) []string {
 	}
 	if strings.Contains(level, "- `minimal` -> no question") {
 		bad = append(bad, f+"merge owner-only: "+doneMergeLevel+" merges at minimal without a question")
+	}
+	if !strings.Contains(level, doneMergeMethod) || !strings.Contains(doneParagraph(level, doneMergeMethod), doneMergeFallback) {
+		bad = append(bad, f+"merge method: "+doneMergeLevel+" must resolve {merge-method} from the project's instructions, else --merge")
+	}
+	if pre := strings.Split(region(done, doneStep9Head, doneRulesHead), "\n### ")[0]; strings.Contains(pre, doneMergeCmd) {
+		bad = append(bad, f+"merge owner-only: the Step 9 preamble runs a `gh pr merge` outside every handler")
+	}
+	cards := 0
+	for _, line := range strings.Split(done, "\n") {
+		if strings.Contains(line, doneMergeCard) {
+			cards++
+			if !strings.Contains(line, "({merge-method})") {
+				bad = append(bad, f+"merge method: a Merge & close option does not name {merge-method} before the owner answers")
+			}
+		}
+	}
+	if cards != 3 {
+		bad = append(bad, f+"merge method: expected 3 Merge & close options, found "+strconv.Itoa(cards))
 	}
 	// lets-x2z9a Task 8: the own PR's comments are read before any ready line or merge question
 	if c, m := strings.Index(done, doneCommentsFirst), strings.Index(done, "\n"+doneMergeLevel); c < 0 || m < 0 || c > m {
@@ -622,6 +653,11 @@ func doneMergeProblems(done string) []string {
 			bad = append(bad, f+"merge owner-only: Step 8"+h+" must run only after Step 6's Merge question")
 		}
 	}
+	wt := region(step8, doneStep8LocalWt, "\n### ")
+	stopAt, closeAt := strings.Index(wt, doneMainStop), strings.Index(wt, "close task=")
+	if !strings.Contains(wt, doneMainGuarded) || doneMainSwitch.MatchString(wt) || stopAt < 0 || closeAt < 0 || stopAt > closeAt {
+		bad = append(bad, f+"main checkout: the worktree local merge runs only when the main checkout is on the merge branch, never switches it, and stops before the close otherwise")
+	}
 	return bad
 }
 
@@ -647,6 +683,13 @@ func TestDoneMergeLint(t *testing.T) {
 		{"Step 8 trunk push without the answer", "No PR, no merge, no branch deletion. " + doneStep8Guard, "No PR, no merge, no branch deletion. ", "(trunk-mode): must run only after"},
 		{"github handler closes without the MERGED check", "only when `state` is `MERGED` go on to step 3. Queued or not merged -> say so (`queued in the merge queue` / `merge did not complete`), the task stays open, no checkout", "go on to step 3", "NOT in worktree:"},
 		{"worktree handler closes without the MERGED check", "only when `state` is `MERGED` go on to step 3. Queued or not merged -> say so (`queued in the merge queue` / `merge did not complete`), the task stays open, no cleanup reminder", "go on to step 3", "IN worktree:"},
+		{"a handler hardcodes squash", doneMergeHandler, "gh pr merge {number} --squash --delete-branch", "hardcodes a gh pr merge method"},
+		{"the fallback becomes squash", doneMergeFallback, "Nothing stated -> `--squash`", "else --merge"},
+		{"a card hides the method", "description: \"Merge PR #{number} ({merge-method}), close task\" }", "description: \"Merge PR #{number}, close task\" }", "does not name {merge-method}"},
+		{"the preamble merges", "**PR watch (the PR stays open).**", "Run `gh pr merge {number} --merge --delete-branch` first. **PR watch (the PR stays open).**", "Step 9 preamble"},
+		{"the guard is inverted", "if [ \"$MAIN_CURRENT\" = \"{LETS_MERGE_BRANCH}\" ]; then", "if [ \"$MAIN_CURRENT\" != \"{LETS_MERGE_BRANCH}\" ]; then", "main checkout"},
+		{"the main checkout is switched", "  echo \"MAIN_NOT_ON_MERGE_BRANCH", "  git -C \"$MAIN_ROOT\" switch {LETS_MERGE_BRANCH}\n  echo \"MAIN_NOT_ON_MERGE_BRANCH", "main checkout"},
+		{"no stop before the close", doneMainStop, "`MAIN_NOT_ON_MERGE_BRANCH` -> note it", "main checkout"},
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			if !strings.Contains(done, m.old) {
