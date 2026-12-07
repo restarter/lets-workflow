@@ -120,8 +120,9 @@ func teamMigrateNotices(root, mainRoot, sessionID string) []string {
 
 // noOtherLead is the migration's liveness guard: true only when the hook's own
 // process is identified as session sessionID and no other live registry process is
-// named the team's lead. Every doubt (no lead_name read, a degraded registry, an
-// unidentified caller, a different id) is false - defer.
+// named the team's lead. Every doubt (no lead_name read, a lead name the registry
+// cannot match, a degraded registry, an unidentified caller, a different id) is
+// false - defer.
 func noOtherLead(teams, team, sessionID string) bool {
 	lead, err := teamfile.LeadName(teams, team)
 	if err != nil {
@@ -129,6 +130,9 @@ func noOtherLead(teams, team, sessionID string) bool {
 	}
 	if lead == "" {
 		lead = team + "-lead" // the fallback worktreecmd info applies
+	}
+	if !ccregistry.ValidName(lead) {
+		return false // no registry entry is NameOK under it: a live lead would go unseen
 	}
 	snap := ccregistry.Read(ccregistry.HomeDir())
 	if snap.Degraded != nil {

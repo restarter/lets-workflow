@@ -101,6 +101,29 @@ func TestWho_OrcaDuplicateLiveNameMarksNobody(t *testing.T) {
 	}
 }
 
+// A truncated agent list proves no title unique: nothing is marked, and the view
+// says why (never degraded[]).
+func TestWho_OrcaTruncatedMarksNobody(t *testing.T) {
+	repo := repoWithLets(t, "orca")
+	taskState(t, repo, "main", "orchestrator: MAIN-LETS\n")
+	claudeHome(t, []regRow{{101, sidMain, "MAIN-LETS", repo}})
+	withOrcaAgents(t, func() (*orcacmd.AgentsInfo, *orcacmd.Failure) {
+		return &orcacmd.AgentsInfo{Agents: []orcacmd.AgentRow{claudeAgent("MAIN-LETS", "terminal", "working")}, Truncated: true}, nil
+	})
+	res := who(t, WhoOptions{Cwd: repo})
+	if m := peerBySession(res.Peers, sidMain); m == nil || m.Surface != "" || m.OrcaState != "" {
+		t.Errorf("truncated list marked a row: %+v", m)
+	}
+	if res.Orca == nil || res.Orca.Status != "truncated" {
+		t.Errorf("orca: %+v", res.Orca)
+	}
+	for _, d := range res.Degraded {
+		if d.Source == "orca" {
+			t.Errorf("Orca entered degraded[]: %+v", d)
+		}
+	}
+}
+
 // Orca's problems stay in the orca object: rows and degraded[] are what they are
 // without Orca.
 func TestWho_OrcaFailuresNeverDegrade(t *testing.T) {

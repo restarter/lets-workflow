@@ -73,6 +73,9 @@ func orcaRead() (map[string]orcaMatch, *OrcaView) {
 		return nil, &OrcaView{Status: r.f.Reason, Detail: r.f.Detail}
 	case r.info == nil:
 		return nil, &OrcaView{Status: orcacmd.ReasonOutputUnrecognized}
+	case r.info.Truncated:
+		// a row beyond the cut may carry the same title: no match is provably unique
+		return nil, &OrcaView{Status: "truncated", Detail: "orca agent list was truncated - no rows marked"}
 	}
 	count := map[string]int{}
 	first := map[string]orcaMatch{}

@@ -807,6 +807,11 @@ func TestSelfHeal_TeamMigrationDefers(t *testing.T) {
 			w.putRow(302, map[string]any{"sessionId": gSidNext, "peerProtocol": 2})
 			w.callerIs(300)
 		}, gSidLead},
+		{"lead_name the registry cannot match, that lead live", "snake-lead!", func(w *guardWorld) {
+			w.put(300, gSidPane, "someone", "/x", time.Now())
+			w.put(301, gSidLead, "snake-lead!", "/y", time.Now())
+			w.callerIs(300)
+		}, gSidPane},
 		{"no lead_name, another <c>-lead live", "", func(w *guardWorld) {
 			w.put(300, gSidPane, "someone", "/x", time.Now())
 			w.put(301, gSidLead, "snake-lead", "/y", time.Now())
