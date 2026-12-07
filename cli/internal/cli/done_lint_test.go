@@ -605,6 +605,9 @@ func doneMergeProblems(done string) []string {
 	if strings.Contains(level, "- `minimal` -> no question") {
 		bad = append(bad, f+"merge owner-only: "+doneMergeLevel+" merges at minimal without a question")
 	}
+	if n := strings.Count(done, doneMergeCmd); n != 2 || strings.Count(done, doneMergeHandler) != 2 {
+		bad = append(bad, f+"merge method: done.md must hold exactly the 2 handler merges ("+doneMergeHandler+"), found "+strconv.Itoa(n)+" `gh pr merge {number} ` commands")
+	}
 	if !strings.Contains(level, doneMergeMethod) || !strings.Contains(doneParagraph(level, doneMergeMethod), doneMergeFallback) {
 		bad = append(bad, f+"merge method: "+doneMergeLevel+" must resolve {merge-method} from the project's instructions, else --merge")
 	}
@@ -690,6 +693,7 @@ func TestDoneMergeLint(t *testing.T) {
 		{"the guard is inverted", "if [ \"$MAIN_CURRENT\" = \"{LETS_MERGE_BRANCH}\" ]; then", "if [ \"$MAIN_CURRENT\" != \"{LETS_MERGE_BRANCH}\" ]; then", "main checkout"},
 		{"the main checkout is switched", "  echo \"MAIN_NOT_ON_MERGE_BRANCH", "  git -C \"$MAIN_ROOT\" switch {LETS_MERGE_BRANCH}\n  echo \"MAIN_NOT_ON_MERGE_BRANCH", "main checkout"},
 		{"no stop before the close", doneMainStop, "`MAIN_NOT_ON_MERGE_BRANCH` -> note it", "main checkout"},
+		{"a merge in the Step 8 preamble", "## Step 8: Finish Task\n\n### Worktree Detection", "## Step 8: Finish Task\n\nRun `gh pr merge {number} --merge --delete-branch` first.\n\n### Worktree Detection", "exactly the 2 handler merges"},
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			if !strings.Contains(done, m.old) {
