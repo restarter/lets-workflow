@@ -3,6 +3,7 @@ package initcmd
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +17,7 @@ func TestRun_FreshProject(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not available")
 	}
+	giIsolate(t)
 	tmp := t.TempDir()
 	gitInit(t, tmp)
 	pluginRoot := setupFakePluginRoot(t)
@@ -24,6 +26,14 @@ func TestRun_FreshProject(t *testing.T) {
 	result, err := Run(context.Background(), prefs, tmp, pluginRoot)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !hasStep(result, StepOK, ".gitignore: added .lets/, .worktrees/, .mcp.json") {
+		t.Errorf("no .gitignore added step; steps: %+v", result.Steps)
+	}
+	for _, s := range result.Steps {
+		if s.Status == StepWarn && strings.Contains(s.Message, ".gitignore") {
+			t.Errorf("fresh project got a .gitignore warn: %q", s.Message)
+		}
 	}
 
 	wantPaths := []string{
@@ -70,6 +80,7 @@ func TestRun_Idempotent(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not available")
 	}
+	giIsolate(t)
 	tmp := t.TempDir()
 	gitInit(t, tmp)
 	pluginRoot := setupFakePluginRoot(t)
@@ -97,6 +108,58 @@ func TestRun_Idempotent(t *testing.T) {
 	}
 	if !envSkipped {
 		t.Error("second run did not skip .env step (regression: re-run rewrites .env unconditionally)")
+	}
+	if !hasStep(result, StepSkip, ".gitignore: entries already ignored by git") {
+		t.Errorf("second run did not skip .gitignore; steps: %+v", result.Steps)
+	}
+}
+
+// hasStep reports whether result holds a step with exactly this status and message.
+func hasStep(result Result, status StepStatus, msg string) bool {
+	for _, s := range result.Steps {
+		if s.Status == status && s.Message == msg {
+			return true
+		}
+	}
+	return false
+}
+
+// A .mcp.json the project commits is left out of .gitignore, with a warn step.
+func TestRun_TrackedMcpJsonWarns(t *testing.T) {
+	tmp := giRepo(t)
+	giWrite(t, filepath.Join(tmp, ".mcp.json"), "{}\n")
+	giGit(t, tmp, "add", ".mcp.json")
+	giGit(t, tmp, "commit", "-q", "-m", "base")
+	prefs := Prefs{Language: "English", MergeBranch: "main", PRFlow: "local", Tracker: "beads", SkipBeads: true}
+	result, err := Run(context.Background(), prefs, tmp, setupFakePluginRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasStep(result, StepWarn, ".mcp.json is tracked by git - not added to .gitignore (it can hold a tracker token: keep secrets out of it)") {
+		t.Errorf("no tracked .mcp.json warn; steps: %+v", result.Steps)
+	}
+	if !hasStep(result, StepOK, ".gitignore: added .lets/, .worktrees/") {
+		t.Errorf("no .gitignore added step without .mcp.json; steps: %+v", result.Steps)
+	}
+	data, _ := os.ReadFile(filepath.Join(tmp, ".gitignore"))
+	if strings.Contains(string(data), ".mcp.json") {
+		t.Errorf(".gitignore got the tracked .mcp.json:\n%s", data)
+	}
+}
+
+// Init that changes a .gitignore git tracks says so.
+func TestRun_TrackedGitignoreWarns(t *testing.T) {
+	tmp := giRepo(t)
+	giWrite(t, filepath.Join(tmp, ".gitignore"), "node_modules/\n")
+	giGit(t, tmp, "add", ".gitignore")
+	giGit(t, tmp, "commit", "-q", "-m", "base")
+	prefs := Prefs{Language: "English", MergeBranch: "main", PRFlow: "local", Tracker: "beads", SkipBeads: true}
+	result, err := Run(context.Background(), prefs, tmp, setupFakePluginRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasStep(result, StepWarn, ".gitignore changed (added .lets/, .worktrees/, .mcp.json) - git tracks it: commit it") {
+		t.Errorf("no tracked .gitignore warn; steps: %+v", result.Steps)
 	}
 }
 
@@ -309,4 +372,476 @@ func TestRun_RulesScopeInvalidValue_TreatedAsProject(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(tmp, ".claude", "rules", "lets-rules.md")); err != nil {
 		t.Errorf("invalid scope must behave as project (copy written): %v", err)
 	}
+}
+
+// --- step 7: the statusLine target table (lets-xgsei) ---
+
+const (
+	slOKSettings = ".claude/settings.json statusLine -> 'lets statusline'"
+	slOKLocal    = ".claude/settings.local.json statusLine -> 'lets statusline'"
+	slNotIgnored = ".claude/settings.local.json is not ignored by git - add it to .gitignore so this personal file is never committed"
+	slRow6       = `git tracks .claude/settings.local.json - add "statusLine": {"type": "command", "command": "lets statusline"} to it yourself`
+	slWrapper    = `{"statusLine": {"type": "command", "command": "bash .lets/statusline.sh"}}`
+)
+
+// slInit runs init in dir and returns its result.
+func slInit(t *testing.T, dir string) Result {
+	t.Helper()
+	prefs := Prefs{Language: "English", MergeBranch: "main", PRFlow: "local", Tracker: "beads", SkipBeads: true}
+	res, err := Run(context.Background(), prefs, dir, setupFakePluginRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+// slPorcelain is `git status --porcelain -- rel` in dir.
+func slPorcelain(t *testing.T, dir, rel string) string {
+	t.Helper()
+	out, err := exec.Command("git", "-C", dir, "status", "--porcelain", "--", rel).Output()
+	if err != nil {
+		t.Fatalf("git status: %v", err)
+	}
+	return strings.TrimRight(string(out), "\n")
+}
+
+// slCommand is the statusLine command in the settings file at path ("" when absent).
+func slCommand(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+	sl, _ := m["statusLine"].(map[string]any)
+	cmd, _ := sl["command"].(string)
+	return cmd
+}
+
+func slRead(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	return string(data)
+}
+
+func slAbsent(t *testing.T, path string) {
+	t.Helper()
+	if _, err := os.Lstat(path); !os.IsNotExist(err) {
+		t.Errorf("%s exists (lstat err %v), want absent", path, err)
+	}
+}
+
+// slSteps counts the steps with this status whose message contains sub.
+func slSteps(res Result, status StepStatus, sub string) int {
+	n := 0
+	for _, s := range res.Steps {
+		if s.Status == status && strings.Contains(s.Message, sub) {
+			n++
+		}
+	}
+	return n
+}
+
+// slCommit writes rel with body in dir and commits it.
+func slCommit(t *testing.T, dir, rel, body string) {
+	t.Helper()
+	giWrite(t, filepath.Join(dir, filepath.FromSlash(rel)), body)
+	giGit(t, dir, "add", "--", rel)
+	giGit(t, dir, "commit", "-q", "-m", "add "+rel)
+}
+
+// slStubGit puts a /bin/sh "git" first and alone on PATH. script is its body.
+func slStubGit(t *testing.T, script string) {
+	t.Helper()
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+}
+
+func TestRun_StatusLineTable(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+	const S, L = ".claude/settings.json", ".claude/settings.local.json"
+	path := func(dir, rel string) string { return filepath.Join(dir, filepath.FromSlash(rel)) }
+
+	t.Run("row 1 foreign in settings.json - left alone", func(t *testing.T) {
+		dir := giRepo(t)
+		body := `{"statusLine": {"type": "command", "command": "my-line"}}`
+		giWrite(t, path(dir, S), body)
+		res := slInit(t, dir)
+		if !hasStep(res, StepSkip, ".claude/settings.json statusLine is user-customized - left alone") {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if slRead(t, path(dir, S)) != body {
+			t.Error("settings.json changed")
+		}
+		slAbsent(t, path(dir, L))
+	})
+
+	t.Run("row 1 foreign in the local file wins over settings.json", func(t *testing.T) {
+		dir := giRepo(t)
+		slCommit(t, dir, S, slWrapper)
+		lBody := `{"statusLine": {"type": "command", "command": "my-line"}}`
+		giWrite(t, path(dir, L), lBody)
+		sBefore := slPorcelain(t, dir, S)
+		res := slInit(t, dir)
+		if !hasStep(res, StepSkip, ".claude/settings.local.json statusLine is user-customized - left alone") {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if slRead(t, path(dir, L)) != lBody || slRead(t, path(dir, S)) != slWrapper {
+			t.Error("a settings file changed")
+		}
+		if got := slPorcelain(t, dir, S); got != sBefore {
+			t.Errorf("settings.json status %q -> %q", sBefore, got)
+		}
+	})
+
+	t.Run("row 2 canonical in the local file - left alone", func(t *testing.T) {
+		dir := giRepo(t)
+		slCommit(t, dir, S, slWrapper)
+		lBody := `{"statusLine": {"type": "command", "command": "lets statusline"}}`
+		giWrite(t, path(dir, L), lBody)
+		res := slInit(t, dir)
+		if !hasStep(res, StepSkip, ".claude/settings.local.json (statusLine canonical)") {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if slRead(t, path(dir, L)) != lBody || slRead(t, path(dir, S)) != slWrapper {
+			t.Error("a settings file changed")
+		}
+	})
+
+	t.Run("row 2 canonical in settings.json - left alone", func(t *testing.T) {
+		dir := giRepo(t)
+		body := `{"statusLine": {"type": "command", "command": "lets statusline"}}`
+		giWrite(t, path(dir, S), body)
+		res := slInit(t, dir)
+		if !hasStep(res, StepSkip, ".claude/settings.json (statusLine canonical)") {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if slRead(t, path(dir, S)) != body {
+			t.Error("settings.json changed")
+		}
+	})
+
+	t.Run("row 3 untracked settings.json with a wrapper - written with .bak", func(t *testing.T) {
+		dir := giRepo(t)
+		giWrite(t, path(dir, S), slWrapper)
+		res := slInit(t, dir)
+		if !hasStep(res, StepOK, slOKSettings) || res.RestartHint != RestartHintText {
+			t.Errorf("steps: %+v hint %q", res.Steps, res.RestartHint)
+		}
+		if slCommand(t, path(dir, S)) != "lets statusline" {
+			t.Errorf("settings.json = %s", slRead(t, path(dir, S)))
+		}
+		if slRead(t, path(dir, S)+".bak") != slWrapper {
+			t.Error("no .bak of settings.json")
+		}
+		slAbsent(t, path(dir, L))
+	})
+
+	t.Run("row 3 absent settings.json - created", func(t *testing.T) {
+		dir := giRepo(t)
+		res := slInit(t, dir)
+		if !hasStep(res, StepOK, slOKSettings) {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if slCommand(t, path(dir, S)) != "lets statusline" {
+			t.Error("settings.json not written")
+		}
+		if got := slPorcelain(t, dir, S); got != "?? "+S {
+			t.Errorf("settings.json status = %q, want a new untracked file", got)
+		}
+		slAbsent(t, path(dir, L))
+	})
+
+	t.Run("row 4 the local file holds a wrapper - local written, no .bak", func(t *testing.T) {
+		dir := giRepo(t)
+		giWrite(t, path(dir, L), slWrapper)
+		res := slInit(t, dir)
+		if !hasStep(res, StepOK, slOKLocal) || res.RestartHint != RestartHintText {
+			t.Errorf("steps: %+v hint %q", res.Steps, res.RestartHint)
+		}
+		if slCommand(t, path(dir, L)) != "lets statusline" {
+			t.Errorf("local = %s", slRead(t, path(dir, L)))
+		}
+		slAbsent(t, path(dir, L)+".bak")
+		slAbsent(t, path(dir, S))
+	})
+
+	t.Run("row 5 tracked settings.json - local written, settings.json untouched", func(t *testing.T) {
+		dir := giRepo(t)
+		sBody := `{"permissions": {"allow": []}}`
+		slCommit(t, dir, S, sBody)
+		res := slInit(t, dir)
+		if !hasStep(res, StepOK, slOKLocal) || res.RestartHint != RestartHintText {
+			t.Errorf("steps: %+v hint %q", res.Steps, res.RestartHint)
+		}
+		if slRead(t, path(dir, S)) != sBody {
+			t.Errorf("settings.json changed: %s", slRead(t, path(dir, S)))
+		}
+		if got := slPorcelain(t, dir, S); got != "" {
+			t.Errorf("settings.json status = %q, want clean", got)
+		}
+		slAbsent(t, path(dir, S)+".bak")
+		if slCommand(t, path(dir, L)) != "lets statusline" {
+			t.Error("local not written")
+		}
+		slAbsent(t, path(dir, L)+".bak")
+		if got := slPorcelain(t, dir, L); got != "?? "+L {
+			t.Errorf("local status = %q, want a new untracked file", got)
+		}
+		if n := slSteps(res, StepWarn, "is not ignored by git"); n != 1 {
+			t.Errorf("not-ignored warns = %d, want 1; steps %+v", n, res.Steps)
+		}
+		if !hasStep(res, StepWarn, slNotIgnored) {
+			t.Errorf("not-ignored warn text; steps %+v", res.Steps)
+		}
+	})
+
+	t.Run("row 5 the local file ignored - no warn", func(t *testing.T) {
+		dir := giRepo(t)
+		slCommit(t, dir, S, `{}`)
+		giWrite(t, filepath.Join(dir, ".git", "info", "exclude"), L+"\n")
+		res := slInit(t, dir)
+		if !hasStep(res, StepOK, slOKLocal) {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if n := slSteps(res, StepWarn, "is not ignored by git"); n != 0 {
+			t.Errorf("not-ignored warns = %d, want 0", n)
+		}
+	})
+
+	t.Run("row 5 a number in the local file is kept exactly", func(t *testing.T) {
+		dir := giRepo(t)
+		slCommit(t, dir, S, `{}`)
+		giWrite(t, path(dir, L), `{"n": 12345678901234567890, "f": 1.10}`)
+		res := slInit(t, dir)
+		if !hasStep(res, StepOK, slOKLocal) {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		got := slRead(t, path(dir, L))
+		for _, want := range []string{"12345678901234567890", "1.10", "lets statusline"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("local lost %s:\n%s", want, got)
+			}
+		}
+	})
+
+	t.Run("row 5 tracked settings.json deleted from disk - local written, settings.json not recreated", func(t *testing.T) {
+		dir := giRepo(t)
+		slCommit(t, dir, S, `{}`)
+		if err := os.Remove(path(dir, S)); err != nil {
+			t.Fatal(err)
+		}
+		before := slPorcelain(t, dir, S)
+		res := slInit(t, dir)
+		if !hasStep(res, StepOK, slOKLocal) {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		slAbsent(t, path(dir, S))
+		if got := slPorcelain(t, dir, S); got != before || got != " D "+S {
+			t.Errorf("settings.json status %q -> %q, want the deletion kept", before, got)
+		}
+		if slCommand(t, path(dir, L)) != "lets statusline" {
+			t.Error("local not written")
+		}
+	})
+
+	t.Run("row 6 both tracked - warn, nothing written", func(t *testing.T) {
+		dir := giRepo(t)
+		slCommit(t, dir, S, `{}`)
+		lBody := `{"permissions": {}}`
+		slCommit(t, dir, L, lBody)
+		res := slInit(t, dir)
+		if !hasStep(res, StepWarn, slRow6) {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if slRead(t, path(dir, L)) != lBody || slRead(t, path(dir, S)) != `{}` {
+			t.Error("a tracked file changed")
+		}
+		for _, rel := range []string{S, L} {
+			if got := slPorcelain(t, dir, rel); got != "" {
+				t.Errorf("%s status = %q, want clean", rel, got)
+			}
+		}
+	})
+
+	t.Run("row 6 untracked settings.json, tracked local holding a wrapper - warn, nothing written", func(t *testing.T) {
+		dir := giRepo(t)
+		slCommit(t, dir, L, slWrapper)
+		res := slInit(t, dir)
+		if !hasStep(res, StepWarn, slRow6) {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if slRead(t, path(dir, L)) != slWrapper {
+			t.Error("tracked local changed")
+		}
+		if got := slPorcelain(t, dir, L); got != "" {
+			t.Errorf("local status = %q, want clean", got)
+		}
+		slAbsent(t, path(dir, S))
+	})
+
+	t.Run("symlinked local file - warn, link intact", func(t *testing.T) {
+		dir := giRepo(t)
+		slCommit(t, dir, S, `{}`)
+		target := filepath.Join(t.TempDir(), "elsewhere.json")
+		giWrite(t, target, `{}`)
+		if err := os.Symlink(target, path(dir, L)); err != nil {
+			t.Fatal(err)
+		}
+		res := slInit(t, dir)
+		if !hasStep(res, StepWarn, path(dir, L)+" is a symlink - LETS never writes through one; add the statusLine there yourself") {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if got, _ := os.Readlink(path(dir, L)); got != target {
+			t.Errorf("link now points at %q", got)
+		}
+		if slRead(t, target) != `{}` {
+			t.Error("written through the link")
+		}
+	})
+
+	t.Run("symlinked .claude - warn, nothing written", func(t *testing.T) {
+		dir := giRepo(t)
+		real := t.TempDir()
+		giWrite(t, filepath.Join(real, "settings.local.json"), slWrapper)
+		if err := os.Symlink(real, filepath.Join(dir, ".claude")); err != nil {
+			t.Fatal(err)
+		}
+		res := slInit(t, dir)
+		if !hasStep(res, StepWarn, filepath.Join(dir, ".claude")+" is a symlink - LETS never writes through one; add the statusLine there yourself") {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if slRead(t, filepath.Join(real, "settings.local.json")) != slWrapper {
+			t.Error("written through the link")
+		}
+	})
+
+	t.Run("symlinked .claude holding a committed settings.json - warn, nothing written", func(t *testing.T) {
+		dir := giRepo(t)
+		real := filepath.Join(dir, "shared-claude")
+		sBody := `{"permissions": {}}`
+		slCommit(t, dir, "shared-claude/settings.json", sBody)
+		if err := os.Symlink(real, filepath.Join(dir, ".claude")); err != nil {
+			t.Fatal(err)
+		}
+		before := slPorcelain(t, dir, "shared-claude/settings.json")
+		res := slInit(t, dir)
+		if !hasStep(res, StepWarn, filepath.Join(dir, ".claude")+" is a symlink - LETS never writes through one; add the statusLine there yourself") {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if slRead(t, filepath.Join(real, "settings.json")) != sBody {
+			t.Error("written through the symlinked .claude")
+		}
+		slAbsent(t, filepath.Join(real, "settings.json.bak"))
+		slAbsent(t, filepath.Join(real, "settings.local.json"))
+		if got := slPorcelain(t, dir, "shared-claude/settings.json"); got != before {
+			t.Errorf("settings.json status %q -> %q", before, got)
+		}
+	})
+
+	t.Run("malformed local file - warn, nothing written", func(t *testing.T) {
+		dir := giRepo(t)
+		giWrite(t, path(dir, L), `{nope`)
+		res := slInit(t, dir)
+		if slSteps(res, StepWarn, ".claude/settings.local.json malformed - skipped: ") != 1 {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		slAbsent(t, path(dir, S))
+	})
+
+	t.Run("malformed settings.json - warn, nothing written", func(t *testing.T) {
+		dir := giRepo(t)
+		giWrite(t, path(dir, S), `{nope`)
+		res := slInit(t, dir)
+		if slSteps(res, StepWarn, ".claude/settings.json malformed - skipped: ") != 1 {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if slRead(t, path(dir, S)) != `{nope` {
+			t.Error("settings.json changed")
+		}
+		slAbsent(t, path(dir, L))
+	})
+
+	t.Run("no repository - settings.json written as before", func(t *testing.T) {
+		giIsolate(t)
+		dir := t.TempDir()
+		giWrite(t, path(dir, L), `{}`)
+		res := slInit(t, dir)
+		if !hasStep(res, StepOK, slOKSettings) {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if slCommand(t, path(dir, S)) != "lets statusline" || slRead(t, path(dir, L)) != `{}` {
+			t.Error("wrong file written")
+		}
+	})
+
+	t.Run("unborn repository - probed like any repo", func(t *testing.T) {
+		dir := giRepo(t)
+		giWrite(t, path(dir, S), `{}`)
+		giGit(t, dir, "add", "--", S)
+		res := slInit(t, dir)
+		if !hasStep(res, StepOK, slOKLocal) {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if slRead(t, path(dir, S)) != `{}` {
+			t.Error("staged settings.json changed")
+		}
+		if got := slPorcelain(t, dir, S); got != "A  "+S {
+			t.Errorf("settings.json status = %q, want staged add kept", got)
+		}
+	})
+
+	t.Run("git fails - fail-closed warn, nothing written", func(t *testing.T) {
+		giIsolate(t)
+		dir := t.TempDir()
+		slStubGit(t, "exit 2")
+		res := slInit(t, dir)
+		if slSteps(res, StepWarn, "could not tell whether git tracks .claude/settings.json (") != 1 {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if slSteps(res, StepWarn, ") - statusLine left alone") != 1 {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		slAbsent(t, path(dir, S))
+		slAbsent(t, path(dir, L))
+	})
+
+	t.Run("git cannot tell inside a repo - skip, nothing written", func(t *testing.T) {
+		dir := t.TempDir()
+		// rev-parse answers; every other git call fails.
+		slStubGit(t, `if [ "$3" = rev-parse ]; then echo "$2"; exit 0; fi; exit 2`)
+		res := slInit(t, dir)
+		if slSteps(res, StepWarn, "could not tell whether git tracks .claude/settings.json (") != 1 {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		slAbsent(t, path(dir, S))
+		slAbsent(t, path(dir, L))
+	})
+
+	t.Run("git cannot tell whether the local file is tracked - skip, nothing written", func(t *testing.T) {
+		dir := t.TempDir()
+		// settings.json is tracked; the probe of the local file fails.
+		slStubGit(t, `case "$3 $6" in
+"rev-parse "*) echo "$2"; exit 0;;
+"ls-files .claude/settings.json") echo .claude/settings.json; exit 0;;
+esac
+exit 2`)
+		res := slInit(t, dir)
+		if slSteps(res, StepWarn, "could not tell whether git tracks .claude/settings.local.json (") != 1 {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		slAbsent(t, path(dir, S))
+		slAbsent(t, path(dir, L))
+	})
 }

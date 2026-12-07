@@ -955,3 +955,104 @@ func TestCreate_RecordsGoCreator(t *testing.T) {
 		t.Errorf("creator = %q, %v; want go", v, err)
 	}
 }
+
+// createGitIsolate keeps the host's git excludes out of a create test: an empty
+// global config with core.excludesFile on an empty file (unset, git would read
+// ~/.config/git/ignore).
+func createGitIsolate(t *testing.T) {
+	t.Helper()
+	dir := realTempDir(t)
+	excludes := filepath.Join(dir, "ignore")
+	mustWrite(t, excludes, "", 0o600)
+	global := filepath.Join(dir, "gitconfig")
+	mustWrite(t, global, "[core]\n\texcludesFile = "+excludes+"\n", 0o600)
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+}
+
+func hasCreateStep(res *worktreecmd.CreateResult, status, msg string) bool {
+	for _, s := range res.Steps {
+		if s.Status == status && s.Message == msg {
+			return true
+		}
+	}
+	return false
+}
+
+// Step 6 relays EnsureGitignore's result: what it added, that git already
+// ignores everything (no `.lets` appended beside `.lets/` - K4), and a commit
+// nudge when it changed a tracked .gitignore.
+func TestCreate_GitignoreSteps(t *testing.T) {
+	t.Run("fresh repo adds both entries", func(t *testing.T) {
+		createGitIsolate(t)
+		repo := initRepo(t)
+		mustWrite(t, filepath.Join(repo, ".lets", ".keep"), "", 0o644)
+		res, err := worktreecmd.Create(context.Background(), repo, worktreecmd.CreateOptions{Name: "foo", Mode: worktreecmd.BranchAuto})
+		if err != nil || !res.OK {
+			t.Fatalf("Create: err=%v ok=%v", err, res.OK)
+		}
+		if !hasCreateStep(res, worktreecmd.StepOK, ".gitignore: added .worktrees/, .lets") {
+			t.Errorf("no added step; steps: %+v", res.Steps)
+		}
+	})
+
+	t.Run("already ignored by git", func(t *testing.T) {
+		createGitIsolate(t)
+		repo := initRepo(t)
+		body := ".lets/\n.worktrees/\n"
+		mustWrite(t, filepath.Join(repo, ".gitignore"), body, 0o644)
+		runIn(t, repo, "git", "add", ".gitignore")
+		runIn(t, repo, "git", "commit", "-m", "ignore")
+		mustWrite(t, filepath.Join(repo, ".lets", ".keep"), "", 0o644)
+		res, err := worktreecmd.Create(context.Background(), repo, worktreecmd.CreateOptions{Name: "foo", Mode: worktreecmd.BranchAuto})
+		if err != nil || !res.OK {
+			t.Fatalf("Create: err=%v ok=%v", err, res.OK)
+		}
+		if !hasCreateStep(res, worktreecmd.StepSkip, ".gitignore: entries already ignored by git") {
+			t.Errorf("no skip step; steps: %+v", res.Steps)
+		}
+		if got, _ := os.ReadFile(filepath.Join(repo, ".gitignore")); string(got) != body {
+			t.Errorf(".gitignore changed: %q", got)
+		}
+	})
+
+	t.Run("tracked gitignore gets the commit nudge", func(t *testing.T) {
+		createGitIsolate(t)
+		repo := initRepo(t)
+		mustWrite(t, filepath.Join(repo, ".gitignore"), ".lets/\n", 0o644)
+		runIn(t, repo, "git", "add", ".gitignore")
+		runIn(t, repo, "git", "commit", "-m", "ignore")
+		mustWrite(t, filepath.Join(repo, ".lets", ".keep"), "", 0o644)
+		res, err := worktreecmd.Create(context.Background(), repo, worktreecmd.CreateOptions{Name: "foo", Mode: worktreecmd.BranchAuto})
+		if err != nil || !res.OK {
+			t.Fatalf("Create: err=%v ok=%v", err, res.OK)
+		}
+		if !hasCreateStep(res, worktreecmd.StepWarn, ".gitignore changed (added .worktrees/) - git tracks it: commit it") {
+			t.Errorf("no commit-nudge warn; steps: %+v", res.Steps)
+		}
+	})
+
+	// lets-ga2s4 F1: a directory holding a tracked file is not a tracked entry -
+	// `.worktrees/` is still added and no "is tracked by git" warn appears.
+	t.Run("a directory holding a tracked file is added, not warned", func(t *testing.T) {
+		createGitIsolate(t)
+		repo := initRepo(t)
+		mustWrite(t, filepath.Join(repo, ".gitignore"), ".lets/\n", 0o644)
+		mustWrite(t, filepath.Join(repo, ".worktrees", "README"), "x", 0o644)
+		runIn(t, repo, "git", "add", ".gitignore", ".worktrees/README")
+		runIn(t, repo, "git", "commit", "-m", "track .worktrees")
+		mustWrite(t, filepath.Join(repo, ".lets", ".keep"), "", 0o644)
+		res, err := worktreecmd.Create(context.Background(), repo, worktreecmd.CreateOptions{Name: "foo", Mode: worktreecmd.BranchAuto})
+		if err != nil || !res.OK {
+			t.Fatalf("Create: err=%v ok=%v steps=%+v", err, res.OK, res.Steps)
+		}
+		for _, s := range res.Steps {
+			if strings.Contains(s.Message, "is tracked by git") {
+				t.Errorf("tracked warn for a directory: %q", s.Message)
+			}
+		}
+		if got, _ := os.ReadFile(filepath.Join(repo, ".gitignore")); !strings.Contains(string(got), ".worktrees/\n") {
+			t.Errorf(".worktrees/ not added: %q", got)
+		}
+	})
+}

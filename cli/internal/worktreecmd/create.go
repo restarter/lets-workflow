@@ -224,7 +224,8 @@ func Create(ctx context.Context, projectRoot string, opts CreateOptions) (*Creat
 
 	// Step 6: ensure .gitignore entries via shared initcmd helper
 	// (race-safe via flock + integrity check after Task 3 hardening).
-	if err := initcmd.EnsureGitignore(projectRoot, []string{".worktrees/", ".lets"}); err != nil {
+	gi, err := initcmd.EnsureGitignore(ctx, projectRoot, []string{".worktrees/", ".lets"})
+	if err != nil {
 		restoreMainIfSwitched(prevMainBranch)
 		return fail(&Error{
 			Code:    ExitFilesystem,
@@ -233,7 +234,14 @@ func Create(ctx context.Context, projectRoot string, opts CreateOptions) (*Creat
 			Cause:   err,
 		})
 	}
-	addStep(StepOK, ".gitignore ensured (.worktrees/, .lets)")
+	if len(gi.Added) > 0 {
+		addStep(StepOK, gi.Summary())
+	} else {
+		addStep(StepSkip, gi.Summary())
+	}
+	for _, w := range gi.Warnings() {
+		addStep(StepWarn, w)
+	}
 
 	// Step 7: git worktree add (no pre-existence Lstat; trust git's atomic registration).
 	wtPath := filepath.Join(projectRoot, ".worktrees", opts.Name)

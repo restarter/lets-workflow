@@ -51,3 +51,24 @@ func orcaRowJSON(repoID, path, branch, name string, isMain bool) string {
 func mainOrcaRow(repoID, repo string) string {
 	return orcaRowJSON(repoID, repo, "main", filepath.Base(repo), true)
 }
+
+// setupsOrca is a fake Orca whose app runs and whose `project setups --json`
+// answers stdout / stderr / fail. Any other verb fails.
+func setupsOrca(t *testing.T, stdout, stderr string, fail bool) *[]fakeCall {
+	t.Helper()
+	return useFakeOrca(t, func(args []string) (string, string, bool) {
+		switch joined(args) {
+		case "status --json":
+			return statusRunning, "", false
+		case "project setups --json":
+			return stdout, stderr, fail
+		}
+		return "", "unexpected verb", true
+	})
+}
+
+// setupsJSON is a `project setups --json` envelope holding rows.
+func setupsJSON(rows ...ProjectSetup) string {
+	b, _ := json.Marshal(map[string]any{"ok": true, "result": map[string]any{"setups": rows}})
+	return string(b)
+}

@@ -322,7 +322,8 @@ func newOrcaStatusCmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			res, runErr := orcacmd.Status(cmd.Context())
+			cwd, _ := os.Getwd()
+			res, runErr := orcacmd.Status(cmd.Context(), cwd)
 			printOrca(cmd, jsonOut, quiet, res.OK, res, func() { orcacmd.RenderStatus(cmd.OutOrStdout(), res) })
 			return runErr
 		},

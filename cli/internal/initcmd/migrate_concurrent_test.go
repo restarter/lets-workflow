@@ -3,6 +3,7 @@
 package initcmd_test
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -26,7 +27,7 @@ func TestEnsureGitignore_IdempotentSameEntries(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := initcmd.EnsureGitignore(dir, []string{".lets", ".worktrees/"}); err != nil {
+			if _, err := initcmd.EnsureGitignore(context.Background(), dir, []string{".lets", ".worktrees/"}); err != nil {
 				errs <- err
 			}
 		}()
@@ -73,7 +74,7 @@ func TestEnsureGitignore_ConcurrentDistinctEntries(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			entry := fmt.Sprintf(".lets-goroutine-%02d", i)
-			if err := initcmd.EnsureGitignore(dir, []string{entry}); err != nil {
+			if _, err := initcmd.EnsureGitignore(context.Background(), dir, []string{entry}); err != nil {
 				errs <- err
 			}
 		}()
