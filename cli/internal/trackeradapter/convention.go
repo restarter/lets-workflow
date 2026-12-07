@@ -349,7 +349,7 @@ func LoadConventionDiagnosed(mainRoot, tracker, pluginRoot string) (Convention, 
 		if _, declared := raw.keys["id"]; !declared {
 			if praw, ok := loadPlugin(); ok {
 				if declaresKeys(raw, "branch", "worktree-branch") {
-					warn(ReasonAdapterLagsPlugin, "branch: / worktree-branch: in "+adapterRel+" are ignored - the plugin's copy, which declares id:, is used instead. Run /lets:update, or add id: to the installed adapter")
+					warn(ReasonAdapterLagsPlugin, "branch: / worktree-branch: in "+adapterRel+" are ignored - the plugin's copy, which declares id:, is used instead. Run /lets:update; a branch: / worktree-branch: of your own goes in "+boardRel+" (user-owned; it overlays the adapter per key)")
 				}
 				base, baseSource = praw, SourcePlugin
 				d.Reasons = append(d.Reasons, ReasonAdapterLagsPlugin)
@@ -386,7 +386,7 @@ func LoadConventionDiagnosed(mainRoot, tracker, pluginRoot string) (Convention, 
 		}
 		if declaresKeys(board, "accept") || declaresKeys(base, "accept") {
 			d.Reasons = append(d.Reasons, ReasonKeysIgnoredNoID)
-			warn(ReasonKeysIgnoredNoID, "accept: is ignored - it only tells adopt which names carry a task id, and no id: is declared. Declare id: under ## Worktree in "+boardRel)
+			warn(ReasonKeysIgnoredNoID, "accept: is ignored - it only tells adopt which names carry a task id, and no id: is declared. "+IDLineHint(boardRel))
 		}
 	}
 	return c, d
@@ -436,6 +436,12 @@ func declaresKeys(raw rawConvention, keys ...string) bool {
 	return false
 }
 
+// IDLineHint is the exact line a board adds to declare its task-id grammar
+// (lets-3ii73): parseRaw refuses a near-miss, so the hint shows the syntax.
+func IDLineHint(boardRel string) string {
+	return "Add one line under ## Worktree in " + boardRel + ": id: `<your task-id pattern>`. - the pattern in backticks, then a period, e.g. id: `[0-9]+`."
+}
+
 // templatesWithoutIDMessage names each honoured template and where it came from.
 func templatesWithoutIDMessage(c Convention, tracker string) string {
 	var parts []string
@@ -450,7 +456,7 @@ func templatesWithoutIDMessage(c Convention, tracker string) string {
 		}
 		parts = append(parts, fmt.Sprintf("%s: `%s` (%s)", k, tmpl, sourceFile(src, tracker)))
 	}
-	return "new branches follow " + strings.Join(parts, "; ") + ", but no id: is declared - LETS reads no task id back off a branch name (detect-task, adopt, sweep and the statusline keep the legacy shapes; the task-state file still names the task). Declare id: (your task-id pattern, e.g. `[0-9]+`) under ## Worktree in " + boardFile("", tracker)
+	return "new branches follow " + strings.Join(parts, "; ") + ", but no id: is declared - LETS reads no task id back off a branch name (detect-task, adopt, sweep and the statusline keep the legacy shapes; the task-state file still names the task). " + IDLineHint(boardFile("", tracker))
 }
 
 // sourceFile names the file behind a Source value.

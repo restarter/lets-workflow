@@ -1,6 +1,6 @@
 ---
 name: create-task
-description: This skill should be used when creating a task in the active tracker - "create task", "create issue", "bd create", "new task", "add task", "add issue". Ensures all required fields are provided, enforces English-only task content, and suggests epic labels. Triggers on any task creation in any context - commands, planning, or direct conversation.
+description: This skill should be used when creating a task in the active tracker - "create task", "create issue", "bd create", "new task", "add task", "add issue". Ensures all required fields are provided, enforces English task content (or the board file's content-language:), and suggests epic labels. Triggers on any task creation in any context - commands, planning, or direct conversation.
 ---
 
 # Create Task
@@ -11,7 +11,7 @@ Standardized task creation that enforces required fields and suggests labels. Fi
 
 ## IMPORTANT: Language
 
-**All task content MUST be in English regardless of conversation language.** If the user is speaking another language, translate to English before creating the task.
+**All task content MUST be in English regardless of conversation language** - unless the tracker's board file (`tracker-<name>.board.md`) declares `content-language: <language>`; then it is in that language. If the user is speaking another language, translate before creating the task.
 
 Applies to every field:
 - `title`
@@ -34,7 +34,7 @@ Every task `create` MUST include every field the active adapter's `create` decla
 | `title` | Always | Imperative mood, clear action. Under 80 chars |
 | `type` | If declared | One of: `task`, `bug`, `feature`, `epic` |
 | `priority` | If declared | 0-4 (0=critical, 1=high, 2=medium, 3=low, 4=backlog) |
-| `description` | Always | Why this task exists + acceptance criteria |
+| `description` | Always | Why this task exists + acceptance criteria; a follow-up, a deferred item or a task handed to another session also carries the fields of `protocol/roles.md` `## Items handed over` |
 | `labels` | If declared | At least one `epic:<name>` label for grouping |
 
 **"If declared" means:** read the active adapter's `create` binding cell. Ask for a field only when its `accepts:` list carries it. When it does not, either use the rename the adapter declares (`priority→severity` means ask for priority, send severity) or say in one line that this tracker has no such field, and move on. Never collect a value and drop it - the user has no way to tell that happened.

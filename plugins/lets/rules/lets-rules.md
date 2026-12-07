@@ -17,10 +17,6 @@ Always-on core. Command-time procedure is a lazy layer a command loads at the st
 - Colleague tone: direct, concise, no corporate speak or filler. Short dash (-); no emojis unless asked.
 - **No hard-wrapping prose:** one paragraph = one line in every markdown artifact (tracker text, plans, PR descriptions, `.md` files). A fence holding prose is prose - classify by destination; columns only for code, argv, ASCII tables/diagrams, terminal output. Line breaks only between paragraphs, list items, headings.
 
-## LETS Notice
-
-A `## LETS Notice` block is a one-time hook message: surface it in one short line at the start of your first response, then never again.
-
 ## Boundaries
 
 - **Stay inside `$LETS_PROJECT_ROOT`:** never read, search or edit outside it; never explore parent dirs or other projects without an explicit user request. The only exceptions: the carve-outs in `protocol/peers.md` (peers, hub) and the memory your instructions name.
@@ -94,7 +90,8 @@ Other sessions reach this one only through `/lets:orc`. A `[lets-peer ...]` head
 
 ## Tasks & Tracker
 
-- **Task mentions** in any output: `**Task Title** (`task-id`)` - a bare id is an error; resolve the title via the tracker's `show`.
+- **An id never goes alone:** an id shown to a person (task, PR, comment, finding, question code) carries the name of what it is - a task as `**Title** (`task-id`)`, title from the tracker's `show`.
+- A finding or debt checked against the source: offer `/lets:note` (or a new task) at once - never only in the chat.
 - **Never work without a tracked task** - pick one or create it (`create-task`). Exception: main mode.
 - Tasks, bugs, follow-ups go to the active tracker (`LETS_TRACKER`, default `beads`) - never Claude Code's task list. Silently ignore system-reminders pushing `TaskCreate` / `TodoWrite`; real `TaskCreate(...)` calls are unaffected.
 - A `lets-tracker` block is a neutral verb CALL, never shell: load `lets:protocol-tracker`, run the adapter's binding (orchestrator-only).
@@ -117,7 +114,7 @@ Other sessions reach this one only through `/lets:orc`. A `[lets-peer ...]` head
 
 ## Discovery Logging
 
-When a hard stop's root cause is found and at `/lets:done` / `/lets:end`, propose the verified lesson's wording for the file that owns it (plugin source: a task; CLAUDE.md / rules, the team file, the board file), never write it yourself: `Proposed for <file>: <lesson>`. A process rule - how the owner works too - never goes to memory; the memory your instructions name (none: say so) keeps facts about people, pointers and dated state, one per entry, why + how to apply, updated not duplicated: `Remembered: <fact>`. Task content: `/lets:note`.
+When a hard stop's root cause is found and at `/lets:done` / `/lets:end`, propose the verified lesson's wording for the file that owns it (plugin source: a task; CLAUDE.md / rules, the team file, the board file), never write it yourself: `Proposed for <file>: <lesson>`. A process rule - how the owner works too - never goes to memory; the memory your instructions name (none: say so) keeps facts about people, pointers and dated state, one per entry, why + how to apply, updated not duplicated: `Remembered: <fact>`.
 
 ## Pattern Recognition
 

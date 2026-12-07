@@ -159,7 +159,7 @@ func writeNotice(w io.Writer, msgs []string) error {
 	if len(keep) == 0 {
 		return nil
 	}
-	notice := "## LETS Notice\n\n" + strings.Join(keep, "\n\n") + "\n\n→ Surface this to the user at the start of your next response (one line), then continue - do not skip it."
+	notice := "## LETS Notice\n\n" + strings.Join(keep, "\n\n") + "\n\n→ Surface this to the user once, in one line at the start of your next response, then continue - do not skip it."
 	if _, err := fmt.Fprintln(w, notice); err != nil {
 		return err
 	}
