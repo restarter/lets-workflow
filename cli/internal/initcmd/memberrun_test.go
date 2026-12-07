@@ -430,7 +430,7 @@ func delegatedContractProblems(f map[string]string) []string {
 		}
 	}
 	for _, key := range []string{"execute", "agent"} {
-		for _, bad := range []string{"rebase -i", "branch -r --contains"} {
+		for _, bad := range []string{"rebase -i", "branch -r --contains", "--autosquash"} {
 			if strings.Contains(f[key], bad) {
 				add(key + " must never carry " + bad)
 			}
@@ -620,6 +620,7 @@ func TestMemberRun(t *testing.T) {
 		{"overlap not stopped", "execute", "reports `blocked` with reason `overlap`", "applies it anyway", "reviewed by sha", 1},
 		{"record loses review_sha", "execute", `"review_sha": null, `, "", "review_sha", 1},
 		{"interactive rebase", "agent", "no amend, no rebase, no reset", "no amend, `git rebase -i` to tidy, no reset", "rebase -i", 1},
+		{"autosquash restored", "execute", "the 5-D.8 run review accepted -> clean up,", "the 5-D.8 run review accepted -> `git rebase --autosquash --no-autostash {start}`, clean up,", "--autosquash", 1},
 		{"pipelined row back on --fixup", "agent", "an ordinary commit, never `--fixup`", "`git commit --fixup=<that sha>`", "pipelined with an ordinary commit", 1},
 		{"isolated row loses --fixup", "agent", "a correction is a `git commit --fixup=<that sha>`", "a correction is a new commit", "isolated with --fixup", 1},
 		{"amendment loses its message", "execute", "carries the fix's COMMIT MESSAGE", "carries nothing", "corrected by an ordinary commit", 1},
