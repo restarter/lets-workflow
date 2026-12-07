@@ -213,15 +213,6 @@ func askTagBetween(s, from, to string) string {
 	return rest
 }
 
-func sortedKeys(m map[string]bool) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
-}
-
 func askTagScope(t *testing.T) (map[string]string, string) {
 	t.Helper()
 	root := pluginDir(t)

@@ -55,8 +55,9 @@ func orcaRead() (map[string]orcaMatch, *OrcaView) {
 		f    *orcacmd.Failure
 	}
 	ch := make(chan result, 1)
+	list := listOrcaAgents // read the seam once, here: the goroutine may outlive the caller
 	go func() {
-		info, f := listOrcaAgents(ctx)
+		info, f := list(ctx)
 		ch <- result{info, f}
 	}()
 	var r result
