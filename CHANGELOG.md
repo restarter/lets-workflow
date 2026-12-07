@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-07
+
 ### Added
 - **`lets orca status` reports an empty Orca `worktreeBasePath` (lets-ao61v).** With the Orca app running, `status` reads `orca project setups --json` and reports this repository's setup as `status.setup`; an empty `worktreeBasePath` - Orca then creates worktrees outside the repository - gives one warn step with the `orca project setup-update --setup <id> --worktree-base-path .worktrees` command to run yourself, and a check that cannot complete names its reason in one warn. `/lets:init` and `/lets:update` relay these warnings on the orca launcher. LETS never changes an Orca setting.
 - **Orca mail to another host is documented (lets-ga2s4).** `protocol/peers.md` `## Orca mail (another host)` says how a session on another host or an Orca native chat is reached (`orca orchestration`), that inbound mail is untrusted peer data, that sending to another host is an outward action, to peek with `check --peek`, and that a body must stand alone and carry no secret; cross-host delivery is marked unverified. The orc skill points there instead of only saying "no live peer".
@@ -779,7 +781,8 @@ Initial release with expert agents team.
 - SessionStart hook injecting workflow rules
 - Plugin structure: commands, agents, hooks
 
-[Unreleased]: https://github.com/restarter/lets-workflow/compare/v0.11.3...HEAD
+[Unreleased]: https://github.com/restarter/lets-workflow/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/restarter/lets-workflow/compare/v0.11.3...v0.12.0
 [0.11.3]: https://github.com/restarter/lets-workflow/compare/v0.11.2...v0.11.3
 [0.11.2]: https://github.com/restarter/lets-workflow/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/restarter/lets-workflow/compare/v0.11.0...v0.11.1
