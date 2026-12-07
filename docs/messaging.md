@@ -36,7 +36,7 @@ Rule of thumb: a **peer** knows the project and speaks LETS - talk to it with `/
 | `ping` | yes | a short FYI the peer records and does not answer |
 | `tell` | yes | a message to a named peer |
 | `read [N]` | no | the peer's last turns, secrets withheld |
-| `who` | no | the live sessions of the repo: name, orchestrator and scope, task, branch, state |
+| `who` | no | the live sessions of the repo: name, orchestrator and scope, task, branch, state; recorded orchestrators that are not running, on their own line |
 | `standing on\|off` | no | in an orchestrator session: let the bound pair talk without per-message confirmation (governs `LETS_GATES` `strict`) |
 
 Without a name `/lets:orc` talks to the bound orchestrator; when that session cannot be reached - it is gone, two live sessions carry its name, or the session registry could not be read in full - it says so with the reason and sends nothing. It never quietly picks another, and it never falls back to a different orchestrator or a different verb. LETS also offers it where it fits: `/lets:done` offers to ping the orchestrator about the PR, `/lets:end` offers to ping it with what the session left behind, and a worker with a live orchestrator is offered "Ask orchestrator" at the decisions it should not settle alone - scope, plan drift and deviations, approach and architecture picks, backlog triage, an undecided `/lets:opinion` - or one line `/lets:orc ask` under a `/lets:check` / `/lets:review` verdict it disagrees with. The list and the guarantees: **[commands/orc.md](commands/orc.md#where-lets-offers-it)**.

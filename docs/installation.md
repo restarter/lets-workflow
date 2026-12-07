@@ -131,7 +131,7 @@ With plugin auto-update enabled (above), staying current is a single self-drivin
 
 - Each run advances one step and shows exactly one next action (binary → plugin → reload → done).
 - If the binary is behind, `/lets:update` offers to run the installer in-session (approval-gated) — no terminal needed.
-- If the plugin is behind, `/lets:update` offers to refresh it on disk in-session (approval-gated). A session keeps the plugin it started with, so the step after that is always `/reload-plugins` or a new session - `/lets:update` says so instead of asking you to re-run it, and it checks your project against the plugin actually installed, not the one this session loaded.
+- If the plugin is behind, `/lets:update` offers to refresh it on disk in-session (approval-gated). A session keeps the plugin it started with, so the step after that is always the reload `/lets:update` names (`/reload-plugins`, or a new session; after a rules sync, a restart - `/exit`, then reopen Claude Code in this directory) - it says so instead of asking you to re-run it, and it checks your project against the plugin actually installed, not the one this session loaded.
 - From a worktree it checks the binary, the plugin and the global rules, and names the main checkout for the project files.
 - The global rules (`~/.claude/rules/lets-rules.md`) are only reported: the session hook keeps them current (see [User-scope install](#user-scope-install-global-rules)).
 - It also refreshes `.lets/.env` and the tracker adapter file. To switch trackers, edit `LETS_TRACKER` in `.lets/.env` and run `/lets:update` - it installs the new adapter and cleans up the old one.
