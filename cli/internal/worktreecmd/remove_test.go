@@ -448,7 +448,7 @@ func TestRemove_NoUpstreamNothingNewRemoves(t *testing.T) {
 	}
 }
 
-// An upstream configured but gone - /lets:done's squash merge deleted the remote
+// An upstream configured but gone - a squash-merged PR's --delete-branch deleted the remote
 // branch and a fetch pruned it: the commits are on no remote, yet merged. Remove
 // keeps today's warn, never a false 21 (skeptic2).
 func TestRemove_GoneUpstreamKeepsWarn(t *testing.T) {

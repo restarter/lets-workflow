@@ -101,9 +101,10 @@ Then, inside the Claude Code session:
 | Command | Description |
 |---------|-------------|
 | `/lets:start` | Start session - restore context, show tasks, create feature branch (`--main` = no-task project-assistant mode) |
+| `/lets:continue` | Resume the in-progress task - alias of `/lets:start --continue` |
 | `/lets:end` | End session - save progress, sync tasks, write snapshot (`--session`, aliases `--snapshot` / `--pre-compact` / `--compact`, banks a snapshot without ending) |
 | `/lets:commit` | Commit with review and conventional commit format |
-| `/lets:done` | Finish task - create PR (GitHub or Bitbucket) or merge locally |
+| `/lets:done` | Finish task - create PR (GitHub or Bitbucket) or merge locally; `--end` then ends the session |
 | `/lets:status` | Read-only orient snapshot — where you are, what's in flight, what's next (tracker-universal) |
 | `/lets:note` | Add note to active task (`--session`, aliases `--snapshot` / `--pre-compact` / `--compact`, snapshots the session; `--team` writes a fact or a decision into the standing team's file) |
 

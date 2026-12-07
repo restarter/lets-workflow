@@ -1,12 +1,13 @@
 ---
 description: Finish a task - document, create PR or merge, close
+argument-hint: "[--end]"
 ---
 
 # Task Done
 
 Complete the current task. Document work, create PR or merge locally, close in the tracker.
 
-**This is NOT session end.** Use `/lets:end` to end a session. `/lets:done` finishes a TASK.
+**This is NOT session end.** Use `/lets:end` to end a session. `/lets:done` finishes a TASK. **`--end`** (its only argument) finishes the task, then runs `/lets:end` in place of Step 9's Next step question (Step 9 **`--end`**); every gate before that asks as written. When this run stops - before Step 9 (Cancel, Fix first, Keep working, a STOP, a HARD-FAIL), or at a Step 9 **Merge & close** whose merge does not reach `MERGED` (queued, failed) - `/lets:end` does not run, and the run's last line is `--end skipped: done stopped at <where>`.
 
 > **Convention used in this file (per CLAUDE.md "Naming Convention: LETS_*"):**
 > - `{LETS_FOO}` placeholder inside ` ```bash ` snippets AND AskUserQuestion strings - the orchestrator substitutes the literal value before running / before the tool call. Required because Bash tool calls are fresh shells (`$LETS_FOO` unset) and AskUserQuestion renders strings literally.
@@ -664,22 +665,22 @@ Read the status `close` returned. `closed` -> report the task closed. Another st
 
 Runs only after the owner answered Step 6's Merge question with **Finish** (or the gh fallback with **Local merge**), at every level.
 
-Cannot `git checkout` or `git branch -d` from inside a worktree. Use `git -C` to operate on the main repo:
+Cannot `git checkout` or `git branch -d` from inside a worktree, and the main checkout is not this session's to switch - it may hold other work or another session. Merge there with `git -C` only when it is already on the merge branch:
 
 Use `$LETS_MERGE_BRANCH` from LETS Config for target branch.
 
 ```bash
 MAIN_ROOT=$(cd "$(git rev-parse --git-common-dir)/.." 2>/dev/null && pwd)
 BRANCH=$(git branch --show-current)
-
-# Ensure main repo is on the merge branch before merging
 MAIN_CURRENT=$(git -C "$MAIN_ROOT" branch --show-current)
-if [ "$MAIN_CURRENT" != "{LETS_MERGE_BRANCH}" ]; then
-  git -C "$MAIN_ROOT" checkout {LETS_MERGE_BRANCH}
+if [ "$MAIN_CURRENT" = "{LETS_MERGE_BRANCH}" ]; then
+  git -C "$MAIN_ROOT" merge "$BRANCH"
+else
+  echo "MAIN_NOT_ON_MERGE_BRANCH $MAIN_ROOT ${MAIN_CURRENT:-detached}"
 fi
-
-git -C "$MAIN_ROOT" merge "$BRANCH"
 ```
+
+`MAIN_NOT_ON_MERGE_BRANCH` -> STOP: nothing merged, the task is not closed, and the main checkout is untouched - one line `Main checkout {MAIN_ROOT} is on {MAIN_CURRENT}, not {LETS_MERGE_BRANCH} - switch it there, then re-run /lets:done`.
 
 After merge - when Step 3 chose **PR only, keep open**, skip the `close` and say the task stays open (the merge was the user's pick; only the close is skipped):
 ```lets-tracker
@@ -715,6 +716,8 @@ Do NOT delete the branch or remove the worktree here - `/lets:worktree remove` h
 - **the task is still open** (Bitbucket, **PR only, keep open** - trunk and local merge included -, the Merge question's **Not now**) -> the variant's "Next step" card as written, without "Merge & close": the task is still active and its handlers carry the checkout to the merge branch, so it stays a real choice.
 
 **PR watch (the PR stays open).** In every "After PR" variant, a **Stay on branch** / **Stay here** pick on the card shown while the PR stays open (the Merge question's **Not now**, **PR only, keep open**, Bitbucket, the `strict` card) arms the watch of `/lets:review-round` on PR #{number} as the turn's last action: Read `${CLAUDE_PLUGIN_ROOT}/commands/review-round.md` `## Watch` unless its text is in your current context, and run its **Arm** - arm only, no round now; its baseline is the ids **Comments first** read, and the comments it listed stay with `/lets:review-round {number}`. It wakes this session on a new comment or review, a failed or all-green check, a merge or a close; it merges, posts and closes nothing - the Merge question stays here. While it is armed, this command's questions go out as plain text (`## Watch` **Questions while armed**). Its one line says it lives with this session.
+
+**`--end` (finish, then end the session).** With `--end`, every variant runs as written up to its "Next step" question - the Session record, its status lines, the Branch summary or Ping offer, and the Merge question of "Merge by level" (at `strict` too) - and a **Merge & close** answer runs the variant's handler, its branch switch and cleanup reminder included; a merge that does not reach `MERGED` stops the run there, with the skip line above. Then, instead of its "Next step" card or Nav box, it runs `Skill(skill: "lets:end")` - with no branch switch of its own (the **End session** handlers switch first; `--end` does not) and no PR watch - and `/lets:end` prints its footer here as this response's only footer, an exception to the core rule that a `/lets:*` called by another emits none; this command emits none. A worktree variant prints its cleanup reminder before it runs `/lets:end`, and nothing after it.
 
 ### After trunk-mode finish (HEAD == `$LETS_MERGE_BRANCH`):
 
@@ -804,7 +807,7 @@ AskUserQuestion(
 
 When Step 3 chose **PR only, keep open**, nothing here runs: the PR stays open, the task stays open, and one line says so. Otherwise, by level:
 
-- `strict` -> the variant's card, with its "Merge & close" option.
+- `strict` -> the variant's card, with its "Merge & close" option; with `--end` (no card) the Merge question below instead.
 - `standard` / `minimal` -> "Merge & close" is its own question (`merge` asks at every level), then the next step of "By level":
 
 Ask: gate merge
@@ -814,7 +817,7 @@ AskUserQuestion(
     question: "Merge PR #{number} and close {task title}?",
     header: "Merge",
     options: [
-      { label: "Merge & close", description: "Merge PR #{number}, close the task" },
+      { label: "Merge & close", description: "Merge PR #{number} ({merge-method}), close the task" },
       { label: "Not now", description: "Leave the PR and the task open" }
     ],
     multiSelect: false
@@ -825,6 +828,8 @@ AskUserQuestion(
   **Merge & close** -> the variant's "Merge & close" handler. **Not now** -> nothing merges.
 
 No level merges without this question or the `strict` card: no wait-and-merge, and never GitHub auto-merge (it would merge after this session closed the task's books).
+
+**Merge method (every merge handler).** `{merge-method}` is the method flag of `gh pr merge` that the project's own instructions state for PR merges - CLAUDE.md, `.claude/rules/*.md`, or a doc they point to (e.g. "squash-merge PRs" -> `--squash`, "rebase PRs" -> `--rebase`). Nothing stated -> `--merge`: a merge commit, so every commit keeps its hash. Never read the repository's GitHub merge settings and never ask for a method: a method the repository refuses fails the merge, and the handler's "If merge fails" step reports it.
 
 **Merge result (every merge handler).** Right after `gh pr merge`, read `gh pr view {number} --json state`. Only when `state` is `MERGED` does the handler go on - close the task, switch branches, remind the worktree cleanup. Queued (the merge output says so, or `state` is still `OPEN` with a queue entry) -> `queued in the merge queue - the task stays open; re-run /lets:done once it merged`; anything else -> `merge did not complete - the task stays open`. No close, no checkout, no cleanup reminder in either case; a later `/lets:done` sees the merged PR through the Existing-PR Guard (`shipped`) and closes the task then.
 
@@ -848,7 +853,7 @@ AskUserQuestion(
     question: "Task done. What's next?",
     header: "Next step",
     options: [
-      { label: "Merge & close", description: "Merge PR #{number}, close task, switch to {LETS_MERGE_BRANCH}" },
+      { label: "Merge & close", description: "Merge PR #{number} ({merge-method}), close task, switch to {LETS_MERGE_BRANCH}" },
       { label: "Stay on branch", description: "Stay on the feature branch and watch PR #{number} for comments and checks" },
       { label: "Next task", description: "Switch to {LETS_MERGE_BRANCH}, then claim another task via take-task" },
       { label: "End session", description: "Switch to {LETS_MERGE_BRANCH}, run /lets:end" }
@@ -860,7 +865,7 @@ AskUserQuestion(
 
 **Handle response:**
 - **Merge & close**:
-  1. `gh pr merge {number} --squash --delete-branch`
+  1. `gh pr merge {number} {merge-method} --delete-branch` (**Merge method** in "Merge by level")
   2. **Merge result** ("Merge by level"): read `gh pr view {number} --json state`; only when `state` is `MERGED` go on to step 3. Queued or not merged -> say so (`queued in the merge queue` / `merge did not complete`), the task stays open, no checkout - fall back to "Stay on branch"
   3. close the task (tracker `close` verb) - read what it returned: `closed` means closed; another status means the board advanced the task instead, so report the handoff and do NOT call it done; no status means no tracker; a failed close HARD-FAILs
   4. `git checkout {LETS_MERGE_BRANCH} && git pull`
@@ -890,7 +895,7 @@ AskUserQuestion(
     question: "PR #{number} ready. What's next?",
     header: "Next step",
     options: [
-      { label: "Merge & close", description: "Merge PR #{number}, close task" },
+      { label: "Merge & close", description: "Merge PR #{number} ({merge-method}), close task" },
       { label: "Stay here", description: "Stay in this worktree and watch PR #{number} for comments and checks" },
       { label: "End session", description: "Run /lets:end - save context and wrap up" }
     ],
@@ -903,7 +908,7 @@ No "Next task" option - can't switch branches in a worktree. To start a new task
 
 **Handle response:**
 - **Merge & close**:
-  1. `gh pr merge {number} --squash --delete-branch`
+  1. `gh pr merge {number} {merge-method} --delete-branch` (**Merge method** in "Merge by level")
   2. **Merge result** ("Merge by level"): read `gh pr view {number} --json state`; only when `state` is `MERGED` go on to step 3. Queued or not merged -> say so (`queued in the merge queue` / `merge did not complete`), the task stays open, no cleanup reminder - fall back to "Stay here"
   3. close the task (tracker `close` verb) - read what it returned: `closed` means closed; another status means the board advanced the task instead, so report the handoff and do NOT call it done; no status means no tracker; a failed close HARD-FAILs
   4. If merge fails (conflicts, checks not passed) -> inform user, fall back to "Stay here"

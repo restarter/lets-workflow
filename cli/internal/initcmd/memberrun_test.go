@@ -410,9 +410,9 @@ func delegatedContractProblems(f map[string]string) []string {
 		add("the Start preview must name the commit policy, and Start records commit_policy: pipelined")
 	}
 	pipe := between(review, "**Pipelined run (`commit_policy: pipelined`) - review by sha.**", "Check the real tree")
-	for _, need := range []string{"`git show {commit_sha}`", "`git commit --fixup={commit_sha}`", "reason `overlap`", "send the same amendment again", "**Accept makes no commit**", "`git revert --no-edit <sha>`", "never a reset"} {
+	for _, need := range []string{"`git show {commit_sha}`", "commit them as your mode's row says", "carries the fix's COMMIT MESSAGE", "reason `overlap`", "send the same amendment again", "**Accept makes no commit**", "`git revert --no-edit <sha>`", "never a reset"} {
 		if !strings.Contains(pipe, need) {
-			add("a pipelined chunk must be reviewed by sha, corrected by --fixup, stop on overlap and never reset: " + need)
+			add("a pipelined chunk must be reviewed by sha, corrected by an ordinary commit, stop on overlap and never reset: " + need)
 		}
 	}
 	isoPipe := between(pipe, "- **Isolated group** (with `--parallel`).", "- **Correct** ->")
@@ -424,22 +424,13 @@ func delegatedContractProblems(f map[string]string) []string {
 		!strings.Contains(isoPipe, "no lead commit; a patch already applied comes back out with `lets integrate --revert --patch {patch_path} --json`") {
 		add("an isolated pipelined chunk is checked (source commits, then staged paths) before the lead's commit, never committed at once")
 	}
-	for _, field := range []string{"commit_policy", "pre_rebase_head", "commit_sha", "fixups", "review_sha", "accepted_sha"} {
+	for _, field := range []string{"commit_policy", "commit_sha", "corrections", "review_sha", "accepted_sha"} {
 		if !strings.Contains(record, `"`+field+`":`) {
 			add("the run record must list " + field)
 		}
 	}
-	squash := between(completion, "**Autosquash", "A rebase conflict")
-	mergesAt := strings.Index(squash, "`git rev-list --merges {start}..HEAD` must print nothing")
-	pushedAt := strings.Index(squash, "`lets worktree pushed --branch {branch} --commit {oldest} --json`")
-	yesAt := strings.Index(squash, "only on the owner's yes")
-	rebaseAt := strings.Index(squash, "`git rebase --autosquash --no-autostash {start}`")
-	diffAt := strings.Index(squash, "`git diff {pre_rebase_head} HEAD` must print nothing")
-	if mergesAt < 0 || pushedAt < mergesAt || !strings.Contains(squash, "must return `state: not_pushed`") || yesAt < pushedAt || rebaseAt < yesAt || diffAt < rebaseAt || !strings.Contains(completion, "`git rebase --abort`") {
-		add("autosquash only on a merge-free range, after lets worktree pushed = not_pushed and the owner's yes, never autostashing, then the empty-diff check")
-	}
 	for _, key := range []string{"execute", "agent"} {
-		for _, bad := range []string{"rebase -i", "branch -r --contains"} {
+		for _, bad := range []string{"rebase -i", "branch -r --contains", "--autosquash"} {
 			if strings.Contains(f[key], bad) {
 				add(key + " must never carry " + bad)
 			}
@@ -453,8 +444,8 @@ func delegatedContractProblems(f map[string]string) []string {
 			}
 		}
 	}
-	if !strings.Contains(rows["solo"], "NEVER") || !strings.Contains(rows["pipelined"], "`git commit --fixup=<that sha>`") || !strings.Contains(rows["pipelined"], "reason `overlap`") || !strings.Contains(rows["pipelined"], "NEVER push") || !strings.Contains(rows["pipelined"], "only in this mode and `isolated`") {
-		add("implementer.md must commit only in the pipelined and isolated rows, with --fixup and the overlap stop")
+	if !strings.Contains(rows["solo"], "NEVER") || !strings.Contains(rows["pipelined"], "an ordinary commit, never `--fixup`") || !strings.Contains(rows["pipelined"], "carries its COMMIT MESSAGE") || !strings.Contains(rows["isolated"], "a correction is a `git commit --fixup=<that sha>`") || !strings.Contains(rows["pipelined"], "reason `overlap`") || !strings.Contains(rows["pipelined"], "NEVER push") || !strings.Contains(rows["pipelined"], "only in this mode and `isolated`") {
+		add("implementer.md must commit only in the pipelined and isolated rows - pipelined with an ordinary commit, isolated with --fixup - with the overlap stop")
 	}
 
 	for _, key := range []string{"execute", "agent"} {
@@ -627,12 +618,12 @@ func TestMemberRun(t *testing.T) {
 		{"pipelined allowed under auto", "execute", "and under `--auto` it is REFUSED.", "and under `--auto` it is allowed.", "--pipelined must need", 1},
 		{"review reads the tree", "execute", "the review block is `git show {commit_sha}`", "the review block is `git diff HEAD`", "reviewed by sha", 1},
 		{"overlap not stopped", "execute", "reports `blocked` with reason `overlap`", "applies it anyway", "reviewed by sha", 1},
-		{"autosquash without the pushed check", "execute", "`lets worktree pushed --branch {branch} --commit {oldest} --json` (every configured remote) must return `state: not_pushed`", "`git log` must look unpushed", "autosquash only on", 1},
-		{"interactive rebase", "execute", "`git rebase --autosquash --no-autostash {start}`", "`git rebase -i --autosquash --no-autostash {start}`", "rebase -i", 1},
-		{"autosquash over a merge", "execute", "0. `git rev-list --merges {start}..HEAD` must print nothing", "0. merges are fine", "merge-free range", 1},
-		{"autosquash autostashes", "execute", "`git rebase --autosquash --no-autostash {start}`", "`git rebase --autosquash {start}`", "never autostashing", 1},
 		{"record loses review_sha", "execute", `"review_sha": null, `, "", "review_sha", 1},
-		{"pipelined row loses fixup", "agent", "`git commit --fixup=<that sha>`", "`git commit --amend`", "--fixup and the overlap stop", 1},
+		{"interactive rebase", "agent", "no amend, no rebase, no reset", "no amend, `git rebase -i` to tidy, no reset", "rebase -i", 1},
+		{"autosquash restored", "execute", "the 5-D.8 run review accepted -> clean up,", "the 5-D.8 run review accepted -> `git rebase --autosquash --no-autostash {start}`, clean up,", "--autosquash", 1},
+		{"pipelined row back on --fixup", "agent", "an ordinary commit, never `--fixup`", "`git commit --fixup=<that sha>`", "pipelined with an ordinary commit", 1},
+		{"isolated row loses --fixup", "agent", "a correction is a `git commit --fixup=<that sha>`", "a correction is a new commit", "isolated with --fixup", 1},
+		{"amendment loses its message", "execute", "carries the fix's COMMIT MESSAGE", "carries nothing", "corrected by an ordinary commit", 1},
 		{"isolated pipelined commits at once", "execute", "4. **Only then the lead's commit**", "0. **Committed by the lead at once**", "before the lead's commit", 1},
 		{"unscoped gate sentence returns", "rules", "`/lets:execute` (plan mode inline, the Start gate delegated)", "`/lets:execute` (after its plan-mode approval)", "still asserts", 1},
 		{"a replacement keeps the old report path", "execute", "a replacement never writes an earlier generation's report", "keep the copied lines", "new generation's round-0 REPORT_FILE", 1},
@@ -987,7 +978,7 @@ var deviationNeedles = []struct{ key, section, name, needle string }{
 	{"agent", "", "the implementer fixes, notes, continues", "**Fix, note, continue** (the core rules' deviation stop, at every level)"},
 	{"agent", "", "the implementer adds only the test file", "The test file is the ONLY path you may add yourself."},
 	{"agent", "", "pipelined / isolated: the implementer never commits the test file", "**In `pipelined` / `isolated` mode never commit it:** commit only the paths YOU MAY WRITE ONLY lists, leave the test file uncommitted in the tree"},
-	{"agent", "", "the test file is committed only after an owner-approved amendment", "An AMENDMENT that names the path as owner-approved adds it to YOU MAY WRITE ONLY; only then commit it, as a `git commit --fixup=<that chunk's sha>`."},
+	{"agent", "", "the test file is committed only after an owner-approved amendment", "An AMENDMENT that names the path as owner-approved adds it to YOU MAY WRITE ONLY; only then commit it - in `pipelined` mode as a new commit with the AMENDMENT's COMMIT MESSAGE"},
 	{"agent", "", "the implementer stops only on an unsettled approach", "A **deviation** is a change of the plan's APPROACH you cannot settle inside the chunk"},
 	{"agent", "", "the implementer may write the test file", "plus a test file your Verify needs (named in your report's `**Deviation (resolved)**` block) - no other path."},
 	{"agent", "## Status", "complete allows the resolved test file", "only allowed files were touched (plus a test file your Verify needs, named in `**Deviation (resolved)**`)"},

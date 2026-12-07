@@ -20,7 +20,7 @@ Then, at `strict`, one confirmation - **Finish** or **Keep working** - worded fo
 |------|----------------------|---------------------|
 | `github` | Pushes the branch and opens a PR with `gh` - or pushes to the branch's open PR | Stays open until the PR merges |
 | `bitbucket` | Pushes the branch and opens a PR with `bbb` - or pushes to the branch's open PR | Stays open until the reviewer merges |
-| `local` (or any unrecognized value) | Merges into the merge branch locally and deletes the branch | Closed - unless the scope check chose **PR only, keep open** |
+| `local` (or any unrecognized value) | Merges into the merge branch locally and deletes the branch - from a worktree only when the main checkout is already on the merge branch; otherwise it stops and says so | Closed - unless the scope check chose **PR only, keep open** |
 | Trunk-mode (you are on the merge branch) | Pushes the merge branch - no PR, since source and target are the same | Closed - unless the scope check chose **PR only, keep open** |
 
 **The PR is read back.** A URL proves a PR exists, not that it can merge. After creating a GitHub PR, or pushing to the branch's open one, `/lets:done` looks at it and tells you what it found: mergeable and clean; mergeable but checks running or failing; or blocked, behind, or conflicting - and a PR born with conflicts gets no merge ref, so its CI will not run at all until the conflict is resolved.
@@ -33,7 +33,7 @@ If `gh` is not authenticated, it offers a local merge for this task or cancellin
 
 | Option | What it does |
 |--------|--------------|
-| Merge & close (GitHub) | Merges the PR, then closes the task and switches back to the merge branch only once GitHub reports the PR `MERGED` - a PR added to a merge queue, or a merge that did not complete, leaves the task open and says so; a later `/lets:done` closes it after the merge. It asks at every level (the core rules' `## Gates` `merge` row): at `strict` it is one of the options, at `standard` / `minimal` its own question. It never merges on its own, never arms GitHub auto-merge, and never merges a PR whose scope check chose **PR only, keep open** |
+| Merge & close (GitHub) | Merges the PR - with the method your project's instructions state (CLAUDE.md, `.claude/rules`, or a doc they point to), else as a merge commit that keeps every commit's hash - then closes the task and switches back to the merge branch only once GitHub reports the PR `MERGED` - a PR added to a merge queue, or a merge that did not complete, leaves the task open and says so; a later `/lets:done` closes it after the merge. It asks at every level (the core rules' `## Gates` `merge` row): at `strict` it is one of the options, at `standard` / `minimal` its own question. It never merges on its own, never arms GitHub auto-merge, and never merges a PR whose scope check chose **PR only, keep open** |
 | Stay on branch / Stay here | Keeps you on the branch for PR fixes or follow-up work. While the PR stays open it is an option of the Next step question at every level, and picking it also arms `/lets:review-round <PR> --watch` - this session is woken on new comments, a failed or all-green check, or a merge, and the watch ends with the session. After a closed task it is the default and needs no line |
 | Next task | Back to the merge branch, then claims another task |
 | End session | Runs `/lets:end` |
@@ -41,6 +41,8 @@ If `gh` is not authenticated, it offers a local merge for this task or cancellin
 A Bitbucket PR has no **Merge & close** - the reviewer merges it in Bitbucket. In a worktree there is no branch switch; after a local merge it offers to remove the worktree. When the session is bound to an orchestrator, it also offers to ping it with the PR link - nothing is sent unless you pick that. In a standing team's worktree it sends the orchestrator one branch summary instead - the PR, its commits, the plan and its deviations, the checks run, what is still open: your typed `/lets:done` there is the request, so at `standard` / `minimal` it goes out with a `sending:` preview and at `strict` it asks first ([`protocol/roles.md` `## Team flow`](../../plugins/lets/protocol/roles.md)).
 
 Picking an option that names a `/lets:*` command runs that command, with its own gates.
+
+**`/lets:done --end`** finishes the task and ends the session in one command: every question above still asks (a PR's Merge question too, at every level), then `/lets:end` runs in place of the Next step choice. When `/lets:done` stops early (Fix first, Keep working, Cancel, a failure), the end does not run and the last line says where it stopped.
 
 ## What it never does
 
