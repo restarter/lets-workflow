@@ -803,6 +803,44 @@ func TestPeersProtocol_PaneMemberNames(t *testing.T) {
 	}
 }
 
+// lets-ga2s4: peers.md holds the Orca mail section and the orc skill points at it.
+func TestPeersProtocol_OrcaMail(t *testing.T) {
+	read := func(rel ...string) string {
+		b, err := os.ReadFile(filepath.Join(append([]string{pluginDir(t)}, rel...)...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	peers := read("protocol", "peers.md")
+	orc := read("skills", "orc", "SKILL.md")
+	if p := orcaMailProblems(peers, orc); len(p) > 0 {
+		t.Errorf("orca mail wiring: %v", p)
+	}
+	if len(orcaMailProblems(strings.Replace(peers, orcaMailHeading, "\n## Orca mail\n", 1), orc)) == 0 {
+		t.Error("mutation: peers.md without the Orca mail heading must fail the check")
+	}
+	if len(orcaMailProblems(peers, strings.Replace(orc, orcaMailPointer, "`protocol/peers.md`", 1))) == 0 {
+		t.Error("mutation: the orc skill without the pointer must fail the check")
+	}
+}
+
+const (
+	orcaMailHeading = "\n## Orca mail (another host)\n"
+	orcaMailPointer = "`protocol/peers.md` `## Orca mail (another host)`"
+)
+
+func orcaMailProblems(peers, orc string) []string {
+	var bad []string
+	if !strings.Contains(peers, orcaMailHeading) {
+		bad = append(bad, "protocol/peers.md lacks the ## Orca mail (another host) heading")
+	}
+	if !strings.Contains(orc, orcaMailPointer) {
+		bad = append(bad, "skills/orc/SKILL.md lacks the pointer "+orcaMailPointer)
+	}
+	return bad
+}
+
 func paneNameProblems(peers string) []string {
 	sec := sectionSpan(peers, "\n## Pane-member names across repos\n")
 	if sec == "" {
