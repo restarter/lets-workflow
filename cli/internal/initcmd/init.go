@@ -92,10 +92,20 @@ func Run(ctx context.Context, prefs Prefs, projectRoot, pluginRoot string) (Resu
 	// .mcp.json can carry a secret token, and the tracker docs promise `lets init`
 	// gitignores it - so we own that entry. `bd init` writes its own .beads/ entries
 	// (and its own auto-generated CLAUDE.md / AGENTS.md hook block); we don't speak for it.
-	if err := EnsureGitignore(projectRoot, []string{".lets/", ".worktrees/", ".mcp.json"}); err != nil {
+	// A .mcp.json git already tracks is left alone: ignoring a tracked file does
+	// nothing, so a warn step names it instead.
+	gi, err := EnsureGitignore(ctx, projectRoot, []string{".lets/", ".worktrees/", ".mcp.json"})
+	if err != nil {
 		return result, err
 	}
-	result.Add(Step{Status: StepOK, Message: ".gitignore entries"})
+	if len(gi.Added) > 0 {
+		result.Add(Step{Status: StepOK, Message: gi.Summary()})
+	} else {
+		result.Add(Step{Status: StepSkip, Message: gi.Summary()})
+	}
+	for _, w := range gi.Warnings() {
+		result.Add(Step{Status: StepWarn, Message: w})
+	}
 
 	// 3. statusline.sh migration
 	if msg, err := MigrateStatuslineSh(projectRoot); err != nil {

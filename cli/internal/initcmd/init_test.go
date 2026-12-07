@@ -16,6 +16,7 @@ func TestRun_FreshProject(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not available")
 	}
+	giIsolate(t)
 	tmp := t.TempDir()
 	gitInit(t, tmp)
 	pluginRoot := setupFakePluginRoot(t)
@@ -24,6 +25,14 @@ func TestRun_FreshProject(t *testing.T) {
 	result, err := Run(context.Background(), prefs, tmp, pluginRoot)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !hasStep(result, StepOK, ".gitignore: added .lets/, .worktrees/, .mcp.json") {
+		t.Errorf("no .gitignore added step; steps: %+v", result.Steps)
+	}
+	for _, s := range result.Steps {
+		if s.Status == StepWarn && strings.Contains(s.Message, ".gitignore") {
+			t.Errorf("fresh project got a .gitignore warn: %q", s.Message)
+		}
 	}
 
 	wantPaths := []string{
@@ -70,6 +79,7 @@ func TestRun_Idempotent(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not available")
 	}
+	giIsolate(t)
 	tmp := t.TempDir()
 	gitInit(t, tmp)
 	pluginRoot := setupFakePluginRoot(t)
@@ -97,6 +107,58 @@ func TestRun_Idempotent(t *testing.T) {
 	}
 	if !envSkipped {
 		t.Error("second run did not skip .env step (regression: re-run rewrites .env unconditionally)")
+	}
+	if !hasStep(result, StepSkip, ".gitignore: entries already ignored by git") {
+		t.Errorf("second run did not skip .gitignore; steps: %+v", result.Steps)
+	}
+}
+
+// hasStep reports whether result holds a step with exactly this status and message.
+func hasStep(result Result, status StepStatus, msg string) bool {
+	for _, s := range result.Steps {
+		if s.Status == status && s.Message == msg {
+			return true
+		}
+	}
+	return false
+}
+
+// A .mcp.json the project commits is left out of .gitignore, with a warn step.
+func TestRun_TrackedMcpJsonWarns(t *testing.T) {
+	tmp := giRepo(t)
+	giWrite(t, filepath.Join(tmp, ".mcp.json"), "{}\n")
+	giGit(t, tmp, "add", ".mcp.json")
+	giGit(t, tmp, "commit", "-q", "-m", "base")
+	prefs := Prefs{Language: "English", MergeBranch: "main", PRFlow: "local", Tracker: "beads", SkipBeads: true}
+	result, err := Run(context.Background(), prefs, tmp, setupFakePluginRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasStep(result, StepWarn, ".mcp.json is tracked by git - not added to .gitignore (it can hold a tracker token: keep secrets out of it)") {
+		t.Errorf("no tracked .mcp.json warn; steps: %+v", result.Steps)
+	}
+	if !hasStep(result, StepOK, ".gitignore: added .lets/, .worktrees/") {
+		t.Errorf("no .gitignore added step without .mcp.json; steps: %+v", result.Steps)
+	}
+	data, _ := os.ReadFile(filepath.Join(tmp, ".gitignore"))
+	if strings.Contains(string(data), ".mcp.json") {
+		t.Errorf(".gitignore got the tracked .mcp.json:\n%s", data)
+	}
+}
+
+// Init that changes a .gitignore git tracks says so.
+func TestRun_TrackedGitignoreWarns(t *testing.T) {
+	tmp := giRepo(t)
+	giWrite(t, filepath.Join(tmp, ".gitignore"), "node_modules/\n")
+	giGit(t, tmp, "add", ".gitignore")
+	giGit(t, tmp, "commit", "-q", "-m", "base")
+	prefs := Prefs{Language: "English", MergeBranch: "main", PRFlow: "local", Tracker: "beads", SkipBeads: true}
+	result, err := Run(context.Background(), prefs, tmp, setupFakePluginRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasStep(result, StepWarn, ".gitignore changed (added .lets/, .worktrees/, .mcp.json) - git tracks it: commit it") {
+		t.Errorf("no tracked .gitignore warn; steps: %+v", result.Steps)
 	}
 }
 
