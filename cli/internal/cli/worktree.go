@@ -566,25 +566,37 @@ func newWorktreeBranchNameCmd() *cobra.Command {
 	return cmd
 }
 
+// newWorktreePushedCmd is a deprecated stub (lets-d1lwa): nothing in the plugin
+// rewrites history any more. It answers unverified - never not_pushed - so an
+// older plugin's autosquash stops instead of rewriting. Removed next release.
 func newWorktreePushedCmd() *cobra.Command {
 	var jsonOut bool
-	var o worktreecmd.PushedOptions
+	var commit, branch string
+	var timeout time.Duration
 	cmd := &cobra.Command{
 		Use:   "pushed",
-		Short: "Report whether a commit is on any branch of the remote (pushed | not_pushed | unverified)",
+		Short: "Deprecated: removed next release - answers unverified",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cwd, err := os.Getwd()
-			if err != nil {
-				return emitErrorEnvelope(cmd.OutOrStdout(), jsonOut, "pushed", &worktreecmd.Error{Code: worktreecmd.ExitFilesystem, Kind: "getwd_failed", Message: err.Error(), Cause: err})
+			if !jsonOut {
+				fmt.Fprintln(cmd.OutOrStdout(), "unverified - deprecated")
+				return nil
 			}
-			res, runErr := worktreecmd.Pushed(cmd.Context(), cwd, o)
-			return emitJSONOrRender(cmd, jsonOut, false, res, func() { worktreecmd.RenderPushed(cmd.OutOrStdout(), res) }, runErr)
+			return json.NewEncoder(cmd.OutOrStdout()).Encode(map[string]any{
+				"schema_version": 1,
+				"ok":             true,
+				"subcommand":     "pushed",
+				"commit":         commit,
+				"branch":         branch,
+				"state":          "unverified",
+				"reason":         "deprecated",
+				"deprecated":     "removed next release - nothing in the plugin rewrites history any more (lets-d1lwa); run /lets:update to load the matching plugin",
+			})
 		},
 	}
-	cmd.Flags().StringVar(&o.Commit, "commit", "", "Commit sha to look for on the remote")
-	cmd.Flags().StringVar(&o.Branch, "branch", "", "Branch the commit belongs to (named in the message; its upstream remote is used)")
-	cmd.Flags().DurationVar(&o.Timeout, "timeout", 0, "Bound for each network step (default 20s)")
+	cmd.Flags().StringVar(&commit, "commit", "", "Ignored (deprecated)")
+	cmd.Flags().StringVar(&branch, "branch", "", "Ignored (deprecated)")
+	cmd.Flags().DurationVar(&timeout, "timeout", 0, "Ignored (deprecated)")
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "Emit JSON envelope")
 	return cmd
 }
