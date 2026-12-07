@@ -451,7 +451,15 @@ func ensureStatusLine(ctx context.Context, projectRoot string) (steps []Step, re
 		return steps, false, nil
 	}
 
-	// Absent or LetsBashWrapper: pick the target.
+	// Absent or LetsBashWrapper: a write is coming. Never through a symlinked
+	// .claude - git sees no index entry through it, so a tracked file behind it
+	// would look untracked.
+	if fi, err := os.Lstat(filepath.Dir(sPath)); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		add(StepWarn, filepath.Dir(sPath)+" is a symlink - LETS never writes through one; add the statusLine there yourself")
+		return steps, false, nil
+	}
+
+	// Pick the target.
 	cannotTell := func(rel string, cause error) {
 		add(StepWarn, fmt.Sprintf("could not tell whether git tracks %s (%v) - statusLine left alone", rel, cause))
 	}
@@ -490,11 +498,9 @@ func ensureStatusLine(ctx context.Context, projectRoot string) (steps []Step, re
 	}
 
 	// The local file is the target. Never written through a symlink.
-	for _, p := range []string{filepath.Dir(lPath), lPath} {
-		if fi, err := os.Lstat(p); err == nil && fi.Mode()&os.ModeSymlink != 0 {
-			add(StepWarn, p+" is a symlink - LETS never writes through one; add the statusLine there yourself")
-			return steps, false, nil
-		}
+	if fi, err := os.Lstat(lPath); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		add(StepWarn, lPath+" is a symlink - LETS never writes through one; add the statusLine there yourself")
+		return steps, false, nil
 	}
 	lTracked, terr := tracked(settingsLocalRel)
 	if terr != nil {

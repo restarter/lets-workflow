@@ -121,6 +121,18 @@ func TestStatus_SetupWorktreeBase(t *testing.T) {
 		}
 	})
 
+	t.Run("empty base path and no setup id - incomplete check, no command", func(t *testing.T) {
+		repo := repoDir(t)
+		setupsOrca(t, setupsJSON(ProjectSetup{ID: " ", HostID: "local", Path: repo}), "", false)
+		res, _ := Status(context.Background(), repo)
+		if res.Status.Setup == nil || res.Status.Setup.Reason != ReasonOutputUnrecognized {
+			t.Errorf("setup = %+v", res.Status.Setup)
+		}
+		if w := warns(res); len(w) != 1 || w[0] != "could not check Orca worktreeBasePath for this repo: "+ReasonOutputUnrecognized {
+			t.Errorf("warns = %q", w)
+		}
+	})
+
 	t.Run("base path set - no warn", func(t *testing.T) {
 		repo := repoDir(t)
 		setupsOrca(t, setupsJSON(ProjectSetup{ID: "s-1", Path: repo, WorktreeBasePath: ".worktrees"}), "", false)

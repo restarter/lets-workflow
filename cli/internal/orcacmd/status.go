@@ -80,6 +80,12 @@ func checkSetup(ctx context.Context, c *Client, cwd string, res *StatusResult) {
 		return
 	}
 	if strings.TrimSpace(match[0].WorktreeBasePath) == "" {
+		if strings.TrimSpace(match[0].ID) == "" {
+			// no id to name in the setup-update command: the row is unusable
+			res.Status.Setup.Reason = ReasonOutputUnrecognized
+			setupWarn(res, ReasonOutputUnrecognized)
+			return
+		}
 		res.Steps = append(res.Steps, Step{Status: StepWarn, Message: "Orca worktreeBasePath is empty for this repo - Orca then creates worktrees outside it; to keep them in .worktrees run: orca project setup-update --setup " + match[0].ID + " --worktree-base-path .worktrees"})
 	}
 }

@@ -727,6 +727,29 @@ func TestRun_StatusLineTable(t *testing.T) {
 		}
 	})
 
+	t.Run("symlinked .claude holding a committed settings.json - warn, nothing written", func(t *testing.T) {
+		dir := giRepo(t)
+		real := filepath.Join(dir, "shared-claude")
+		sBody := `{"permissions": {}}`
+		slCommit(t, dir, "shared-claude/settings.json", sBody)
+		if err := os.Symlink(real, filepath.Join(dir, ".claude")); err != nil {
+			t.Fatal(err)
+		}
+		before := slPorcelain(t, dir, "shared-claude/settings.json")
+		res := slInit(t, dir)
+		if !hasStep(res, StepWarn, filepath.Join(dir, ".claude")+" is a symlink - LETS never writes through one; add the statusLine there yourself") {
+			t.Errorf("steps: %+v", res.Steps)
+		}
+		if slRead(t, filepath.Join(real, "settings.json")) != sBody {
+			t.Error("written through the symlinked .claude")
+		}
+		slAbsent(t, filepath.Join(real, "settings.json.bak"))
+		slAbsent(t, filepath.Join(real, "settings.local.json"))
+		if got := slPorcelain(t, dir, "shared-claude/settings.json"); got != before {
+			t.Errorf("settings.json status %q -> %q", before, got)
+		}
+	})
+
 	t.Run("malformed local file - warn, nothing written", func(t *testing.T) {
 		dir := giRepo(t)
 		giWrite(t, path(dir, L), `{nope`)
