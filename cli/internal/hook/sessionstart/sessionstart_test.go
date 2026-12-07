@@ -142,6 +142,11 @@ func TestRun_DriftOutdated(t *testing.T) {
 	if !strings.Contains(out, "Surface this to the user") {
 		t.Errorf("notice missing the surface-this imperative:\n%s", out)
 	}
+	// Core rules no longer carry a ## LETS Notice section (lets-3ii73): the hook's
+	// own text is the only "surface it once, in one line" instruction.
+	if !strings.Contains(out, "Surface this to the user once, in one line") {
+		t.Errorf("notice must say once, in one line:\n%s", out)
+	}
 }
 
 func TestRun_DriftSilent_WhenSameVersion(t *testing.T) {

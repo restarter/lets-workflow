@@ -134,7 +134,7 @@ With `--execute`, compare the plan's `**Task:**` line with the id resolved here:
 - <the specific question(s): correctness of X, spec conformance vs <doc path>, did the fixes answer the reviewer's points, risk in Y>
 - REMEDY QUALITY: for each finding, separate the observed symptom from its root cause, and propose the smallest coherent fix at the component that canonically owns the behavior. A local workaround is acceptable only when the systemic correction is disproportionate - say why. Do not widen a local issue into speculative refactoring.
 - {with --fix only} FIX FORMAT: give each finding exactly one concrete remedy. List anything that needs the author's decision - a choice between remedies, an open question, a change outside the files under review - separately, under "Needs a decision".
-- Verdict format requested: findings ranked BLOCKER / MAJOR / MINOR with file:line, plus a one-line overall verdict
+- ITEM FIELDS: each finding ranked BLOCKER / MAJOR / MINOR, with the mechanism and its evidence, the consequence, file:line, the fix, and how to prove it (the test or command and what it shows); plus a one-line overall verdict
 
 ## How to verify locally
 <exact commands: build, unit, the relevant gated target, any prerequisite (docker, env vars)>
@@ -143,7 +143,7 @@ With `--execute`, compare the plan's `**Task:**` line with the id resolved here:
 - push, commit, or modify files (with --send / --open: except the two report files named under "When you finish"); touch zones: <list>; re-open decisions above
 ```
 
-The `REMEDY QUALITY` line is **standing text, not a per-run judgement call** - every brief, every mode; the hand-off is the only moment this command gets to set the external reviewer's contract. The FIX FORMAT line helps the agent, it is not the gate: `apply-fixes` judges each finding on its own. `How to verify locally` carries commands that **demonstrably exercise the change**, not plausible-looking ones. Name a test by its actual function name rather than a guessed `-run` filter - a filter that matches nothing exits 0, so the reviewer is handed a green run that never touched the thing under review. Carry any caveat the repo documents for those commands (this repo: `-count=1` on Go tests that read `plugins/`, or the cache serves a stale PASS).
+The `REMEDY QUALITY` line is **standing text, not a per-run judgement call** - every brief, every mode; the hand-off is the only moment this command gets to set the external reviewer's contract. The `ITEM FIELDS` line is standing text too: it is `protocol/roles.md` `## Items handed over` asked of the reviewer. The FIX FORMAT line helps the agent, it is not the gate: `apply-fixes` judges each finding on its own. `How to verify locally` carries commands that **demonstrably exercise the change**, not plausible-looking ones. Name a test by its actual function name rather than a guessed `-run` filter - a filter that matches nothing exits 0, so the reviewer is handed a green run that never touched the thing under review. Carry any caveat the repo documents for those commands (this repo: `-count=1` on Go tests that read `plugins/`, or the cache serves a stale PASS).
 
 Composition rules, stated here and nowhere else in this file: the brief is in **English** regardless of conversation language; paths absolute; shas full or 12+ chars; no "as discussed"; under ~80 lines; drop any section that has nothing; **never paste the diff** - the reviewer has the repo, so pointers and verification commands beat a dump.
 
