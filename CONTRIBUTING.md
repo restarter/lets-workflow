@@ -181,6 +181,7 @@ The maintained per-command table (core keeps only the flow table and the auto-tr
 | Skill | Category | When |
 |-------|----------|------|
 | `/lets:start` | Session | Beginning of session; `--orc=<name>` binds a worker chat to an orchestrator, `--main --scope "<part>"` registers one |
+| `/lets:continue` | Session | Alias: `/lets:continue` = `/lets:start --continue` |
 | `/lets:end` | Session | End of session - settlement pass (commit / push / progress / snapshot, auto-skips when tidy). It REFERS an open task to `/lets:done` and never finishes one itself. Its Step 3c writes what the session learned that Claude Code's memory does not hold yet. `--session` (aliases `--snapshot`, `--pre-compact`, `--compact`) skips settlement and only writes the shared snapshot, keeping the session going |
 | `/lets:done` | Task | Task is complete - its Remember step proposes up to 3 lessons for their owning files (facts about people, pointers and dated state go to Claude Code's memory) |
 | `/lets:commit` | Code | Ready to commit (also auto-triggers on "commit", "закоміть") |
