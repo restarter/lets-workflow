@@ -66,10 +66,20 @@ type NotifyInfo struct {
 
 // StatusInfo reports whether Orca is usable from here.
 type StatusInfo struct {
-	Bin     string `json:"bin,omitempty"`
-	Running bool   `json:"running"`
-	Version string `json:"version,omitempty"`
-	Reason  string `json:"reason,omitempty"`
+	Bin     string     `json:"bin,omitempty"`
+	Running bool       `json:"running"`
+	Version string     `json:"version,omitempty"`
+	Reason  string     `json:"reason,omitempty"`
+	Setup   *SetupInfo `json:"setup,omitempty"`
+}
+
+// SetupInfo is the Orca project setup of this repository's main checkout. Reason
+// names why the read is incomplete (no_setup_for_repo, setup_ambiguous, or the
+// project setups failure reason).
+type SetupInfo struct {
+	ID               string `json:"id,omitempty"`
+	WorktreeBasePath string `json:"worktree_base_path"`
+	Reason           string `json:"reason,omitempty"`
 }
 
 // OpenResult is the open-subcommand envelope.

@@ -57,7 +57,12 @@ func RenderStatus(w io.Writer, res *StatusResult) {
 	}
 	if s.Running {
 		fmt.Fprintf(w, "Orca %s running (%s)\n", s.Version, s.Bin)
-		return
+	} else {
+		fmt.Fprintf(w, "Orca not usable: %s\n", s.Reason)
 	}
-	fmt.Fprintf(w, "Orca not usable: %s\n", s.Reason)
+	for _, st := range res.Steps {
+		if st.Status == StepWarn {
+			fmt.Fprintf(w, "[warn] %s\n", st.Message)
+		}
+	}
 }

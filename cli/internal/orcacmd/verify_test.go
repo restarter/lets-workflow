@@ -45,6 +45,6 @@ func TestResult_SchemaContract(t *testing.T) {
 		"card", "updated", "phase", "status", "target", "reason")
 	check("notify", &NotifyResult{Envelope: env("notify"), Notify: &NotifyInfo{Notified: true, Target: "r::/p", Title: "t", Reason: "x"}},
 		"notify", "notified", "target", "title", "reason")
-	check("status", &StatusResult{Envelope: env("status"), Status: &StatusInfo{Bin: "/b", Running: true, Version: "1", Reason: "x"}},
-		"status", "bin", "running", "version", "reason")
+	check("status", &StatusResult{Envelope: env("status"), Status: &StatusInfo{Bin: "/b", Running: true, Version: "1", Reason: "x", Setup: &SetupInfo{ID: "s", Reason: "x"}}},
+		"status", "bin", "running", "version", "reason", "setup")
 }
