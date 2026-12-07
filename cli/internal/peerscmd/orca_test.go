@@ -192,9 +192,24 @@ func TestOrchestrator_OrcaNotRunning(t *testing.T) {
 		t.Errorf("not running in a terminal: %q %+v", res.Remediation, res.NotRunning)
 	}
 
+	// nothing recorded: no name to annotate - Orca is never read, no suffix
 	recordOrchestrators(t, root, "")
-	res, _ = orcEnv(t, root, sidW)
-	if res.Reason != "no_orchestrator" || res.Orca == nil || res.Remediation != remedy("no_orchestrator", "", "") {
-		t.Errorf("nothing recorded: no Orca suffix: %q", res.Remediation)
+	calls := withOrcaAgents(t, agents(claudeAgent("MAIN-GONE", "terminal", "done")))
+	res, env := orcEnv(t, root, sidW)
+	if res.Reason != "no_orchestrator" || len(res.NotRunning) != 0 || *calls != 0 || env["orca"] != nil || res.Remediation != remedy("no_orchestrator", "", "") {
+		t.Errorf("nothing recorded: calls=%d orca=%v remediation=%q", *calls, env["orca"], res.Remediation)
+	}
+}
+
+// A provenance probe renders no marks: who with --from-name / --from-addr never
+// reads Orca.
+func TestWho_ProbeNeverReadsOrca(t *testing.T) {
+	repo := repoWithLets(t, "orca")
+	taskState(t, repo, "main", "orchestrator: MAIN-LETS\n")
+	claudeHome(t, []regRow{{101, sidMain, "MAIN-LETS", repo}, {103, sidWork, "W1", repo}})
+	calls := withOrcaAgents(t, agents(claudeAgent("MAIN-LETS", "terminal", "working")))
+	res, err := Who(context.Background(), WhoOptions{Cwd: repo, Orc: "MAIN-LETS", Session: sidMain, Probe: StandingProbe{FromName: "W1", FromAddr: "uds:/tmp/cc-socks/103.sock"}})
+	if err != nil || !res.OK || *calls != 0 || res.Orca != nil {
+		t.Errorf("who with a probe: calls=%d orca=%+v err=%v", *calls, res.Orca, err)
 	}
 }

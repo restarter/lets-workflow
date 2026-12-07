@@ -40,7 +40,7 @@ A team member or an agent reached through `/lets:handoff` dispatches nothing its
 
 - Two standing-team leads talk directly through `/lets:orc` about a question that concerns only their two teams - a shared file, an interface between their tasks, a sequencing detail. Anything that changes scope, priority or another team's queue goes through the orchestrator, and the orchestrator is told the outcome of a direct exchange when that outcome is a decision.
 - Overlapping work across teams or workers is resolved by rebase, never by coordination: no file freezes, no ownership negotiated per task, no file-list exchanges. The branch that merges second rebases on `origin/<merge>` and resolves the conflicts before its PR; a semantic hazard gets one line inside that rebase (e.g. "keep the other branch's restructuring, do not reintroduce text it removed").
-- A worker bound to an orchestrator (`orc:`) asks it first through `/lets:orc ask` - a question about scope, a plan or another team's work - and asks the owner only when it stays open or the orchestrator says so (the send is `peer-send-own`); a `## Gates` row still asks the owner.
+- A worker bound to an orchestrator (`orc:`) asks it first through `/lets:orc ask` - a question about scope, a plan or another team's work - and asks the owner only when it stays open or the orchestrator says so (the send is `peer-send-own`: at `strict` / `standard` the owner OKs the send itself; at `minimal` it goes); a `## Gates` row still asks the owner.
 
 ## Team flow
 

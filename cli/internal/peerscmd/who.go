@@ -171,7 +171,9 @@ func Who(ctx context.Context, o WhoOptions) (*WhoResult, error) {
 		res.Peers = append(res.Peers, p)
 	}
 	res.NotRunning = notRunningOrchestrators(v)
-	if orcaEnabled(mainRoot) { // after the rows: Orca only annotates them, on its own cap
+	// after the rows: Orca only annotates them, on its own cap; a provenance probe
+	// renders no marks, so it never reads Orca
+	if !o.Probe.given() && orcaEnabled(mainRoot) {
 		res.Orca = orcaJoin(res.Peers, res.NotRunning)
 	}
 	if o.Probe.given() {

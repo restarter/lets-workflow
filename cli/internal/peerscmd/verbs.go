@@ -136,8 +136,9 @@ func OrchestratorWith(ctx context.Context, cwd, session string, probe StandingPr
 	res.Source, res.Scope, res.Target, res.Candidates, res.Reason, res.Refused, res.Degraded = r.Source, r.Scope, r.Target, r.Candidates, r.Reason, r.Refused, r.Degraded
 	res.Remediation, res.SelfRecord = r.Remediation, r.SelfRecord
 	res.Elsewhere, res.NotRunning = r.Elsewhere, r.NotRunning
-	// Orca annotates a dead end only, after the resolution, on its own cap (K9).
-	if (r.Source == "none" || r.Reason == "target_not_alive") && orcaEnabled(mainRoot) {
+	// Orca annotates a dead end only, after the resolution, on its own cap (K9) - and
+	// only when there is a name to annotate: the bound name, or not_running[].
+	if (r.Reason == "target_not_alive" || (r.Source == "none" && len(r.NotRunning) > 0)) && orcaEnabled(mainRoot) {
 		res.Orca = orcaAfterResolution(r, res)
 	}
 	if probe.given() {
