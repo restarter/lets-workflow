@@ -39,11 +39,30 @@ func RenderWho(w io.Writer, res *WhoResult) {
 		if !p.InRepo && p.RepoRoot != "" {
 			marks = append(marks, "repo="+peername.RepoSlug(p.RepoRoot))
 		}
+		marks = append(marks, orcaMarks(p.Surface, p.OrcaState)...)
 		fmt.Fprintf(w, "%-12s %-24s %-8s %-8s %s\n", kind, nonEmpty(p.Name, "(no name)"), p.Session6, p.Alive, strings.Join(nonEmptyList(append([]string{p.Task, p.Branch}, marks...)...), " "))
+	}
+	for _, n := range res.NotRunning {
+		fmt.Fprintf(w, "not running  %s  open its session and write one line in it%s\n", n.Name, strings.Join(append([]string{""}, orcaMarks(n.Surface, n.OrcaState)...), "  "))
+	}
+	if res.Orca != nil && res.Orca.Status != "ok" {
+		fmt.Fprintln(w, strings.TrimSpace("orca: "+res.Orca.Status+" "+res.Orca.Detail))
 	}
 	for _, d := range res.Degraded {
 		fmt.Fprintf(w, "degraded %s: %s %s\n", d.Source, d.Reason, d.Detail)
 	}
+}
+
+// orcaMarks are Orca's view of a session, when it added one.
+func orcaMarks(surface, state string) []string {
+	var marks []string
+	if surface != "" {
+		marks = append(marks, "surface="+surface)
+	}
+	if state != "" {
+		marks = append(marks, "orca="+state)
+	}
+	return marks
 }
 
 func nonEmptyList(vals ...string) []string {

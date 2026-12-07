@@ -31,6 +31,7 @@ const (
 	ReasonEnvMismatch        = "orca_env_mismatch"
 	ReasonWorktreeNotFound   = "worktree_not_found"
 	ReasonNotEnabled         = "orca_not_enabled"
+	ReasonVerbMissing        = "orca_verb_missing" // this Orca has no such verb (an older release)
 	defaultVerbTimeout       = 15 * time.Second
 	detailCap                = 300
 )
@@ -168,7 +169,8 @@ type Client struct{ Bin string }
 func NewClient() (*Client, *Failure) {
 	bin, ok := lookOrca()
 	if !ok {
-		return nil, &Failure{Reason: ReasonNotFound, Verb: "lookup"}
+		// name where it looked: the bundle paths lookOrca checks, then PATH (hm79i D8)
+		return nil, &Failure{Reason: ReasonNotFound, Verb: "lookup", Detail: "looked in " + strings.Join(bundlePaths(), ", ") + " and PATH"}
 	}
 	return &Client{Bin: bin}, nil
 }

@@ -1,6 +1,7 @@
 package initcmd
 
 import (
+	"github.com/restarter/lets-workflow/cli/internal/cchint"
 	"github.com/restarter/lets-workflow/cli/internal/drift"
 )
 
@@ -22,7 +23,14 @@ type Result struct {
 	EnvAction     EnvAction   `json:"env_action"`
 	Drift         DriftReport `json:"drift"`
 	Summary       Summary     `json:"summary"`
+	// RestartHint is the one line init.md prints before its box: RestartHintText when
+	// this run changed what Claude Code reads only at session start (the statusLine
+	// command, the workflow rules, the tracker adapter), "" otherwise. Always present.
+	RestartHint string `json:"restart_hint"`
 }
+
+// RestartHintText is the restart line of a run that changed the statusLine or rules.
+const RestartHintText = cchint.Restart + " to apply the statusline and rules changes."
 
 // DriftReport mirrors drift.Result with JSON tags + the canonical message.
 //

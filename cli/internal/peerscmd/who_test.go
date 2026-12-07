@@ -5,6 +5,7 @@ package peerscmd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/restarter/lets-workflow/cli/internal/ccregistry"
+	"github.com/restarter/lets-workflow/cli/internal/gitutil"
 	"github.com/restarter/lets-workflow/cli/internal/orcacmd"
 	"github.com/restarter/lets-workflow/cli/internal/peername"
 	"github.com/restarter/lets-workflow/cli/internal/taskstate"
@@ -170,6 +172,14 @@ func TestWho_RecordedOrchestrators(t *testing.T) {
 	}
 	if !res.Peers[0].Orchestrator || !res.Peers[1].Orchestrator || res.Peers[2].Orchestrator {
 		t.Errorf("orchestrators sort first: %+v", res.Peers)
+	}
+	for _, p := range res.Peers {
+		if p.Name == "MAIN-GONE" {
+			t.Errorf("a recorded name with no process is never a row: %+v", p)
+		}
+	}
+	if len(res.NotRunning) != 1 || res.NotRunning[0].Name != "MAIN-GONE" {
+		t.Errorf("not_running: %+v", res.NotRunning)
 	}
 }
 
@@ -652,4 +662,67 @@ func TestWho_SharedStoreOwnTaskState(t *testing.T) {
 	checkStanding(t, "B's worker against A's orchestrator", standingEnv(t, probe), false, "not_bound_here")
 	probe = who(t, WhoOptions{Cwd: a, Orc: "MAIN-LETS", Caller: sidM, Probe: StandingProbe{FromName: "WA", FromAddr: sock(pidA)}})
 	checkStanding(t, "A's bound worker", standingEnv(t, probe), true, "")
+}
+
+// mainRootOf names why the caller could not place itself - not_in_repo (git said
+// so), git_timeout, git_failed (git's own diagnostic) - exit 10 each, and the three
+// verbs that stop on it carry the remediation in the serialized error.
+func TestMainRootOf_Kinds(t *testing.T) {
+	_, e := mainRootOf(t.TempDir())
+	if e == nil || e.Kind != "not_in_repo" || e.Code != ExitNotInRepo {
+		t.Errorf("a plain dir: %+v", e)
+	}
+
+	if os.Geteuid() == 0 {
+		t.Log("running as root: an unreadable dir is readable - git_failed checked through the seam only")
+	} else {
+		locked := filepath.Join(t.TempDir(), "locked")
+		if err := os.Mkdir(locked, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+		_, e = mainRootOf(locked)
+		if e == nil || e.Kind != "git_failed" || e.Code != ExitNotInRepo || !strings.Contains(e.Remediation, "git could not read this directory (") {
+			t.Errorf("an unreadable dir: %+v", e)
+		}
+	}
+
+	repo := repoWithLets(t, "")
+	claudeHome(t, nil)
+	for _, c := range []struct {
+		err        error
+		kind, want string
+	}{
+		{gitutil.ErrGitTimeout, "git_timeout", "git did not answer within 2 s - retry"},
+		{errors.New("exit status 128: fatal: detected dubious ownership"), "git_failed", "git could not read this directory (exit status 128: fatal: detected dubious ownership) - check that it exists, is readable and is a repository git trusts (safe.directory)"},
+		{&exec.Error{Name: "git", Err: exec.ErrNotFound}, "git_failed", "git is not installed or not on PATH - install it"},
+	} {
+		old := projectRootOf
+		projectRootOf = func(string, time.Duration) (string, error) { return "", c.err }
+		_, e := mainRootOf(repo)
+		if e == nil || e.Kind != c.kind || e.Code != ExitNotInRepo || e.Remediation != c.want {
+			t.Errorf("%s: %+v", c.kind, e)
+		}
+		boundaries := map[string]func() (any, error){
+			"who":          func() (any, error) { return Who(context.Background(), WhoOptions{Cwd: repo}) },
+			"orchestrator": func() (any, error) { return Orchestrator(context.Background(), repo, sidWork) },
+			"tail":         func() (any, error) { return Tail(context.Background(), TailOptions{Cwd: repo, Name: "W"}) },
+		}
+		for verb, run := range boundaries {
+			res, err := run()
+			if pe, ok := err.(*Error); !ok || pe.ExitCode() != ExitNotInRepo || pe.Kind != c.kind {
+				t.Errorf("%s %s: err=%v", verb, c.kind, err)
+			}
+			b, _ := json.Marshal(res)
+			var env struct {
+				OK    bool                               `json:"ok"`
+				Error struct{ Kind, Remediation string } `json:"error"`
+			}
+			_ = json.Unmarshal(b, &env)
+			if env.OK || env.Error.Kind != c.kind || env.Error.Remediation != c.want {
+				t.Errorf("%s %s: serialized %s", verb, c.kind, b)
+			}
+		}
+		projectRootOf = old
+	}
 }

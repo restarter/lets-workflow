@@ -1,9 +1,11 @@
 package gitutil_test
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -112,4 +114,40 @@ func gitInit(t *testing.T, dir string) {
 	_ = os.Setenv("GIT_AUTHOR_EMAIL", "test@example.com")
 	_ = os.Setenv("GIT_COMMITTER_NAME", "test")
 	_ = os.Setenv("GIT_COMMITTER_EMAIL", "test@example.com")
+}
+
+// ProjectRootErr names why it failed, with real git: a plain dir is ErrNotARepo, an
+// expired budget ErrGitTimeout, an unreadable dir neither - git's own diagnostic.
+func TestProjectRootErr(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+	if _, err := gitutil.ProjectRootErr(t.TempDir(), time.Second); !errors.Is(err, gitutil.ErrNotARepo) {
+		t.Errorf("a plain dir: %v", err)
+	}
+
+	repo := t.TempDir()
+	gitInit(t, repo)
+	want, _ := filepath.EvalSymlinks(repo)
+	root, err := gitutil.ProjectRootErr(repo, time.Second)
+	if got, _ := filepath.EvalSymlinks(root); err != nil || got != want {
+		t.Errorf("a repo: %q %v, want %q", root, err, want)
+	}
+
+	if _, err := gitutil.ProjectRootErr(repo, time.Nanosecond); !errors.Is(err, gitutil.ErrGitTimeout) {
+		t.Errorf("a 1 ns budget: %v", err)
+	}
+
+	if os.Geteuid() == 0 {
+		t.Skip("running as root: chmod 000 does not lock the dir")
+	}
+	locked := filepath.Join(t.TempDir(), "locked")
+	if err := os.Mkdir(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+	_, err = gitutil.ProjectRootErr(locked, time.Second)
+	if err == nil || errors.Is(err, gitutil.ErrNotARepo) || errors.Is(err, gitutil.ErrGitTimeout) || !strings.Contains(err.Error(), "locked") {
+		t.Errorf("an unreadable dir: want git's diagnostic, got %v", err)
+	}
 }

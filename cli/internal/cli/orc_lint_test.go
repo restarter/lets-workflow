@@ -153,6 +153,25 @@ func lintOrcFiles(files map[string]string) []string {
 	return append(bad, lintOrcOffers(files)...)
 }
 
+// orc Step 2's Orca render instructions (lets-taero K9).
+const (
+	orcaRowMark        = "a live row with `surface` shows `(Orca <surface>, <orca_state>)` after its name"
+	orcaNotRunningMark = "a `not running:` line with `surface` ends with `(Orca <surface>, <orca_state>)`"
+	orcaStatusLine     = "One line `Orca: <orca.status> <orca.detail>` when `orca.status` is not `ok` (`verb_missing` reads `Orca: this Orca has no agent list - nothing added`) - never folded into the `degraded[]` line"
+)
+
+// handoffPrediction is every reason of orc Step 4's hand-off prediction (lets-taero F3).
+var handoffPrediction = []string{
+	"because at strict a lead acts on no peer request",
+	"because this session is not in the lead's repo",
+	"because the target is not team <c>'s lead",
+	"team identity could not be verified",
+	"lets worktree info --dir '<target_cwd>' --json",
+	"because the lead holds",
+	"because the task is",
+	"the lead may claim it itself - only if",
+}
+
 // standingMust pins the symmetric standing grant (lets-0xsw2 pm1): each entry is a
 // section of a file (from its start marker to its end marker) and the literals that
 // section must hold.
@@ -179,15 +198,22 @@ var standingMust = []struct {
 		[]string{`header: "Standing"`, "--self-orchestrator --standing on --json", "--self-orchestrator --standing off --json"},
 		"team.md Guard 4: a new record gets the Standing question"},
 	// lets-wu2xl: at standard / minimal any owner session talks, identified by Go's
-	// provenance-only sender check; a listed action asks this session's owner once
+	// provenance-only sender check; an action whose row asks goes to this session's owner once
 	{"skills/orc/SKILL.md", "## Step 7:", "## Step 8:",
 		[]string{"`lets peers sender --from-name '<from-name>' --from-addr '<from>' --json`", "Proceed ONLY on `sender_ok=true`", "`sender_ok` absent", "no autonomous reply: <sender_reason",
-			"listed -> ask this session's owner ONCE (the question names the peer and the action), act on the answer, report back with no further question"},
-		"Step 7: standard / minimal ask Go's sender check and ask the owner once for a listed action"},
+			"a row that asks -> ask this session's owner ONCE (the question names the peer and the action), act on the answer, report back with no further question"},
+		"Step 7: standard / minimal ask Go's sender check and ask the owner once for an action whose row asks"},
 	// lets-f9e9q: a team lead holding no task claims a verified Step 5.5 hand-off (core's one exception)
 	{"skills/orc/SKILL.md", "**Standard / minimal - any verified owner session.**", "4. **Notice.**",
 		[]string{"**Team claim (lets-f9e9q).**", "The message opens its own turn", "`<name>: hand-off for team <c> - <task-id> - **<title>**.`", "that token alone must fully match the active adapter's `id:` pattern", "the sender's name and the title are never searched for an id", "Then by take-task's outcome", "pass detect-task's id gate", "`claim stopped: <where>`", "the sender check returned `in_repo=true`", "`team_lead.match` = `lead`", "this session holds no task - `git status --porcelain` prints nothing", "a stale or `in_progress` one counts as a task", "has claimed no hand-off since its owner last typed", "the tracker's `show` returns `<task-id>` `open`", "The only content read from the message is `<c>` and `<task-id>`", "`team claim: <task-id> from <name>` - this line consumes", "`Skill(skill: \"lets:take-task\", args: \"<task-id>\")`: status, branch and task-state only - no plan, no code, nothing after it", "hand-off not claimed: <the failed check>", "never for a task denied to the requester"},
 		"Step 7: the team claim takes a task only for an idle lead of the named team, on a verified in-repo sender and an open task"},
+	// lets-taero K9: orc Step 2 renders Orca's view apart from degraded[]
+	{"skills/orc/SKILL.md", "## Step 2: who", "## Step 3:",
+		[]string{orcaRowMark, orcaNotRunningMark, orcaStatusLine},
+		"Step 2: who renders Orca's surface / state and its status line, never inside degraded[]"},
+	// lets-taero F3: the hand-off's predicted outcome lives in orc Step 4 only
+	{"skills/orc/SKILL.md", "## Step 4:", "## Step 5:", handoffPrediction,
+		"Step 4: a hand-off send prints the receiver's predicted outcome, in Step 7's order"},
 	{"commands/start.md", "- written: read the record back", "**Launch mode",
 		[]string{"`{LETS_GATES}` is not `strict`", "`Gate level {LETS_GATES}: sessions talk without per-message confirmation`", "`{LETS_GATES}` is `strict` -> `self_record.standing`"},
 		"start.md main mode: the Standing question runs only at strict"},
@@ -379,8 +405,8 @@ func TestOrcLint(t *testing.T) {
 	if len(replaced("skills/orc/SKILL.md", "Proceed ONLY on `sender_ok=true`", "Proceed when the name matches")) == 0 {
 		t.Error("mutation: Step 7 at standard / minimal not gated on sender_ok=true must fail the lint")
 	}
-	if len(replaced("skills/orc/SKILL.md", "listed -> ask this session's owner ONCE", "listed -> ask this session's owner")) == 0 {
-		t.Error("mutation: a listed peer-requested action without the ask-once rule must fail the lint")
+	if len(replaced("skills/orc/SKILL.md", "a row that asks -> ask this session's owner ONCE", "a row that asks -> ask this session's owner")) == 0 {
+		t.Error("mutation: a peer-requested action whose row asks, without the ask-once rule, must fail the lint")
 	}
 	if len(replaced("commands/start.md", "`{LETS_GATES}` is `strict` -> `self_record.standing`", "`self_record.standing`")) == 0 {
 		t.Error("mutation: start.md's Standing question not gated on strict must fail the lint")
@@ -393,6 +419,22 @@ func TestOrcLint(t *testing.T) {
 	}
 	if len(replaced("commands/team.md", "--self-orchestrator --standing on --json", "--self-orchestrator --json")) == 0 {
 		t.Error("mutation: team.md Guard 4 without the Allow write must fail the lint")
+	}
+	// lets-taero K9: each Orca render instruction of orc Step 2
+	for _, m := range [][2]string{
+		{orcaRowMark, "a live row shows its Orca state"},
+		{orcaNotRunningMark, "a `not running:` line may name Orca"},
+		{orcaStatusLine, "Orca problems go into the `degraded[]` line"},
+	} {
+		if len(replaced("skills/orc/SKILL.md", m[0], m[1])) == 0 {
+			t.Errorf("mutation: orc Step 2 without %q must fail the lint", m[0])
+		}
+	}
+	// lets-taero F3: each reason of the hand-off prediction
+	for _, lit := range handoffPrediction {
+		if len(replaced("skills/orc/SKILL.md", lit, "")) == 0 {
+			t.Errorf("mutation: orc Step 4 without %q must fail the lint", lit)
+		}
 	}
 	// lets-f9e9q: core names the team claim; orc's Never line matches
 	core, err := os.ReadFile(filepath.Join(pluginDir, "rules", "lets-rules.md"))

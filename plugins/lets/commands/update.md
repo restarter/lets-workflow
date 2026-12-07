@@ -62,12 +62,13 @@ Parse JSON.
 
 The binary is outdated. Offer to update it in-session.
 
-**MANDATORY GATE:** running `next_action.command` (`curl … | bash`) is a system-changing external action - it ALWAYS requires the `AskUserQuestion` approval below, even in AUTO MODE (per the AUTO MODE rule: external / system-changing actions are always gated). The Bash call MUST be reachable ONLY via the "Run install.sh" option - no other branch may execute it.
+**MANDATORY GATE:** running `next_action.command` (`curl … | bash`) is a system-changing external action - Ask: input - it ALWAYS requires the `AskUserQuestion` approval below, at every level, even in AUTO MODE (per the AUTO MODE rule: external / system-changing actions are always gated). The Bash call MUST be reachable ONLY via the "Run install.sh" option - no other branch may execute it.
 
 Before asking, show the verbatim command and its provenance so the user can verify the host before approving:
 - Command: render `next_action.command` literally (do NOT paraphrase or interpolate).
 - Source: official installer at `raw.githubusercontent.com/restarter/lets-workflow/main/scripts/install.sh` - served over HTTPS; it verifies the binary SHA256 before installing.
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
@@ -102,7 +103,7 @@ Otherwise re-render via Step 3 with the new output (the next action is now a lat
 
 ## Step 3.7: Gated plugin update (when `next_action.kind == "plugin"`)
 
-**MANDATORY GATE:** refreshing the plugin on disk is a system-changing action - it ALWAYS requires the `AskUserQuestion` approval below, even in AUTO MODE. The Bash call MUST be reachable ONLY via "Run it".
+**MANDATORY GATE:** refreshing the plugin on disk is a system-changing action - Ask: input - it ALWAYS requires the `AskUserQuestion` approval below, at every level, even in AUTO MODE. The Bash call MUST be reachable ONLY via "Run it".
 
 Before asking, show the exact command:
 
@@ -110,15 +111,16 @@ Before asking, show the exact command:
 claude plugin marketplace update lets-workflow && claude plugin update lets@lets-workflow
 ```
 
-Always print: "Refreshing the plugin on disk does not change this session - /reload-plugins (or a new session) is still needed; this saves one round trip, not the reload."
+Always print: "Refreshing the plugin on disk does not change this session - the reload `next_action.message` above is still needed; this saves one round trip, not the reload."
 
+Ask: input
 ```
 AskUserQuestion(
   questions=[{
     question: "Plugin behind. Refresh it on disk now?",
     header: "Plugin",
     options: [
-      { label: "Run it (Recommended)", description: "Updates the plugin on disk; this session keeps its loaded version until /reload-plugins" },
+      { label: "Run it (Recommended)", description: "Updates the plugin on disk; the reload `next_action.message` above is still needed" },
       { label: "I'll do it", description: "Show the /plugin commands only" }
     ],
     multiSelect: false

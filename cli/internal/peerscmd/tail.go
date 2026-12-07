@@ -38,7 +38,7 @@ func Tail(ctx context.Context, o TailOptions) (*TailResult, error) {
 	res := &TailResult{Envelope: newEnvelope("tail"), Turns: []peertail.Turn{}}
 	fail := func(e *Error) (*TailResult, error) {
 		res.OK = false
-		res.Error = &ErrorInfo{Kind: e.Kind, Message: e.Message}
+		res.Error = &ErrorInfo{Kind: e.Kind, Message: e.Message, Remediation: e.Remediation}
 		return res, e
 	}
 	if o.RepoIndex != nil {

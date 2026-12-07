@@ -5,6 +5,7 @@ package peerscmd
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -229,14 +230,21 @@ func TestResolveByName_BoundRefusals(t *testing.T) {
 	claudeHome(t, []regRow{{3, sidW, "W", root}})
 	res, _ := orcEnv(t, root, sidW)
 	if res.Source != "bound" || res.Target != nil || res.Reason != "target_not_alive" || len(res.Refused) != 1 || res.Refused[0].Name != "GONE" ||
-		!strings.Contains(res.Remediation, "GONE") || !strings.Contains(res.Remediation, "/lets:start") {
+		!strings.Contains(res.Remediation, "GONE") || !strings.Contains(res.Remediation, "/lets:start") || !strings.Contains(res.Remediation, "has no running process") {
 		t.Errorf("bound dead: %+v", res)
 	}
 	bindBranch(t, root, "feature/x", "DUP")
-	claudeHome(t, []regRow{{1, sidM, "DUP", root}, {2, sidN, "DUP", gitRepo(t)}, {3, sidW, "W", root}})
+	const sidD1, sidD2 = "ad14bc00-0000-4000-8000-000000000011", "83992300-0000-4000-8000-000000000012" // distinct session6
+	claudeHome(t, []regRow{{1, sidD1, "DUP", root}, {2, sidD2, "DUP", gitRepo(t)}, {3, sidW, "W", root}})
 	res, _ = orcEnv(t, root, sidW)
-	if res.Target != nil || res.Reason != "target_unsendable" || res.Refused[0].Detail != "name_not_unique" || !strings.Contains(res.Remediation, "/rename") {
-		t.Errorf("bound duplicated: %+v", res)
+	if res.Target != nil || res.Reason != "target_unsendable" || len(res.Refused) != 2 || res.Refused[0].Detail != "name_not_unique" || !strings.Contains(res.Remediation, "/rename") ||
+		!strings.Contains(res.Remediation, "DUP (ad14bc, 839923)") && !strings.Contains(res.Remediation, "DUP (839923, ad14bc)") {
+		t.Errorf("bound duplicated: want both sessions named: %+v", res)
+	}
+	for _, r := range res.Refused {
+		if r.Session6 == "" || r.Name != "DUP" || r.Detail != "name_not_unique" {
+			t.Errorf("each duplicate is its own refusal with its session6: %+v", r)
+		}
 	}
 	bindBranch(t, root, "feature/x", "HIDDEN")
 	claudeHome(t, []regRow{{3, sidW, "W", root}}, 77)
@@ -279,6 +287,57 @@ func TestResolveByName_Unbound(t *testing.T) {
 		if sr, present := env["self_record"]; !present || sr != nil {
 			t.Errorf("%s: self_record must be null for a worker: %v", c.name, sr)
 		}
+	}
+}
+
+// none explains itself: no_orchestrator with a remediation that fits why - nothing
+// recorded, a recorded name with no process, or a registry not read in full. A
+// recorded name that is not running is listed in not_running[], never a candidate,
+// and refused[] stays empty.
+func TestResolveByName_NoneExplainsItself(t *testing.T) {
+	root := repoWithLets(t, "")
+	withBranch(t, "feature/x")
+
+	recordOrchestrators(t, root, "")
+	claudeHome(t, []regRow{{3, sidW, "W", root}})
+	res, env := orcEnv(t, root, sidW)
+	if res.Source != "none" || res.Reason != "no_orchestrator" || len(res.Refused) != 0 || len(res.NotRunning) != 0 ||
+		!strings.Contains(res.Remediation, "start one with /lets:start --main") {
+		t.Errorf("no record, no live: %+v", res)
+	}
+	if nr, present := env["not_running"]; !present || nr == nil {
+		t.Errorf("not_running is always in the envelope: %v", env["not_running"])
+	}
+
+	recordOrchestrators(t, root, "orchestrator: MAIN-GONE\n")
+	res, _ = orcEnv(t, root, sidW)
+	if res.Source != "none" || res.Reason != "no_orchestrator" || len(res.Refused) != 0 || len(res.Candidates) != 0 ||
+		len(res.NotRunning) != 1 || res.NotRunning[0].Name != "MAIN-GONE" ||
+		!strings.Contains(res.Remediation, "MAIN-GONE") || !strings.Contains(res.Remediation, "open its session") {
+		t.Errorf("recorded, not running: %+v", res)
+	}
+
+	claudeHome(t, []regRow{{3, sidW, "W", root}}, 77)
+	res, _ = orcEnv(t, root, sidW)
+	if res.Source != "none" || res.Reason != "no_orchestrator" || len(res.NotRunning) != 0 ||
+		!strings.Contains(res.Remediation, "could not be read in full") || strings.Contains(res.Remediation, "start one") {
+		t.Errorf("recorded, registry degraded: %+v", res)
+	}
+
+	recordOrchestrators(t, root, "orchestrator: MAIN-LETS standing=maybe\n")
+	claudeHome(t, []regRow{{3, sidW, "W", root}})
+	res, _ = orcEnv(t, root, sidW)
+	if res.Source != "none" || res.Reason != "no_orchestrator" || len(res.Refused) != 0 ||
+		!strings.Contains(res.Remediation, "orchestrator records could not be read") || strings.Contains(res.Remediation, "start one") {
+		t.Errorf("records unreadable, nothing live: %+v", res)
+	}
+
+	recordOrchestrators(t, root, "orchestrator: MAIN-LETS\norchestrator: MAIN-GONE scope=docs\n")
+	claudeHome(t, []regRow{{1, sidM, "MAIN-LETS", root}, {3, sidW, "W", root}})
+	res, _ = orcEnv(t, root, sidW)
+	if res.Source != "single" || res.Target == nil || res.Target.Session != sidM || res.Reason != "" ||
+		len(res.NotRunning) != 1 || res.NotRunning[0] != (NotRunning{Name: "MAIN-GONE", Scope: "docs"}) {
+		t.Errorf("recorded not live beside a live one: %+v", res)
 	}
 }
 
@@ -453,5 +512,64 @@ func TestResolve_BoundTargetByPid(t *testing.T) {
 	}
 	if skillStanding(env) {
 		t.Error("an unrelated bound process never carries standing")
+	}
+}
+
+// withPrevBranch makes the worktree's previous branch (git's @{-1}) prev and counts
+// the calls.
+func withPrevBranch(t *testing.T, prev string) *int {
+	t.Helper()
+	calls := 0
+	old := prevBranchOf
+	prevBranchOf = func(context.Context, string) string { calls++; return prev }
+	t.Cleanup(func() { prevBranchOf = old })
+	return &calls
+}
+
+// An unbound branch made outside `lets worktree switch`: when the worktree's
+// previous branch was bound, none's remediation ends naming that binding and the
+// --create command; any other case adds nothing.
+func TestResolveByName_PrevBranchHint(t *testing.T) {
+	root := repoWithLets(t, "")
+	withBranch(t, "feature/y")
+	bindBranch(t, root, "feature/x", "MAIN-LETS")
+	recordOrchestrators(t, root, "")
+	claudeHome(t, []regRow{{3, sidW, "W", root}})
+	hint := fmt.Sprintf(prevBranchHint, "feature/x", "MAIN-LETS", "MAIN-LETS")
+
+	withPrevBranch(t, "feature/x")
+	res, _ := orcEnv(t, root, sidW)
+	if res.Source != "none" || res.Reason != "no_orchestrator" || !strings.HasSuffix(res.Remediation, hint) || !strings.Contains(res.Remediation, "--create") ||
+		!strings.HasPrefix(res.Remediation, remedy("no_orchestrator", "", "")) {
+		t.Errorf("previous branch bound: %q", res.Remediation)
+	}
+
+	recordOrchestrators(t, root, "orchestrator: MAIN-GONE\n")
+	res, _ = orcEnv(t, root, sidW)
+	if !strings.HasSuffix(res.Remediation, hint) || !strings.Contains(res.Remediation, "MAIN-GONE") {
+		t.Errorf("not_running keeps the hint: %q", res.Remediation)
+	}
+	recordOrchestrators(t, root, "")
+
+	withPrevBranch(t, "") // git failed, or no previous branch
+	if res, _ = orcEnv(t, root, sidW); res.Remediation != remedy("no_orchestrator", "", "") {
+		t.Errorf("no previous branch: %q", res.Remediation)
+	}
+
+	bindBranch(t, root, "main", "MAIN-LETS")
+	withPrevBranch(t, "main")
+	if res, _ = orcEnv(t, root, sidW); res.Remediation != remedy("no_orchestrator", "", "") {
+		t.Errorf("the merge branch is never a previous binding: %q", res.Remediation)
+	}
+
+	withPrevBranch(t, "feature/z") // no task-state at all
+	if res, _ = orcEnv(t, root, sidW); res.Remediation != remedy("no_orchestrator", "", "") {
+		t.Errorf("an unbound previous branch: %q", res.Remediation)
+	}
+
+	calls := withPrevBranch(t, "feature/x")
+	bindBranch(t, root, "feature/y", "GONE")
+	if res, _ = orcEnv(t, root, sidW); res.Reason != "target_not_alive" || strings.Contains(res.Remediation, "previous branch") || *calls != 0 {
+		t.Errorf("a bound branch never reaches the hint: calls=%d %q", *calls, res.Remediation)
 	}
 }

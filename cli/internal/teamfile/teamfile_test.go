@@ -131,8 +131,15 @@ func templateFlowProblems(out string) []string {
 			p = append(p, "the template carries a second role inventory ("+s+") - the role list is protocol/roles.md `## Team flow`'s (lets-huhsd)")
 		}
 	}
+	if strings.Contains(out, templateMandate) {
+		p = append(p, "the template carries the owner mandate ("+templateMandate+") - the rule is protocol/roles.md `## Team flow`'s (lets-taero K13)")
+	}
 	return p
 }
+
+// templateMandate is the section-1 approval line the template no longer writes: a
+// team file holds data and pointers, roles.md the rule (lets-taero K13).
+const templateMandate = "**Owner approves**"
 
 type templateMutant struct{ name, src, want string }
 
@@ -145,6 +152,7 @@ func templateFlowMutants(out string) []templateMutant {
 	for _, s := range templateFlowForbidden {
 		ms = append(ms, templateMutant{"add " + s, out + "\n" + s + "\n", "second role inventory (" + s + ")"})
 	}
+	ms = append(ms, templateMutant{"re-add the owner mandate", strings.Replace(out, "## 2. Workspace", "- **Owner approves** in the lead's pane: the plan.\n\n## 2. Workspace", 1), "owner mandate"})
 	return ms
 }
 
@@ -387,19 +395,22 @@ func TestFindByWorktree_UnrelatedMalformedSkipped(t *testing.T) {
 	writeFile(t, filepath.Join(teams, "dup.md"), "---\nteam: dup\nworktree: /a\nworktree: /b\n---\n")
 	writeFile(t, filepath.Join(teams, "snake.md.tmp-abc"), teamBody("snake", wt, ""))
 	writeFile(t, filepath.Join(teams, ".hidden.md"), teamBody("hidden", wt, ""))
+	writeFile(t, filepath.Join(teams, "note-fm.md"), "---\ntitle: x\n---\nbody\n") // a note with frontmatter
+	writeFile(t, filepath.Join(teams, "half.md"), "---\nteam: \"half\"\n---\n")    // team: without worktree:
+	writeFile(t, filepath.Join(teams, "empty.md"), "---\nteam: \"\"\n---\n")       // an empty team: still claims to be one
 
 	name, ok, warns, err := teamfile.FindByWorktree(teams, wt, "")
 	if err != nil || ok || name != "" {
 		t.Errorf("name=%q ok=%v err=%v, want no team and no error", name, ok, err)
 	}
 	joined := strings.Join(warns, "\n")
-	for _, f := range []string{"open.md", "quote.md", "dup.md"} {
+	for _, f := range []string{"open.md", "quote.md", "dup.md", "half.md", "empty.md"} {
 		if !strings.Contains(joined, f) {
 			t.Errorf("warnings %v do not name %s", warns, f)
 		}
 	}
-	if len(warns) != 3 {
-		t.Errorf("warnings=%v, want exactly 3 (notes, temp and dot files are not team files)", warns)
+	if len(warns) != 5 || strings.Contains(joined, "note-fm.md") {
+		t.Errorf("warnings=%v, want exactly 5 (notes - with or without frontmatter -, temp and dot files are not team files)", warns)
 	}
 
 	// The good file still wins next to them.

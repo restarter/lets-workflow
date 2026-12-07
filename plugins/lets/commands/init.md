@@ -315,15 +315,19 @@ Show summary line: `<ok_count> ok · <skip_count> skip · <migrate_count> migrat
 
 If `drift.detected: true` AND `drift.message != ""`, show `drift.message` directly (canonical wording from binary, no slash command formatting needed).
 
-**Restart hint** — scan `steps[]` for messages containing `statusLine ->`, `.claude/rules/lets-rules.md installed`, `.claude/rules/lets-rules.md updated`, or a `tracker-` rules message (`installed` / `updated` / `refreshed`). If ANY match → show hint right before the LETS box:
+**Restart hint** — by the JSON's top-level `restart_hint`, shown right before the LETS box:
 
-(Note: `.lets/.env regenerated` is intentionally NOT in the scan — env regen only changes the file's header/comment and version marker, but the SessionStart hook injects only canonical user-facing keys to model context. The values themselves don't change unless `changed_keys` is non-empty AND a session restart isn't required for that.)
+- present and non-empty → print it verbatim, prefixed by `⚠️  `. The binary sets it when this run wrote the statusLine command, the workflow rules or the tracker adapter (all read at session start); never compose your own wording.
+- present and `""` → no hint, just the LETS box.
+- absent (an older binary under this plugin) → the legacy scan, kept only for this case: scan `steps[]` for messages containing `statusLine ->`, `.claude/rules/lets-rules.md installed`, `.claude/rules/lets-rules.md updated`, or a `tracker-` rules message (`installed` / `updated` / `refreshed`). If ANY match → show:
 
 ```
 ⚠️  Restart Claude Code to apply statusline + rules changes — run `/exit`, then reopen Claude Code in this directory.
 ```
 
-If no match (everything skipped or only `.env` updated) → no hint, just LETS box.
+  If no match (everything skipped or only `.env` updated) → no hint, just the LETS box.
+
+(Note: `.lets/.env regenerated` never asks for a restart — env regen only changes the file's header/comment and version marker, and the SessionStart hook injects only canonical user-facing keys to model context.)
 
 If `ok: false`, show `error` field; do NOT show LETS box.
 

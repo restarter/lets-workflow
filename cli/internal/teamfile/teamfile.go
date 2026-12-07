@@ -3,13 +3,17 @@
 // (plugins/lets/templates/team.md) and finding the team that owns a worktree.
 // The file is model-read; Go reads only the frontmatter keys `team`, `worktree`,
 // `git_dir` (FindByWorktree, Worktree), `lead_name`, `agent_command` and
-// `orca_agent` (LaunchCommands), and never anything below the frontmatter.
+// `orca_agent` (LaunchCommands). Go reads the frontmatter, and `Migrate` removes only
+// the known stale lines it lists from the body - nothing else below the frontmatter
+// is read or written.
 //
 // `.lets/teams/` is shared by every worktree of the repo, so one broken file must
 // not affect another worktree: FindByWorktree skips a malformed file that does not
-// claim the caller's worktree and reports it as a warning.
+// claim the caller's worktree and reports it as a warning. A note kept there (a
+// frontmatter with neither `team:` nor `worktree:`) is not a team file and is
+// skipped silently.
 //
-// Leaf package: standard library only.
+// Leaf package: standard library and the fsutil leaf only.
 package teamfile
 
 import (
@@ -115,6 +119,7 @@ func Render(tmpl []byte, v Values) ([]byte, error) {
 // error, launchErr: a bad launch key makes the launch commands unreadable without
 // making the file malformed for FindByWorktree or LeadName.
 type header struct {
+	hasTeam, hasWorktree             bool // the key appears at all (an empty value included)
 	team, worktree, gitDir, leadName string
 	agentCommand, orcaAgent          string
 	launchErr                        error
@@ -208,7 +213,8 @@ func LaunchCommands(teamsDir, team string) (agent, orca string, err error) {
 // a relative one is taken from toplevel). Both paths are compared after symlink
 // resolution. Only the frontmatter is read.
 //
-//   - A file with no frontmatter is not a team file and is skipped silently.
+//   - A file with no frontmatter, or a well-formed frontmatter with neither `team:`
+//     nor `worktree:` (a note), is not a team file and is skipped silently.
 //   - A malformed file that does not claim toplevel is skipped and named in
 //     warnings - it cannot affect this worktree.
 //   - Two files claiming toplevel -> ErrAmbiguousTeam; the claiming file is
@@ -242,6 +248,9 @@ func FindByWorktree(teamsDir, toplevel, gitDir string) (name string, ok bool, wa
 		h, found, perr := readHeader(path)
 		if !found && perr == nil {
 			continue
+		}
+		if perr == nil && !h.hasTeam && !h.hasWorktree {
+			continue // a note kept in .lets/teams/, not a team file
 		}
 		if h.worktree == "" || resolve(h.worktree, "") != top {
 			if perr != nil || !ValidName(stem) || h.team != stem || h.worktree == "" {
@@ -305,9 +314,9 @@ func readHeader(path string) (h header, found bool, err error) {
 		errp := &err
 		switch m[1] {
 		case "team":
-			dst = &h.team
+			dst, h.hasTeam = &h.team, true
 		case "worktree":
-			dst = &h.worktree
+			dst, h.hasWorktree = &h.worktree, true
 		case "git_dir":
 			dst = &h.gitDir
 		case "lead_name":

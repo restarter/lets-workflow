@@ -3,6 +3,8 @@ package statuslinecmd
 import (
 	"fmt"
 	"io"
+
+	"github.com/restarter/lets-workflow/cli/internal/cchint"
 )
 
 // SchemaVersion is this package's JSON envelope schema version. Per-package per
@@ -95,6 +97,6 @@ func RenderHuman(w io.Writer, res Result) {
 		fmt.Fprintf(w, "  %s\n", res.SettingsPath)
 	}
 	if res.Changed {
-		fmt.Fprintln(w, "  Restart Claude Code to apply (the statusLine command is read on session start).")
+		fmt.Fprintln(w, "  "+cchint.Restart+" to apply (the statusLine command is read on session start).")
 	}
 }

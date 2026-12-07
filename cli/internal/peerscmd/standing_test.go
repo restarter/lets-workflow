@@ -6,6 +6,9 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
+
+	"github.com/restarter/lets-workflow/cli/internal/gitutil"
 )
 
 // sock is the envelope from attribute of the Claude Code process pid.
@@ -350,11 +353,66 @@ func TestSender_FailsClosed(t *testing.T) {
 		}
 		checkSender(t, "usage", standingEnv(t, res), false, "usage", false)
 	}
+	// outside a repo the caller cannot place itself, yet provenance still fails
+	// closed: W is not in the registry
+	claudeHome(t, nil)
 	res, err := Sender(context.Background(), t.TempDir(), StandingProbe{FromName: "W", FromAddr: sock(pidW)})
-	if err == nil || res.Error == nil {
+	if err != nil || !res.OK || res.Error != nil || res.Relation != "" {
 		t.Fatalf("outside a repo: err=%v res=%+v", err, res)
 	}
-	checkSender(t, "outside a repo", standingEnv(t, res), false, res.Error.Kind, false)
+	checkSender(t, "outside a repo", standingEnv(t, res), false, "sender_not_live", false)
+	if !hasDegraded(res.Degraded, "repo", "not_in_repo") {
+		t.Errorf("outside a repo: degraded must name the caller-side reason: %+v", res.Degraded)
+	}
+}
+
+func hasDegraded(ds []Degraded, source, reason string) bool {
+	for _, d := range ds {
+		if d.Source == source && d.Reason == reason {
+			return true
+		}
+	}
+	return false
+}
+
+// withProjectRoot makes the caller's repo lookup fail with err.
+func withProjectRoot(t *testing.T, err error) {
+	t.Helper()
+	old := projectRootOf
+	projectRootOf = func(string, time.Duration) (string, error) { return "", err }
+	t.Cleanup(func() { projectRootOf = old })
+}
+
+// K7: a caller that cannot place itself (git timed out, or says not a repo) still
+// gets the sender's provenance - ok=true, sender_ok from the registry alone,
+// relation unknown, in_repo false, and one degraded[] repo entry naming the
+// caller-side reason. A sender the registry does not hold still fails closed.
+func TestSender_CallerRepoLookupFails(t *testing.T) {
+	root := repoWithLets(t, "")
+	claudeHome(t, []regRow{{pidW, sidW, "W", root}})
+	for _, c := range []struct {
+		err  error
+		kind string
+	}{{gitutil.ErrGitTimeout, "git_timeout"}, {gitutil.ErrNotARepo, "not_in_repo"}} {
+		withProjectRoot(t, c.err)
+		res, err := Sender(context.Background(), root, StandingProbe{FromName: "W", FromAddr: sock(pidW)})
+		if err != nil || !res.OK || res.Error != nil {
+			t.Fatalf("%s: err=%v res=%+v", c.kind, err, res)
+		}
+		env := standingEnv(t, res)
+		checkSender(t, c.kind, env, true, "", false)
+		if env["relation"] != "unknown" || res.Name != "W" || res.Session6 != sidW[:6] {
+			t.Errorf("%s: relation=%v name=%q session6=%q", c.kind, env["relation"], res.Name, res.Session6)
+		}
+		if !hasDegraded(res.Degraded, "repo", c.kind) {
+			t.Errorf("%s: degraded %+v", c.kind, res.Degraded)
+		}
+		res, err = Sender(context.Background(), root, StandingProbe{FromName: "GONE", FromAddr: sock(pidW)})
+		if err != nil || !res.OK {
+			t.Fatalf("%s, sender not live: err=%v res=%+v", c.kind, err, res)
+		}
+		checkSender(t, c.kind+", sender not live", standingEnv(t, res), false, "sender_not_live", false)
+	}
 }
 
 // K8: a nested lead bound to the parent's orchestrator may act on its message under

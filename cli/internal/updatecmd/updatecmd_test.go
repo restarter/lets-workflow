@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/restarter/lets-workflow/cli/internal/cchint"
 	"github.com/restarter/lets-workflow/cli/internal/initcmd"
 	"github.com/restarter/lets-workflow/cli/internal/rulescache"
 	"github.com/restarter/lets-workflow/cli/internal/version"
@@ -369,6 +370,9 @@ func TestRun_RulesDeferred_PluginNext(t *testing.T) {
 	if r.NextAction == nil || r.NextAction.Kind != "plugin" {
 		t.Fatalf("next_action = %+v, want kind=plugin", r.NextAction)
 	}
+	if r.NextAction.Message != pluginUpdateAction {
+		t.Errorf("the plugin step is pluginUpdateAction, not a copy: %q", r.NextAction.Message)
+	}
 }
 
 func TestRun_RulesUpdated_ReloadNext(t *testing.T) {
@@ -384,6 +388,9 @@ func TestRun_RulesUpdated_ReloadNext(t *testing.T) {
 	assertRulesFileVersion(t, pr, "0.6.4")
 	if r.NextAction == nil || r.NextAction.Kind != "reload" {
 		t.Fatalf("next_action = %+v, want kind=reload", r.NextAction)
+	}
+	if !strings.Contains(r.NextAction.Message, cchint.Restart) {
+		t.Errorf("the reload after a rules sync uses the one restart wording: %q", r.NextAction.Message)
 	}
 }
 
@@ -702,14 +709,14 @@ func TestPrintReport_InconsistentWarning(t *testing.T) {
 	r := NewResult("/p", "/plug")
 	r.Consistent = false
 	r.Add(Artifact{Name: "rules", Status: StatusUpdated, CurrentVersion: "0.6.0"})
-	r.NextAction = &NextAction{Kind: "reload", Message: "Restart Claude Code so the updated rules load - /exit, then reopen."}
+	r.NextAction = &NextAction{Kind: "reload", Message: cchint.Restart + " so the updated rules load."}
 	var b bytes.Buffer
 	PrintReport(&b, r)
 	out := b.String()
 	if !strings.Contains(out, "inconsistent") {
 		t.Fatalf("missing inconsistency warning on reload tail:\n%s", out)
 	}
-	if !strings.Contains(out, "Next: Restart Claude Code") {
+	if !strings.Contains(out, "Next: "+cchint.Restart) {
 		t.Fatalf("missing reload next action:\n%s", out)
 	}
 }
@@ -1496,14 +1503,14 @@ func TestRun_LoadedOlderThanInstalled_Reload(t *testing.T) {
 	}
 	na := r.NextAction
 	if na.Kind != "reload" || !strings.Contains(na.Message, "v0.9.2 is already installed") ||
-		!strings.Contains(na.Message, "still runs v0.9.1") || !strings.Contains(na.Message, "reports the same") {
+		!strings.Contains(na.Message, "still runs v0.9.1") || !strings.Contains(na.Message, "reports the same") || !strings.Contains(na.Message, cchint.ReloadPlugins) {
 		t.Errorf("next_action = %+v", na)
 	}
 }
 
 // The plugin update hint no longer promises auto-update will prevent the loop.
 func TestPluginUpdateAction_NoAutoUpdatePromise(t *testing.T) {
-	if strings.Contains(pluginUpdateAction, "auto-update") || !strings.Contains(pluginUpdateAction, "start a new session") {
+	if strings.Contains(pluginUpdateAction, "auto-update") || !strings.Contains(pluginUpdateAction, cchint.ReloadPlugins) {
 		t.Errorf("pluginUpdateAction = %q", pluginUpdateAction)
 	}
 }

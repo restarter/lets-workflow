@@ -16,6 +16,7 @@ import (
 
 	"github.com/restarter/lets-workflow/cli/internal/ccregistry"
 	"github.com/restarter/lets-workflow/cli/internal/fsutil"
+	"github.com/restarter/lets-workflow/cli/internal/gitutil"
 	"github.com/restarter/lets-workflow/cli/internal/wtcreator"
 )
 
@@ -147,7 +148,7 @@ func TestSelfHeal_SkipsAgentWorktree(t *testing.T) {
 	repo, _ := healRepo(t, true)
 	agent := filepath.Join(repo, ".claude", "worktrees", "agent-1")
 	healGit(t, repo, "worktree", "add", "-q", "-b", "agent-1", agent)
-	if got := selfHeal(agent, ""); got != "" {
+	if got := selfHeal(agent, "", ""); got != "" {
 		t.Errorf("agent worktree: notice %q", got)
 	}
 	if _, err := os.Lstat(filepath.Join(agent, ".lets")); !os.IsNotExist(err) {
@@ -159,7 +160,7 @@ func TestSelfHeal_OnlyOnStartResumeClear(t *testing.T) {
 	_, wt := healRepo(t, true)
 	calls := 0
 	old := selfHealFn
-	selfHealFn = func(string, string) string { calls++; return "" }
+	selfHealFn = func(string, string, string) string { calls++; return "" }
 	t.Cleanup(func() { selfHealFn = old })
 
 	runSessionStart(t, wt, `{"source":"compact"}`)
@@ -201,7 +202,7 @@ func TestSelfHeal_LockBusyTimesOut(t *testing.T) {
 	t.Cleanup(func() { selfHealLockDeadline = old })
 
 	start := time.Now()
-	got := selfHeal(wt, "")
+	got := selfHeal(wt, "", "")
 	if !strings.Contains(got, "adopt skipped") || !strings.Contains(got, "adopt.lock") {
 		t.Errorf("notice = %q, want the adopt-skipped timeout naming the lock", got)
 	}
@@ -722,7 +723,7 @@ func TestSelfHeal_SymlinkedSettingsListingLetsNoNotice(t *testing.T) {
 		t.Fatal(err)
 	}
 	for run := 1; run <= 2; run++ {
-		if notice := selfHeal(wt, ""); notice != "" {
+		if notice := selfHeal(wt, "", ""); notice != "" {
 			t.Errorf("run %d: a symlinked settings file that lists .lets must give no Notice, got %q", run, notice)
 		}
 	}
@@ -731,5 +732,141 @@ func TestSelfHeal_SymlinkedSettingsListingLetsNoNotice(t *testing.T) {
 	}
 	if fi, err := os.Lstat(filepath.Join(wt, ".claude", "settings.local.json")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
 		t.Errorf("the symlink was replaced (err=%v)", err)
+	}
+}
+
+// ---- the team-file migration step (lets-taero K12) ----
+
+// migW1 is the stale "Owner approves" line templates wrote until d0bd237.
+const migW1 = "- **Owner approves** in the lead's pane: the plan, the start of code, every commit, push, PR, tracker write, anything external."
+
+// migTeam makes wt (linked) the worktree of team snake, whose file holds body and -
+// when lead is set - lead_name. It returns the team file's path.
+func migTeam(t *testing.T, repo, wt, lead, body string) string {
+	t.Helper()
+	gd, ok := gitutil.LinkedWorktreeGitDir(wt)
+	if !ok {
+		t.Fatal("no git dir")
+	}
+	fm := "---\nteam: \"snake\"\nworktree: \"" + wt + "\"\ngit_dir: \"" + gd + "\"\n"
+	if lead != "" {
+		fm += "lead_name: \"" + lead + "\"\n"
+	}
+	path := filepath.Join(repo, ".lets", "teams", "snake.md")
+	healWrite(t, path, fm+"---\n## 1. Charter\n"+body+"\n")
+	return path
+}
+
+// The hook's own process is the only lead-name entry: the stale line goes, through
+// the real hook, and the Notice names the team.
+func TestSelfHeal_TeamMigrationRuns(t *testing.T) {
+	repo, wt := healRepo(t, true)
+	healLink(t, repo, wt)
+	w := newGuardWorld(t)
+	path := migTeam(t, repo, wt, "snake-lead", migW1)
+	w.put(300, gSidLead, "snake-lead", wt, time.Now())
+	w.callerIs(300)
+
+	out := runSessionStart(t, wt, `{"session_id":"`+gSidLead+`","source":"startup"}`)
+	if !strings.Contains(out, `Team file snake: removed the old "Owner approves" line`) {
+		t.Errorf("no migration Notice:\n%s", out)
+	}
+	if got := readString(t, path); strings.Contains(got, migW1) || !strings.Contains(got, "lead_name: \"snake-lead\"") {
+		t.Errorf("team file after the hook:\n%s", got)
+	}
+}
+
+// Every doubt defers: no migration, the bytes unchanged, no Notice.
+func TestSelfHeal_TeamMigrationDefers(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		lead string // the team file's lead_name ("" = absent: snake-lead applies)
+		set  func(w *guardWorld)
+		sid  string // the hook payload's session_id
+	}{
+		{"another live lead", "snake-lead", func(w *guardWorld) {
+			w.put(300, gSidPane, "snake-architect", "/x", time.Now())
+			w.put(301, gSidLead, "snake-lead", "/y", time.Now())
+			w.callerIs(300)
+		}, gSidPane},
+		{"another process, same session id", "snake-lead", func(w *guardWorld) {
+			w.put(300, gSidLead, "snake-lead", "/x", time.Now())
+			w.put(301, gSidLead, "snake-lead", "/y", time.Now())
+			w.callerIs(300)
+		}, gSidLead},
+		{"caller not identifiable", "snake-lead", func(w *guardWorld) {
+			w.put(300, gSidLead, "snake-lead", "/x", time.Now())
+			w.parentsAre(map[int]int{})
+		}, gSidLead},
+		{"caller id differs from the payload", "snake-lead", func(w *guardWorld) {
+			w.put(300, gSidLead, "snake-lead", "/x", time.Now())
+			w.callerIs(300)
+		}, gSidNew},
+		{"degraded registry", "snake-lead", func(w *guardWorld) {
+			w.put(300, gSidLead, "snake-lead", "/x", time.Now())
+			w.putRow(302, map[string]any{"sessionId": gSidNext, "peerProtocol": 2})
+			w.callerIs(300)
+		}, gSidLead},
+		{"lead_name the registry cannot match, that lead live", "snake-lead!", func(w *guardWorld) {
+			w.put(300, gSidPane, "someone", "/x", time.Now())
+			w.put(301, gSidLead, "snake-lead!", "/y", time.Now())
+			w.callerIs(300)
+		}, gSidPane},
+		{"no lead_name, another <c>-lead live", "", func(w *guardWorld) {
+			w.put(300, gSidPane, "someone", "/x", time.Now())
+			w.put(301, gSidLead, "snake-lead", "/y", time.Now())
+			w.callerIs(300)
+		}, gSidPane},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			repo, wt := healRepo(t, true)
+			healLink(t, repo, wt)
+			w := newGuardWorld(t)
+			path := migTeam(t, repo, wt, c.lead, migW1)
+			before := readString(t, path)
+			c.set(w)
+			if got := selfHeal(wt, "", c.sid); strings.Contains(got, "Team file") {
+				t.Errorf("Notice: %q", got)
+			}
+			if after := readString(t, path); after != before {
+				t.Errorf("team file changed:\n%s", after)
+			}
+		})
+	}
+}
+
+// An unrelated malformed file beside the team file (a FindByWorktree warning) never
+// blocks the migration, and adds no Notice of its own.
+func TestSelfHeal_TeamMigrationIgnoresOtherMalformedFiles(t *testing.T) {
+	repo, wt := healRepo(t, true)
+	healLink(t, repo, wt)
+	w := newGuardWorld(t)
+	path := migTeam(t, repo, wt, "snake-lead", migW1)
+	healWrite(t, filepath.Join(repo, ".lets", "teams", "half.md"), "---\nteam: \"half\"\n") // half-written, never closes
+	w.put(300, gSidLead, "snake-lead", wt, time.Now())
+	w.callerIs(300)
+	got := selfHeal(wt, "", gSidLead)
+	if !strings.Contains(got, `Team file snake: removed the old "Owner approves" line`) || strings.Contains(got, "half.md") {
+		t.Errorf("Notice: %q", got)
+	}
+	if after := readString(t, path); strings.Contains(after, migW1) {
+		t.Errorf("team file not migrated:\n%s", after)
+	}
+}
+
+// A team file with nothing stale: no Notice, no write.
+func TestSelfHeal_TeamMigrationNothingStale(t *testing.T) {
+	repo, wt := healRepo(t, true)
+	healLink(t, repo, wt)
+	w := newGuardWorld(t)
+	path := migTeam(t, repo, wt, "snake-lead", "- **Lead:** x")
+	before := readString(t, path)
+	w.put(300, gSidLead, "snake-lead", wt, time.Now())
+	w.callerIs(300)
+	if got := selfHeal(wt, "", gSidLead); got != "" {
+		t.Errorf("Notice: %q", got)
+	}
+	if after := readString(t, path); after != before {
+		t.Errorf("team file changed:\n%s", after)
 	}
 }

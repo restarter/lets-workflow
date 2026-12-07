@@ -39,7 +39,11 @@ type WhoResult struct {
 	Peers             []Peer             `json:"peers"`
 	Self              *Peer              `json:"self,omitempty"`
 	LastOrchestrators []LastOrchestrator `json:"last_orchestrators,omitempty"`
-	Repos             []orcacmd.RepoInfo `json:"repos,omitempty"`
+	// NotRunning: this repo's recorded orchestrators with no live process - never a row.
+	NotRunning []NotRunning `json:"not_running,omitempty"`
+	// Orca: what Orca's agent list added (LETS_LAUNCHER=orca only) - never degraded[].
+	Orca  *OrcaView          `json:"orca,omitempty"`
+	Repos []orcacmd.RepoInfo `json:"repos,omitempty"`
 	// RepoSlug is <repo> of every role name (peername.RepoSlug of the main checkout).
 	RepoSlug string `json:"repo_slug"`
 	Standing
@@ -125,7 +129,7 @@ type SenderResult struct {
 	Session6     string `json:"session6,omitempty"`
 	Cwd          string `json:"cwd,omitempty"`
 	InRepo       bool   `json:"in_repo"`
-	Relation     string `json:"relation,omitempty"` // the sender's repo to this one (same | shared_lets | parent | nested | none); in_repo stays same / shared_lets
+	Relation     string `json:"relation,omitempty"` // the sender's repo to this one (same | shared_lets | parent | nested | none), or unknown when the caller could not place itself (degraded[] names the repo reason); in_repo stays same / shared_lets
 }
 
 // OrchestratorResult is the resolver's answer. SelfRecord ("is this session an
@@ -133,14 +137,16 @@ type SenderResult struct {
 // Target answer "whom do my messages go to".
 type OrchestratorResult struct {
 	Envelope
-	SelfRecord  *SelfRecord `json:"self_record"`
-	Source      string      `json:"source"`
-	Scope       string      `json:"scope"`
-	Target      *Peer       `json:"target,omitempty"`
-	Candidates  []Candidate `json:"candidates"`
-	Elsewhere   []Candidate `json:"elsewhere"` // live orchestrators outside the deciding tier, unrelated ones included - informational, never picked
-	Reason      string      `json:"reason,omitempty"`
-	Remediation string      `json:"remediation,omitempty"` // the exact line to show the user; set with every Reason
-	Refused     []Refused   `json:"refused,omitempty"`
+	SelfRecord  *SelfRecord  `json:"self_record"`
+	Source      string       `json:"source"`
+	Scope       string       `json:"scope"`
+	Target      *Peer        `json:"target,omitempty"`
+	Candidates  []Candidate  `json:"candidates"`
+	Elsewhere   []Candidate  `json:"elsewhere"`   // live orchestrators outside the deciding tier, unrelated ones included - informational, never picked
+	NotRunning  []NotRunning `json:"not_running"` // recorded here, no live process - never a candidate, never addressable
+	Reason      string       `json:"reason,omitempty"`
+	Remediation string       `json:"remediation,omitempty"` // the exact line to show the user; set with every Reason
+	Refused     []Refused    `json:"refused,omitempty"`
+	Orca        *OrcaView    `json:"orca,omitempty"` // read only for none / target_not_alive with LETS_LAUNCHER=orca - never degraded[]
 	Standing
 }

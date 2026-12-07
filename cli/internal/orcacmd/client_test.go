@@ -141,3 +141,21 @@ func TestParseReceipt(t *testing.T) {
 		t.Errorf("started: %+v", r)
 	}
 }
+
+// A not_found failure names where it looked: the bundle paths lookOrca checked, then
+// PATH (hm79i D8).
+func TestNewClient_NotFoundNamesWhereItLooked(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a", "orca"), filepath.Join(dir, "b", "orca")
+	oldBundle, oldLook := bundlePaths, lookPath
+	t.Cleanup(func() { bundlePaths, lookPath = oldBundle, oldLook })
+	bundlePaths = func() []string { return []string{a, b} }
+	lookPath = func(string) (string, error) { return "", os.ErrNotExist }
+	c, f := NewClient()
+	if c != nil || f == nil || f.Reason != ReasonNotFound || f.Detail != "looked in "+a+", "+b+" and PATH" {
+		t.Errorf("not found: %+v %+v", c, f)
+	}
+	if !strings.Contains(f.Error(), a) {
+		t.Errorf("the failure text carries the paths: %q", f.Error())
+	}
+}

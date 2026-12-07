@@ -74,6 +74,31 @@ func DetectInsideWorktreeAt(path string) (bool, string) {
 // directory (a main checkout), a missing `commondir` (a submodule's `.git` file), or
 // a common dir not named `.git` all return ok=false.
 func LinkedWorktreeMain(root string) (string, bool) {
+	gitdir, ok := LinkedWorktreeGitDir(root)
+	if !ok {
+		return "", false
+	}
+	common, err := os.ReadFile(filepath.Join(gitdir, "commondir"))
+	if err != nil {
+		return "", false
+	}
+	commonDir := strings.TrimSpace(string(common))
+	if !filepath.IsAbs(commonDir) {
+		commonDir = filepath.Join(gitdir, commonDir)
+	}
+	commonDir = filepath.Clean(commonDir)
+	if filepath.Base(commonDir) != ".git" {
+		return "", false
+	}
+	return filepath.Dir(commonDir), true
+}
+
+// LinkedWorktreeGitDir is the git dir of the worktree rooted at root, read WITHOUT
+// forking git: the `gitdir:` line of its `.git` file, taken from root when relative
+// (the value `git rev-parse --absolute-git-dir` gives, before symlink resolution).
+// ok=false when `.git` is not a regular file or has no gitdir: line. It does not
+// check that the worktree is linked - LinkedWorktreeMain does.
+func LinkedWorktreeGitDir(root string) (string, bool) {
 	fi, err := os.Lstat(filepath.Join(root, ".git"))
 	if err != nil || !fi.Mode().IsRegular() {
 		return "", false
@@ -95,17 +120,5 @@ func LinkedWorktreeMain(root string) (string, bool) {
 	if !filepath.IsAbs(gitdir) {
 		gitdir = filepath.Join(root, gitdir)
 	}
-	common, err := os.ReadFile(filepath.Join(gitdir, "commondir"))
-	if err != nil {
-		return "", false
-	}
-	commonDir := strings.TrimSpace(string(common))
-	if !filepath.IsAbs(commonDir) {
-		commonDir = filepath.Join(gitdir, commonDir)
-	}
-	commonDir = filepath.Clean(commonDir)
-	if filepath.Base(commonDir) != ".git" {
-		return "", false
-	}
-	return filepath.Dir(commonDir), true
+	return filepath.Clean(gitdir), true
 }
