@@ -492,7 +492,7 @@ const (
 // unpushedWithoutUpstream counts the commits of the worktree's HEAD that no
 // remote-tracking ref holds, for a branch with NO upstream configured - the state an
 // implicit cut leaves (lets-qjt3h KD9). counted=false, with why, when an upstream is
-// configured but gone (`gh pr merge --squash --delete-branch` + prune: the squashed
+// configured but gone (a PR merged with `--delete-branch` + prune: after a squash or rebase merge the rewritten
 // commits are on no remote, yet merged), with no remote configured (nothing is ever
 // pushed there, and --not --remotes would count the whole history), or when git fails.
 func unpushedWithoutUpstream(ctx context.Context, wtPath, branch string) (n int, counted bool, why string) {

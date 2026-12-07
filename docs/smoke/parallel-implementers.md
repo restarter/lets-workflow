@@ -35,7 +35,7 @@ Pass, all of:
 
 ## 5. Pipelined run (Task 10b)
 
-On a scratch branch, a plan with three one-file chunks; run `/lets:execute --implementers --pipelined`. Pass: c2 starts before c1 is accepted; a correction on c1 lands as a `fixup!` commit; the closing autosquash (after `lets worktree pushed` reports `not_pushed`) leaves three commits with the plan's messages, and `git diff <pre_rebase_head> HEAD` is empty.
+On a scratch branch, a plan with three one-file chunks; run `/lets:execute --implementers --pipelined`. Pass: c2 starts before c1 is accepted; a correction on c1 lands as an ordinary commit with its own message and the `Task:` footer; the run ends with the three chunk commits plus that correction, and no rebase runs.
 
 ## 6. Team run on a launcher (Task 11)
 
