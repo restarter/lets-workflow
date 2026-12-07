@@ -735,6 +735,8 @@ Save verdict to state.
 
 After approval (or if --merge flag):
 
+The method the project's own instructions (CLAUDE.md, `.claude/rules/*.md`, or a doc they point to) state for PR merges is marked `(Recommended)` and moved first; nothing stated -> **Merge commit** first. Never read the repository's GitHub merge settings.
+
 Ask: gate merge
 ```
 AskUserQuestion(
@@ -742,8 +744,9 @@ AskUserQuestion(
     question: "PR approved. Merge now?",
     header: "Merge",
     options: [
-      { label: "Squash merge", description: "Squash and merge, delete branch" },
-      { label: "Merge commit", description: "Create merge commit, delete branch" },
+      { label: "Merge commit (Recommended)", description: "Create a merge commit - every commit keeps its hash; delete branch" },
+      { label: "Squash merge", description: "Squash into one commit, delete branch" },
+      { label: "Rebase merge", description: "Rebase the commits onto the base, delete branch" },
       { label: "Later", description: "Leave for author to merge" }
     ],
     multiSelect: false
@@ -752,11 +755,14 @@ AskUserQuestion(
 ```
 
 ```bash
+# Merge commit
+gh pr merge <PR> --merge --delete-branch
+
 # Squash
 gh pr merge <PR> --squash --delete-branch
 
-# Merge commit
-gh pr merge <PR> --merge --delete-branch
+# Rebase
+gh pr merge <PR> --rebase --delete-branch
 ```
 
 ### 5.5 Clean up
