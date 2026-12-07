@@ -1,12 +1,13 @@
 ---
 description: Finish a task - document, create PR or merge, close
+argument-hint: "[--end]"
 ---
 
 # Task Done
 
 Complete the current task. Document work, create PR or merge locally, close in the tracker.
 
-**This is NOT session end.** Use `/lets:end` to end a session. `/lets:done` finishes a TASK.
+**This is NOT session end.** Use `/lets:end` to end a session. `/lets:done` finishes a TASK. **`--end`** (its only argument) finishes the task, then runs `/lets:end` in place of Step 9's Next step question (Step 9 **`--end`**); every gate before that asks as written. When this run stops before Step 9 - Cancel, Fix first, Keep working, a STOP, a HARD-FAIL - `/lets:end` does not run, and the run's last line is `--end skipped: done stopped at <where>`.
 
 > **Convention used in this file (per CLAUDE.md "Naming Convention: LETS_*"):**
 > - `{LETS_FOO}` placeholder inside ` ```bash ` snippets AND AskUserQuestion strings - the orchestrator substitutes the literal value before running / before the tool call. Required because Bash tool calls are fresh shells (`$LETS_FOO` unset) and AskUserQuestion renders strings literally.
@@ -716,6 +717,8 @@ Do NOT delete the branch or remove the worktree here - `/lets:worktree remove` h
 
 **PR watch (the PR stays open).** In every "After PR" variant, a **Stay on branch** / **Stay here** pick on the card shown while the PR stays open (the Merge question's **Not now**, **PR only, keep open**, Bitbucket, the `strict` card) arms the watch of `/lets:review-round` on PR #{number} as the turn's last action: Read `${CLAUDE_PLUGIN_ROOT}/commands/review-round.md` `## Watch` unless its text is in your current context, and run its **Arm** - arm only, no round now; its baseline is the ids **Comments first** read, and the comments it listed stay with `/lets:review-round {number}`. It wakes this session on a new comment or review, a failed or all-green check, a merge or a close; it merges, posts and closes nothing - the Merge question stays here. While it is armed, this command's questions go out as plain text (`## Watch` **Questions while armed**). Its one line says it lives with this session.
 
+**`--end` (finish, then end the session).** With `--end`, every variant runs as written up to its "Next step" question - the Session record, its status lines, the Branch summary or Ping offer, and the Merge question of "Merge by level" (at `strict` too) - and a **Merge & close** answer runs the variant's handler, its branch switch and cleanup reminder included. Then, instead of its "Next step" card or Nav box, it runs `Skill(skill: "lets:end")`, as the **End session** handlers do: no other branch switch, no PR watch, and `/lets:end`'s footer is this response's only footer - this command emits none. A worktree variant prints its cleanup reminder after `/lets:end` returns.
+
 ### After trunk-mode finish (HEAD == `$LETS_MERGE_BRANCH`):
 
 ```
@@ -804,7 +807,7 @@ AskUserQuestion(
 
 When Step 3 chose **PR only, keep open**, nothing here runs: the PR stays open, the task stays open, and one line says so. Otherwise, by level:
 
-- `strict` -> the variant's card, with its "Merge & close" option.
+- `strict` -> the variant's card, with its "Merge & close" option; with `--end` (no card) the Merge question below instead.
 - `standard` / `minimal` -> "Merge & close" is its own question (`merge` asks at every level), then the next step of "By level":
 
 Ask: gate merge

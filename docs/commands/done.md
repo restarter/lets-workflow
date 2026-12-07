@@ -42,6 +42,8 @@ A Bitbucket PR has no **Merge & close** - the reviewer merges it in Bitbucket. I
 
 Picking an option that names a `/lets:*` command runs that command, with its own gates.
 
+**`/lets:done --end`** finishes the task and ends the session in one command: every question above still asks (a PR's Merge question too, at every level), then `/lets:end` runs in place of the Next step choice. When `/lets:done` stops early (Fix first, Keep working, Cancel, a failure), the end does not run and the last line says where it stopped.
+
 ## What it never does
 
 - It never pushes, merges or closes beyond what you typed and what `LETS_GATES` lets through (at `strict`, never without the **Finish** confirmation) - AUTO MODE lifts nothing.
