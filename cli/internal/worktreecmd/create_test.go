@@ -1032,7 +1032,9 @@ func TestCreate_GitignoreSteps(t *testing.T) {
 		}
 	})
 
-	t.Run("tracked entry is warned, not added", func(t *testing.T) {
+	// lets-ga2s4 F1: a directory holding a tracked file is not a tracked entry -
+	// `.worktrees/` is still added and no "is tracked by git" warn appears.
+	t.Run("a directory holding a tracked file is added, not warned", func(t *testing.T) {
 		createGitIsolate(t)
 		repo := initRepo(t)
 		mustWrite(t, filepath.Join(repo, ".gitignore"), ".lets/\n", 0o644)
@@ -1044,8 +1046,13 @@ func TestCreate_GitignoreSteps(t *testing.T) {
 		if err != nil || !res.OK {
 			t.Fatalf("Create: err=%v ok=%v steps=%+v", err, res.OK, res.Steps)
 		}
-		if !hasCreateStep(res, worktreecmd.StepWarn, ".worktrees/ is tracked by git - not added to .gitignore") {
-			t.Errorf("no tracked-entry warn; steps: %+v", res.Steps)
+		for _, s := range res.Steps {
+			if strings.Contains(s.Message, "is tracked by git") {
+				t.Errorf("tracked warn for a directory: %q", s.Message)
+			}
+		}
+		if got, _ := os.ReadFile(filepath.Join(repo, ".gitignore")); !strings.Contains(string(got), ".worktrees/\n") {
+			t.Errorf(".worktrees/ not added: %q", got)
 		}
 	})
 }

@@ -7,17 +7,26 @@ import (
 	"testing"
 )
 
-// isolateGitConfig points git at an empty temp global config and no system config,
-// so the host's own excludes cannot leak into a probe. Returns the global config path.
-func isolateGitConfig(t *testing.T) string {
+// isolateGitConfig points git at a temp global config and no system config, so the
+// host's own excludes cannot leak into a probe. The config names an empty
+// core.excludesFile: unset, git falls back to $XDG_CONFIG_HOME/git/ignore
+// (~/.config/git/ignore), which GIT_CONFIG_GLOBAL alone does not cover. Returns
+// the global config path and its isolated content.
+func isolateGitConfig(t *testing.T) (global, content string) {
 	t.Helper()
-	global := filepath.Join(t.TempDir(), "gitconfig")
-	if err := os.WriteFile(global, nil, 0o600); err != nil {
+	tmp := t.TempDir()
+	excludes := filepath.Join(tmp, "ignore")
+	if err := os.WriteFile(excludes, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	global = filepath.Join(tmp, "gitconfig")
+	content = "[core]\n\texcludesFile = " + excludes + "\n"
+	if err := os.WriteFile(global, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("GIT_CONFIG_GLOBAL", global)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	return global
+	return global, content
 }
 
 // ignoreRepo is a fresh repo with a committer identity.
@@ -77,7 +86,7 @@ func TestTracked(t *testing.T) {
 }
 
 func TestIgnored(t *testing.T) {
-	global := isolateGitConfig(t)
+	global, isolated := isolateGitConfig(t)
 	ctx := context.Background()
 
 	check := func(t *testing.T, dir, rel string, want bool) {
@@ -114,7 +123,7 @@ func TestIgnored(t *testing.T) {
 		excludes := filepath.Join(t.TempDir(), "global-ignore")
 		writeFile(t, excludes, "only-global\n")
 		writeFile(t, global, "[core]\n\texcludesFile = "+excludes+"\n")
-		t.Cleanup(func() { writeFile(t, global, "") })
+		t.Cleanup(func() { writeFile(t, global, isolated) })
 		dir := ignoreRepo(t)
 		check(t, dir, "only-global", true)
 	})

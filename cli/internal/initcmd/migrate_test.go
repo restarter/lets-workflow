@@ -384,22 +384,84 @@ func TestEnsureGitignore_TrackedEntryNotAdded(t *testing.T) {
 	}
 }
 
-// A tracked entry other than .mcp.json gets the warn without the token clause,
-// and the warn fires even when an ignore line for it already exists.
+// A tracked FILE entry other than .mcp.json gets the warn without the token
+// clause, and the warn fires even when an ignore line for it already exists.
 func TestEnsureGitignore_TrackedEntryWithLineStillWarns(t *testing.T) {
 	dir := giRepo(t)
-	giWrite(t, filepath.Join(dir, ".worktrees", "keep"), "x")
-	giGit(t, dir, "add", ".worktrees/keep")
+	giWrite(t, filepath.Join(dir, "local.env"), "x")
+	giGit(t, dir, "add", "local.env")
 	giGit(t, dir, "commit", "-q", "-m", "base")
-	giWrite(t, filepath.Join(dir, ".git", "info", "exclude"), ".worktrees/\n")
-	r, err := EnsureGitignore(context.Background(), dir, []string{".worktrees/"})
+	giWrite(t, filepath.Join(dir, ".git", "info", "exclude"), "local.env\n")
+	r, err := EnsureGitignore(context.Background(), dir, []string{"local.env"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := ".worktrees/ is tracked by git - not added to .gitignore"
+	want := "local.env is tracked by git - not added to .gitignore"
 	if w := r.Warnings(); len(w) != 1 || w[0] != want {
 		t.Errorf("Warnings() = %q, want [%q]", w, want)
 	}
+}
+
+// lets-ga2s4 F1: a directory holding a tracked file is not a tracked entry.
+// `.lets/` is added when git does not ignore it and skipped when it does; no
+// "is tracked by git" warn either way.
+func TestEnsureGitignore_DirWithTrackedFileIsNotTracked(t *testing.T) {
+	setup := func(t *testing.T) string {
+		dir := giRepo(t)
+		giWrite(t, filepath.Join(dir, ".lets", "keep.txt"), "x")
+		giGit(t, dir, "add", ".lets/keep.txt")
+		giGit(t, dir, "commit", "-q", "-m", "base")
+		return dir
+	}
+	t.Run("not ignored - added", func(t *testing.T) {
+		dir := setup(t)
+		r, err := EnsureGitignore(context.Background(), dir, []string{".lets/"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Join(r.Added, ",") != ".lets/" || len(r.Tracked) != 0 {
+			t.Errorf("result = %+v, want .lets/ added, nothing tracked", r)
+		}
+		for _, w := range r.Warnings() {
+			if strings.Contains(w, "is tracked by git") {
+				t.Errorf("tracked warn for a directory: %q", w)
+			}
+		}
+	})
+	t.Run("already ignored - skipped", func(t *testing.T) {
+		dir := setup(t)
+		giWrite(t, filepath.Join(dir, ".git", "info", "exclude"), ".lets/\n")
+		r, err := EnsureGitignore(context.Background(), dir, []string{".lets/"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(r.Added) != 0 || len(r.Tracked) != 0 || len(r.Warnings()) != 0 {
+			t.Errorf("result = %+v warnings %q, want nothing", r, r.Warnings())
+		}
+	})
+	t.Run("entry without a slash - not tracked", func(t *testing.T) {
+		dir := setup(t)
+		r, err := EnsureGitignore(context.Background(), dir, []string{".lets"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(r.Tracked) != 0 || strings.Join(r.Added, ",") != ".lets" {
+			t.Errorf("result = %+v, want .lets added, nothing tracked", r)
+		}
+	})
+	t.Run("a tracked .mcp.json file is still tracked", func(t *testing.T) {
+		dir := setup(t)
+		giWrite(t, filepath.Join(dir, ".mcp.json"), "{}")
+		giGit(t, dir, "add", ".mcp.json")
+		giGit(t, dir, "commit", "-q", "-m", "mcp")
+		r, err := EnsureGitignore(context.Background(), dir, []string{".lets/", ".mcp.json"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Join(r.Tracked, ",") != ".mcp.json" || strings.Join(r.Added, ",") != ".lets/" {
+			t.Errorf("result = %+v, want .mcp.json tracked and .lets/ added", r)
+		}
+	})
 }
 
 func TestEnsureGitignore_ReportsTrackedGitignore(t *testing.T) {

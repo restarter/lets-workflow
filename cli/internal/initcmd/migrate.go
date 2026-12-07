@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -295,29 +296,50 @@ func EnsureGitignore(ctx context.Context, projectRoot string, entries []string) 
 }
 
 // gitignoreProbe asks git whether it tracks entry's path and, if not, whether it
-// ignores it. A directory entry (`x/`) is probed through a child path, so a
-// dir-only pattern matches even before the directory exists. gitOK is false when
-// either git call fails - the caller then falls back to the line check.
+// ignores it. "Tracked" applies to a FILE entry only: a directory entry (`x/`)
+// skips the tracked check, and an entry without a trailing slash is tracked only
+// when git's index holds exactly that path - a directory `x` that merely contains
+// a tracked file is not (lets-ga2s4 F1). A directory entry is probed through a
+// child path, so a dir-only pattern matches even before the directory exists.
+// gitOK is false when a git call fails - the caller then falls back to the line
+// check.
 func gitignoreProbe(ctx context.Context, root, entry string) (tracked, ignored, gitOK bool) {
-	bare := strings.TrimSuffix(entry, "/")
-	tctx, cancel := context.WithTimeout(ctx, gitProbeTimeout)
-	tracked, err := gitutil.Tracked(tctx, root, bare)
-	cancel()
-	if err != nil {
-		return false, false, false
-	}
-	if tracked {
-		return true, false, true
+	dirEntry := strings.HasSuffix(entry, "/")
+	if !dirEntry {
+		tctx, cancel := context.WithTimeout(ctx, gitProbeTimeout)
+		exact, err := trackedExactly(tctx, root, entry)
+		cancel()
+		if err != nil {
+			return false, false, false
+		}
+		if exact {
+			return true, false, true
+		}
 	}
 	probe := entry
-	if strings.HasSuffix(entry, "/") {
-		probe = bare + "/.lets-ignore-probe"
+	if dirEntry {
+		probe = strings.TrimSuffix(entry, "/") + "/.lets-ignore-probe"
 	}
 	ictx, cancel := context.WithTimeout(ctx, gitProbeTimeout)
-	ignored, err = gitutil.Ignored(ictx, root, probe)
+	ignored, err := gitutil.Ignored(ictx, root, probe)
 	cancel()
 	if err != nil {
 		return false, false, false
 	}
 	return false, ignored, true
+}
+
+// trackedExactly reports whether git's index holds exactly the file rel (not
+// merely a file under a directory rel). Any git failure is an error.
+func trackedExactly(ctx context.Context, root, rel string) (bool, error) {
+	out, err := exec.CommandContext(ctx, "git", "-C", root, "-c", "core.quotePath=false", "ls-files", "--cached", "--", rel).Output()
+	if err != nil {
+		return false, err
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if line == rel {
+			return true, nil
+		}
+	}
+	return false, nil
 }
