@@ -155,3 +155,34 @@ func TestAtomicWriteBytes_FreshFile(t *testing.T) {
 		t.Errorf("got %q", data)
 	}
 }
+
+// The personal file gets no .bak, keeps its numbers exactly and refuses trailing data.
+func TestWriteStatusLine_NoBackup(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.local.json")
+	initial := `{"big": 12345678901234567890, "f": 1.10, "statusLine": {"command": "bash .lets/statusline.sh"}}`
+	if err := os.WriteFile(path, []byte(initial), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeStatusLine(path, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path + ".bak"); !os.IsNotExist(err) {
+		t.Errorf("a .bak was written beside the local file (stat err %v)", err)
+	}
+	data, _ := os.ReadFile(path)
+	for _, want := range []string{"12345678901234567890", "1.10", `"command": "lets statusline"`} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("missing %s in:\n%s", want, data)
+		}
+	}
+}
+
+func TestWriteStatusLine_LocalTrailingDataIsMalformed(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.local.json")
+	if err := os.WriteFile(path, []byte(`{} {}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeStatusLine(path, false); err == nil || !strings.Contains(err.Error(), "trailing data") {
+		t.Errorf("err = %v, want a trailing-data error", err)
+	}
+}

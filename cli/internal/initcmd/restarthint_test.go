@@ -63,6 +63,10 @@ func TestRun_RestartHint(t *testing.T) {
 	}{
 		{"nothing changed", true, func(string) {}, ""},
 		{"statusLine written", false, func(p string) { _ = os.Remove(filepath.Join(p, ".claude", "settings.json")) }, RestartHintText},
+		{"statusLine written to the local file", false, func(p string) {
+			_ = os.WriteFile(filepath.Join(p, ".claude", "settings.json"), []byte("{}\n"), 0o644)
+			_ = exec.Command("git", "-C", p, "add", "--", ".claude/settings.json").Run() // tracked -> settings.local.json is the target
+		}, RestartHintText},
 		{"rules installed", false, func(p string) { _ = os.Remove(filepath.Join(p, ".claude", "rules", "lets-rules.md")) }, RestartHintText},
 		{"rules refreshed", false, func(p string) {
 			_ = os.WriteFile(filepath.Join(p, ".claude", "rules", "lets-rules.md"), []byte("no frontmatter\n"), 0o644)
@@ -79,6 +83,9 @@ func TestRun_RestartHint(t *testing.T) {
 			got, present := env["restart_hint"].(string)
 			if !present || got != c.want || res.RestartHint != c.want {
 				t.Errorf("restart_hint = %q (present=%v), want %q; steps %+v", env["restart_hint"], present, c.want, res.Steps)
+			}
+			if c.name == "statusLine written to the local file" && !hasStep(res, StepOK, ".claude/settings.local.json statusLine -> 'lets statusline'") {
+				t.Errorf("the local file was not the target; steps %+v", res.Steps)
 			}
 		})
 	}

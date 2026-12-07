@@ -2,6 +2,7 @@ package initcmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -171,25 +172,18 @@ func Run(ctx context.Context, prefs Prefs, projectRoot, pluginRoot string) (Resu
 	}
 	result.Add(Step{Status: StepOK, Message: ".lets/.env.example (refreshed)"})
 
-	// 7. settings.json (value-match: detect canonical command; no provenance marker)
-	settingsPath := filepath.Join(projectRoot, ".claude", "settings.json")
-	settings, err := readSettingsJSON(settingsPath)
+	// 7. statusLine (value-match: detect canonical command; no provenance marker).
+	// A settings.json git tracks is shared with the team: the personal
+	// settings.local.json takes the statusLine instead (lets-xgsei).
+	steps, restart, err := ensureStatusLine(ctx, projectRoot)
 	if err != nil {
-		result.Add(Step{Status: StepWarn, Message: fmt.Sprintf("settings.json malformed - skipped: %v", err)})
-	} else {
-		state := detectStatusLineField(settings)
-		switch state {
-		case StatusLineForeign:
-			result.Add(Step{Status: StepSkip, Message: ".claude/settings.json statusLine is user-customized - left alone"})
-		case StatusLineLetsDirect:
-			result.Add(Step{Status: StepSkip, Message: ".claude/settings.json (statusLine canonical)"})
-		default: // Absent or LetsBashWrapper
-			if err := SetStatusLine(settingsPath); err != nil {
-				return result, err
-			}
-			result.Add(Step{Status: StepOK, Message: ".claude/settings.json statusLine -> 'lets statusline'"})
-			result.RestartHint = RestartHintText
-		}
+		return result, err
+	}
+	for _, st := range steps {
+		result.Add(st)
+	}
+	if restart {
+		result.RestartHint = RestartHintText
 	}
 
 	// 8. .claude/rules/lets-rules.md (drift-aware)
@@ -411,4 +405,117 @@ func PrintSteps(w io.Writer, steps []Step) {
 	for _, s := range steps {
 		fmt.Fprintf(w, "%-10s %s\n", "["+string(s.Status)+"]", s.Message)
 	}
+}
+
+const (
+	settingsRel      = ".claude/settings.json"
+	settingsLocalRel = ".claude/settings.local.json"
+	statusLineProbe  = 2 * time.Second
+)
+
+// ensureStatusLine is init step 7. The effective statusLine is the local file's
+// when it holds one (Claude Code's precedence), else settings.json's. Foreign or
+// canonical -> left alone. Otherwise the target is settings.local.json when git
+// tracks settings.json or the local file already holds the statusLine, else
+// settings.json (with .bak, as before). Fail closed: when git cannot tell
+// whether a file it would write is tracked, nothing is written. A project
+// outside any git repository counts as untracked. restart is true when a file
+// was written.
+func ensureStatusLine(ctx context.Context, projectRoot string) (steps []Step, restart bool, err error) {
+	add := func(status StepStatus, msg string) { steps = append(steps, Step{Status: status, Message: msg}) }
+	sPath := filepath.Join(projectRoot, filepath.FromSlash(settingsRel))
+	lPath := filepath.Join(projectRoot, filepath.FromSlash(settingsLocalRel))
+
+	sSettings, serr := readSettingsJSON(sPath)
+	if serr != nil {
+		add(StepWarn, fmt.Sprintf("%s malformed - skipped: %v", settingsRel, serr))
+		return steps, false, nil
+	}
+	lSettings, lerr := readSettingsJSON(lPath)
+	if lerr != nil {
+		add(StepWarn, fmt.Sprintf("%s malformed - skipped: %v", settingsLocalRel, lerr))
+		return steps, false, nil
+	}
+
+	holder, state := settingsRel, detectStatusLineField(sSettings)
+	lHolds := false
+	if ls := detectStatusLineField(lSettings); ls != StatusLineAbsent {
+		holder, state, lHolds = settingsLocalRel, ls, true
+	}
+	switch state {
+	case StatusLineForeign:
+		add(StepSkip, holder+" statusLine is user-customized - left alone")
+		return steps, false, nil
+	case StatusLineLetsDirect:
+		add(StepSkip, holder+" (statusLine canonical)")
+		return steps, false, nil
+	}
+
+	// Absent or LetsBashWrapper: pick the target.
+	cannotTell := func(rel string, cause error) {
+		add(StepWarn, fmt.Sprintf("could not tell whether git tracks %s (%v) - statusLine left alone", rel, cause))
+	}
+	inRepo := false
+	switch _, rerr := gitutil.ProjectRootErr(projectRoot, statusLineProbe); {
+	case rerr == nil:
+		inRepo = true
+	case errors.Is(rerr, gitutil.ErrNotARepo):
+		// No repository: nothing is tracked.
+	default:
+		cannotTell(settingsRel, rerr)
+		return steps, false, nil
+	}
+	tracked := func(rel string) (bool, error) {
+		if !inRepo {
+			return false, nil
+		}
+		pctx, cancel := context.WithTimeout(ctx, statusLineProbe)
+		defer cancel()
+		return gitutil.Tracked(pctx, projectRoot, rel)
+	}
+	// Probed whether or not settings.json is on disk: a tracked file deleted from
+	// the disk is still in git's index.
+	sTracked, terr := tracked(settingsRel)
+	if terr != nil {
+		cannotTell(settingsRel, terr)
+		return steps, false, nil
+	}
+
+	if !sTracked && !lHolds {
+		if err := SetStatusLine(sPath); err != nil {
+			return steps, false, err
+		}
+		add(StepOK, settingsRel+" statusLine -> 'lets statusline'")
+		return steps, true, nil
+	}
+
+	// The local file is the target. Never written through a symlink.
+	for _, p := range []string{filepath.Dir(lPath), lPath} {
+		if fi, err := os.Lstat(p); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+			add(StepWarn, p+" is a symlink - LETS never writes through one; add the statusLine there yourself")
+			return steps, false, nil
+		}
+	}
+	lTracked, terr := tracked(settingsLocalRel)
+	if terr != nil {
+		cannotTell(settingsLocalRel, terr)
+		return steps, false, nil
+	}
+	if lTracked {
+		add(StepWarn, `git tracks `+settingsLocalRel+` - add "statusLine": {"type": "command", "command": "lets statusline"} to it yourself`)
+		return steps, false, nil
+	}
+	if err := writeStatusLine(lPath, false); err != nil {
+		return steps, false, err
+	}
+	add(StepOK, settingsLocalRel+" statusLine -> 'lets statusline'")
+	if inRepo {
+		ictx, cancel := context.WithTimeout(ctx, statusLineProbe)
+		ignored, ierr := gitutil.Ignored(ictx, projectRoot, settingsLocalRel)
+		cancel()
+		if ierr == nil && !ignored {
+			add(StepWarn, settingsLocalRel+" is not ignored by git - add it to .gitignore so this personal file is never committed")
+		}
+	}
+	return steps, true, nil
 }

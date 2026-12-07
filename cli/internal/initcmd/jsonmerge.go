@@ -1,8 +1,11 @@
 package initcmd
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -20,7 +23,20 @@ import (
 // scrap-then-restore use case for one-shot init is just "the file before
 // I touched it", and git already covers history beyond that.)
 func SetStatusLine(path string) error {
-	settings, err := readSettingsJSON(path)
+	return writeStatusLine(path, true)
+}
+
+// writeStatusLine sets .statusLine in the settings file at path. backup=true is
+// the project file (settings.json): today's decode and a single <path>.bak.
+// backup=false is the personal file (settings.local.json): no .bak, and numbers
+// decode as json.Number so they round-trip losslessly (as worktreecmd's
+// mergeSettingsLocal does).
+func writeStatusLine(path string, backup bool) error {
+	read := readSettingsJSON
+	if !backup {
+		read = readSettingsJSONLossless
+	}
+	settings, err := read(path)
 	if err != nil {
 		return err
 	}
@@ -29,12 +45,14 @@ func SetStatusLine(path string) error {
 	}
 	state := detectStatusLineField(settings)
 	if state == StatusLineForeign {
-		return fmt.Errorf("settings.json has foreign statusLine - refusing to overwrite")
+		return fmt.Errorf("%s has foreign statusLine - refusing to overwrite", filepath.Base(path))
 	}
 
 	// Single-file backup before mutation (overwrites previous .bak)
-	if data, err := os.ReadFile(path); err == nil {
-		_ = os.WriteFile(path+".bak", data, 0o600)
+	if backup {
+		if data, err := os.ReadFile(path); err == nil {
+			_ = os.WriteFile(path+".bak", data, 0o600)
+		}
 	}
 
 	settings["statusLine"] = map[string]any{
@@ -43,6 +61,28 @@ func SetStatusLine(path string) error {
 	}
 
 	return atomicWriteJSON(path, settings)
+}
+
+// readSettingsJSONLossless is readSettingsJSON with numbers kept as json.Number,
+// and one JSON object only (trailing data is malformed).
+func readSettingsJSONLossless(path string) (map[string]any, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	var m map[string]any
+	if err := dec.Decode(&m); err != nil {
+		return nil, fmt.Errorf("malformed JSON in %s: %w", path, err)
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("malformed JSON in %s: trailing data after the JSON object", path)
+	}
+	return m, nil
 }
 
 // atomicWriteJSON marshals m with 2-space indent and writes via tmp+rename,
