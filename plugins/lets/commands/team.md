@@ -401,6 +401,8 @@ The lead, from the same envelope's `team_lead`: `match` `lead` -> nothing; `othe
 
 ### Step M1: One Member (`spawn <role> [name]`)
 
+SCOPE-EXEMPT: the spawn brief points at the team file; every item the member later receives carries the block (protocol/agents.md Team mode item 3)
+
 1. **Role.** `<role>` is a bare role (`architect`, `skeptic`, `explorer`, `implementer`, ... - the roles of `protocol/roles.md` `## Team flow`); the agent is `lets:<role>`. `lets:actor` is never a member.
 2. **Name.** The `[name]` argument; else the name of the roster row for this role that is not reachable and has no `Dismissed: <name>` line by this lead session; else `<role>` under the same condition; else the next free `-N` suffix (`<role>-2`, ...) under the same condition. An explicit `[name]` that is reachable goes to the Step 4 gate; one that carries such a `Dismissed:` line takes Step 4's **Fresh name** path at once (the next free suffix; its line is already there) - a dismissed name is never spawned again by this lead session. A name is `[a-z0-9-]{1,40}` and bare - the agent runs as `<c>-<name>` where the Agent tool takes a name.
 3. **Model.** The roster row's `model`; else none, and member-run uses the role's default.
@@ -435,6 +437,8 @@ Skill(skill: "lets:member-run", args: "op=spawn scope=<c> name=<name> role=lets:
 9. **New role.** A role with no roster row -> after a SUCCESSFUL spawn (item 8 recorded its `Member:` line), append `| <name> | <role> | lets:<role> | <model> | |` to `## 3` and say so in one line - the typed `/lets:team spawn <role>` is the owner's word; no question. A refused or failed spawn (`role_not_allowed`, an error) writes no row.
 
 ### Step M2: The Whole Roster (`spawn --roster`)
+
+SCOPE-EXEMPT: the spawn brief points at the team file; every item the member later receives carries the block (protocol/agents.md Team mode item 3)
 
 1. Every roster row except `lead` that is not reachable (Step M0) and has no `Dismissed: <name>` line by this lead session is a candidate - a surviving peer pane (`lets peers who`) stays a candidate, for item 2's re-use check. No candidate -> spawn nothing and ask nothing: called directly, one line `Nothing to respawn - every roster member of {c} is reachable or dismissed`.
 2. A **surviving pane**: a candidate whose `<c>-<name>` session still runs (Step M0's `lets peers who` test). It may be re-used only when exactly one live session carries that name.

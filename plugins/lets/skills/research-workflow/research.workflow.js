@@ -151,6 +151,7 @@ Return structured output: { used_web_search, findings }.`
 // ONE lets:skeptic call PER claim, RESEARCH-VERIFY mode. The skeptic has no web tools and cannot re-fetch;
 // it judges STRUCTURAL weakness (unsupported / contradicted) against the claim's own evidence + siblings.
 function skepticPrompt(claim, siblings) {
+  // SCOPE-EXEMPT: RESEARCH-VERIFY judges a claim about the outside world against its sources, not this task's work
   const sibList = (siblings || []).length
     ? siblings.map((s, i) => `[sibling ${i + 1}] ${s.claim}\n    evidence: ${String(s.evidence || '').replace(/\s+/g, ' ').slice(0, 300)}`).join('\n')
     : '(no sibling claims for this sub-question)'

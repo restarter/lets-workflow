@@ -85,6 +85,8 @@ STATE the boundary explicitly: reads stay inside `$LETS_PROJECT_ROOT`, and **fet
 
 ### Research (per-sub-question fan-out via the DEFAULT web subagent)
 
+SCOPE-EXEMPT: web data gatherers on the default subagent, not lets:* (protocol/agents.md carve-out)
+
 Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text is in your current context.
 
 Open the run first: `Skill(skill: "lets:agent-report", args: "op=open command=research task={task-id} names=fetch-1,...,fetch-N")` (one name per sub-question; task omitted when none). Then launch ONE Task subagent **per sub-question, all in a single message** (the house pattern - review's standard path already fans out multiple Task calls at once).
@@ -102,6 +104,8 @@ Each subagent prompt MUST also carry the untrusted-content instruction (the keep
 For a single narrow sub-question, in-context WebSearch + WebFetch (best 1-2) is fine without a subagent (the same untrusted-content rule applies to what the orchestrator reads).
 
 ### Cross-check (per-claim `lets:skeptic` via Task, RESEARCH-VERIFY mode)
+
+SCOPE-EXEMPT: RESEARCH-VERIFY judges a claim about the outside world against its sources, not this task's work
 
 The skeptic's role across LETS is the CLAIM route of `protocol/roles.md`; this pass runs on its own terms - the bar does not apply here.
 

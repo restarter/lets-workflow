@@ -1,0 +1,243 @@
+package initcmd
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"testing"
+)
+
+// TestScopeBlockLint (lets-0bwje) is a SOFT lint: it guards plugin authors, not the model at
+// runtime (the owner's 2026-12-18 17:47 comment). Every agent dispatch carries the SCOPE block
+// slot or names why it does not. Run with -count=1: Go's test cache does not track the plugin
+// files reached through ../../../plugins/.
+
+// scopeSlotMD / scopeSlotJS mark a dispatch that carries the SCOPE block; an exemption names its reason.
+var (
+	scopeSlotMD   = regexp.MustCompile(`\{scope_block: [a-z+]+\}`)
+	scopeSlotJS   = regexp.MustCompile(`\$\{scope[A-Za-z]*\}`)
+	scopeExemptMD = regexp.MustCompile(`(?m)^\s*>?\s*SCOPE-EXEMPT: (.*)$`)
+	scopeExemptJS = regexp.MustCompile(`(?m)^\s*// SCOPE-EXEMPT: (.*)$`)
+	agentCallOpen = regexp.MustCompile(`\bagent\(`)
+	namedBuilder  = regexp.MustCompile(`^\s*(\w+)\(`)
+	typedLets     = regexp.MustCompile("agentType:\\s*[`'\"]lets:")
+)
+
+const scopeExemptMinReason = 12
+
+// typedDispatches is the number of typed lets:* agent() dispatches in the workflow assets, counted
+// by a dry run of this scanner on 2026-12-18 (plan 10, review 2, opinion 2, research 1, backlog 1);
+// the scan must not go blind silently.
+const typedDispatches = 16
+
+// callText returns the text of the agent( call opened at i, up to its matching ")" (paren depth).
+func callText(src string, i int) string {
+	depth := 0
+	for j := i; j < len(src); j++ {
+		switch src[j] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return src[i : j+1]
+			}
+		}
+	}
+	return src[i:]
+}
+
+// jsFuncBody is pure (no *testing.T): the body of `function <name>(` up to the next top-level "\nfunction " or EOF.
+func jsFuncBody(src, name string) (string, bool) {
+	i := strings.Index(src, "function "+name+"(")
+	if i < 0 {
+		return "", false
+	}
+	rest := src[i+1:]
+	if j := strings.Index(rest, "\nfunction "); j >= 0 {
+		return src[i : i+1+j], true
+	}
+	return src[i:], true
+}
+
+// scopeBlockProblems: md = every reportPhases dispatch span keyed "file#heading"; js = workflow assets by path;
+// briefs = region key -> {text, required slot}. Returns the problems and the number of typed JS dispatches seen.
+func scopeBlockProblems(md, js map[string]string, briefs map[string][2]string) ([]string, int) {
+	var p []string
+	typed := 0
+	carries := func(where, text string, slot, exempt *regexp.Regexp) {
+		if slot.MatchString(text) {
+			return
+		}
+		m := exempt.FindStringSubmatch(text)
+		switch {
+		case m == nil:
+			p = append(p, where+": dispatch carries neither the SCOPE block nor a SCOPE-EXEMPT line")
+		case len(strings.TrimSpace(m[1])) < scopeExemptMinReason:
+			p = append(p, where+": SCOPE-EXEMPT reason too short")
+		}
+	}
+	for k, text := range md {
+		carries(k, text, scopeSlotMD, scopeExemptMD)
+	}
+	for path, src := range js {
+		for _, loc := range agentCallOpen.FindAllStringIndex(src, -1) {
+			call := callText(src, loc[0]+len("agent"))
+			if !typedLets.MatchString(call) {
+				continue // untyped (research fetcher, backlog cluster): not lets:*, out of scope
+			}
+			typed++
+			b := namedBuilder.FindStringSubmatch(call[1:])
+			if b == nil {
+				p = append(p, path+": typed agent( dispatch prompt is not a named builder")
+				continue
+			}
+			body, ok := jsFuncBody(src, b[1])
+			if !ok {
+				p = append(p, path+" "+b[1]+": builder function not found")
+				continue
+			}
+			carries(path+" "+b[1], body, scopeSlotJS, scopeExemptJS)
+		}
+	}
+	for k, v := range briefs {
+		if !strings.Contains(v[0], v[1]) {
+			p = append(p, k+": brief does not carry "+v[1])
+		}
+	}
+	sort.Strings(p)
+	return p, typed
+}
+
+// scopeInputs gathers the lint's inputs from the plugin tree.
+func scopeInputs(t *testing.T) (files, js map[string]string, md map[string]string, briefs map[string][2]string) {
+	t.Helper()
+	files = loadPluginMarkdown(t)
+	md = map[string]string{}
+	for _, ph := range reportPhases {
+		if _, ok := dispatchExempt[ph.file]; ok {
+			continue
+		}
+		span := sectionSpan(files[ph.file], ph.dispatch)
+		if span == "" {
+			t.Fatalf("%s: dispatch section %q not found - renamed? update reportPhases", ph.file, ph.dispatch)
+		}
+		md[ph.file+"#"+ph.dispatch] = span
+	}
+	js = map[string]string{}
+	paths, err := filepath.Glob(filepath.Join(pluginDir(t), "skills", "*", "*.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(paths) < 5 {
+		t.Fatalf("found %d workflow assets, want >= 5 - glob broken?", len(paths))
+	}
+	for _, path := range paths {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		js[filepath.ToSlash(strings.TrimPrefix(path, pluginDir(t)+string(filepath.Separator)))] = string(b)
+	}
+	// Brief regions hold `## ` / `### ` headings inside fences, so they are cut with Index, not sectionSpan.
+	exec := readPlugin(t, "commands/execute.md")
+	i, j := strings.Index(exec, "The brief, `.lets/cache/chunk-"), strings.Index(exec, "In an isolated brief")
+	if i < 0 || j < i {
+		t.Fatal("commands/execute.md: chunk brief region not found - renamed? update this guard")
+	}
+	agents := readPlugin(t, "protocol/agents.md")
+	k := strings.Index(agents, "## Team mode")
+	if k < 0 {
+		t.Fatal("protocol/agents.md: ## Team mode not found")
+	}
+	briefs = map[string][2]string{
+		"commands/execute.md chunk brief": {exec[i:j], "{scope_block: build}"},
+		"protocol/agents.md Team mode":    {agents[k:], "SCOPE block"},
+	}
+	return files, js, md, briefs
+}
+
+func TestScopeBlockLint(t *testing.T) {
+	_, js, md, briefs := scopeInputs(t)
+	problems, typed := scopeBlockProblems(md, js, briefs)
+	for _, p := range problems {
+		t.Error(p)
+	}
+	if typed != typedDispatches {
+		t.Errorf("scanned %d typed lets:* workflow dispatches, want %d - the scanner went blind or a dispatch was added (update typedDispatches deliberately)", typed, typedDispatches)
+	}
+}
+
+// TestScopeBlockLint_Mutants proves each assertion can fail.
+func TestScopeBlockLint_Mutants(t *testing.T) {
+	files, js, md, briefs := scopeInputs(t)
+	review := "commands/review.md#" + "## Step 5: Launch Selected Agents (Parallel)"
+	for _, m := range []struct {
+		name, kind, key, old, repl, want string
+	}{
+		{"review reviewer template loses its slot", "md", review, "{scope_block: ", "{scope_x: ", "carries neither"},
+		{"backlog phase 1 reason too short", "md", "commands/backlog.md#### Phase 1: Explorer - Gather Context", "SCOPE-EXEMPT: backlog-wide scouting - no single task", "SCOPE-EXEMPT: x", "reason too short"},
+		{"review.workflow reviewPrompt loses slot", "js", "skills/review-workflow/review.workflow.js", "${scopeText}${prContextBlock}", "${prContextBlock}", "carries neither"},
+		{"plan.workflow planPrompt loses slot", "jsfn", "skills/plan-workflow/plan.workflow.js|planPrompt", "${scopeText}", "", "carries neither"},
+		{"opinion.workflow challengePrompt loses slot", "jsfn", "skills/opinion-workflow/opinion.workflow.js|challengePrompt", "${scopeText}", "", "carries neither"},
+		{"unnamed typed dispatch", "jsappend", "skills/review-workflow/review.workflow.js", "", "\nagent(`ultrathink`, {agentType: 'lets:x'})\n", "not a named builder"},
+		{"team M1 loses its exemption", "md", "commands/team.md#" + "### Step M1: One Member (`spawn <role> [name]`)", "SCOPE-EXEMPT:", "SCOPE-EXPECT:", "carries neither"},
+		{"agents.md item 3 loses SCOPE block", "brief", "protocol/agents.md Team mode", "SCOPE block", "scope text", "does not carry SCOPE block"},
+	} {
+		md2, js2, br2 := cloneStr(md), cloneStr(js), cloneBriefs(briefs)
+		apply := func(text string) string {
+			if m.old != "" && !strings.Contains(text, m.old) {
+				t.Fatalf("%s: mutant cannot apply - %q not found", m.name, m.old)
+			}
+			return strings.ReplaceAll(text, m.old, m.repl)
+		}
+		switch m.kind {
+		case "md":
+			if _, ok := md2[m.key]; !ok {
+				t.Fatalf("%s: mutant cannot apply - span %q not found", m.name, m.key)
+			}
+			md2[m.key] = apply(md2[m.key])
+		case "js":
+			js2[m.key] = apply(js2[m.key])
+		case "jsfn":
+			parts := strings.SplitN(m.key, "|", 2)
+			src := js2[parts[0]]
+			body, ok := jsFuncBody(src, parts[1])
+			if !ok {
+				t.Fatalf("%s: mutant cannot apply - function %q not found", m.name, parts[1])
+			}
+			js2[parts[0]] = strings.Replace(src, body, apply(body), 1)
+		case "jsappend":
+			js2[m.key] += strings.ReplaceAll(m.repl, "\\n", "\n")
+		case "brief":
+			v, ok := br2[m.key]
+			if !ok {
+				t.Fatalf("%s: mutant cannot apply - brief %q not found", m.name, m.key)
+			}
+			br2[m.key] = [2]string{apply(v[0]), v[1]}
+		}
+		got, _ := scopeBlockProblems(md2, js2, br2)
+		if !strings.Contains(strings.Join(got, "\n"), m.want) {
+			t.Errorf("mutant %q: want a problem containing %q, got %q", m.name, m.want, got)
+		}
+	}
+	_ = files
+}
+
+func cloneStr(m map[string]string) map[string]string {
+	o := make(map[string]string, len(m))
+	for k, v := range m {
+		o[k] = v
+	}
+	return o
+}
+
+func cloneBriefs(m map[string][2]string) map[string][2]string {
+	o := make(map[string][2]string, len(m))
+	for k, v := range m {
+		o[k] = v
+	}
+	return o
+}

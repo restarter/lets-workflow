@@ -166,6 +166,8 @@ AskUserQuestion(
 
 ### Phase 1: Explorer - Gather Context
 
+SCOPE-EXEMPT: backlog-wide scouting - no single task
+
 Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text is in your current context.
 
 The tracker half of this profile is the orchestrator's job - it holds the adapter; the explorer does not. Gather it first. This is the same shape Cleanup Mode's Step C1 already uses; the duplication is accepted (two modes, two budgets) rather than factored.
@@ -358,6 +360,8 @@ Launching...
 **If the workflow path was chosen** (`--workflow` or the interactive pick): do NOT run Phase 3 here - go to `## Workflow Mode` below. It builds args from the Phase 1 profile + the Phase 2 agents, invokes the asset, and resumes at Phase 4 with the returned aggregate. Otherwise continue with Phase 3 (standard Task fan-out).
 
 ### Phase 3: Launch Brainstorm Agents (Parallel)
+
+SCOPE-EXEMPT: ideates over the whole backlog - no single task
 
 Name the report files first: `Skill(skill: "lets:agent-report", args: "op=add dir={REPORT_DIR} names={comma-separated agent short names}")` (a re-run after a failure takes fresh suffixed names). Each prompt carries its `REPORT_FILE:` line right after `ultrathink`.
 
