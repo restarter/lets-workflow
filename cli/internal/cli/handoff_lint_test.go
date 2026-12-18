@@ -38,6 +38,10 @@ func lintHandoff(handoff, alias string) []string {
 	if strings.Contains(handoff, "-result.json") {
 		bad = append(bad, "handoff.md: the result is the background run's own output, never a -result.json")
 	}
+	// The brief carries the owner's scope for the external reviewer (lets-0bwje).
+	if i, j := strings.Index(handoff, "## Step 5: Compose the brief"), strings.Index(handoff, "## Step 5b"); i < 0 || j < i || !strings.Contains(handoff[i:j], "{scope_block: external}") {
+		bad = append(bad, "handoff.md: the Step 5 brief lost {scope_block: external}")
+	}
 	return bad
 }
 
@@ -67,6 +71,7 @@ func TestHandoffLint(t *testing.T) {
 		"alias calls Go":     {handoff, alias + "\nlets handoff codex --brief x"},
 		"alias delegates 2x": {handoff, alias + "\n" + `Skill(skill: "lets:handoff", args: "x")`},
 		"result file":        {handoff + "\nRead <base>-result.json", alias},
+		"scope slot dropped": {strings.ReplaceAll(handoff, "{scope_block: external}", "x"), alias},
 	} {
 		if len(lintHandoff(m[0], m[1])) == 0 {
 			t.Errorf("mutation %q must fail the lint", name)

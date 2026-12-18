@@ -500,17 +500,15 @@ Walk the Step 4.6 split:
 - **Caller task** -> wait until every group has no chunk open, record its `state: running`, run it here, now, exactly as the plan writes it, then record `state: done`.
 - **Chunk** -> record `base` = `git rev-parse HEAD` and `phase: running`, write its brief, hand it to its group's agent (below), and end the turn - the report arrives as the agent's message (5-D.5 says what counts as one).
 
-The brief, `.lets/cache/chunk-{TASK_ID}-{RUN}-{chunk}.md`:
+The SCOPE block (goal, non-goals, owner limits, working mode) is built ONCE per run, at the first 5-D.4 dispatch: `Skill(skill: "lets:scope-block", args: "task={TASK_ID} plan=<the run's plan path>")`, reused for every chunk. The brief, `.lets/cache/chunk-{TASK_ID}-{RUN}-{chunk}.md`:
 
 ```
 MODE: {solo | isolated | pipelined}
 TASK: {TASK_ID}   PLAN: {plan path}   RUN: {RUN}   CHUNK: {chunk} (group {group})
-GOAL: {the plan's Goal line}
+{scope_block: build}
 APPROACH: {the plan's Approach line}
 KEY DECISIONS (all bind you):
 {the plan's Key Decisions section, verbatim}
-OUT OF SCOPE:
-{the plan's Non-Goals section, verbatim}
 YOU MAY WRITE ONLY:
 {the chunk's allowlist, one path per line}
 CORRECTIONS: your reviewer may send corrections for this chunk. Each arrives as an AMENDMENT to this brief and changes what it names, within YOU MAY WRITE ONLY - or within a path the AMENDMENT itself adds to it; one that needs any other file is a deviation. The one path you may add yourself is a test file a Verify needs: name it in your report's **Deviation (resolved)** block.

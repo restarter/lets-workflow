@@ -101,11 +101,13 @@ git log --oneline "$BASE"..HEAD 2>/dev/null | head -30
 
 | detect-task | `show` | Brief carries |
 |---|---|---|
-| an id | succeeded | `Task: <tracker> <id> "<title>"` + the goal inlined in 2-4 lines from the description |
+| an id | succeeded | `Task: <tracker> <id> "<title>"`; the goal travels in the SCOPE block below |
 | an id | failed / unsupported (`LETS_TRACKER=none`) / no adapter | `Task: <id> (tracker metadata unavailable - title and description could not be read)`. The id came from the branch name or the `.task-<slug>` file and is real; a second, independent call failing is no reason to discard it |
 | None | not called | the `Task:` line is **omitted entirely**. Never emit a guessed or fabricated id |
 
-Never render a `url` - beads returns none; include a link only when the adapter's `show` declares it. `--spec <path>` is named in the brief as an absolute path, a bare task id resolves through the tracker, `none` means no spec line and no caveat; with no `--spec` the active task's description is the spec. A spec that is a **file** is named by path - the external agent opens it; a spec that is the **tracker task** is inlined, because that agent cannot reach the tracker.
+Never render a `url` - beads returns none; include a link only when the adapter's `show` declares it. `--spec <path>` is named in the brief as an absolute path, a bare task id resolves through the tracker, `none` means no spec line and no caveat; with no `--spec` the active task's description is the spec. A spec that is a **file** is named by path - the external agent opens it; a spec that is the **tracker task** is named by its SCOPE_FILE path too (the block's detail file), no longer inlined.
+
+**Build the scope block:** `Skill(skill: "lets:scope-block", args: "task=<its id or none> spec=<from --spec: task | file:<abs path> | none | unresolved> plan=<the Step 3 plan or none>[ write=no]")` - `write=no` when no delivery flag is set (handoff without one writes no file; the block's DETAIL line then says the spec is the tracker task, not written). Step 5 renders it as `{scope_block: external}`.
 
 With `--execute`, compare the plan's `**Task:**` line with the id resolved here: a mismatch is one warning line, never a refusal - one worktree can host several tasks.
 
@@ -121,13 +123,16 @@ With `--execute`, compare the plan's `**Task:**` line with the id resolved here:
 - Working tree: clean | N uncommitted files (list)
 - Task: <tracker> <id> "<title>"
 
+## Scope (hard - from the owner and the plan)
+{scope_block: external}
+<the `## Finding classes and READY` table of `skills/scope-block/SKILL.md`, copied once - the external agent cannot read the skill>
+
 ## What to review
 <mode-specific: the plan path / the commit list with shas and one-line intent each / the diff range / the PR + fix mapping>
 
 ## Context the reviewer needs
-- Goal of the task in 2-4 lines
 - Decisions already taken (do NOT re-litigate): ...
-- Constraints / hard rules from CLAUDE.md or the spec that apply: ...
+- Constraints / hard rules from CLAUDE.md that apply: ...
 - Known/expected failures and why (e.g. a named RED test): ...
 
 ## What we want from the review
@@ -396,7 +401,7 @@ Two things here are restatements of `/lets:review`, not independent decisions: t
 
 ## Rules
 
-- The brief is the deliverable - review nothing yourself, never edit the repository except through `--fix` (7.4). Without a delivery flag write no file (not `.lets/`, not the tracker); with one, files only under `.lets/handoffs/` (7.1; Go writes the rest), plus the two 5b scratch files under `.lets/cache/` with `--execute`
+- The brief is the deliverable - review nothing yourself, never edit the repository except through `--fix` (7.4). Without a delivery flag write no file (not `.lets/`, not the tracker); with one, files only under `.lets/handoffs/` (7.1; Go writes the rest), plus `.lets/cache/scope-*` (the scope-block detail file), and the two 5b scratch files under `.lets/cache/` with `--execute`
 - `--execute` authorizes the receiving agent, not this session: what it commits stays UNVERIFIED until `/lets:review --branch`. That review compensates for the Deviation gate `/lets:execute` runs before every edit, which cannot cross into another agent - it is not an equivalent of it
 - The handoff lane is not the peer lane: a brief never goes through `/lets:orc`, `lets peers`, `SendMessage` or `ListAgents` (`${CLAUDE_PLUGIN_ROOT}/protocol/handoff-lane.md`); `lets handoff` is its only sender
 - Conversation in the user's language; the brief's English is stated at Compose
