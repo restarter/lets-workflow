@@ -1011,6 +1011,10 @@ Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=review-{kin
       "consequence": "a retried request double-charges",
       "scope_change": "add an idempotency key to the charge call",
       "size": "S",
+      "file": "src/billing/charge.py",
+      "line": 57,
+      "description": "The charge call is retried on timeout with no idempotency key",
+      "suggestion": "Add an idempotency key to the charge call",
       "agent": "backend"
     }
   ],
@@ -1035,7 +1039,7 @@ Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=review-{kin
 
 `mode` values: `PR-{number}` | `local-review` | `branch-review` | (plan modes are handled by the Plan Review section, not this path).
 
-`proposals` is additive and defects stay in `findings` alone (`/lets:github-pr` reads `findings` and `verdict`): `id` continues after the last finding, REQUIRED first, `[]` when none. `refuted_count` is additive (consumers that don't know it ignore it, e.g. `/lets:github-pr` reads `findings`, `verdict`, `coverage` and `gaps`): the number of findings the Step 6.6 verify pass dropped or downgraded. Omit or `0` when no verification ran.
+`proposals` is additive and defects stay in `findings` alone (`/lets:github-pr` reads `findings` and `verdict`): each proposal keeps the evidence of its finding - `file`, `line` (`null` when none), `description`, `suggestion` - beside `class`, `title`, `consequence`, `scope_change`, `size`, `agent`; `id` continues after the last finding, REQUIRED first, `[]` when none. `refuted_count` is additive (consumers that don't know it ignore it, e.g. `/lets:github-pr` reads `findings`, `verdict`, `coverage` and `gaps`): the number of findings the Step 6.6 verify pass dropped or downgraded. Omit or `0` when no verification ran.
 
 `coverage` and `gaps` are additive - `/lets:github-pr` reads `findings`, `verdict`, `coverage` and `gaps` (its Step 5.10 contract). `gaps` is `[]` when every report arrived; `phase` is `review` for a lens, `verify` for a skeptic. Each `summary` field of a lens whose report is a `GAP` is `"no report"` - never `"pass"`.
 
@@ -1082,7 +1086,9 @@ Found {N} issues (numbered across tiers):
 
 For the owner to decide - REQUIRED first (`REQUIRED (lead-checked, not verified)`, with its consequence), RECOMMENDED one line with its size. Numbers continue after the findings.
 
-{N+1}. **[REQUIRED] {title}** - {consequence}; smallest scope change: {scope_change}
+{N+1}. **[REQUIRED] {title}** - **{file}:{line}** {description} - consequence: {consequence}; smallest scope change: {scope_change}
+
+A REQUIRED shows its `file:line` and evidence (`description`), so the owner can judge it without opening the reports.
 
 {end if}
 

@@ -216,13 +216,15 @@ echo "title_block_go=$(awk '/^## /{exit} /NOT A GO/{c++} END{print c+0}' "$CLEAN
 
 `title_block_go` above 0 -> the banner's wording no longer matches plan.md: stop, quote that line, send nothing. Otherwise run the environment preflight, then join.
 
-**Preflight.** It sits between the Assemble fence and the join fence - an `## Environment` section added after the join never reaches the brief. It checks the first real command of EVERY segment of each `Run:` line (most plans open with `cd <dir> && ...`, and `cd` is a builtin):
+**Preflight.** It sits between the Assemble fence and the join fence - an `## Environment` section added after the join never reaches the brief. It checks the first real command of EVERY segment of each `Run:` line (most plans open with `cd <dir> && ...`, and `cd` is a builtin). Before the split it drops quoted strings (`-run 'A|B'`) and redirections (`2>&1`, `>&2`, `&>file`, `> /dev/null`) - a separator inside either is not a segment boundary - and it skips a word that is a relative path (`./run.sh`, `bin/x`): it belongs to the directory after a `cd`. The pipeline only reads text and never runs a command:
 
 ```bash
 CLEAN='<the cleaned plan path from the Assemble step>'
-grep -E '^Run: `' "$CLEAN" | sed -E 's/^Run: `//; s/`.*//' | tr '&|;' '\n\n\n' \
+grep -E '^Run: `' "$CLEAN" | sed -E 's/^Run: `//; s/`.*//' \
+  | sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g; s/[0-9]*>&[0-9]*//g; s/&>>? *[^ ]*//g; s/[0-9]*>>? *[^ ]*//g" \
+  | tr '&|;' '\n\n\n' \
   | sed -E 's/^[[:space:]]*//; s/^env( -u [A-Za-z_]+)* //; s/^([A-Za-z_]+=[^ ]* )+//' \
-  | grep -v -e '^cd ' -e '^$' | cut -d' ' -f1 | sort -u \
+  | grep -v -e '^cd ' -e '^$' | cut -d' ' -f1 | grep -v -E '^\.|^[^/]+/' | sort -u \
   | while read -r c; do command -v "$c" >/dev/null 2>&1 && echo "ok $c" || echo "missing $c"; done
 ```
 

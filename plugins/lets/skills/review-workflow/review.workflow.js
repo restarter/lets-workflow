@@ -352,7 +352,7 @@ return {
   verdict_note: verdictNote,
   // ids run 1..N over findings across tiers, then N+1.. over proposals (REQUIRED first)
   findings: finalFindings.map((f, i) => ({ id: i + 1, ...f })),
-  proposals: proposalList.map((f, i) => ({ id: finalFindings.length + i + 1, class: f.class, title: f.title, consequence: f.consequence || '', scope_change: f.scope_change || '', size: f.size || '', agent: f.agents.join(', ') })),
+  proposals: proposalList.map((f, i) => ({ id: finalFindings.length + i + 1, class: f.class, title: f.title, consequence: f.consequence || '', scope_change: f.scope_change || '', size: f.size || '', file: f.file || null, line: f.line == null ? null : f.line, description: f.description || '', suggestion: f.suggestion || '', agent: f.agents.join(', ') })),
   systemic,
   summary,
   counts: { blockers, suggestions, total: finalFindings.length, required_proposals: requiredCount, recommended_proposals: proposalList.length - requiredCount, refuted, verify_failed: verifyFailed },

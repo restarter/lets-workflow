@@ -233,3 +233,57 @@ func TestHandoffPlanFilter(t *testing.T) {
 		}
 	}
 }
+
+// TestHandoffPreflightFence runs the Step 5b preflight fence of handoff.md (the one that reads
+// `Run:` lines) on a fixture: separators inside quotes, redirections and relative paths must not
+// produce a false `missing` line - only a real unknown command does.
+func TestHandoffPreflightFence(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash not on PATH")
+	}
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "lets", "commands", "handoff.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fence string
+	for _, blk := range regexp.MustCompile("(?s)```bash\n(.*?)```").FindAllStringSubmatch(string(b), -1) {
+		if strings.Contains(blk[1], "grep -E '^Run: `'") {
+			fence = blk[1]
+			break
+		}
+	}
+	if fence == "" {
+		t.Fatal("handoff.md: no preflight fence (the one reading Run: lines) in Step 5b")
+	}
+	plan := filepath.Join(t.TempDir(), "plan.md")
+	fixture := "# T\n\n" +
+		"Run: `cd cli && go test -run 'A|B' ./... 2>&1 | tail -5`\n" +
+		"Run: `grep -E \"a|b\" f > /dev/null`\n" +
+		"Run: `cd x && ./run.sh`\n" +
+		"Run: `true && no-such-cmd-xyz`\n"
+	if err := os.WriteFile(plan, []byte(fixture), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// the fence's first line assigns CLEAN from a placeholder; point it at the fixture
+	lines := strings.SplitN(fence, "\n", 2)
+	if !strings.HasPrefix(lines[0], "CLEAN=") || len(lines) < 2 {
+		t.Fatalf("handoff.md: the preflight fence no longer opens with CLEAN=...: %q", lines[0])
+	}
+	script := "CLEAN='" + plan + "'\n" + lines[1]
+	var out, errb bytes.Buffer
+	cmd := exec.Command(bash, "-c", script)
+	cmd.Stdout, cmd.Stderr = &out, &errb
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("preflight fence: %v: %s", err, errb.String())
+	}
+	var missing []string
+	for _, l := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		if strings.HasPrefix(l, "missing ") {
+			missing = append(missing, l)
+		}
+	}
+	if len(missing) != 1 || missing[0] != "missing no-such-cmd-xyz" {
+		t.Errorf("missing lines = %q, want only \"missing no-such-cmd-xyz\"; full output:\n%s", missing, out.String())
+	}
+}

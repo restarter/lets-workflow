@@ -59,6 +59,16 @@ function capStage(stage, list, labelOf) {
 function budgetOut() { return { model: MODEL, caps: CAPS, drops: DROPS } }
 
 // ── SCHEMAS ──
+// ONE shared `proposals` property: every stage whose prompt carries the SCOPE block reports a scope
+// proposal here and never in findings / risks / the plan text. Taken off each result by takeProposals().
+const PROPOSALS_PROP = {
+  type: 'array',
+  items: {
+    type: 'object', additionalProperties: false,
+    properties: { class: { type: 'string', enum: ['required', 'recommended'] }, title: { type: 'string' }, consequence: { type: 'string' }, scope_change: { type: 'string' }, size: { type: 'string' } },
+    required: ['class', 'title'],
+  },
+}
 const EXPLORE_SCHEMA = {
   type: 'object', additionalProperties: false,
   properties: {
@@ -66,6 +76,7 @@ const EXPLORE_SCHEMA = {
     findings: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { file: { type: 'string' }, role: { type: 'string' } }, required: ['file', 'role'] } },
     integration_points: { type: 'array', items: { type: 'string' } },
     notes: { type: 'string' },
+    proposals: PROPOSALS_PROP,
   },
   required: ['area', 'findings'],
 }
@@ -81,6 +92,7 @@ const APPROACHES_SCHEMA = {
         required: ['id', 'name', 'summary'],
       },
     },
+    proposals: PROPOSALS_PROP,
   },
   required: ['approaches'],
 }
@@ -96,6 +108,7 @@ const ARCH_SCHEMA = {
     pros: { type: 'array', items: { type: 'string' } },
     cons: { type: 'array', items: { type: 'string' } },
     risks: { type: 'array', items: { type: 'string' } },
+    proposals: PROPOSALS_PROP,
   },
   // lets-i85v9: only summary is hard-required. files_create/files_modify stay optional - the model
   // omits "conditionally empty" required arrays (e.g. an approach that creates no files) and then
@@ -113,6 +126,7 @@ function buildJudgeSchema(archIds) {
       scores: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { approach: { type: 'string', enum: archIds }, total: { type: 'integer' }, note: { type: 'string' } }, required: ['approach', 'total'] } },
       winner: { type: 'string', enum: archIds },
       rationale: { type: 'string' },
+      proposals: PROPOSALS_PROP,
     },
     required: ['scores', 'winner', 'rationale'],
   }
@@ -123,6 +137,7 @@ const EVAL_SCHEMA = {
   properties: {
     findings: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { severity: { type: 'string', enum: ['blocker', 'suggestion', 'nit'] }, issue: { type: 'string' }, suggestion: { type: 'string' } }, required: ['severity', 'issue'] } },
     verdict: { type: 'string' },
+    proposals: PROPOSALS_PROP,
   },
   required: ['findings'],
 }
@@ -136,6 +151,7 @@ const PLAN_SCHEMA = {
     delivered_approach: { type: 'string' },
     diverged_from_winner: { type: 'boolean' },
     divergence_reason: { type: ['string', 'null'] },
+    proposals: PROPOSALS_PROP,
   },
   required: ['plan_markdown', 'diverged_from_winner'],
 }
@@ -146,6 +162,7 @@ const PLAN_REVIEW_SCHEMA = {
   properties: {
     verdict: { type: 'string', enum: ['APPROVED', 'NEEDS REVISION'] },
     findings: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { task: { type: 'string' }, issue: { type: 'string' }, fix: { type: 'string' }, severity: { type: 'string', enum: ['blocker', 'suggestion', 'nit'] } }, required: ['issue'] } },
+    proposals: PROPOSALS_PROP,
   },
   required: ['verdict', 'findings'],
 }
@@ -155,13 +172,14 @@ const PLAN_CHECK_SCHEMA = {
   properties: {
     verdict: { type: 'string', enum: ['GOOD', 'REVIEW', 'FIX'] },
     findings: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { lens: { type: 'string' }, tier: { type: 'string', enum: ['BLOCKER', 'SUGGESTION'] }, issue: { type: 'string' }, fix: { type: 'string' } }, required: ['tier', 'issue'] } },
+    proposals: PROPOSALS_PROP,
   },
   required: ['verdict', 'findings'],
 }
 
 const REVISE_SCHEMA = {
   type: 'object', additionalProperties: false,
-  properties: { plan_markdown: { type: 'string' }, change_summary: { type: 'string' } },
+  properties: { plan_markdown: { type: 'string' }, change_summary: { type: 'string' }, proposals: PROPOSALS_PROP },
   required: ['plan_markdown'],
 }
 
@@ -183,11 +201,39 @@ function aggregateJudges(judgeResults, archIds) {
   return { winner, decision_log: { votes, totals, rationales, judges: judgeResults.length } }
 }
 
+// Scope proposals belong to the OWNER, never to another stage: take them OFF a stage result as it returns
+// (before it is stored or JSON.stringified into a later prompt), collect them with stage + agent.
+// KEEP IN SYNC with review.workflow.js (dedupe, the REQUIRED downgrade, numbering) and plan-workflow.md.
+const PROPOSALS = []
+function takeProposals(res, stage, agentName) {
+  if (!res || typeof res !== 'object') return res
+  const { proposals, ...rest } = res
+  for (const p of (Array.isArray(proposals) ? proposals : [])) PROPOSALS.push({ ...p, stage, agent: agentName })
+  return rest
+}
+function finalizeProposals() {
+  const byTitle = new Map()
+  for (const p of PROPOSALS) {
+    // a REQUIRED with no named consequence is the lead's downgrade rule, in code
+    const cls = p.class === 'required' && !String(p.consequence || '').trim() ? 'recommended' : p.class
+    const key = String(p.title || '').toLowerCase().trim()
+    const prev = byTitle.get(key)
+    if (!prev) { byTitle.set(key, { ...p, class: cls, stages: [p.stage], agents: [p.agent] }); continue }
+    if (!prev.agents.includes(p.agent)) prev.agents.push(p.agent)
+    if (!prev.stages.includes(p.stage)) prev.stages.push(p.stage)
+    if (cls === 'required' && prev.class === 'recommended') byTitle.set(key, { ...p, class: cls, stages: prev.stages, agents: prev.agents })
+  }
+  return [...byTitle.values()]
+    .sort((x, y) => (x.class === 'required' ? 0 : 1) - (y.class === 'required' ? 0 : 1))
+    .map((p, i) => ({ id: i + 1, class: p.class, title: p.title, consequence: p.consequence || '', scope_change: p.scope_change || '', size: p.size || '', stage: p.stages.join(', '), agent: p.agents.join(', ') }))
+}
+
 // ── PROMPTS (built from args) ──
 const HEAD = `PROJECT_ROOT: ${projectRoot}. Do NOT read or search files outside this directory.`
 const RUBRIC_BLOCK = `RUBRIC (the steering criteria - weigh every judgment against these):\n${rubric || '(none provided)'}`
 // The command renders the block (scope-block, build+judge) and its audience lines; no code-level scrub here, as for the other free-text args.
-const scopeText = (typeof scopeBlock === 'string' && scopeBlock.trim()) ? scopeBlock.trim() + '\n\n' : ''
+const PROPOSALS_NOTE = 'A scope proposal (REQUIRED or RECOMMENDED) goes in the `proposals` array of your structured output - never in findings, risks or the plan text.'
+const scopeText = (typeof scopeBlock === 'string' && scopeBlock.trim()) ? scopeBlock.trim() + '\n' + PROPOSALS_NOTE + '\n\n' : ''
 
 function explorePrompt(f) {
   return `ultrathink
@@ -281,7 +327,7 @@ MODE: plan (write the implementation plan)
 GOAL: ${goal}
 ${RUBRIC_BLOCK}
 ${scopeText}
-The judged winner is approach ${winnerArch.approach} (${winnerArch.name}). Write a detailed, bite-sized implementation plan in MARKDOWN for it, folding in the evaluation findings below. Each task 15-60 min, exact file paths, complete (no TODO placeholders), a verification step per task, and a commit point per logical unit. Every task that carries a commit point states **Risk:** high|low directly under its heading - high when it holds a gate, fail-closed logic, security logic or git-destructive logic, low otherwise; /lets:execute reads a missing Risk line as high. Plan template: the first Key Decisions bullet is `Working mode: <the owner's words, or default>`, the first Non-Goals bullet is `Owner limits (hard): <the owner's words, or none stated>`, and a task's Verify is one batched run of its tests (e.g. one `go test -run 'A|B|C'`, not one run per test). Gates (KEEP IN SYNC with commands/plan.md Plan Quality Gates): every file a step names is in that task's Files list; task order respects dependencies (no task uses what a later task creates); sample code agrees with its Verify (the command exercises the code shown and Expected matches it); a global config change names the tests it touches; Verify cost - planted red/green defects only on Risk: high tasks, as few as prove the point; Non-Goals fit in 8 bullets - they ride every agent prompt through the SCOPE block.
+The judged winner is approach ${winnerArch.approach} (${winnerArch.name}). Write a detailed, bite-sized implementation plan in MARKDOWN for it, folding in the evaluation findings below. Each task 15-60 min, exact file paths, complete (no TODO placeholders), a verification step per task, and a commit point per logical unit. Every task that carries a commit point states **Risk:** high|low directly under its heading - high when it holds a gate, fail-closed logic, security logic or git-destructive logic, low otherwise; /lets:execute reads a missing Risk line as high. Plan template: the first Key Decisions bullet is \`Working mode: <the owner's words, or default>\`, the first Non-Goals bullet is \`Owner limits (hard): <the owner's words, or none stated>\`, and a task's Verify is one batched run of its tests (e.g. one \`go test -run 'A|B|C'\`, not one run per test). Gates (KEEP IN SYNC with commands/plan.md Plan Quality Gates): every file a step names is in that task's Files list; task order respects dependencies (no task uses what a later task creates); sample code agrees with its Verify (the command exercises the code shown and Expected matches it); a global config change names the tests it touches; Verify cost - planted red/green defects only on Risk: high tasks, as few as prove the point; Non-Goals fit in 8 bullets - they ride every agent prompt through the SCOPE block.
 
 If the evaluation findings (especially blockers) show the chosen architecture is wrong, you MAY revise or abandon it - but you MUST report it: set delivered_approach (the approach id you actually implement, or "revised" for a hybrid/inversion), diverged_from_winner (true if the plan departs from the judged winner ${winnerArch.approach}), and divergence_reason (one sentence, or null). A SCOPE PROPOSAL never justifies divergence; only a DEFECT inside the scope does. Return the plan as plan_markdown.
 
@@ -348,16 +394,16 @@ phase('Explore')
 const FOCUS_RUN = capStage('explorers', FOCUS, f => f.name)
 const exploreRaw = await parallel(FOCUS_RUN.map(f => () =>
   agent(explorePrompt(f), agentOpts({ agentType: 'lets:explorer', label: `explore:${f.name}`, schema: EXPLORE_SCHEMA }))))
-const map = exploreRaw.filter(Boolean)
+const map = exploreRaw.map((x, i) => takeProposals(x, 'explore', `explorer:${FOCUS_RUN[i].name}`)).filter(Boolean)
 if (map.length === 0) {
-  return { error: 'exploration_failed', plan_markdown: null, decision_log: null, winner: null, approaches: [], eval_findings: [], counts: { mode: MODE, explorers: 0, budget: budgetOut() } }
+  return { error: 'exploration_failed', plan_markdown: null, decision_log: null, winner: null, approaches: [], eval_findings: [], proposals: finalizeProposals(), counts: { mode: MODE, explorers: 0, budget: budgetOut() } }
 }
 
 phase('Approaches')
-const approachesRes = await agent(approachesPrompt(map), agentOpts({ agentType: 'lets:architect', label: 'approaches', schema: APPROACHES_SCHEMA }))
+const approachesRes = takeProposals(await agent(approachesPrompt(map), agentOpts({ agentType: 'lets:architect', label: 'approaches', schema: APPROACHES_SCHEMA })), 'approaches', 'architect')
 const approaches = (approachesRes && approachesRes.approaches) ? approachesRes.approaches : []
 if (approaches.length === 0) {
-  return { error: 'no_approaches', plan_markdown: null, decision_log: null, winner: null, approaches: [], eval_findings: [], counts: { mode: MODE, explorers: map.length, approaches: 0, budget: budgetOut() } }
+  return { error: 'no_approaches', plan_markdown: null, decision_log: null, winner: null, approaches: [], eval_findings: [], proposals: finalizeProposals(), counts: { mode: MODE, explorers: map.length, approaches: 0, budget: budgetOut() } }
 }
 
 phase('Architect')
@@ -366,10 +412,10 @@ phase('Architect')
 const archInput = capStage('approaches', FAST ? approaches.slice(0, 1) : approaches, a => a.id)
 const archRaw = await parallel(archInput.map(a => () =>
   agent(archPrompt(a, map), agentOpts({ agentType: 'lets:architect', label: `arch:${a.id}`, schema: ARCH_SCHEMA }))
-    .then(r => (r ? { ...r, approach: a.id, name: a.name } : null))))
+    .then(r => { const t = takeProposals(r, 'architect', `architect:${a.id}`); return t ? { ...t, approach: a.id, name: a.name } : null })))
 const archs = archRaw.filter(Boolean)
 if (archs.length === 0) {
-  return { error: 'architecture_failed', plan_markdown: null, decision_log: null, winner: null, approaches, eval_findings: [], counts: { mode: MODE, explorers: map.length, approaches: approaches.length, architected: 0, budget: budgetOut() } }
+  return { error: 'architecture_failed', plan_markdown: null, decision_log: null, winner: null, approaches, eval_findings: [], proposals: finalizeProposals(), counts: { mode: MODE, explorers: map.length, approaches: approaches.length, architected: 0, budget: budgetOut() } }
 }
 const archIds = archs.map(a => a.approach)
 
@@ -378,7 +424,7 @@ const JUDGE_SCHEMA = buildJudgeSchema(archIds)
 const JUDGES_RUN = capStage('judges', JUDGES, j => j.name)
 const judgeRaw = await parallel(JUDGES_RUN.map(j => () =>
   agent(judgePrompt(archs, archIds), agentOpts({ agentType: `lets:${j.name}`, label: `judge:${j.name}`, schema: JUDGE_SCHEMA }))))
-const judgeResults = judgeRaw.filter(Boolean)
+const judgeResults = judgeRaw.map((x, i) => takeProposals(x, 'judge', `judge:${JUDGES_RUN[i].name}`)).filter(Boolean)
 let { winner, decision_log } = aggregateJudges(judgeResults, archIds)
 if (winner == null && FAST && archIds.length === 1) {
   // Fast single-candidate: the lone judge errored but there's only ONE architected approach,
@@ -388,7 +434,7 @@ if (winner == null && FAST && archIds.length === 1) {
 }
 if (winner == null) {
   // judges all errored AND >1 candidate -> do NOT silently pick; surface it (anti-silent-fail).
-  return { error: 'judge_failed', plan_markdown: null, decision_log, winner: null, approaches, eval_findings: [], counts: { mode: MODE, explorers: map.length, approaches: approaches.length, architected: archs.length, judges: 0, budget: budgetOut() } }
+  return { error: 'judge_failed', plan_markdown: null, decision_log, winner: null, approaches, eval_findings: [], proposals: finalizeProposals(), counts: { mode: MODE, explorers: map.length, approaches: approaches.length, architected: archs.length, judges: 0, budget: budgetOut() } }
 }
 const winnerArch = archs.find(a => a.approach === winner)
 
@@ -396,15 +442,16 @@ phase('Evaluate')
 const EXPERTS_RUN = capStage('evaluators', EXPERTS, e => e.name)
 const evalRaw = await parallel(EXPERTS_RUN.map(e => () =>
   agent(evalPrompt(winnerArch), agentOpts({ agentType: `lets:${e.name}`, label: `eval:${e.name}`, schema: EVAL_SCHEMA }))))
-const evalFindings = evalRaw.filter(Boolean).flatMap(r => r.findings || [])
+const evalResults = evalRaw.map((x, i) => takeProposals(x, 'evaluate', `eval:${EXPERTS_RUN[i].name}`)).filter(Boolean)
+const evalFindings = evalResults.flatMap(r => r.findings || [])
 
 phase('Plan')
-const planRes = await agent(planPrompt(winnerArch, evalFindings), agentOpts({ agentType: 'lets:architect', label: 'plan', schema: PLAN_SCHEMA }))
+const planRes = takeProposals(await agent(planPrompt(winnerArch, evalFindings), agentOpts({ agentType: 'lets:architect', label: 'plan', schema: PLAN_SCHEMA })), 'plan', 'architect')
 let planMd = planRes ? planRes.plan_markdown : null
 if (planMd == null) {
   // Plan synthesis itself wiped out (agent error / null plan_markdown). Surface a typed error like the
   // four upstream stages instead of falling through to the success return with a null plan (anti-silent-fail).
-  return { error: 'plan_synthesis_failed', plan_markdown: null, decision_log, winner, approaches, eval_findings: evalFindings, counts: { mode: MODE, explorers: map.length, approaches: approaches.length, architected: archs.length, judges: judgeResults.length, budget: budgetOut() } }
+  return { error: 'plan_synthesis_failed', plan_markdown: null, decision_log, winner, approaches, eval_findings: evalFindings, proposals: finalizeProposals(), counts: { mode: MODE, explorers: map.length, approaches: approaches.length, architected: archs.length, judges: judgeResults.length, budget: budgetOut() } }
 }
 
 // Stage 7-8: review the WRITTEN plan (mirror /lets:review --plan) + revise. Never lose planMd on agent error.
@@ -416,14 +463,14 @@ const REVIEWERS_RUN = capStage('plan_reviewers', PLAN_REVIEWERS, r => r.name)
 if (!FAST && planMd && REVIEWERS_RUN.length > 0) {
   const prRaw = await parallel(REVIEWERS_RUN.map(r => () =>
     agent(planReviewPrompt(planMd), agentOpts({ agentType: `lets:${r.name}`, label: `planreview:${r.name}`, schema: PLAN_REVIEW_SCHEMA }))
-      .then(x => (x ? { ...x, agent: r.name } : null))))
+      .then(x => { const t = takeProposals(x, 'plan-review', `planreview:${r.name}`); return t ? { ...t, agent: r.name } : null })))
   const prRes = prRaw.filter(Boolean)
   reviewFailed = prRes.length === 0
   reviewFindings = prRes.flatMap(r => (r.findings || []).map(f => ({ ...f, agent: r.agent })))
   reviewVerdict = prRes.length === 0 ? null : (prRes.some(r => r.verdict === 'NEEDS REVISION') ? 'NEEDS REVISION' : 'APPROVED')
   if (reviewFindings.length > 0) {
     phase('Revise')
-    const rev = await agent(revisePrompt(planMd, reviewFindings), agentOpts({ agentType: 'lets:architect', label: 'revise:review', schema: REVISE_SCHEMA }))
+    const rev = takeProposals(await agent(revisePrompt(planMd, reviewFindings), agentOpts({ agentType: 'lets:architect', label: 'revise:review', schema: REVISE_SCHEMA })), 'revise', 'architect')
     if (rev && rev.plan_markdown) { planMd = rev.plan_markdown; reviewFixed = true }
   }
 } else if (FAST && planMd) {
@@ -439,12 +486,12 @@ let checkFindings = [], checkVerdict = null, checkFailed = false, checkFixed = f
 if (planMd && CAPS.plan_checker === 0) {
   checkSkipped = true
 } else if (planMd) {
-  const chk = await agent(planCheckPrompt(planMd), agentOpts({ agentType: `lets:${PLAN_CHECKER.name}`, label: 'plancheck', schema: PLAN_CHECK_SCHEMA }))
+  const chk = takeProposals(await agent(planCheckPrompt(planMd), agentOpts({ agentType: `lets:${PLAN_CHECKER.name}`, label: 'plancheck', schema: PLAN_CHECK_SCHEMA })), 'plan-check', `plancheck:${PLAN_CHECKER.name}`)
   checkFailed = !chk
   if (chk) { checkFindings = chk.findings || []; checkVerdict = chk.verdict }
   if (checkFindings.length > 0) {
     phase('Refine')
-    const ref = await agent(revisePrompt(planMd, checkFindings), agentOpts({ agentType: 'lets:architect', label: 'refine:check', schema: REVISE_SCHEMA }))
+    const ref = takeProposals(await agent(revisePrompt(planMd, checkFindings), agentOpts({ agentType: 'lets:architect', label: 'refine:check', schema: REVISE_SCHEMA })), 'refine', 'architect')
     if (ref && ref.plan_markdown) { planMd = ref.plan_markdown; checkFixed = true }
   }
 }
@@ -464,5 +511,6 @@ return {
   winner_name: winnerArch ? winnerArch.name : null,
   approaches: approaches.map(a => ({ id: a.id, name: a.name, summary: a.summary })),
   eval_findings: evalFindings,
-  counts: { mode: MODE, explorers: map.length, approaches: approaches.length, architected: archs.length, judges: judgeResults.length, experts: evalRaw.filter(Boolean).length, eval_findings: evalFindings.length, review_findings: reviewFindings.length, check_findings: checkFindings.length, budget: budgetOut() },
+  proposals: finalizeProposals(),
+  counts: { mode: MODE, explorers: map.length, approaches: approaches.length, architected: archs.length, judges: judgeResults.length, experts: evalResults.length, eval_findings: evalFindings.length, review_findings: reviewFindings.length, check_findings: checkFindings.length, budget: budgetOut() },
 }

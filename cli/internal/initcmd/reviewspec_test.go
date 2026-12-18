@@ -606,27 +606,42 @@ func TestSpecDelimiterScrubIsWide(t *testing.T) {
 	}
 }
 
-// TestReviewWorkflowScriptParses runs the syntax check SKILL.md documents. A bare `node --check`
-// on this file is a NO-OP - line 2 is `export`, which flips node to ESM detection and exits 0 even
-// on an unterminated template literal, i.e. precisely the failure mode of its long backticked
-// prompt strings. Nothing else in the repo runs node, so a syntax error here would surface only as
-// every `--workflow` review dying at runtime.
+// TestReviewWorkflowScriptParses runs the syntax check SKILL.md documents on EVERY
+// skills/*/*.workflow.js (the name stays: docs and briefs cite it). A bare `node --check`
+// on these files is a NO-OP - line 2 is `export`, which flips node to ESM detection and exits 0 even
+// on an unterminated template literal, i.e. precisely the failure mode of their long backticked
+// prompt strings (an unescaped backtick in a prompt is a parse error). Nothing else in the repo runs
+// node, so a syntax error here would surface only as every `--workflow` run dying at runtime.
 func TestReviewWorkflowScriptParses(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("node not available")
 	}
-	src := readPlugin(t, filepath.Join("skills", "review-workflow", "review.workflow.js"))
-	wrapped := "async function __w(){\n" +
-		strings.ReplaceAll("\n"+src, "\nexport ", "\n") + "\n}\n"
-	path := filepath.Join(t.TempDir(), "wrapped.js")
-	if err := os.WriteFile(path, []byte(wrapped), 0o644); err != nil {
+	scripts, err := filepath.Glob(filepath.Join(pluginDir(t), "skills", "*", "*.workflow.js"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(node, "--check", path)
-	cmd.Env = append(os.Environ(), "NODE_OPTIONS=") // an inherited --require preload breaks --check
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Errorf("review.workflow.js does not parse: %v\n%s", err, out)
+	if len(scripts) < 5 {
+		t.Fatalf("found %d workflow scripts, want at least 5 (backlog, opinion, plan, research, review): %v", len(scripts), scripts)
+	}
+	for _, script := range scripts {
+		t.Run(filepath.Base(script), func(t *testing.T) {
+			data, err := os.ReadFile(script)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wrapped := "async function __w(){\n" +
+				strings.ReplaceAll("\n"+string(data), "\nexport ", "\n") + "\n}\n"
+			path := filepath.Join(t.TempDir(), "wrapped.js")
+			if err := os.WriteFile(path, []byte(wrapped), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(node, "--check", path)
+			cmd.Env = append(os.Environ(), "NODE_OPTIONS=") // an inherited --require preload breaks --check
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Errorf("%s does not parse: %v\n%s", filepath.Base(script), err, out)
+			}
+		})
 	}
 }
 

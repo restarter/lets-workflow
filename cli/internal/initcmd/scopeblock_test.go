@@ -16,7 +16,7 @@ import (
 
 // scopeSlotMD / scopeSlotJS mark a dispatch that carries the SCOPE block; an exemption names its reason.
 var (
-	scopeSlotMD   = regexp.MustCompile(`\{scope_block: [a-z+]+\}`)
+	scopeSlotMD   = regexp.MustCompile(`(?m)^\s*\{scope_block: [a-z+]+\}`) // operative slots only: a line whose trimmed text STARTS with the slot - prose naming it does not count
 	scopeSlotJS   = regexp.MustCompile(`\$\{scope[A-Za-z]*\}`)
 	scopeExemptMD = regexp.MustCompile(`(?m)^\s*>?\s*SCOPE-EXEMPT: (.*)$`)
 	scopeExemptJS = regexp.MustCompile(`(?m)^\s*// SCOPE-EXEMPT: (.*)$`)
@@ -26,6 +26,15 @@ var (
 )
 
 const scopeExemptMinReason = 12
+
+// proseOnlySlots lists the registered dispatch sections that really have only a PROSE description of
+// the agent prompt (the prompt text is built in a sentence, not in a template line), so no line can
+// start with the slot. Each must still name `{scope_block: ` somewhere in its text. Never loosen the
+// rule for the others: a slot named in prose does not satisfy a section that has a template.
+var proseOnlySlots = map[string]string{
+	"commands/opinion.md### Step 4.6: Challenge the Leading Option (Adversarial)": "the challenge prompt is described in prose (the critics re-use the Step 4 prompt plus the challenge text)",
+	"commands/handoff.md#### 7.4 Relay and verify":                                "the one scope-sort pragmatist prompt is described in a sentence of the lead's sort step",
+}
 
 // typedDispatches is the number of typed lets:* agent() dispatches in the workflow assets, counted
 // by a dry run of this scanner on 2026-12-18 (plan 10, review 2, opinion 2, research 1, backlog 1);
@@ -80,6 +89,9 @@ func scopeBlockProblems(md, js map[string]string, briefs map[string][2]string) (
 		}
 	}
 	for k, text := range md {
+		if _, prose := proseOnlySlots[k]; prose && strings.Contains(text, "{scope_block: ") {
+			continue
+		}
 		carries(k, text, scopeSlotMD, scopeExemptMD)
 	}
 	for path, src := range js {
@@ -177,7 +189,8 @@ func TestScopeBlockLint_Mutants(t *testing.T) {
 	for _, m := range []struct {
 		name, kind, key, old, repl, want string
 	}{
-		{"review reviewer template loses its slot", "md", review, "{scope_block: ", "{scope_x: ", "carries neither"},
+		{"review reviewer template loses its slot (keep-in-sync note stays)", "mdline", review, "{scope_block: judge}", "", "carries neither"},
+		{"opinion step 4.6 loses its prose slot", "md", "commands/opinion.md#" + "## Step 4.6: Challenge the Leading Option (Adversarial)", "{scope_block: ", "{scope_x: ", "carries neither"},
 		{"backlog phase 1 reason too short", "md", "commands/backlog.md#### Phase 1: Explorer - Gather Context", "SCOPE-EXEMPT: backlog-wide scouting - no single task", "SCOPE-EXEMPT: x", "reason too short"},
 		{"review.workflow reviewPrompt loses slot", "js", "skills/review-workflow/review.workflow.js", "${scopeText}${prContextBlock}", "${prContextBlock}", "carries neither"},
 		{"plan.workflow planPrompt loses slot", "jsfn", "skills/plan-workflow/plan.workflow.js|planPrompt", "${scopeText}", "", "carries neither"},
@@ -199,6 +212,23 @@ func TestScopeBlockLint_Mutants(t *testing.T) {
 				t.Fatalf("%s: mutant cannot apply - span %q not found", m.name, m.key)
 			}
 			md2[m.key] = apply(md2[m.key])
+		case "mdline":
+			// remove ONLY the operative slot lines (a line that starts with the slot); prose that names it stays
+			if _, ok := md2[m.key]; !ok {
+				t.Fatalf("%s: mutant cannot apply - span %q not found", m.name, m.key)
+			}
+			lines := strings.Split(md2[m.key], "\n")
+			removed := 0
+			for i, l := range lines {
+				if strings.HasPrefix(strings.TrimSpace(l), m.old) {
+					lines[i] = ""
+					removed++
+				}
+			}
+			if removed == 0 || !strings.Contains(md2[m.key], "`"+m.old+"`") {
+				t.Fatalf("%s: mutant must remove a slot line and leave the prose note (removed %d)", m.name, removed)
+			}
+			md2[m.key] = strings.Join(lines, "\n")
 		case "js":
 			js2[m.key] = apply(js2[m.key])
 		case "jsfn":
