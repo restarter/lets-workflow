@@ -1,0 +1,103 @@
+package initcmd
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// lets-3umpq: /lets:execute derives two check lists once in Step 4 - CHUNK CHECKS
+// (cheap, the touched files; the only list a chunk brief carries) and FINAL CHECKS
+// (project-wide; run once on the final head by Step 5-F, on both paths) - and
+// records wall time in Step 6. executeChecksProblems reads only its argument, so
+// TestExecuteChecks_Mutants feeds it broken copies.
+//
+// Re-verify with `-count=1`: Go's test cache does not track files reached via
+// ../../../plugins/.
+
+func executeChecksProblems(exec string) []string {
+	var p []string
+	add := func(s string) { p = append(p, s) }
+
+	// 1. Step 4 derives both lists, project rules first.
+	step4 := between(exec, "## Step 4: Plan Validation", "## Step 4.5")
+	for _, need := range []string{"CHUNK CHECKS", "FINAL CHECKS", "CLAUDE.md", ".claude/rules/", "CI workflow", "Makefile", "The project's own rules decide first"} {
+		if !strings.Contains(step4, need) {
+			add("Step 4 must derive the two check lists and carry " + need)
+		}
+	}
+
+	// 2. A chunk brief never carries a project-wide gate.
+	brief := between(exec, "The brief, `.lets/cache/chunk-", "REPORT_FILE: {absolute")
+	if !strings.Contains(brief, "\nCHUNK CHECKS: ") {
+		add("the chunk brief must carry CHUNK CHECKS:")
+	}
+	if strings.Contains(brief, "FINAL CHECKS") || strings.Contains(brief, "CI CHECKS") {
+		add("a chunk brief must never carry FINAL CHECKS or CI CHECKS - project-wide gates run once in Step 5-F")
+	}
+
+	// 3. The final head runs them once, on both paths.
+	final := between(exec, "## Step 5-F: Final checks (both paths)", "## Step 5-D")
+	if final == "" || !strings.Contains(final, "once") || !strings.Contains(final, "final head") {
+		add("Step 5-F must exist and run FINAL CHECKS once on the final head")
+	}
+	if !strings.Contains(between(exec, "## Step 5: Enter Native Plan Mode", "## Step 5-F"), "Step 5-F") {
+		add("inline Step 5 must go to Step 5-F after the last task")
+	}
+	run8 := between(exec, "### 5-D.8 Run review", "### 5-D.9")
+	if i, j := strings.Index(run8, "Step 5-F first"), strings.Index(run8, `header: "Run review"`); i < 0 || j < 0 || i > j {
+		add("5-D.8 must go to Step 5-F before the Run review gate")
+	}
+	if !strings.Contains(between(exec, "### 5-D.9 Completion", "## Step 6"), "Step 5-F") {
+		add("5-D.9 must require Step 5-F passed")
+	}
+
+	// 4. The old name is gone.
+	if strings.Contains(exec, "CI CHECKS") {
+		add("execute.md must not carry CI CHECKS - the lists are CHUNK CHECKS and FINAL CHECKS")
+	}
+
+	// 5. Times are recorded and reported.
+	rec := between(exec, "### 5-D.3 Run record", "### 5-D.4")
+	if !strings.Contains(rec, `"started_at"`) || !strings.Contains(rec, `"dispatched_at"`) {
+		add("the 5-D.3 run record must hold started_at and dispatched_at")
+	}
+	step6 := between(exec, "## Step 6: Record Completion", "## Rules")
+	if !strings.Contains(step6, "Wall time:") || !strings.Contains(step6, "Final checks:") {
+		add("Step 6 must record Wall time: and Final checks:")
+	}
+	return p
+}
+
+func TestExecuteChecks(t *testing.T) {
+	for _, problem := range executeChecksProblems(readPlugin(t, filepath.Join("commands", "execute.md"))) {
+		t.Error(problem)
+	}
+}
+
+// TestExecuteChecks_Mutants proves each guard of executeChecksProblems can fail.
+func TestExecuteChecks_Mutants(t *testing.T) {
+	exec := readPlugin(t, filepath.Join("commands", "execute.md"))
+	mutants := []struct{ name, old, repl, want string }{
+		{"the brief gains FINAL CHECKS", "Never run a project-wide gate", "FINAL CHECKS:\nmake lint\nNever run a project-wide gate", "never carry FINAL CHECKS"},
+		{"inline Step 5 drops its Step 5-F call", "After the last task -> Step 5-F, then Step 6.", "After the last task -> Step 6.", "inline Step 5 must go to Step 5-F"},
+		{"5-D.8 drops its Step 5-F call", "-> Step 5-F first; it returns here.", "-> the run review.", "5-D.8 must go to Step 5-F"},
+		{"the rules-first sentence is dropped", "The project's own rules decide first", "The CI files decide first", "The project's own rules decide first"},
+		{"CI CHECKS is reintroduced", "Never run a project-wide gate", "CI CHECKS: make test\nNever run a project-wide gate", "CI CHECKS"},
+		{"Step 6 drops Wall time", "\nWall time: ", "\nElapsed: ", "Wall time:"},
+	}
+	for _, m := range mutants {
+		t.Run(m.name, func(t *testing.T) {
+			if !strings.Contains(exec, m.old) {
+				t.Fatalf("mutant cannot apply: %q not found in execute.md", m.old)
+			}
+			got := executeChecksProblems(strings.Replace(exec, m.old, m.repl, 1))
+			for _, pr := range got {
+				if strings.Contains(pr, m.want) {
+					return
+				}
+			}
+			t.Errorf("mutant %q: want a problem containing %q, got %q", m.name, m.want, got)
+		})
+	}
+}
