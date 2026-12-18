@@ -168,11 +168,13 @@ func TestExecuteStep6Record(t *testing.T) {
 				line = l
 			}
 		}
-		ok := strings.Contains(line, "since the execute start")
-		if !(strings.HasPrefix(line, "Wall time: 1h30m ") || strings.HasPrefix(line, "Wall time: 1h29m ") || strings.HasPrefix(line, "Wall time: 1h31m ")) {
-			ok = false
+		near := false
+		for _, p := range []string{"Wall time: 1h29m ", "Wall time: 1h30m ", "Wall time: 1h31m "} {
+			if strings.HasPrefix(line, p) {
+				near = true
+			}
 		}
-		if !ok {
+		if !near || !strings.Contains(line, "since the execute start") {
 			t.Errorf("want ~1h30m since the execute start, got %q", line)
 		}
 		if !strings.Contains(got, "Commits: unknown - no task boundary\n") {
