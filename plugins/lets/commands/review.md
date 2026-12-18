@@ -1431,7 +1431,7 @@ After all agents respond: `Skill(skill: "lets:agent-report", args: "op=collect d
 ```
 ## Plan Review: **{plan title}** (`{task-id}`)
 
-**Verdict:** {NEEDS REVISION if any agent flags revision | INCOMPLETE if no agent flags revision but any plan-review agent is a GAP | APPROVED if all approve}
+**Verdict:** {NEEDS REVISION if any agent flags revision (a defect, or a `### Missing (required by the SCOPE and absent)` item) | INCOMPLETE if no agent flags revision but any plan-review agent is a GAP | APPROVED if all approve}
 **Agents:** {N} ({agent names})
 
 ### Architecture
@@ -1445,11 +1445,21 @@ After all agents respond: `Skill(skill: "lets:agent-report", args: "op=collect d
 {agent findings summary}
 {end for}
 
+{if an open REQUIRED scope proposal}
+### Owner decisions
+{each REQUIRED proposal (`REQUIRED (lead-checked, not verified)`): its consequence and the smallest scope change - the owner decides; proposals alone never produce NEEDS REVISION}
+{end if}
+
 {if NEEDS REVISION}
 ### Action Items
 1. {specific fix}
 2. {specific fix}
 ...
+{end if}
+
+{if any scope proposal}
+### Scope proposals
+{numbers continue the Action Items; REQUIRED first with its consequence, RECOMMENDED one line with its size}
 {end if}
 
 {if any GAP}
@@ -1472,7 +1482,7 @@ comment-add task=<task-id> body="Plan review: {verdict}. {N} issues found."
 
 ### P6.5: Apply Fixes (--fix, plan review)
 
-Plan review has no skeptic, so verify inline: for each Action Item Read the plan section it names and mark `CONFIRMED` / `REFUTED` / `UNCLEAR`, with the plan line as evidence. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=plan path=<plan path> [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]")` - `apply=member` only for a plan outside `.lets/` (Fix flag **Who edits**). Fixing the plan is not executing it - the STOP banner stays, and the next step is still `/lets:execute`.
+Scope proposals never become fix rows (an open REQUIRED stops the run as `apply-fixes` `## Input` says). Plan review has no skeptic, so verify inline: for each Action Item Read the plan section it names and mark `CONFIRMED` / `REFUTED` / `UNCLEAR`, with the plan line as evidence. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=plan path=<plan path> [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]")` - `apply=member` only for a plan outside `.lets/` (Fix flag **Who edits**). Fixing the plan is not executing it - the STOP banner stays, and the next step is still `/lets:execute`.
 
 ### Plan Review Output
 

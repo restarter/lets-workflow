@@ -150,6 +150,8 @@ Per item decide exactly one:
 - **defer** - an explicit TRIGGER; it becomes a follow-up task through the `create-task` skill (its description names the item, the trigger and the fields of `protocol/roles.md` `## Items handed over`), or a row of the artifact's own deferral table.
 - **done** - already addressed; cite the location.
 
+An item that grows the scope beyond the SCOPE block is a scope proposal: REQUIRED (named consequence) -> the owner's question; RECOMMENDED -> `defer` with trigger `owner, end of round`, never `accept`. Numbers from a numbered review are the item ids ("fix 2 and 5" = accept 2 and 5).
+
 2+ viable approaches -> one paragraph first (how it works now, each option's consequence, the recommendation), then Ask: input - `AskUserQuestion` (header chip 4-12 chars naming the theme, `multiSelect: false`, recommended option first with `(Recommended)` in its label - per AskUserQuestion Conventions in the rules) or `/lets:opinion` for hard ones. The user is the architect; record their call - never auto-accept a premise change. A decision another task, session or shared spec depends on is the CROSS-TASK route: the orchestrator offer below.
 
 - **Orchestrator offer (Act)** -> per the Orchestrator offer protocol (load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer): that gate carries `{ label: "Ask orchestrator", description: "Stay on this item; /lets:orc ask with the premise and the options" }` as its last option, within four.

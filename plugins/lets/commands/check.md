@@ -122,6 +122,8 @@ Read the plan and review with 5 lenses (same confidence filter):
 
 REMEDY QUALITY: for each reported issue, ask whether the proposed fix removes the cause or only makes this instance pass - and hold the plan's own remedies to the same standard, since a step that patches a symptom where it surfaces rather than at the component that owns the behavior is itself an issue. Prefer the smallest fix at the owning boundary; do not propose broad refactoring in a quick check.
 
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+
 Output same format as code check, then print: Plan check done. I will not implement it - run `/lets:execute` when ready. Fixes go into the plan file only. With `--fix`: verify each issue as Step 3.5 does, then Step 5.5 with `mode=plan path=<the plan>`. Then, without `--fix` (with it, `apply-fixes` renders the box):
 
 ```
@@ -323,6 +325,8 @@ Ask yourself:
 
 REMEDY QUALITY: for each reported issue, ask whether the proposed fix removes the cause or only makes this instance pass. Prefer the smallest fix at the owning boundary - the component that canonically owns the behavior, which is not always where the symptom surfaced; a fix that compensates inside a consumer for a defect owned elsewhere masks it for every other consumer. Do not propose broad refactoring in a quick check: when the systemic correction is disproportionate, say so and name it.
 
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+
 ### Severity Filter
 
 Classify each finding:
@@ -330,11 +334,11 @@ Classify each finding:
 - **[SUGGESTION]** - Concern experienced developers would flag - report
 - **[NIT]** - Minor improvement - skip in quick check
 
-**Only report [BLOCKER] and [SUGGESTION]. Max 5 issues.**
+**Only report [BLOCKER] and [SUGGESTION]. Max 5 issues** - defects only: scope proposals (`### Scope proposals`, the judge line of the SCOPE block) are listed apart and never count toward the 5.
 
 ## Step 3.5: Verify Findings (--fix only)
 
-Without `--fix`, skip. Inline: check spawns no subagent (fact 1 in What This Is NOT) - one reviewer verifies its own findings; in a team worktree the skeptic member runs this pass inside its brief (Step 0 **Team mode**). So verify inline: for each reported issue Read the cited `file:line` and what it depends on again - never from memory of Step 3 - and mark `CONFIRMED` / `REFUTED` / `UNCLEAR` with the `file:line` read. This is self-verification: it catches a misread line, not a blind spot - `/lets:review --fix` is the stronger path for a risky change.
+Without `--fix`, skip. Inline: check spawns no subagent (fact 1 in What This Is NOT) - one reviewer verifies its own findings; in a team worktree the skeptic member runs this pass inside its brief (Step 0 **Team mode**). So verify inline: for each reported issue Read the cited `file:line` and what it depends on again - never from memory of Step 3 - and mark `CONFIRMED` / `REFUTED` / `UNCLEAR` with the `file:line` read. Scope proposals are never verified or fixed here (an open REQUIRED stops the run in Step 5.5). This is self-verification: it catches a misread line, not a blind spot - `/lets:review --fix` is the stronger path for a risky change.
 
 ## Step 4: Present Results
 
@@ -352,8 +356,11 @@ Without `--fix`, skip. Inline: check spawns no subagent (fact 1 in What This Is 
 ### Verdict: {[OK] GOOD | [!] REVIEW | [X] FIX}
 
 ### Issues
-{Only if found}
-- [{TIER}][Tag] **file:line** {issue} - {fix suggestion}
+{Only if found; numbered across tiers}
+1. [{TIER}][Tag] **file:line** {issue} - {fix suggestion}
+
+### Scope proposals
+{Only if any; numbers continue; REQUIRED first (`REQUIRED (lead-checked, not verified)`, with its consequence), RECOMMENDED one line with its size}
 
 ### Looks Good
 {1-2 positive notes}
@@ -364,6 +371,8 @@ Without `--fix`, skip. Inline: check spawns no subagent (fact 1 in What This Is 
 - No issues -> [OK] GOOD
 - Minor issues only -> [!] REVIEW
 - Security or critical bugs -> [X] FIX
+
+The verdict is over the defects. An open REQUIRED scope proposal makes it at least `[!] REVIEW` and appends ` - owner decision: N required scope proposal(s)`; a RECOMMENDED one never changes it.
 
 ## Step 4.5: JSON Output (--json only)
 
@@ -388,13 +397,16 @@ If `--json` was provided, emit a structured object instead of the console report
       "suggestion": "Use 0-based offset"
     }
   ],
+  "proposals": [
+    { "id": 3, "class": "required", "title": "Retry needs idempotency keys", "consequence": "a retried request double-charges", "scope_change": "add an idempotency key to the charge call", "size": "S", "agent": "check" }
+  ],
   "summary": {
     "check": "2 findings (0 blocker, 2 suggestion); inline 6-lens, no agents"
   }
 }
 ```
 
-`mode` values: `check-local` | `check-staged` | `check-last-commit` | `check-branch` | `check-PR-{number}` | `check-file`. After emitting, STOP - skip Step 5 and the Output box; the caller handles output and task linking.
+`proposals` is additive as in `/lets:review --json` (`findings` stays defects only; ids continue after the last finding, REQUIRED first, `[]` when none; an open REQUIRED appends ` - owner decision: N required scope proposal(s)` to the rendered verdict only, never to the `verdict` value). `mode` values: `check-local` | `check-staged` | `check-last-commit` | `check-branch` | `check-PR-{number}` | `check-file`. After emitting, STOP - skip Step 5 and the Output box; the caller handles output and task linking.
 
 ## Step 5: Link to Active Task
 

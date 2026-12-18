@@ -702,14 +702,14 @@ func TestReviewNeverCreatesWorktree(t *testing.T) {
 // ought to be shaped can only come out as a judgement on the finding, which
 // decide() turns into a DROP.
 func TestRemedyQualityReachesEveryReviewerPrompt(t *testing.T) {
-	// FINDING BAR (lets-2h76y) stands beside REMEDY QUALITY in every reviewer prompt of review.md and
-	// the workflow script; check.md keeps REMEDY QUALITY alone until Task 8.1 adds it there.
+	// FINDING BAR (lets-2h76y) stands beside REMEDY QUALITY in every reviewer prompt: review.md,
+	// check.md (code and plan lenses) and the workflow script.
 	for _, marker := range []string{"REMEDY QUALITY", "FINDING BAR"} {
-		remedyMarkerRegions(t, marker, marker == "FINDING BAR")
+		remedyMarkerRegions(t, marker)
 	}
 }
 
-func remedyMarkerRegions(t *testing.T, marker string, reviewOnly bool) {
+func remedyMarkerRegions(t *testing.T, marker string) {
 	t.Helper()
 	reviewMd := readPlugin(t, filepath.Join("commands", "review.md"))
 	checkMd := readPlugin(t, filepath.Join("commands", "check.md"))
@@ -737,9 +737,6 @@ func remedyMarkerRegions(t *testing.T, marker string, reviewOnly bool) {
 	} {
 		src := reviewMd
 		if c.file == "check.md" {
-			if reviewOnly {
-				continue
-			}
 			src = checkMd
 		}
 		if !strings.Contains(region(t, src, c.file+" "+c.what, c.start, c.end), marker) {

@@ -16,6 +16,8 @@ The user typing `--fix` IS the write authorization for this run - the same stand
 
 Args: `source=<check|review|handoff|review-round> mode=<local|staged|last-commit|branch|commits|range|pr|file|plan|files> [head=<sha>] [base=<sha>] [range=<a>..<b>] [path=<path>] [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]` - `head` the commit the review saw (omitted -> the current `HEAD`), `base` for `branch`, `range` for `commits` / `range` (pinned shas, never a symbolic `HEAD`), `path` for `file` / `plan`; `apply=member`, passed by `/lets:review-round`'s final pass, `/lets:check --fix`, `/lets:review --fix` and `/lets:handoff --fix` when their team route (`op=route ... roles=implementer`) answered `TEAM on` with a `member` or `spawn` line for the implementer, sends Step 2's edits to that implementer; `route=` is that line's result.
 
+**Scope proposals:** a RECOMMENDED one never becomes a row; an open REQUIRED one is an Open item row (Verdict `UNCLEAR`), so the run stops - the stop line reads `REQUIRED (lead-checked, not verified)` and names the defect rows that wait on the owner's answer.
+
 **PR scope** (`mode=pr`) - the caller lists, in this conversation, the changed files of the PR diff it reviewed, taken from that diff itself: never a new fetch (the PR may have moved) and never a local merge-base (it may be stale). No file is written for it.
 
 **Files scope** (`mode=files`) - the caller lists the files in this conversation: `/lets:review-round`'s final-pass list, as the owner approved it (**Apply**) - or, at `minimal` or under a live review-loop grant, as review-round displayed it. As for a PR, no command runs and no file is written for it.
