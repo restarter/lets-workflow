@@ -702,8 +702,15 @@ func TestReviewNeverCreatesWorktree(t *testing.T) {
 // ought to be shaped can only come out as a judgement on the finding, which
 // decide() turns into a DROP.
 func TestRemedyQualityReachesEveryReviewerPrompt(t *testing.T) {
-	const marker = "REMEDY QUALITY"
+	// FINDING BAR (lets-2h76y) stands beside REMEDY QUALITY in every reviewer prompt of review.md and
+	// the workflow script; check.md keeps REMEDY QUALITY alone until Task 8.1 adds it there.
+	for _, marker := range []string{"REMEDY QUALITY", "FINDING BAR"} {
+		remedyMarkerRegions(t, marker, marker == "FINDING BAR")
+	}
+}
 
+func remedyMarkerRegions(t *testing.T, marker string, reviewOnly bool) {
+	t.Helper()
 	reviewMd := readPlugin(t, filepath.Join("commands", "review.md"))
 	checkMd := readPlugin(t, filepath.Join("commands", "check.md"))
 	js := readPlugin(t, filepath.Join("skills", "review-workflow", "review.workflow.js"))
@@ -730,6 +737,9 @@ func TestRemedyQualityReachesEveryReviewerPrompt(t *testing.T) {
 	} {
 		src := reviewMd
 		if c.file == "check.md" {
+			if reviewOnly {
+				continue
+			}
 			src = checkMd
 		}
 		if !strings.Contains(region(t, src, c.file+" "+c.what, c.start, c.end), marker) {
@@ -739,15 +749,15 @@ func TestRemedyQualityReachesEveryReviewerPrompt(t *testing.T) {
 
 	// The workflow's own copy: declared UNCONDITIONALLY (unlike systemicBlock it does not depend on
 	// a diff baseline, so --file keeps it), and wired into the reviewer but not the verifier.
-	decl := "const remedyQualityBlock = `"
-	if !strings.Contains(js, decl) {
-		t.Errorf("review.workflow.js: no unconditional %q - a ternary here would let --file or a flag drop the rule", decl)
+	blockVar := map[string]string{"REMEDY QUALITY": "remedyQualityBlock", "FINDING BAR": "findingBarBlock"}[marker]
+	if !strings.Contains(js, "const "+blockVar+" = `") {
+		t.Errorf("review.workflow.js: no unconditional const %s - a ternary here would let --file or a flag drop the rule", blockVar)
 	}
-	if !strings.Contains(funcBody(t, js, "function reviewPrompt"), "${remedyQualityBlock}") {
-		t.Error("review.workflow.js: reviewPrompt does not interpolate ${remedyQualityBlock} - the --workflow path reviews without the rule")
+	if !strings.Contains(funcBody(t, js, "function reviewPrompt"), "${"+blockVar+"}") {
+		t.Errorf("review.workflow.js: reviewPrompt does not interpolate ${%s} - the --workflow path reviews without the rule", blockVar)
 	}
 	skeptic := funcBody(t, js, "function skepticPrompt")
-	for _, leak := range []string{"remedyQualityBlock", marker} {
+	for _, leak := range []string{blockVar, marker} {
 		if strings.Contains(skeptic, leak) {
 			t.Errorf("review.workflow.js: skepticPrompt sees %q - its only lever is `real`, so a remedy instruction becomes a silent DROP", leak)
 		}

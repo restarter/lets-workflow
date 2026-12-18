@@ -612,7 +612,7 @@ When reviewing a single file (`--file` mode), adjust agent selection:
 - **Adjust pragmatist threshold** - include for files >100 lines (not ">200 lines changed")
 - **Display header** - show `Reviewing: {filename} ({N} lines)` instead of `Changes detected:`
 
-**REMEDY QUALITY is NOT adjusted here either.** It sits immediately after the systemic block in the Step 5 template, so the two read as a pair - they are not. Remedy quality is not diff-dependent: a finding on a file still has a root cause and a component that owns it. Remove `SYSTEMIC PATTERN CHECK` in this mode and **keep `REMEDY QUALITY`**.
+**REMEDY QUALITY is NOT adjusted here either.** It sits immediately after the systemic block in the Step 5 template, so the two read as a pair - they are not. Remedy quality is not diff-dependent: a finding on a file still has a root cause and a component that owns it. Remove `SYSTEMIC PATTERN CHECK` in this mode and **keep `REMEDY QUALITY`** and `FINDING BAR` (neither depends on a diff baseline).
 
 **The SPEC is NOT adjusted here.** `--file` resolves and renders it exactly like the local modes (Step 3). An earlier revision stripped the whole SPEC block in this mode, which quietly made `--file` the one target that could never be checked against acceptance criteria - the very thing a file review is best at ("a CSV of every US state, skip none"). The `--workflow` script has no file-mode branch either, so re-adding one here would also split the two execution paths.
 
@@ -712,6 +712,8 @@ Still report it, but:
 REMEDY QUALITY:
 For every BLOCKER or SUGGESTION, distinguish the observed symptom from its root cause. Recommend the smallest coherent fix at the correct ownership boundary. A local workaround is acceptable only when the systemic correction is disproportionate; say why.
 
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+
 {scope_block: judge}
 
 {Render this block in PR mode only; omit it entirely otherwise, and omit either half that is empty. Sanitize both values with the SAME delimiter and invisible-character rules as the scope-block skill's `## Sanitize` (Step 3), but NOT the same size: `{pr_body}` caps at ~150 lines / ~8000 chars like a spec, `{pr_discussion}` at ~400 lines / ~20000 chars - a discussion is legitimately longer, and it is where the "already raised, already fixed" threads live. State the numbers rather than saying "same cap": the `--workflow` script applies these exact figures, and "same as the spec" would silently make the two execution paths truncate the same value differently.}
@@ -800,7 +802,7 @@ Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/review-workflow/review.work
 
 The skeleton is a committed asset in the `review-workflow` skill (`skills/review-workflow/review.workflow.js`) - NOT reproduced inline. `${CLAUDE_PLUGIN_ROOT}` is substituted at command-load time, so this markdown already carries the literal absolute path. The script is static; all per-review data travels in `args`. See `skills/review-workflow/SKILL.md` for the `args` contract and the stage flow (fan-out -> dedupe -> verify -> aggregate).
 
-The skeleton's stages: **(1) Review** - fan out `lets:<name>` agents (structured `FINDING_SCHEMA`); **(2) Reduce** - split systemic (any tier) into its own section, NIT-filter the rest (unless small diff), dedupe keep-highest-tier, sort; **(3) Verify** - per BLOCKER/SUGGESTION, fan out `lets:skeptic` (2, or 3 for BLOCKER) with the asymmetric drop rule (Step 6.6); **(4) Aggregate** - verdict over the verified set, summary, `counts` incl. `refuted`. It returns `{ verdict, findings, systemic, summary, counts }`.
+The skeleton's stages: **(1) Review** - fan out `lets:<name>` agents (structured `FINDING_SCHEMA`); **(2) Reduce** - split systemic (any tier) into its own section, NIT-filter the rest (unless small diff), dedupe keep-highest-tier, sort; **(3) Verify** - per BLOCKER/SUGGESTION, fan out `lets:skeptic` (2, or 3 for BLOCKER) with the asymmetric drop rule (Step 6.6); **(4) Aggregate** - verdict over the verified set, summary, `counts` incl. `refuted`. Scope proposals (`class` `required` | `recommended`) are split first, never verified, a REQUIRED with an empty `consequence` becomes RECOMMENDED. It returns `{ verdict, verdict_note, findings, proposals, systemic, summary, counts }`.
 
 **The workflow runs in the BACKGROUND.** The tool returns immediately with a task ID / `runId` - NOT the aggregate. Do not try to read findings from the tool's immediate return. The fan-out continues in the background and a `<task-notification>` arrives when it completes; the orchestrator is re-invoked at that point. Optionally tell the user "Review fan-out running in the background - {N} agents" so the wait is visible (they can watch via `/workflows`).
 
@@ -811,7 +813,7 @@ When the workflow's completion notification arrives, the orchestrator resumes wi
 - **Step 6.6** - already done in-workflow (Stage 3); do NOT re-run skeptics. Surface `counts.refuted` as `refuted_count`; if `counts.verify_failed` > 0, warn that that many findings couldn't be verified (kept unverified).
 - **Step 6.7** - restore the branch if Step 2.5 checked out the PR. Runs on the workflow-failure branch too, not only on success - otherwise a failed run strands the user on the PR branch.
 - **Step 8** - save the markdown report (render from the returned object).
-- **Step 8.5** - if `--json`, write the JSON to the path from `artifact-path` (`kind=review-{kind} ext=json`), exactly as Step 8.5. The workflow's `findings` and `verdict` map 1:1 onto the Step 8.5 shape - keep those field names exactly (`/lets:github-pr` reads only those two). Each finding's `verification` object passes through as an additive field; `refuted_findings` is not written to the JSON. The rest of the Step 8.5 wrapper is NOT in the return object and Claude must supply it: add top-level `date`, `mode`, and `findings_count`; and transform each `systemic[]` entry from the finding shape (`{title, file, line, tier, ...}`) into the Step 8.5 systemic shape `{title, count, description}` (use `systemic_count` as `count`). Do not write the raw return object verbatim.
+- **Step 8.5** - if `--json`, write the JSON to the path from `artifact-path` (`kind=review-{kind} ext=json`), exactly as Step 8.5. The workflow's `findings` and `verdict` map 1:1 onto the Step 8.5 shape - keep those field names exactly (`/lets:github-pr` reads those; `findings` stays defects only). `proposals` passes through as the additive Step 8.5 `proposals` array, and `verdict_note` is appended to the rendered verdict line, never to the `verdict` string. Each finding's `verification` object passes through as an additive field; `refuted_findings` is not written to the JSON. The rest of the Step 8.5 wrapper is NOT in the return object and Claude must supply it: add top-level `date`, `mode`, and `findings_count`; and transform each `systemic[]` entry from the finding shape (`{title, file, line, tier, ...}`) into the Step 8.5 systemic shape `{title, count, description}` (use `systemic_count` as `count`). Do not write the raw return object verbatim.
 - **Step 9 / Step 10** - output/post and link to task exactly as the standard flow.
 - **Step 10.5** - with `--fix`, after Step 10, from each finding's `verification` and the aggregate's `refuted_findings[]` (a finding without `verification` - e.g. a systemic entry reclassified above - was not verified).
 
@@ -821,11 +823,12 @@ When the workflow's completion notification arrives, the orchestrator resumes wi
 
 Wait for all agents, then `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names={the names opened in Step 5}")`, and each member with `op=receive`. READ EVERY REPORT IN FULL - the steps below run over the reports read, never over final texts. Keep every `GAP` for Step 8 / 9.
 
-1. **Separate systemic first:** Split `[SYSTEMIC]` findings into their own section BEFORE any tier filter. The systemic instruction downgrades tier by one, so a `[SUGGESTION]`-systemic arrives as `[NIT]`; filtering NITs first would drop it before the split can capture it.
+1. **Separate systemic and scope proposals first:** Split scope proposals (the reviewers' `### Scope proposals`: REQUIRED, RECOMMENDED) out of the findings BEFORE anything else - they are never tiered, filtered or verified (Step 6.6 sees defects only; scope belongs to the owner). Dedupe them by file + title, REQUIRED first; a REQUIRED with no named consequence becomes RECOMMENDED. Then split `[SYSTEMIC]` findings into their own section BEFORE any tier filter. The systemic instruction downgrades tier by one, so a `[SUGGESTION]`-systemic arrives as `[NIT]`; filtering NITs first would drop it before the split can capture it.
 2. **Filter:** From the regular (non-systemic) findings, keep [BLOCKER] and [SUGGESTION]. Include [NIT] only for small diffs (<50 lines)
 3. **Dedupe:** Remove duplicate issues found by multiple agents. When deduplicating, keep the highest tier (BLOCKER > SUGGESTION > NIT)
 4. **Prioritize:** Sort by tier ([BLOCKER] first, then [SUGGESTION], then [NIT])
 5. **Count:** Tally issues by category
+6. **Number:** ids run `1..N` over the findings in rendered order across tiers, then `N+1..` over the scope proposals (REQUIRED first) - so "fix 2 and 5" names one thing
 
 ## Step 6.5: Verify Systemic Findings
 
@@ -949,7 +952,7 @@ The pop runs ONLY after a successful checkout - popping onto the PR branch would
 
 ## Step 7: Determine Verdict
 
-**Note:** Systemic findings do NOT count toward the verdict - they're informational. The verdict is computed over the **verified** finding set (after Step 6.6 - refuted findings are already dropped/downgraded).
+**Note:** Systemic findings and scope proposals do NOT count toward the verdict - the verdict is over defects. An open REQUIRED proposal appends ` - owner decision: N required scope proposal(s)` to the rendered verdict line (the verdict string itself, which `/lets:github-pr` reads, is unchanged). The verdict is computed over the **verified** finding set (after Step 6.6 - refuted findings are already dropped/downgraded).
 
 | Condition | Verdict |
 |-----------|---------|
@@ -959,7 +962,7 @@ The pop runs ONLY after a successful checkout - popping onto the PR branch would
 
 With any `GAP` from Step 6, append `(partial coverage: {ok}/{expected} lenses)` to the verdict line - the verdict covers only the lenses that reported.
 
-> **Keep in sync (--workflow):** the `skills/review-workflow/review.workflow.js` script reimplements this table in JS (its `computeVerdict()`: `const verdict = blockers > 0 ? ... : suggestions >= 3 ? ...`). Any change to these thresholds MUST be mirrored there, and vice versa - otherwise the two paths return different verdicts for the same diff. (No unit test pins this - the workflow runtime blocks clean testing; the keep-in-sync discipline + the live smoke test are the guards.)
+> **Keep in sync (--workflow):** the `skills/review-workflow/review.workflow.js` script reimplements this table in JS (its `computeVerdict()`, the proposal split and the `verdict_note` suffix: `const verdict = blockers > 0 ? ... : suggestions >= 3 ? ...`). Any change to these thresholds MUST be mirrored there, and vice versa - otherwise the two paths return different verdicts for the same diff. (No unit test pins this - the workflow runtime blocks clean testing; the keep-in-sync discipline + the live smoke test are the guards.)
 
 ## Step 8: Save Review (BEFORE output)
 
@@ -967,7 +970,7 @@ With any `GAP` from Step 6, append `(partial coverage: {ok}/{expected} lenses)` 
 
 Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=review-{kind} ext=md")` - kind by mode: Local -> `review-local`, Branch -> `review-branch` (own file - PR-equivalent diff deserves its own artifact), PR -> `review-pr-{number}` - and write the report to the echoed `ARTIFACT_FILE` VERBATIM. The name carries the task id (or branch + session hex when taskless) and a `-vN` suffix on collision. `.lets/` is shared across worktrees: NEVER write to a hand-built `{date}-{mode}.md` path (lets-05c4s - a plan review was lost that way).
 
-Content: Full review report with all issues, verdict, and summary. The saved report ends with a `## Coverage` section: the `Coverage:` line and every `GAP` line (`lens {name} did not report ({state}) - its findings are absent, not clean`; a skeptic gap as `skeptic {name} did not report ({state}) - finding kept unverified`). A review NEVER ends without this file: when reports are missing, save what exists and mark the gaps - never stop at the agents' files, never write the review anywhere but the `artifact-path` result.
+Content: Full review report with all issues (numbered across tiers), a `### Scope proposals` section after the findings (numbers continuing), verdict, and summary. The saved report ends with a `## Coverage` section: the `Coverage:` line and every `GAP` line (`lens {name} did not report ({state}) - its findings are absent, not clean`; a skeptic gap as `skeptic {name} did not report ({state}) - finding kept unverified`). A review NEVER ends without this file: when reports are missing, save what exists and mark the gaps - never stop at the agents' files, never write the review anywhere but the `artifact-path` result.
 
 **The saved report carries the same caveats as Step 9's console/PR output** (they are the durable record, and Step 9's Local Mode section has no report template of its own). Include, when each applies:
 - spec `unresolved` -> `_Reviewed without a task spec - scope findings are unverified against planned work._` (NOT when `spec_source` is `none`: the user declared there is no spec, and repeating the caveat on every review of a spec-less project is noise)
@@ -1000,6 +1003,17 @@ Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=review-{kin
       "suggestion": "Use parameterized queries"
     }
   ],
+  "proposals": [
+    {
+      "id": 2,
+      "class": "required",
+      "title": "Retry needs idempotency keys",
+      "consequence": "a retried request double-charges",
+      "scope_change": "add an idempotency key to the charge call",
+      "size": "S",
+      "agent": "backend"
+    }
+  ],
   "systemic": [
     {
       "title": "Missing input validation",
@@ -1021,7 +1035,7 @@ Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=review-{kin
 
 `mode` values: `PR-{number}` | `local-review` | `branch-review` | (plan modes are handled by the Plan Review section, not this path).
 
-`refuted_count` is additive (consumers that don't know it ignore it, e.g. `/lets:github-pr` reads `findings`, `verdict`, `coverage` and `gaps`): the number of findings the Step 6.6 verify pass dropped or downgraded. Omit or `0` when no verification ran.
+`proposals` is additive and defects stay in `findings` alone (`/lets:github-pr` reads `findings` and `verdict`): `id` continues after the last finding, REQUIRED first, `[]` when none. `refuted_count` is additive (consumers that don't know it ignore it, e.g. `/lets:github-pr` reads `findings`, `verdict`, `coverage` and `gaps`): the number of findings the Step 6.6 verify pass dropped or downgraded. Omit or `0` when no verification ran.
 
 `coverage` and `gaps` are additive - `/lets:github-pr` reads `findings`, `verdict`, `coverage` and `gaps` (its Step 5.10 contract). `gaps` is `[]` when every report arrived; `phase` is `review` for a lens, `verify` for a skeptic. Each `summary` field of a lens whose report is a `GAP` is `"no report"` - never `"pass"`.
 
@@ -1045,7 +1059,7 @@ github:
 gh pr comment <PR> --body "$(cat <<'EOF'
 ### Code Review
 
-**Verdict:** {APPROVED | APPROVED WITH SUGGESTIONS | CHANGES REQUESTED}
+**Verdict:** {APPROVED | APPROVED WITH SUGGESTIONS | CHANGES REQUESTED}{ - owner decision: N required scope proposal(s), when N > 0}
 
 {If `refuted_count` > 0, add a line: `_Adversarial verify dropped/downgraded {refuted_count} finding(s)._`}
 {If `spec_source` is `unresolved`, add: `_Reviewed without a task spec - scope findings are unverified against planned work._` Omit it when `spec_source` is `none` - that was a deliberate answer, not a failure.}
@@ -1053,7 +1067,7 @@ gh pr comment <PR> --body "$(cat <<'EOF'
 {If Step 3 reported `NO RULES REF`, add: `_Reviewed without project rules - CLAUDE.md was unreadable from the base ref._`}
 {If any `GAP` exists, add the `Coverage:` line and every gap: `_Coverage: {ok}/{expected} lenses - {names} did not report; their areas are unreviewed._`}
 
-Found {N} issues:
+Found {N} issues (numbered across tiers):
 
 1. **[{TIER}] {issue title}**
 
@@ -1062,6 +1076,15 @@ Found {N} issues:
    {description and fix suggestion}
 
 2. ...
+
+{if scope proposals exist}
+### Scope proposals
+
+For the owner to decide - REQUIRED first (`REQUIRED (lead-checked, not verified)`, with its consequence), RECOMMENDED one line with its size. Numbers continue after the findings.
+
+{N+1}. **[REQUIRED] {title}** - {consequence}; smallest scope change: {scope_change}
+
+{end if}
 
 {if systemic findings exist}
 ### Systemic Issues
@@ -1123,7 +1146,7 @@ Build the `apply-fixes` findings table from the verified set - Remedy in your ow
 | downgraded, a split vote, no usable vote (`verify_failed`), or not verified | `UNCLEAR` |
 | dropped (`refuted_findings[]` in `--workflow`) | `REFUTED` |
 
-Systemic findings and `[NIT]`s never enter the table: Step 6.5 only measures how far a pattern spreads, it does not verify the defect, and a systemic finding spans files outside the scope. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=<local|staged|last-commit|branch|pr|file> base=<BASE> path=<path> [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]")` - `apply=member` from the Fix flag's **Who edits** route - `base` is the Step 2 `BASE` for `--branch`; in PR mode list the changed files of the PR diff Step 2 fetched, taken from that diff, in the conversation (`apply-fixes` PR scope) - never a new fetch, never a local merge-base; `path` for `--file`. Its output replaces the Output box.
+Scope proposals never become fix rows - an open REQUIRED becomes an Open item row (it stops the run and the stop names the defects waiting on it); a RECOMMENDED is listed once at the end. Systemic findings and `[NIT]`s never enter the table: Step 6.5 only measures how far a pattern spreads, it does not verify the defect, and a systemic finding spans files outside the scope. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=<local|staged|last-commit|branch|pr|file> base=<BASE> path=<path> [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]")` - `apply=member` from the Fix flag's **Who edits** route - `base` is the Step 2 `BASE` for `--branch`; in PR mode list the changed files of the PR diff Step 2 fetched, taken from that diff, in the conversation (`apply-fixes` PR scope) - never a new fetch, never a local merge-base; `path` for `--file`. Its output replaces the Output box.
 
 ---
 
@@ -1248,6 +1271,8 @@ PLAN REVIEW MODE. Review this implementation plan for quality and completeness.
 REMEDY QUALITY:
 For every finding, distinguish the observed symptom from its root cause, and hold the plan's own remedies to the same standard: a step that patches a symptom where it surfaces, rather than at the component that canonically owns the behavior, is itself a finding. Recommend the smallest coherent fix at the correct ownership boundary. A local workaround is acceptable only when the systemic correction is disproportionate; the plan should say why.
 
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+
 PROJECT CONTEXT:
 {CLAUDE.md summary}
 
@@ -1304,6 +1329,8 @@ PLAN REVIEW MODE. Review this implementation plan for feasibility and proportion
 
 REMEDY QUALITY:
 For every finding, distinguish the observed symptom from its root cause, and hold the plan's own remedies to the same standard: a step that patches a symptom where it surfaces, rather than at the component that canonically owns the behavior, is itself a finding. Recommend the smallest coherent fix at the correct ownership boundary. A local workaround is acceptable only when the systemic correction is disproportionate; the plan should say why.
+
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
 
 PROJECT CONTEXT:
 {CLAUDE.md summary}
@@ -1362,6 +1389,8 @@ PLAN REVIEW MODE. Review this implementation plan from your domain expertise.
 
 REMEDY QUALITY:
 For every finding, distinguish the observed symptom from its root cause, and hold the plan's own remedies to the same standard: a step that patches a symptom where it surfaces, rather than at the component that canonically owns the behavior, is itself a finding. Recommend the smallest coherent fix at the correct ownership boundary. A local workaround is acceptable only when the systemic correction is disproportionate; the plan should say why.
+
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
 
 PROJECT CONTEXT:
 {CLAUDE.md summary}

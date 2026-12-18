@@ -90,8 +90,14 @@ const FINDING_SCHEMA = {
           suggestion: { type: 'string' },
           systemic: { type: 'boolean' },
           systemic_count: { type: ['integer', 'null'] },
+          // skills/scope-block/SKILL.md ## Finding classes: a defect is wrong inside the scope; a proposal
+          // (required | recommended) asks the owner to change the scope and sets tier NIT (ignored).
+          class: { type: 'string', enum: ['defect', 'required', 'recommended'] },
+          consequence: { type: 'string' },
+          scope_change: { type: 'string' },
+          size: { type: 'string' },
         },
-        required: ['title', 'tier', 'description'],
+        required: ['title', 'tier', 'description', 'class', 'consequence', 'scope_change', 'size'],
       },
     },
   },
@@ -157,6 +163,10 @@ const systemicBlock = systemicCheck
 // Reviewers recommend remedies; a verifier only answers whether the finding is real.
 const remedyQualityBlock = `REMEDY QUALITY:\nFor every BLOCKER or SUGGESTION, distinguish the observed symptom from its root cause. Recommend the smallest coherent fix at the correct ownership boundary. A local workaround is acceptable only when the systemic correction is disproportionate; say why.\n\n`
 
+// KEEP IN SYNC with review.md Step 5 (FINDING BAR). Standing text beside REMEDY QUALITY: interpolated by reviewPrompt only,
+// never the skeptic (its only lever is `real`, so a bar on how to report comes out as a silent DROP).
+const findingBarBlock = `FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add \`If we skip it:\` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.\n\n`
+
 // KEEP IN SYNC with review.md Step 5 (`{scope_block: judge}` -> scopeText) and skills/scope-block/SKILL.md
 // (the text itself). reviewspec_test.go pins that the slot EXISTS and is interpolated (TestReviewSpecBlockExists, TestWorkflowPromptsAreWired) -
 // the WORDING is kept in sync by discipline, because sentence-level needles went green on real
@@ -210,7 +220,7 @@ PROJECT_ROOT: ${projectRoot}. Do NOT read or search files outside this directory
 
 MODE: review
 
-${systemicBlock}${remedyQualityBlock}${scopeText}${prContextBlock}${treeBlock}CLAUDE.MD RULES:
+${systemicBlock}${remedyQualityBlock}${findingBarBlock}${scopeText}${prContextBlock}${treeBlock}CLAUDE.MD RULES:
 ${claudeMd}
 
 CHANGED FILES:
@@ -219,7 +229,7 @@ ${changedFiles}
 CODE:
 ${code}
 
-Return your findings as structured output: an array under "findings". Each finding has tier (one of BLOCKER, SUGGESTION, NIT), file, line (or null), a short title, a description, and a concrete suggestion. Use the tier definitions and scoring rules from your own system prompt. If there are no issues, return an empty findings array - do not fabricate.`
+Return your findings as structured output: an array under "findings". Each finding has tier (one of BLOCKER, SUGGESTION, NIT), file, line (or null), a short title, a description, and a concrete suggestion, a class per the SCOPE lines (defect, or a scope proposal: required | recommended), and a consequence (what happens if we skip it; for a proposal also scope_change and size, empty for a defect). Use the tier definitions and scoring rules from your own system prompt. If there are no issues, return an empty findings array - do not fabricate.`
 }
 
 function skepticPrompt(f) {
@@ -257,7 +267,25 @@ const raw = await parallel((agents || []).map(a => () =>
 // findings, THEN dedupe. Systemic MUST come out before the NIT filter - the systemic instruction tells
 // agents to downgrade tier-by-one, so a SUGGESTION-systemic arrives as NIT and the filter would drop it
 // before the split could capture it. KEEP IN SYNC with review.md Step 6 (systemic -> own section, any tier).
-const pool = raw.filter(Boolean).flat()
+const all = raw.filter(Boolean).flat()
+// Scope proposals are split FIRST (before systemic and the tier filters, so neither eats them) and never
+// reach verify or decide(): scope belongs to the owner, no agent filters which proposal reaches them.
+// A missing class counts as a defect. KEEP IN SYNC with review.md Step 6 and skills/scope-block/SKILL.md.
+const isProposal = f => f.class === 'required' || f.class === 'recommended'
+const pool = all.filter(f => !isProposal(f))
+const proposalKey = f => `${f.file || ''}::${String(f.title).toLowerCase().trim()}`
+const propByKey = new Map()
+for (const f of all.filter(isProposal)) {
+  // a REQUIRED with no named consequence is the lead's D4 downgrade rule, in code
+  const cls = f.class === 'required' && !String(f.consequence || '').trim() ? 'recommended' : f.class
+  const key = proposalKey(f)
+  const prev = propByKey.get(key)
+  if (!prev) { propByKey.set(key, { ...f, class: cls, agents: [f.agent] }); continue }
+  if (!prev.agents.includes(f.agent)) prev.agents.push(f.agent)
+  if (cls === 'required' && prev.class === 'recommended') propByKey.set(key, { ...f, class: cls, agents: prev.agents })
+}
+const proposalList = [...propByKey.values()].sort((x, y) => (x.class === 'required' ? 0 : 1) - (y.class === 'required' ? 0 : 1))
+const requiredCount = proposalList.filter(f => f.class === 'required').length
 const systemic = pool.filter(f => f.systemic)
 const regular = pool.filter(f => !f.systemic && (f.tier !== 'NIT' || smallDiff))
 // Dedupe by file::title, keep highest tier, and MERGE the attributions of every agent who raised it
@@ -315,11 +343,18 @@ for (const a of (agents || [])) {
   summary[a.name] = c === 0 ? 'pass' : `${c} issue${c > 1 ? 's' : ''}`
 }
 
+// The verdict string is the github-pr contract and stays defect-only; an open REQUIRED proposal is a
+// separate note the command appends to the rendered verdict line.
+const verdictNote = requiredCount > 0 ? ` - owner decision: ${requiredCount} required scope proposal(s)` : ''
+
 return {
   verdict,
+  verdict_note: verdictNote,
+  // ids run 1..N over findings across tiers, then N+1.. over proposals (REQUIRED first)
   findings: finalFindings.map((f, i) => ({ id: i + 1, ...f })),
+  proposals: proposalList.map((f, i) => ({ id: finalFindings.length + i + 1, class: f.class, title: f.title, consequence: f.consequence || '', scope_change: f.scope_change || '', size: f.size || '', agent: f.agents.join(', ') })),
   systemic,
   summary,
-  counts: { blockers, suggestions, total: finalFindings.length, refuted, verify_failed: verifyFailed },
+  counts: { blockers, suggestions, total: finalFindings.length, required_proposals: requiredCount, recommended_proposals: proposalList.length - requiredCount, refuted, verify_failed: verifyFailed },
   refuted_findings: refutedFindings,
 }
