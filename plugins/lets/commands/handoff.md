@@ -214,7 +214,19 @@ awk '
 echo "title_block_go=$(awk '/^## /{exit} /NOT A GO/{c++} END{print c+0}' "$CLEAN") plan_lines=$(wc -l < "$CLEAN" | tr -d ' ')"
 ```
 
-`title_block_go` above 0 -> the banner's wording no longer matches plan.md: stop, quote that line, send nothing. Otherwise:
+`title_block_go` above 0 -> the banner's wording no longer matches plan.md: stop, quote that line, send nothing. Otherwise run the environment preflight, then join.
+
+**Preflight.** It sits between the Assemble fence and the join fence - an `## Environment` section added after the join never reaches the brief. It checks the first real command of EVERY segment of each `Run:` line (most plans open with `cd <dir> && ...`, and `cd` is a builtin):
+
+```bash
+CLEAN='<the cleaned plan path from the Assemble step>'
+grep -E '^Run: `' "$CLEAN" | sed -E 's/^Run: `//; s/`.*//' | tr '&|;' '\n\n\n' \
+  | sed -E 's/^[[:space:]]*//; s/^env( -u [A-Za-z_]+)* //; s/^([A-Za-z_]+=[^ ]* )+//' \
+  | grep -v -e '^cd ' -e '^$' | cut -d' ' -f1 | sort -u \
+  | while read -r c; do command -v "$c" >/dev/null 2>&1 && echo "ok $c" || echo "missing $c"; done
+```
+
+Any `missing` -> append `## Environment` to the contract file ("not found on PATH here: <cmds> - a Verify that needs them cannot run; report it, do not stop on it alone") and tell the owner in one line before delivery; never a refusal. No `Run:` lines -> one line `preflight: no Verify commands to check`. The note says it checks that the commands exist, not that services are up. Then join:
 
 ```bash
 { printf '# Execution hand-off: %s\n\n%s\n\n' "$TITLE" 'The plan below is approved and is your work order. The sections after it are the rules you work under - read both before the first edit.'
