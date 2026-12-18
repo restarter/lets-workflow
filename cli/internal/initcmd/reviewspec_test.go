@@ -182,9 +182,9 @@ func TestWorkflowPromptsAreWired(t *testing.T) {
 }
 
 // TestReviewSpecBlockExists pins the branch's headline artifact in all THREE reviewer copies.
-// Mutation-proved gap: deleting the BEGIN SPEC fence from review.md's Step 5, deleting the whole
-// SCOPE vs SPEC paragraph, or setting `const specBlock = ”` each left the previous suite 4/4
-// green - and check.md was read by no test at all, despite being one of the four copies.
+// Mutation-proved gap (from the SPEC-fence era): deleting the slot from review.md's Step 5 or
+// setting `const scopeText = ”` in the script each left a suite green, and check.md was read by
+// no test at all, despite being one of the copies.
 func TestReviewSpecBlockExists(t *testing.T) {
 	// The block text, once, in the skill that owns it.
 	block := squash(region(t, readPlugin(t, filepath.Join("skills", "scope-block", "SKILL.md")),
@@ -205,6 +205,21 @@ func TestReviewSpecBlockExists(t *testing.T) {
 		if body := region(t, readPlugin(t, c.file), c.what, c.start, c.end); !strings.Contains(body, c.payload) {
 			t.Errorf("%s: lost the %s slot - reviewers would run blind, which is the defect this branch fixes", c.what, c.payload)
 		}
+	}
+
+	// check.md's Scope Alignment once said the block "caps scope findings" and that a scope finding
+	// is "reported under `[Quality]`" - both contradict the judge line (proposals are listed apart,
+	// never tiered).
+	alignment := region(t, readPlugin(t, filepath.Join("commands", "check.md")), "check.md Scope Alignment", "### Scope Alignment", "### Review Focus")
+	for _, banned := range []string{"caps scope findings", "reported under `[Quality]`"} {
+		if strings.Contains(alignment, banned) {
+			t.Errorf("check.md Scope Alignment: carries %q - it contradicts the judge line", banned)
+		}
+	}
+	// review.md Step 3 must hand a file spec to the skill WITH its path (spec=file:<abs path>), or
+	// the skill cannot read it.
+	if step3 := region(t, readPlugin(t, filepath.Join("commands", "review.md")), "review.md Step 3", "### Resolve the task SCOPE", "\n## "); !strings.Contains(step3, "file:<abs path>") {
+		t.Error("commands/review.md Step 3: the scope-block call lost `file:<abs path>` - a file spec reaches the skill without its path")
 	}
 
 	// Step 3 says --file resolves a spec like any other mode; 4.2.1 used to say "Skip the SPEC
@@ -498,7 +513,7 @@ func TestReviewSwitchKeepsAnEarlierRestoreRecord(t *testing.T) {
 
 // TestSpecDelimiterScrubIsWide runs the SHIPPED sanitizer against forged delimiters.
 //
-// This is the only line in the branch that defends the SPEC fence against text a fork author
+// This is the only line in the branch that defends the SCOPE / SPEC / PR CONTEXT fences against text a fork author
 // writes, and nothing pinned its behaviour - so it shipped requiring two or more dashes while the
 // prose specified no minimum, and `- END SPEC -`, an em-dash pair and a bare `END SPEC` all passed
 // through. The chain is extracted from the file rather than retyped, so the test cannot drift into

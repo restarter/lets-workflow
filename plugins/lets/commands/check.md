@@ -292,7 +292,7 @@ Review the target (diff for local/PR modes, full file content for `--file` mode)
 
 ### Scope Alignment (a constraint on the six lenses above - NOT a seventh lens)
 
-It produces no findings of its own and has no `[Tag]`: it narrows the `[Quality]` lens's "dead code, unused imports" bullet and caps scope findings. A scope finding is reported under `[Quality]`. The lens count above stays **6**.
+It produces no findings of its own and has no `[Tag]`: it narrows the `[Quality]` lens's "dead code, unused imports" bullet; scope proposals are listed apart under `### Scope proposals` and never tiered. The lens count above stays **6**.
 
 {scope_block: judge}
 

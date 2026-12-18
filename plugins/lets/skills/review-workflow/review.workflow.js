@@ -9,7 +9,7 @@ export const meta = {
 const input = typeof args === 'string' ? JSON.parse(args) : (args || {})
 const { agents, mode, projectRoot, claudeMd, changedFiles, code, smallDiff, systemicCheck, scopeBlock, scopeBlockSkeptic, prTree, prBody, prDiscussion } = input
 
-// Two third-party values are quoted into the review prompt behind fences - the SPEC and the PR
+// Third-party values are quoted into the review prompt behind fences - the SCOPE block, the PR
 // CONTEXT (description + discussion) - so they share one sanitizer. Normalizing here and not only
 // in the command's prose matters because a non-string (the whole `show` object) interpolates as
 // "[object Object]", and a whitespace-only string is TRUTHY: it would emit an empty fence rather
@@ -17,7 +17,7 @@ const { agents, mode, projectRoot, claudeMd, changedFiles, code, smallDiff, syst
 // differently from an absent one.
 //
 // The LENGTH cap earns its keep because these values are repeated across agents.length review
-// prompts (the spec also across 2-3 skeptic prompts per verified finding, ~35 copies on a typical
+// prompts (the scope block also across 2-3 skeptic prompts per verified finding, ~35 copies on a typical
 // run); a char cap is needed alongside the line cap because the project's no-hard-wrap rule makes
 // one paragraph exactly one line.
 //
@@ -173,7 +173,7 @@ const findingBarBlock = `FINDING BAR: A finding names a concrete failing case - 
 // regressions in two earlier revisions.
 const isPRMode = /^PR-/.test(String(mode || ''))
 // The PR's own description and its discussion. KEEP IN SYNC with review.md Step 5's PR CONTEXT
-// block. Three different things reach a reviewer and only one of them is the SPEC: the spec is what
+// block. Three different things reach a reviewer and only one of them is the SCOPE: the scope is what
 // was SUPPOSED to be built, this is what the author CLAIMS was built plus what has ALREADY been said
 // about it. The discussion is what stops a review re-reporting a finding that was raised, fixed and
 // verified in a thread on the same line.
@@ -190,18 +190,18 @@ const prContextBlock = (PR_BODY || PR_DISCUSSION)
 
 // The skeptic returns {real, confidence, reason} and CANNOT set a tier. Its only lever is real, so
 // ANY reviewer instruction of the form "do not report this" is executed as real=false, which
-// decide() maps to a DROP for a SUGGESTION. The reviewer's "if the SPEC covers it, do NOT report it
-// as creep" is exactly that shape, so it must not appear here - the skeptic is told the narrower
-// thing instead: a spec-covered scope finding is not real. It also must not read "the SPEC covers
+// decide() maps to a DROP for a SUGGESTION. The reviewer's judge line (work the scope covers is planned,
+// not creep) is exactly that shape, so it must not appear here - the skeptic is told the narrower
+// thing instead: a scope-covered finding is not real. It also must not read "the SCOPE covers
 // this file" as grounds to refute a real bug: "out of scope for this diff" is already a listed
 // refute ground below. KEEP IN SYNC with review.md Step 6.6's `{scope_block: verify}` slot and skills/scope-block/SKILL.md.
-// NO spec reaches a skeptic in PR mode - no flag, no exception. This used to be a specTrusted
+// NO scope reaches a skeptic in PR mode - no flag, no exception. This used to be a specTrusted
 // boolean guarding only the case where the spec WAS the PR body, but that fallback is gone (the
 // body is PR CONTEXT now, which is what it always was) and the narrower rule never held anyway: in
-// PR mode the spec comes from the PR author's own task or their own plan file, so it is
+// PR mode the scope comes from the PR author's own task or their own plan file, so it is
 // author-written whichever branch produced it. A flag that must be remembered is a flag that will
 // be forgotten; `isPRMode` is already derived here and cannot be.
-// Outside PR mode the spec is the reviewer's own task and the skeptic may see it, which is the
+// Outside PR mode the scope is the reviewer's own task and the skeptic may see it, which is the
 // behaviour that predates all of this.
 const scopeSkeptic = isPRMode ? '' : scrubScope(scopeBlockSkeptic)
 

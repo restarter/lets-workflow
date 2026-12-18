@@ -73,7 +73,7 @@ Note: `--staged` is flag-only (not in the interactive menu). Use `/lets:review -
 
 ### Spec source flag
 
-`--spec <path>` or `--spec none` pre-answers Step 2.5's spec question and skips it. `<path>` is read from disk and sanitized like any third-party value; `none` means the user has declared there is no spec, so no SPEC block and no "reviewed without a spec" caveat is rendered. A bare task id is also accepted (`--spec lets-abc`) and resolves through the tracker. Anything else: say what was passed and ask rather than guessing.
+`--spec <path>` or `--spec none` pre-answers Step 2.5's spec question and skips it. `<path>` is read from disk and sanitized like any third-party value; `none` means the user has declared there is no spec, so no scope block and no "reviewed without a spec" caveat is rendered. A bare task id is also accepted (`--spec lets-abc`) and resolves through the tracker. Anything else: say what was passed and ask rather than guessing.
 
 The flag exists so a project that always keeps its spec in the same place - or has none at all - is not asked the same question on every review. It is also how `/lets:check`, which has no question, gets the same control.
 
@@ -152,13 +152,13 @@ gh pr diff <PR>
 
 **bitbucket** - the same via `bbb`: fetch the PR object as JSON for metadata (`bbb pr show` prints human text, so read the structured object from bbb's raw API) and map it onto the same fields - state, draft, title, body, author, number, and the source branch + its head commit, which are Bitbucket's `headRefName`/`headRefOid` and what the Step 2.5 checkout uses - plus the diff. Two traps: Bitbucket may not carry a draft flag - treat absent as not-draft; and the size counts (additions/deletions/changed files) are not on the PR object - derive them from the diffstat, or scope the trivial/large heuristic github-only and say so.
 
-`number` is the normalized PR number (Step 1 accepts a URL too) - use it wherever a number is needed. `headRefName` / `headRefOid` (github) or the source branch + head commit (bitbucket) feed the SPEC resolution (Step 3) and the branch gate (Step 2.5).
+`number` is the normalized PR number (Step 1 accepts a URL too) - use it wherever a number is needed. `headRefName` / `headRefOid` (github) or the source branch + head commit (bitbucket) feed the scope resolution (Step 3) and the branch gate (Step 2.5).
 
 **Skip if:** the neutral state is not OPEN, or it's a draft, or the change is trivial/already reviewed. (github: `isDraft` + `state`; bitbucket: the mapped draft + its state.)
 
 ### PR context: the description AND the discussion (PR mode, ALWAYS)
 
-Three different things, and the SPEC is only one of them: the SPEC says what was **supposed** to be built, the PR body says what the author **claims** they built, the discussion records what people have **already said** about it. A reviewer wants all three - not least to see where they disagree. Until now the body reached the agents only as a fallback when the SPEC failed to resolve, and the discussion never reached them at all.
+Three different things, and the scope is only one of them: the scope says what was **supposed** to be built, the PR body says what the author **claims** they built, the discussion records what people have **already said** about it. A reviewer wants all three - not least to see where they disagree. Until now the body reached the agents only as a fallback when the spec failed to resolve, and the discussion never reached them at all.
 
 The discussion is what stops a fresh review re-reporting a finding that was raised, fixed and verified weeks ago. On this repo's PR #2 the three inline comments on `commands/done.md:236` are one thread: the finding, then "Fixed in 4c0192b", then "Verified fixed".
 
@@ -296,7 +296,7 @@ Build the options from what was actually found, in this order, and drop any whos
 
 `AskUserQuestion` needs 2-4 options and adds "Other" itself: **"Other" is how a task id or a file path gets in** when the discovered candidates are wrong or absent - say so in the question text. If the only surviving option is "No spec", ask nothing: proceed with no spec and say so in one line.
 
-**"No spec" is not the same as "could not find one".** An explicit "no spec" means the reviewers get no SPEC block at all and no caveat - the user has told us none exists, and repeating "reviewed without a spec" on every review of a spec-less project is noise. A failed resolution keeps the "none reached this review" block and the report caveat, because there something may exist that we failed to read. Record the answer as `spec_source` = `task` | `file` | `none` | `unresolved`.
+**"No spec" is not the same as "could not find one".** An explicit "no spec" means the reviewers get no scope block at all and no caveat - the user has told us none exists, and repeating "reviewed without a spec" on every review of a spec-less project is noise. A failed resolution keeps the `SCOPE: none reached this dispatch.` line and the report caveat, because there something may exist that we failed to read. Record the answer as `spec_source` = `task` | `file` | `none` | `unresolved`.
 
 ### B. Check out the PR branch? (PR mode only)
 
@@ -356,7 +356,7 @@ AskUserQuestion(
 )
 ```
 
-**Handle the spec answer:** `Task …` → `spec_source = task`, resolve via the tracker's `show` in Step 3. `Plan file` → `spec_source = file`, read that path. `No spec` → `spec_source = none`, no SPEC block, no caveat. **Other** → a bare task id (matches the tracker's id shape) means `task`; anything containing `/` or `.md` means `file`; if it is neither, say so and re-ask rather than guessing.
+**Handle the spec answer:** `Task …` → `spec_source = task`, resolve via the tracker's `show` in Step 3. `Plan file` → `spec_source = file`, read that path. `No spec` → `spec_source = none`, no scope block, no caveat. **Other** → a bare task id (matches the tracker's id shape) means `task`; anything containing `/` or `.md` means `file`; if it is neither, say so and re-ask rather than guessing.
 
 A `file` answer is read from disk and sanitized exactly like a tracker description - it is still third-party text, and a plan file is written by the same person whose work is under review.
 
@@ -538,9 +538,9 @@ Reviewing agents must know what the change is SUPPOSED to do. Without it, planne
 | `spec_source` | What to do here |
 |---|---|
 | `task` | fetch the id's `description` (below) |
-| `file` | read that path from disk; sanitize and cap it exactly like a description |
-| `none` | **no SCOPE block, no caveat.** The user said none exists; do not render "none reached this review" and do not add the Step 8/9 caveat |
-| `unresolved` | no candidate was found. Render the "none reached this review" block and DO carry the caveat - something may exist that we failed to read |
+| `file` | pass the chosen path as `spec=file:<abs path>` - the skill reads and sanitizes it |
+| `none` | **no SCOPE block, no caveat.** The user said none exists; do not render the `SCOPE: none reached` line and do not add the Step 8/9 caveat |
+| `unresolved` | no candidate was found. The skill renders `SCOPE: none reached this dispatch.` and the report DOES carry the caveat - something may exist that we failed to read |
 
 **Resolve the task id.** `detect-task` owns the ref→id rule and its sanitization - do NOT re-derive either here. Step 2.5 part A already ran this to build its options; reuse that result rather than calling again:
 
@@ -554,7 +554,7 @@ Reviewing agents must know what the change is SUPPOSED to do. Without it, planne
 
 **Build the block** (no id resolved -> pass `task=none`):
 
-`Skill(skill: "lets:scope-block", args: "task=<id or none> spec=<spec_source> plan=<Step 2.5 PLAN or none>[ pr=yes]")` - `pr=yes` in PR mode. It prints `SCOPE_FILE`, `SCOPE_STATE` and the DATA block; every `{scope_block: <audience>}` slot below renders that block plus the audience's line from the skill's `## Audience lines`. `spec_source` `none` -> `declared-none`, `unresolved` -> `unresolved` (the skill renders each).
+`Skill(skill: "lets:scope-block", args: "task=<id or none> spec=<task | file:<abs path> | none | unresolved> plan=<Step 2.5 PLAN or none>[ pr=yes]")` - `spec=` is `spec_source` (the `file` case passes the chosen absolute path); `pr=yes` in PR mode. It prints `SCOPE_FILE`, `SCOPE_STATE` and the DATA block; every `{scope_block: <audience>}` slot below renders that block plus the audience's line from the skill's `## Audience lines`. `spec_source` `none` -> `declared-none`, `unresolved` -> `unresolved` (the skill renders each).
 
 **There is NO "use the PR body as the spec" fallback.** There used to be, from before the body reached agents at all; now it has its own block with an honest frame - the author's CLAIM, not the intent - so using it as the spec would render the same text twice under two contradictory headings. On a PR with no resolvable task the spec is simply `unresolved`: reviewers still see the description in PR CONTEXT and can judge for themselves, they just are not told "this is planned, do not report it".
 
@@ -614,7 +614,7 @@ When reviewing a single file (`--file` mode), adjust agent selection:
 
 **REMEDY QUALITY is NOT adjusted here either.** It sits immediately after the systemic block in the Step 5 template, so the two read as a pair - they are not. Remedy quality is not diff-dependent: a finding on a file still has a root cause and a component that owns it. Remove `SYSTEMIC PATTERN CHECK` in this mode and **keep `REMEDY QUALITY`** and `FINDING BAR` (neither depends on a diff baseline).
 
-**The SPEC is NOT adjusted here.** `--file` resolves and renders it exactly like the local modes (Step 3). An earlier revision stripped the whole SPEC block in this mode, which quietly made `--file` the one target that could never be checked against acceptance criteria - the very thing a file review is best at ("a CSV of every US state, skip none"). The `--workflow` script has no file-mode branch either, so re-adding one here would also split the two execution paths.
+**The SCOPE block is NOT adjusted here.** `--file` resolves and renders it exactly like the local modes (Step 3). An earlier revision stripped the whole spec block in this mode, which quietly made `--file` the one target that could never be checked against acceptance criteria - the very thing a file review is best at ("a CSV of every US state, skip none"). The `--workflow` script has no file-mode branch either, so re-adding one here would also split the two execution paths.
 
 ### 4.3 Select Agents
 
@@ -895,7 +895,7 @@ real=false if it is already handled, unreachable, out of scope for this diff, or
 skeptic - do not refute a genuine issue. Calibrate confidence to your evidence.
 ```
 
-The `omit-when` directive above the fence governs it, and covers the fence **and the paragraph that follows it** - dropping only the slot would leave the verify line pointing at a SCOPE that is not there. The PR half is why: there the scope is the PR author's own task or their own plan file, so it is their account of their own work either way.
+The `omit-when` directive above the fence governs it, and now governs ONE slot - `{scope_block: verify}` renders the block and its verify line together, so neither can be left behind pointing at a SCOPE that is not there. The PR half is why: there the scope is the PR author's own task or their own plan file, so it is their account of their own work either way.
 
 The directive is written as a token rather than a sentence on purpose. Markdown has no identifiers, so a guard over this rule can only key on text - and a sentence-shaped rule breaks its guard on any reword, which is precisely the brittleness this file's tests were built to avoid. A short `{key: value}` marker is stable under rewording of everything around it.
 
@@ -1513,7 +1513,7 @@ Whatever the verdict, this command ends here; fixes go into the plan file only.
 
 ## Keeping this file consistent with `/lets:check`
 
-The two commands share a target surface, a SPEC contract and a PR-context block; only the reviewing population differs: check spawns no subagent - one reviewer verifies its own findings, inline or, in a team worktree, the team's live skeptic member (a message to an existing agent, never a spawn), which has read-only git tools and no PR fetch, so a PR check stays inline - while review dispatches expert agents and independent skeptics. The rule that governs which differences are legitimate lives in **`commands/check.md` -> "What This Is NOT"** - read it before adding anything here that check will not get. Every round of `lets-2z0hw` produced a bug from these two files drifting on something they were meant to state identically.
+The two commands share a target surface, a SCOPE contract and a PR-context block; only the reviewing population differs: check spawns no subagent - one reviewer verifies its own findings, inline or, in a team worktree, the team's live skeptic member (a message to an existing agent, never a spawn), which has read-only git tools and no PR fetch, so a PR check stays inline - while review dispatches expert agents and independent skeptics. The rule that governs which differences are legitimate lives in **`commands/check.md` -> "What This Is NOT"** - read it before adding anything here that check will not get. Every round of `lets-2z0hw` produced a bug from these two files drifting on something they were meant to state identically.
 
 ## Workflow Integration
 
