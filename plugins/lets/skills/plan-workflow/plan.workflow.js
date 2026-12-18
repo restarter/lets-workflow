@@ -11,7 +11,7 @@ export const meta = {
 
 // ── ARGS (defensive parse - the runtime may deliver args as a JSON string) ──
 const input = typeof args === 'string' ? JSON.parse(args) : (args || {})
-const { goal, rubric, taskContext, projectRoot, claudeMd } = input
+const { goal, rubric, scopeBlock, projectRoot, claudeMd } = input
 // FAST = lean off-context budget (~7 agents): collapse the upstream panels to 1 agent each and
 // skip the heavy Plan Review/Revise pass below (the quick Plan Check/Refine still runs).
 // Distinct from native /lets:plan --fast (orchestrator-only, NO subagents, in-context).
@@ -186,7 +186,8 @@ function aggregateJudges(judgeResults, archIds) {
 // ── PROMPTS (built from args) ──
 const HEAD = `PROJECT_ROOT: ${projectRoot}. Do NOT read or search files outside this directory.`
 const RUBRIC_BLOCK = `RUBRIC (the steering criteria - weigh every judgment against these):\n${rubric || '(none provided)'}`
-const TASK_BLOCK = taskContext ? `TASK CONTEXT:\n${taskContext}\n` : ''
+// The command renders the block (scope-block, build+judge) and its audience lines; no code-level scrub here, as for the other free-text args.
+const scopeText = (typeof scopeBlock === 'string' && scopeBlock.trim()) ? scopeBlock.trim() + '\n\n' : ''
 
 function explorePrompt(f) {
   return `ultrathink
@@ -196,7 +197,7 @@ ${HEAD}
 MODE: plan (exploration)
 
 GOAL: ${goal}
-${TASK_BLOCK}
+${scopeText}
 FOCUS AREA: ${f.name} - ${f.hint || ''}
 
 Map this focus area as it relates to the goal: the relevant files and their role, integration points, and existing patterns to follow. Return structured findings. Do NOT propose solutions - just map what exists.`
@@ -211,7 +212,7 @@ MODE: plan (approach synthesis)
 
 GOAL: ${goal}
 ${RUBRIC_BLOCK}
-${TASK_BLOCK}
+${scopeText}
 CODEBASE MAP (from explorers):
 ${JSON.stringify(map, null, 2)}
 
@@ -227,7 +228,7 @@ MODE: plan (architecture for one approach)
 
 GOAL: ${goal}
 ${RUBRIC_BLOCK}
-${TASK_BLOCK}
+${scopeText}
 APPROACH ${a.id} - ${a.name}: ${a.summary}
 TRADEOFFS: ${a.tradeoffs || ''}
 
@@ -246,7 +247,7 @@ MODE: plan (judge approaches against the rubric)
 
 GOAL: ${goal}
 ${RUBRIC_BLOCK}
-${TASK_BLOCK}
+${scopeText}
 You are an impartial judge. You did NOT design these. Score EACH architecture (1-10) on how well it satisfies the RUBRIC above - not on personal preference. Then pick ONE winner (use its exact approach id from: ${ids.join(', ')}) and explain why against the rubric.
 
 ARCHITECTURES:
@@ -262,7 +263,7 @@ MODE: plan (evaluate the chosen architecture)
 
 GOAL: ${goal}
 ${RUBRIC_BLOCK}
-${TASK_BLOCK}
+${scopeText}
 Evaluate this CHOSEN architecture for real risks, gaps, and proportionality (overengineering / underspec) against the rubric. Report concrete findings with severity. Grep to verify claims about existing code.
 
 CHOSEN ARCHITECTURE:
@@ -279,10 +280,10 @@ MODE: plan (write the implementation plan)
 
 GOAL: ${goal}
 ${RUBRIC_BLOCK}
-${TASK_BLOCK}
+${scopeText}
 The judged winner is approach ${winnerArch.approach} (${winnerArch.name}). Write a detailed, bite-sized implementation plan in MARKDOWN for it, folding in the evaluation findings below. Each task 15-60 min, exact file paths, complete (no TODO placeholders), a verification step per task, and a commit point per logical unit. Every task that carries a commit point states **Risk:** high|low directly under its heading - high when it holds a gate, fail-closed logic, security logic or git-destructive logic, low otherwise; /lets:execute reads a missing Risk line as high.
 
-If the evaluation findings (especially blockers) show the chosen architecture is wrong, you MAY revise or abandon it - but you MUST report it: set delivered_approach (the approach id you actually implement, or "revised" for a hybrid/inversion), diverged_from_winner (true if the plan departs from the judged winner ${winnerArch.approach}), and divergence_reason (one sentence, or null). Return the plan as plan_markdown.
+If the evaluation findings (especially blockers) show the chosen architecture is wrong, you MAY revise or abandon it - but you MUST report it: set delivered_approach (the approach id you actually implement, or "revised" for a hybrid/inversion), diverged_from_winner (true if the plan departs from the judged winner ${winnerArch.approach}), and divergence_reason (one sentence, or null). A SCOPE PROPOSAL never justifies divergence; only a DEFECT inside the scope does. Return the plan as plan_markdown.
 
 CHOSEN ARCHITECTURE:
 ${JSON.stringify(winnerArch, null, 2)}
@@ -300,7 +301,7 @@ MODE: plan (review the written plan)
 
 GOAL: ${goal}
 ${RUBRIC_BLOCK}
-${TASK_BLOCK}
+${scopeText}
 Review this IMPLEMENTATION PLAN for quality, like /lets:review --plan. Check: every task is 15-60 min; code snippets are complete (no TODO/placeholder); file paths are exact and plausible; every task has a verification step; every logical unit has a commit point; every task with a commit point states **Risk:** high|low, and high covers every gate, fail-closed, security or git-destructive change (a missing Risk line is read as high); ordering is logical; edge cases covered; the plan honors the RUBRIC. Grep the codebase to verify claims about existing code. Return verdict (APPROVED | NEEDS REVISION) and concrete findings (issue + fix + severity).
 
 PLAN:
@@ -316,7 +317,7 @@ MODE: plan (quick sanity check)
 
 GOAL: ${goal}
 ${RUBRIC_BLOCK}
-${TASK_BLOCK}
+${scopeText}
 Quick 5-lens sanity pass on this plan, like /lets:check --plan: [Feasibility] can it be built as described? [Completeness] requirements/edge cases covered? [Risk] dependencies/breaking changes? [Scope] proportional, not over/under-specified? [Clarity] can a dev follow without guessing? Report ONLY BLOCKER/SUGGESTION findings (skip nits). Return verdict (GOOD | REVIEW | FIX) + findings (lens + tier + issue + fix).
 
 PLAN:
@@ -332,7 +333,7 @@ MODE: plan (apply findings to the plan)
 
 GOAL: ${goal}
 ${RUBRIC_BLOCK}
-${TASK_BLOCK}
+${scopeText}
 Apply these findings to the plan. Preserve everything already correct - change ONLY what the findings require; do not drop tasks, code, or detail. Keep the bite-sized format (tasks 15-60 min, complete snippets, exact paths, per-task verify, commit points). Return the FULL revised plan as plan_markdown plus a one-line change_summary.
 
 CURRENT PLAN:

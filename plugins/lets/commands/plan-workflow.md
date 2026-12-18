@@ -68,6 +68,8 @@ Detect the active task (`detect-task` skill) for context. From goal + rubric + C
 - **judges** - default `pragmatist, backend, security`. **NEVER `architect`** (it designs the approaches - judging its own work is self-preferential bias).
 - **experts** - winner evaluation panel, default `pragmatist` + any domain expert the goal implies.
 
+**Scope block.** Before the Workflow call build it once: `Skill(skill: "lets:scope-block", args: "task=<id or none> plan=none")`, rendered for `build+judge` (the block, then both audience lines), and pass it as `scopeBlock` in Step 3. A scope proposal never justifies diverging from the judged winner.
+
 ## Step 2.5: Budget panel
 
 Show what the run will spend before launch, and let the user lower it or pick a model. **KEEP IN SYNC** with the `BUDGET` block in `plan.workflow.js` (stage names, MIN/MAX, drop log).
@@ -127,7 +129,7 @@ Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/plan-workflow/plan.workflow
   fast: true,            // ONLY when --fast was parsed in Step 1 - omit the key entirely on default runs
   model: "opus",         // ONLY when Step 2.5 changed the model - omit for the session model
   budget: { judges: 1 }, // ONLY the stages Step 2.5 lowered - omit the key when nothing changed
-  taskContext: "{task title + description, or empty}",
+  scopeBlock: "{the rendered build+judge SCOPE block, or empty}",
   projectRoot: "{LETS_PROJECT_ROOT}",
   claudeMd: "{CLAUDE.md content from Step 2}"
 }})
