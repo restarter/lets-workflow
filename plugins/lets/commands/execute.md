@@ -371,6 +371,7 @@ Present the plan summary to the user, then enter plan mode.
 **Key files:** {top 3-5 files from plan}
 **Final checks:** {FINAL CHECKS | none found}
 **Started:** {time} ({anchor})
+**Start commit:** {`git rev-parse HEAD` at the execute start}
 
 Entering plan mode to create an execution strategy.
 ```
@@ -418,11 +419,12 @@ AskUserQuestion(
 - **Under `--auto`** (unattended - cannot ask): a deviation is a HARD-STOP. Write the `blocked` marker, fire the execute-blocked notify (`--title 'Execute blocked — plan deviation'`, body = the one-line expected vs actual), and halt. Never adapt silently.
 
 **Fallback:** If `EnterPlanMode` tool is not available or returns an error, skip plan mode tools entirely. Instead:
-1. Present the plan summary, then Ask: input - ask in words "Start implementing?" and WAIT - no edit before an explicit yes (this replaces the plan-mode approval as the one code-write approval)
+1. Present the plan summary (its Started and Start commit lines included), then Ask: input - ask in words "Start implementing?" and WAIT - no edit before an explicit yes (this replaces the plan-mode approval as the one code-write approval)
 2. Present each plan task one by one with files to change and expected outcome
 3. Implement the task; pause for the user's review before the next one only in the step-by-step mode the owner picked in Step 4.5 - straight-through and `--auto` go on without a pause
 4. Commit at the commit points the plan indicates, by the Step 4.5 mode: straight-through or auto -> `Skill(skill: "lets:commit", args: "approved=run")` (the `run` grant: no commit question at any level, `strict` included); step-by-step -> `Skill(skill: "lets:commit", args: "approved=plan-files")` (no grant: it confirms each commit at `strict`)
 5. Track completed tasks by appending `[DONE]` markers in the plan file
+6. After the last task -> Step 5-F, compose `{RUN_TIMES}` / `{FINAL_RESULTS}` as above, then Step 6.
 
 The plan file provides the roadmap; the plan-mode approval (or the Start gate) and `## Gates` provide the gates.
 
@@ -430,7 +432,7 @@ The plan file provides the roadmap; the plan-mode approval (or the Start gate) a
 
 Run every `FINAL CHECKS` command (Step 4) once, from the repository root, on the final head - name `git rev-parse --short HEAD` with the results - and record its start and end (`## Progress and time`). Per check:
 - **pass** -> its line in the result.
-- **fail, pre-existing** - its output names only paths this run did not change (`git diff --name-only {start}..HEAD`; `{start}` = the inline run's start ref, or the first chunk's `base`) -> reported as `pre-existing` with its output; never fixed here, never a stop. A failure whose output names no path is judged by running that same check once at `{start}`: it fails there too -> pre-existing; otherwise caused by the run.
+- **fail, pre-existing** - judged by running that same check once at `{start}` in a temporary detached worktree (`git worktree add --detach <tmp under .lets/cache> {start}`, run it there, `git worktree remove <tmp>`) - never a checkout in the task tree; `{start}` = the inline run's start commit, recorded in Step 5, or the first chunk's `base`. It fails there too -> reported as `pre-existing` with its output; never fixed here, never a stop. It passes there -> caused by the run.
 - **fail, caused by the run** -> fix it, then run the FULL `FINAL CHECKS` list again on the new head:
   - inline: an own failure - fix it inside the plan, add a `**Deviation:**` note under the last task, commit through the Step 4.5 mode's commit (`approved=run` straight-through / auto, `approved=plan-files` step-by-step);
   - delegated: this session writes no code - the failure output becomes a fix chunk `f<n>` built as 5-D.8 **Correct** builds one (allowlist = the paths the failure names, `risk: high`, `op=next`), under the run's gate policy.
