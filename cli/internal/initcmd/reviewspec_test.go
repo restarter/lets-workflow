@@ -98,6 +98,14 @@ func TestSkepticSpecBlockIsNarrower(t *testing.T) {
 			}
 		}
 	}
+	// review-round's CLAIM skeptic gets the narrow audience too, never the reviewer's.
+	rr := region(t, readPlugin(t, filepath.Join("commands", "review-round.md")), "review-round.md Step 3", "## Step 3", "## Step 4")
+	if !strings.Contains(rr, "{scope_block: verify}") {
+		t.Error("review-round.md Step 3: lost {scope_block: verify} - the CLAIM skeptic runs without the scope, or with the wrong audience")
+	}
+	if strings.Contains(rr, "{scope_block: judge") {
+		t.Error("review-round.md Step 3: carries {scope_block: judge - a skeptic can only express the reviewer's wording as real=false, i.e. a drop")
+	}
 }
 
 // funcBody returns a JS function's source so an interpolation check is scoped to

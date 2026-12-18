@@ -129,6 +129,8 @@ Analyzing...
 
 Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text is in your current context.
 
+**Scope block.** `Skill(skill: "lets:detect-task", args: "fallback=no")` for the task id (none -> `task=none`), then `Skill(skill: "lets:scope-block", args: "task=<id|none> plan=auto")` - once per run, in both execution modes; the prompts carry it as `{scope_block: advise}` and `--workflow` passes it as `scopeBlock` (W2). Step 6 keeps its own detect-task call (it may confirm a searched id that `fallback=no` could not).
+
 **If `--workflow` was parsed:** skip this step (and Step 4.6 / the in-context aggregation) - go to `## Workflow Mode` below, then resume at Step 5 with the returned aggregate.
 
 **Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=opinion roles=<the panel plus the roster's domain roles, bare> fallback=one-shot")` first (`--solo` adds `solo`) - the panel plus the roster's domain roles (`protocol/agents.md` `## Team mode` item 8, announced `<roles> join from the team`). A member line gets one item per panel role it takes - the opinion prompt below; the Task calls are the fallback's.
@@ -157,7 +159,8 @@ OPTIONS:
 A) {option A description}
 B) {option B description}
 C) {option C description - if applicable}
-CONSTRAINTS: {context, time, legacy, etc.}"
+CONSTRAINTS: {context, time, legacy, etc.}
+{scope_block: advise}"
 )
 ```
 
@@ -173,7 +176,7 @@ After the panel returns, identify the leading option - **the one the most expert
 
 **Conditional (do not over-spend):** run the challenge ONLY when consensus is weak - the experts are split OR any expert reported low confidence. If every expert recommends the same option at medium/high confidence, the decision is clear: skip the challenge and say so ("strong consensus -> challenge skipped").
 
-**Per challenge:** name the critics' files first - `Skill(skill: "lets:agent-report", args: "op=add dir={REPORT_DIR} names={agent}-challenge,...")` (a re-run after a failed challenge takes fresh names: `{agent}-challenge-2`) - then re-dispatch the SAME experts via the Task tool with an anti-leading prompt whose first line after `ultrathink` is the literal `REPORT_FILE: {this critic's path}` - "make the strongest case AGAINST option {leading}, regardless of your earlier pick; would_change_pick only if the panel should move off it." Each writes `{strongest_counter, severity, would_change_pick, better_option}` to its report file. When the critics return (only when this run dispatched a challenge): `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names={the critic names}")`, and each member critic with `op=receive` - READ EVERY REPORT IN FULL. A critic `GAP` is an errored critic.
+**Per challenge:** name the critics' files first - `Skill(skill: "lets:agent-report", args: "op=add dir={REPORT_DIR} names={agent}-challenge,...")` (a re-run after a failed challenge takes fresh names: `{agent}-challenge-2`) - then re-dispatch the SAME experts via the Task tool with an anti-leading prompt whose first line after `ultrathink` is the literal `REPORT_FILE: {this critic's path}` - "make the strongest case AGAINST option {leading}, regardless of your earlier pick; would_change_pick only if the panel should move off it", carrying the same `{scope_block: advise}` as Step 4. Each writes `{strongest_counter, severity, would_change_pick, better_option}` to its report file. When the critics return (only when this run dispatched a challenge): `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names={the critic names}")`, and each member critic with `op=receive` - READ EVERY REPORT IN FULL. A critic `GAP` is an errored critic.
 
 **Team mode challenge:** a panel expert that was a member in Step 4 gets its challenge from THE SAME member - `Skill(skill: "lets:member-run", args: "op=next scope=<c> name=<name> id=<agentId> brief-file=<brief> report-file=<its {role}-challenge path>")`, one item (the anti-leading prompt above), report name `{role}-challenge` - only while it is still reachable: `protocol/agents.md` `## Team mode` item 4's re-read finds it dismissed or gone since Step 4 -> a one-shot of the role, announced `{role}: one-shot - the member was dismissed`. `member_busy` -> that challenge goes to a one-shot of the role, announced `{role}: one-shot - the member is busy`. One-shot experts re-dispatch as above.
 
@@ -261,6 +264,7 @@ Use the experts SELECTED in Step 2 (do not re-select). **Exclude `lets:actor`** 
   decision: "{what needs to be decided}",
   options: [ { id: "A", text: "..." }, { id: "B", text: "..." } ],   // keep ids simple (A, B, ...)
   constraints: "{time, compat, legacy, budget}",
+  scopeBlock: "{the rendered advise block from the Step 4 scope block, or empty}",
   projectRoot: "{LETS_PROJECT_ROOT from LETS Config}",
   claudeMd: "{CLAUDE.md content gathered in Step 3}"
 }

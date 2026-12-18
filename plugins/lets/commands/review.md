@@ -1224,6 +1224,8 @@ Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text
 
 **Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=review roles=pragmatist,<the selected domain roles plus the roster's domain roles, bare> fallback=one-shot")` first (`--solo` adds `solo`; the roster's domain roles join as `## Team mode` item 8 says, announced `<roles> join from the team`) - never `architect`: the architect lens stays a one-shot, announced `architect: one-shot - the plan's designer does not review its own plan`. A member line gets its role's template below as its one item.
 
+**Scope block.** Build it once before the dispatch: `Skill(skill: "lets:scope-block", args: "task=<id or none> plan=<the reviewed plan path>")` - all three templates below carry it as `{scope_block: judge}` (the reviewed plan's Goal is the ASK; its Non-Goals and `Owner limits (hard)` bullet bind).
+
 Open the run: `Skill(skill: "lets:agent-report", args: "op=open command=review task={task-id} names=architect,pragmatist,{domain agent short names}")`. Each prompt below carries its agent's `REPORT_FILE:` line right after `ultrathink`.
 
 **CRITICAL: Launch ALL selected agents in a SINGLE message.**
@@ -1249,6 +1251,8 @@ For every finding, distinguish the observed symptom from its root cause, and hol
 PROJECT CONTEXT:
 {CLAUDE.md summary}
 
+{scope_block: judge}
+
 PLAN:
 {full plan content}
 
@@ -1260,7 +1264,7 @@ REVIEW CRITERIA:
 - Does every logical unit have a commit point?
 - Are interfaces clearly defined? (function signatures, types, data flow)
 - Is the task ordering logical? (dependencies respected, builds incrementally)
-- Are edge cases addressed?
+- Does the plan cover every part the SCOPE requires? Missing = required by the SCOPE and absent; anything more is a scope proposal, not a finding.
 - Is the codebase map accurate? (do referenced patterns actually exist?)
 
 OUTPUT FORMAT:
@@ -1272,8 +1276,11 @@ OUTPUT FORMAT:
 1. **{issue}** [Task N]
    {what's wrong and how to fix it}
 
-### Missing
+### Missing (required by the SCOPE and absent)
 {things the plan should cover but doesn't}
+
+### Scope proposals (REQUIRED first, each with its consequence; RECOMMENDED one line with its size)
+{none -> "none"}
 
 ### Strengths
 {1-2 things done well - keep feedback balanced}"
@@ -1301,6 +1308,8 @@ For every finding, distinguish the observed symptom from its root cause, and hol
 PROJECT CONTEXT:
 {CLAUDE.md summary}
 
+{scope_block: judge}
+
 PLAN:
 {full plan content}
 
@@ -1311,7 +1320,7 @@ REVIEW CRITERIA:
 - Are there unnecessary abstractions or premature optimizations?
 - Does the plan follow existing codebase patterns or reinvent the wheel?
 - Is the scope well-defined? (clear what's in and out)
-- Are there tasks that could be cut without losing core value?
+- Are there tasks that could be cut without dropping anything the SCOPE requires?
 - Will this plan survive contact with reality? (hidden dependencies, risky assumptions)
 
 OUTPUT FORMAT:
@@ -1326,7 +1335,8 @@ OUTPUT FORMAT:
 ### Scope Check
 - Core value delivered: {yes/no, what}
 - Unnecessary extras: {if any}
-- Missing essentials: {if any}
+- Required parts dropped (per SCOPE): {if any}
+- Beyond the SCOPE (size): {if any}
 
 ### Bottom Line
 {1-2 sentences: ship it or revise it, and why}"
@@ -1356,12 +1366,14 @@ For every finding, distinguish the observed symptom from its root cause, and hol
 PROJECT CONTEXT:
 {CLAUDE.md summary}
 
+{scope_block: judge}
+
 PLAN:
 {full plan content}
 
 REVIEW CRITERIA:
 - Are the plan's assumptions correct in your domain?
-- Are there risks or gaps the plan misses from your perspective?
+- Are there risks or gaps the plan misses from your perspective, within the SCOPE? Beyond it -> a scope proposal.
 - Are the proposed solutions following best practices in your area?
 - Are there simpler alternatives for tasks in your domain?
 - Grep the codebase to verify plan claims about existing code.
