@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+- **Progress line and wall time in `/lets:execute` (lets-3umpq).** One line after each task, chunk, correction round and final check: what is done, what is next, what remains, the item's time and the time since the task started - the branch's creation (git reflog), else the plan's, else the execute start, always named. The run record keeps the times; the completion comment on the task carries `Wall time:` and `Final checks:`.
+
+### Fixed
+- **`/lets:execute` runs project-wide checks once on the final head (lets-3umpq).** Step 4 splits the checks into CHUNK CHECKS (cheap, the touched files - the only list a chunk brief carries, the chunk's Verify tests as one batched run) and FINAL CHECKS (full lint, static analysis, the full suite), which the new Step 5-F runs once on the final head on the inline and the delegated path alike; a final check the plan itself names is deferred there, one line each. The project's own rules on when checks run (CLAUDE.md, `.claude/rules/*`) win over the CI-file scan. A failing final check is compared with the same check at the start commit, in a detached worktree: only the same failures count as pre-existing; anything new, or a baseline that cannot run, is the run's to fix.
+- **The SessionStart hook quotes the plugin root (lets-08bul).** `hooks.json` passes `--rules="${CLAUDE_PLUGIN_ROOT}/..."`, so a plugin root with a space (Orca profiles under `~/Library/Application Support`) no longer splits the path and fails the global rules sync. A test runs the hook command through `sh` with a spaced root, as an exported variable and as substituted text.
+
 ## [0.12.0] - 2026-12-07
 
 ### Added
