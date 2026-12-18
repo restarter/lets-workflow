@@ -32,7 +32,7 @@ func executeChecksProblems(exec string) []string {
 	if !strings.Contains(brief, "\nCHUNK CHECKS: ") {
 		add("the chunk brief must carry CHUNK CHECKS:")
 	}
-	if strings.Contains(brief, "FINAL CHECKS") || strings.Contains(brief, "CI CHECKS") {
+	if strings.Contains(brief, "\nFINAL CHECKS:") || strings.Contains(brief, "CI CHECKS") {
 		add("a chunk brief must never carry FINAL CHECKS or CI CHECKS - project-wide gates run once in Step 5-F")
 	}
 
@@ -40,6 +40,15 @@ func executeChecksProblems(exec string) []string {
 	final := between(exec, "## Step 5-F: Final checks (both paths)", "## Step 5-D")
 	if final == "" || !strings.Contains(final, "once") || !strings.Contains(final, "final head") {
 		add("Step 5-F must exist and run FINAL CHECKS once on the final head")
+	}
+	if !strings.Contains(final, "same set") || !strings.Contains(final, "inconclusive") {
+		add("Step 5-F must compare failure sets and treat an unrunnable baseline as inconclusive")
+	}
+	if !strings.Contains(step4, "deferred to 5-F") {
+		add("Step 4 must print one deferred to 5-F line per plan check it defers")
+	}
+	if !strings.Contains(brief, "Never run a FINAL CHECKS command") {
+		add("the chunk brief must forbid running a FINAL CHECKS command")
 	}
 	if !strings.Contains(final, "at `{start}`") || !strings.Contains(final, "worktree add --detach") {
 		add("Step 5-F must judge a failure by running the check at {start} in a detached worktree")
@@ -88,11 +97,15 @@ func TestExecuteChecks(t *testing.T) {
 func TestExecuteChecks_Mutants(t *testing.T) {
 	exec := readPlugin(t, filepath.Join("commands", "execute.md"))
 	mutants := []struct{ name, old, repl, want string }{
-		{"the brief gains FINAL CHECKS", "Never run a project-wide gate", "FINAL CHECKS:\nmake lint\nNever run a project-wide gate", "never carry FINAL CHECKS"},
+		{"the brief gains FINAL CHECKS", "Never run a FINAL CHECKS command", "FINAL CHECKS:\nmake lint\nNever run a FINAL CHECKS command", "never carry FINAL CHECKS"},
+		{"the brief drops the FINAL CHECKS prohibition", "Never run a FINAL CHECKS command", "Run what you like", "forbid running a FINAL CHECKS command"},
+		{"Step 5-F drops the same-set rule", "the head's failures are the same set as the baseline's", "the head's failures name no new path", "compare failure sets"},
+		{"Step 5-F drops inconclusive", "is inconclusive -> treated", "is ignored -> treated", "compare failure sets"},
+		{"Step 4 drops the deferred line", "Print ONE line per deferred item - `deferred to 5-F: <command> from Task N` or `deferred to 5-F: <command> from the Verify of chunk M` -", "Say nothing -", "deferred to 5-F"},
 		{"inline Step 5 drops its Step 5-F call", "After the last task -> Step 5-F.", "After the last task.", "inline Step 5 must go to Step 5-F"},
 		{"5-D.8 drops its Step 5-F call", "Step 5-F first (once per head); it returns to this section's Run review gate.", "the run review.", "5-D.8 must go to Step 5-F"},
 		{"the rules-first sentence is dropped", "The project's own rules decide first", "The CI files decide first", "The project's own rules decide first"},
-		{"CI CHECKS is reintroduced", "Never run a project-wide gate", "CI CHECKS: make test\nNever run a project-wide gate", "CI CHECKS"},
+		{"CI CHECKS is reintroduced", "Never run a FINAL CHECKS command", "CI CHECKS: make test\nNever run a FINAL CHECKS command", "CI CHECKS"},
 		{"Step 5-F restores the path-only rule", "judged by running that same check once at `{start}` in a temporary detached worktree (`git worktree add --detach", "its output names only paths this run did not change (`git diff --name-only", "judge a failure by running the check at {start}"},
 		{"the Fallback list drops Step 5-F", "6. After the last task -> Step 5-F,", "6. After the last task,", "Fallback list must go to Step 5-F"},
 		{"5-D.8 drops once per head", "Step 5-F first (once per head)", "Step 5-F first", "once per head"},

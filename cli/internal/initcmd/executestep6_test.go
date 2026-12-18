@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -53,9 +54,10 @@ func TestExecuteStep6Record(t *testing.T) {
 		}
 		return dir, base
 	}
+	execStart := ""
 	run := func(t *testing.T, dir, planUsed, runBase string) string {
 		t.Helper()
-		s := strings.NewReplacer("{PLAN_USED}", planUsed, "{RUN_BASE}", runBase, "{LETS_MERGE_BRANCH}", "main", "{RUN_TIMES}", "", "{FINAL_RESULTS}", "", "<task-id>", "lets-x").Replace(block)
+		s := strings.NewReplacer("{PLAN_USED}", planUsed, "{RUN_BASE}", runBase, "{LETS_MERGE_BRANCH}", "main", "{EXEC_START}", execStart, "{RUN_TIMES}", "", "{FINAL_RESULTS}", "", "<task-id>", "lets-x").Replace(block)
 		cmd := exec.Command("bash", "-c", s)
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "TASK_ID=lets-x", "GIT_CONFIG_GLOBAL=/dev/null")
@@ -147,6 +149,34 @@ func TestExecuteStep6Record(t *testing.T) {
 		}
 		if strings.Contains(line, "branch created") || !strings.Contains(line, "since the plan start") {
 			t.Errorf("on the merge branch want 'since the plan start', never 'branch created', got %q", line)
+		}
+	})
+	t.Run("no reflog and no plan file fall back to the execute start", func(t *testing.T) {
+		dir, _ := setup(t)
+		if err := os.RemoveAll(filepath.Join(dir, ".git", "logs")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Join(dir, ".lets/plans/2026-01-01-0000-lets-x-plan.md")); err != nil {
+			t.Fatal(err)
+		}
+		execStart = strconv.FormatInt(time.Now().Add(-90*time.Minute).Unix(), 10)
+		defer func() { execStart = "" }()
+		got := run(t, dir, "/p/x.md", "")
+		var line string
+		for _, l := range strings.Split(got, "\n") {
+			if strings.HasPrefix(l, "Wall time: ") {
+				line = l
+			}
+		}
+		ok := strings.Contains(line, "since the execute start")
+		if !(strings.HasPrefix(line, "Wall time: 1h30m ") || strings.HasPrefix(line, "Wall time: 1h29m ") || strings.HasPrefix(line, "Wall time: 1h31m ")) {
+			ok = false
+		}
+		if !ok {
+			t.Errorf("want ~1h30m since the execute start, got %q", line)
+		}
+		if !strings.Contains(got, "Commits: unknown - no task boundary\n") {
+			t.Errorf("the Commits line must be unchanged (no boundary) in:\n%s", got)
 		}
 	})
 	t.Run("lost plan is named unconfirmed, run base fallback", func(t *testing.T) {

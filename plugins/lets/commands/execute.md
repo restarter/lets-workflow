@@ -215,6 +215,8 @@ AskUserQuestion(
 - `CHUNK CHECKS` - cheap, limited to the files a chunk or task touches: its Verify commands, the tests of the touched files or packages, a linter limited to those files where the tool allows it.
 - `FINAL CHECKS` - the project-wide gates: full lint, static analysis, the full suite, the CI-pipeline equivalent. They run ONCE, on the final head (Step 5-F), on the inline and the delegated path alike - never per task, never per chunk.
 
+**Checks the plan already names.** A plan task or Verify command that is a `FINAL CHECKS` command is deferred to Step 5-F - it runs once there, not in the task or chunk; a caller task made only of final checks is satisfied by Step 5-F. Print ONE line per deferred item - `deferred to 5-F: <command> from Task N` or `deferred to 5-F: <command> from the Verify of chunk M` - never drop a plan's check silently. A targeted Verify (the touched files or packages) stays per task / chunk.
+
 Every check runs in its check mode; a target that rewrites files (a formatter in write mode) is never a check. No CI workflow and no rule -> each list reads `none found`, and the Start preview's warnings (delegated) or the Step 5 summary (inline) say so.
 
 ## Step 4.5: Choose Execution Mode
@@ -391,7 +393,7 @@ Ask: input - **After user approves**, Claude implements per the **Step 4.5 mode*
 
 **Progress tracking:** After completing each plan task, append `[DONE]` to its `### Task N:` heading in the plan file. This makes resume self-documenting - on re-entry, skip tasks already marked `[DONE]`. After each task print the progress line (`## Progress and time`). A commit point's Verify commands that share a runner run as ONE batched run, unless the plan asks for a red run first.
 
-After the last task -> Step 5-F. Before Step 6, compose `{RUN_TIMES}` (execute start -> last task; per-task durations; final checks duration) and `{FINAL_RESULTS}` (the Step 5-F results) from this run's own timestamps - the same strings 5-D.9 composes for a delegated run; a value no longer in context stays empty, never guessed. Then Step 6.
+After the last task -> Step 5-F. Before Step 6, compose `{RUN_TIMES}` (execute start -> last task; per-task durations; final checks duration) and `{FINAL_RESULTS}` (the Step 5-F results) from this run's own timestamps - the same strings 5-D.9 composes for a delegated run; a value no longer in context stays empty, never guessed. Then Step 6. A command Step 4 deferred to Step 5-F is not run in a task, caller or not.
 
 **Deviation gate (every mode, every task).** Before each edit, compare reality with the plan step. A deviation is a change of the plan's approach the team cannot settle, not a line of code: a dependency/tool behaving differently than the plan assumed (other API, parameters, version); a step infeasible as described; a file/module the plan never names becoming necessary. **Not a stop, at any level** (the core rules' deviation stop): your own failures - a task's Verify that fails because of your change and that you can fix inside the plan -, a moved anchor, and an unplanned test file a task's Verify needs: fix them, write a `**Deviation:** ...` note under the task in the plan file (what differed, what you did, any path you added), continue. A Verify that still does not match after that, or a fix that would change the approach, is a deviation. On a deviation: STOP - no further edits - and show what the plan expected, what reality is, and what each option would change. Not under `--auto`, add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer). Then:
 
@@ -432,7 +434,7 @@ The plan file provides the roadmap; the plan-mode approval (or the Start gate) a
 
 Run every `FINAL CHECKS` command (Step 4) once, from the repository root, on the final head - name `git rev-parse --short HEAD` with the results - and record its start and end (`## Progress and time`). Per check:
 - **pass** -> its line in the result.
-- **fail, pre-existing** - judged by running that same check once at `{start}` in a temporary detached worktree (`git worktree add --detach <tmp under .lets/cache> {start}`, run it there, `git worktree remove <tmp>`) - never a checkout in the task tree; `{start}` = the inline run's start commit, recorded in Step 5, or the first chunk's `base`. It fails there too -> reported as `pre-existing` with its output; never fixed here, never a stop. It passes there -> caused by the run.
+- **fail, pre-existing** - judged by running that same check once at `{start}` in a temporary detached worktree (`git worktree add --detach <tmp under .lets/cache> {start}`, run it there, `git worktree remove <tmp>`) - never a checkout in the task tree; `{start}` = the inline run's start commit, recorded in Step 5, or the first chunk's `base`. Compare the failure SETS, read from the two outputs (failing test names, lint findings - no parser): pre-existing only when the head's failures are the same set as the baseline's -> reported as `pre-existing` with its output; never fixed here, never a stop. Any failure present only at the head is caused by the run. A baseline that cannot run (setup, dependencies, build) is inconclusive -> treated as caused by the run, and the report names the check and why the baseline could not run.
 - **fail, caused by the run** -> fix it, then run the FULL `FINAL CHECKS` list again on the new head:
   - inline: an own failure - fix it inside the plan, add a `**Deviation:**` note under the last task, commit through the Step 4.5 mode's commit (`approved=run` straight-through / auto, `approved=plan-files` step-by-step);
   - delegated: this session writes no code - the failure output becomes a fix chunk `f<n>` built as 5-D.8 **Correct** builds one (allowlist = the paths the failure names, `risk: high`, `op=next`), under the run's gate policy.
@@ -538,7 +540,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text
 
 Walk the Step 4.6 split:
 
-- **Caller task** -> wait until every group has no chunk open, record its `state: running`, run it here, now, exactly as the plan writes it, then record `state: done`.
+- **Caller task** -> wait until every group has no chunk open, record its `state: running`, run it here, now, exactly as the plan writes it - except a command Step 4 deferred to Step 5-F, which is not run here - then record `state: done`.
 - **Chunk** -> record `base` = `git rev-parse HEAD` and `phase: running`, write its brief, hand it to its group's agent (below), and end the turn - the report arrives as the agent's message (5-D.5 says what counts as one).
 
 The brief, `.lets/cache/chunk-{TASK_ID}-{RUN}-{chunk}.md`:
@@ -565,7 +567,7 @@ TASKS:
 {the chunk's ### Task sections verbatim, each **Commit:** block removed - its message is COMMIT MESSAGE where the agent commits; in `solo` this session commits after review}
 CHUNK CHECKS: run them from the repository root before your report, once - the chunk's Verify tests as ONE batched run where the runner allows (one test invocation, one container start), not red/green per task unless the plan's Verify asks for a red run; a failing one is never `complete`:
 {the Step 4 CHUNK CHECKS, one per line}
-Never run a project-wide gate (full lint, static analysis, the full suite) - the lead runs those once on the final head.
+Never run a FINAL CHECKS command - the lead runs those once on the final head; whatever Step 4 put in CHUNK CHECKS (a project rule may put a gate there) runs.
 PROJECT RULES: read the repository's CLAUDE.md before editing.
 In an execute run, send nothing to other agents; your report file is your only output channel.
 REPORT_FILE: {absolute path of .lets/cache/run-{TASK_ID}-{RUN}-{chunk}-g{generation}-n{round}.md}
@@ -977,6 +979,7 @@ if [ -z "$T0" ]; then
     [ -n "$T0" ] && TFROM="plan start"
   fi
 fi
+if [ -z "$T0" ]; then T0='{EXEC_START}'; case "$T0" in ''|*[!0-9]*) T0="" ;; *) TFROM="execute start" ;; esac; fi
 ELAPSED=""; [ -n "$T0" ] && ELAPSED="$(( (NOW - T0) / 3600 ))h$(( (NOW - T0) % 3600 / 60 ))m"
 RUN_TIMES='{RUN_TIMES}'; FINAL='{FINAL_RESULTS}'
 mkdir -p "$LETS_PROJECT_ROOT/.lets/cache"
@@ -992,7 +995,7 @@ ${LOG}
 EOF
 ```
 
-`{PLAN_USED}` and `{RUN_BASE}` are substituted by the orchestrator inside the single quotes (`'\''` for a quote inside a path - a `$` or a backtick in a path stays literal): the inline path passes Step 2's `PLAN=` and an empty `{RUN_BASE}`; a delegated run passes the two values 5-D.9 read. `{RUN_TIMES}` and `{FINAL_RESULTS}` (single-quoted likewise) come from `## Progress and time` and Step 5-F, composed in 5-D.9 or inline Step 5. A value no longer in context is substituted empty - never re-derived by hand.
+`{PLAN_USED}` and `{RUN_BASE}` are substituted by the orchestrator inside the single quotes (`'\''` for a quote inside a path - a `$` or a backtick in a path stays literal): the inline path passes Step 2's `PLAN=` and an empty `{RUN_BASE}`; a delegated run passes the two values 5-D.9 read. `{EXEC_START}`, `{RUN_TIMES}` and `{FINAL_RESULTS}` (single-quoted likewise; `{EXEC_START}` is the `date +%s` recorded at the execute start) come from `## Progress and time` and Step 5-F, composed in 5-D.9 or inline Step 5. A value no longer in context is substituted empty - never re-derived by hand.
 
 ```lets-tracker
 comment-add task=<task-id> body-file=.lets/cache/exec-complete-<task-id>.md
