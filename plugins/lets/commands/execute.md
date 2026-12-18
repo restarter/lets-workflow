@@ -378,6 +378,8 @@ Ask: input - **After user approves**, Claude implements per the **Step 4.5 mode*
 
 **Progress tracking:** After completing each plan task, append `[DONE]` to its `### Task N:` heading in the plan file. This makes resume self-documenting - on re-entry, skip tasks already marked `[DONE]`.
 
+After the last task -> Step 5-F, then Step 6.
+
 **Deviation gate (every mode, every task).** Before each edit, compare reality with the plan step. A deviation is a change of the plan's approach the team cannot settle, not a line of code: a dependency/tool behaving differently than the plan assumed (other API, parameters, version); a step infeasible as described; a file/module the plan never names becoming necessary. **Not a stop, at any level** (the core rules' deviation stop): your own failures - a task's Verify that fails because of your change and that you can fix inside the plan -, a moved anchor, and an unplanned test file a task's Verify needs: fix them, write a `**Deviation:** ...` note under the task in the plan file (what differed, what you did, any path you added), continue. A Verify that still does not match after that, or a fix that would change the approach, is a deviation. On a deviation: STOP - no further edits - and show what the plan expected, what reality is, and what each option would change. Not under `--auto`, add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer). Then:
 
 Ask: input
@@ -411,6 +413,20 @@ AskUserQuestion(
 5. Track completed tasks by appending `[DONE]` markers in the plan file
 
 The plan file provides the roadmap; the plan-mode approval (or the Start gate) and `## Gates` provide the gates.
+
+## Step 5-F: Final checks (both paths)
+
+Run every `FINAL CHECKS` command (Step 4) once, from the repository root, on the final head - name `git rev-parse --short HEAD` with the results - and record its start and end (`## Progress and time`). Per check:
+- **pass** -> its line in the result.
+- **fail, pre-existing** - its output names only paths this run did not change (`git diff --name-only {start}..HEAD`; `{start}` = the inline run's start ref, or the first chunk's `base`) -> reported as `pre-existing` with its output; never fixed here, never a stop.
+- **fail, caused by the run** -> fix it, then run the FULL `FINAL CHECKS` list again on the new head:
+  - inline: an own failure - fix it inside the plan, add a `**Deviation:**` note under the last task, commit through the Step 4.5 mode's commit (`approved=run` straight-through / auto, `approved=plan-files` step-by-step);
+  - delegated: this session writes no code - the failure output becomes a fix chunk `f<n>` built as 5-D.8 **Correct** builds one (allowlist = the paths the failure names, `risk: high`, `op=next`), under the run's gate policy.
+  - A fix that changes the plan's approach is a deviation stop; the same check failing a third time is the 3-failures stop; under `--auto` an unfixable failure is a hard stop (blocked marker + notify).
+
+`FINAL CHECKS` is `none found` -> one line `Final checks: none found`, and go on.
+
+Then: inline -> Step 6. Delegated -> back to 5-D.8 (`at-end` / `high-only`), whose preview lists these results first, or to 5-D.9 (`per-commit`).
 
 ## Step 5-D: Delegated run (Implementers)
 
@@ -860,7 +876,7 @@ A chunk `accepted` with any of its `### Task` headings not yet `[DONE]` -> mark 
 
 ### 5-D.8 Run review (`at-end` and `high-only`)
 
-Every chunk `accepted` and every caller task `done`, under `gate_policy` `at-end` or `high-only` - before completion the owner sees the finished run (under `per-commit` every chunk was already reviewed: go to 5-D.9). The order is Run review -> Completion. Show, as the preview of the first option, the commits in `{start}..HEAD` (`{start}` = the first chunk's `base`: `git log --format='%h %s' {start}..HEAD`), each with its chunk's report file, `risk`, `check`, `skeptic`, `accepted_by`, `committed_by` and any deviation it went through - a chunk with a `GAP` check or a `missing-report` is listed first and never shown as clean:
+Every chunk `accepted` and every caller task `done` -> Step 5-F first; it returns here. Under `gate_policy` `at-end` or `high-only` - before completion the owner sees the finished run (under `per-commit` every chunk was already reviewed: go to Step 5-F, then 5-D.9). The order is Run review -> Completion. Show, as the preview of the first option, a first line `Final checks on {short sha}: {results}`, then the commits in `{start}..HEAD` (`{start}` = the first chunk's `base`: `git log --format='%h %s' {start}..HEAD`), each with its chunk's report file, `risk`, `check`, `skeptic`, `accepted_by`, `committed_by` and any deviation it went through - a chunk with a `GAP` check or a `missing-report` is listed first and never shown as clean:
 
 The gate policy the owner picked at Start decides - this asks at every level.
 
@@ -888,7 +904,7 @@ Nothing here pushes - that is `/lets:done`'s job.
 
 ### 5-D.9 Completion
 
-Every chunk `accepted`, every caller task `done`, and - under `at-end` / `high-only` - the 5-D.8 run review accepted -> clean up, read the record's `plan` and the first chunk's `base` (5-D.4 records it at dispatch in every shape) - they are Step 6's `{PLAN_USED}` and `{RUN_BASE}` - then delete `.lets/cache/delegated-run-{TASK_ID}.json` and go to Step 6. The order is Run review -> Completion. A group whose `team` is set is never dismissed here: the team's implementer stays idle (`protocol/roles.md` `## Team flow`), and the record is deleted as for any run.
+Every chunk `accepted`, every caller task `done`, Step 5-F passed, and - under `at-end` / `high-only` - the 5-D.8 run review accepted -> clean up, read the record's `plan` and the first chunk's `base` (5-D.4 records it at dispatch in every shape) - they are Step 6's `{PLAN_USED}` and `{RUN_BASE}` - then delete `.lets/cache/delegated-run-{TASK_ID}.json` and go to Step 6. The order is Run review -> Completion. A group whose `team` is set is never dismissed here: the team's implementer stays idle (`protocol/roles.md` `## Team flow`), and the record is deleted as for any run.
 
 **Isolated groups' worktrees.** For each isolated group, compare its `integrated_source` with the tip of its `agent_branch` (`git rev-parse {agent_branch}`). Not equal, or the branch is gone -> remove nothing; say which commits were never integrated (`git log --oneline {integrated_source}..{agent_branch}`). Equal -> Ask: gate destroy - it asks at every level: at `strict` / `standard` ask in words, naming the branch and the worktree; only on the user's yes, each a separate command, in this order:
 
