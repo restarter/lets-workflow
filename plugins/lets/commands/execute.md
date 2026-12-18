@@ -357,7 +357,7 @@ The proposal names six choices, each with a one-line reason:
 Progress: {id} {done <sha> | accepted <sha> | round <n> sent | final check <cmd> pass|fail} - {k}/{n} {tasks|chunks} done, next {id | final checks | none} - {id} took {d} - {D} since the {anchor} (execute {E})
 ```
 
-**Times.** `date +%s` at the execute start (Step 4.5's pick, or a mode flag), at each task / chunk start and end, and around Step 5-F. The `{anchor}` is the task's start, the first that exists: the branch's creation (its oldest reflog entry) -> `branch created`; else the task's oldest plan file (`.lets/plans/{date}-{HHMM}-{task-id}-plan*.md`) -> `plan start`; else the execute start -> `execute start`. The line always names its anchor; a value no longer in context is left out, never guessed. A branch checked out from a remote stamps the checkout, not the task start; no reflog (`core.logAllRefUpdates=false`, trunk mode, older than 90 days) falls through to the next anchor. Never a session's start time (task-state session fields) - that is not the task's start.
+**Times.** `date +%s` at the execute start (Step 4.5's pick, or a mode flag), at each task / chunk start and end, and around Step 5-F. The `{anchor}` is the task's start, the first that exists: the branch's creation (its oldest reflog entry) -> `branch created`; else the task's oldest plan file (`.lets/plans/{date}-{HHMM}-{task-id}-plan*.md`) -> `plan start`; else the execute start -> `execute start`. The line always names its anchor; a value no longer in context is left out, never guessed. A branch checked out from a remote stamps the checkout, not the task start; no reflog (`core.logAllRefUpdates=false`, older than 90 days) falls through to the next anchor; on the merge branch (trunk mode) the reflog is skipped - its oldest entry is the clone, not the task. Never a session's start time (task-state session fields) - that is not the task's start.
 
 ## Step 5: Enter Native Plan Mode
 
@@ -390,7 +390,7 @@ Ask: input - **After user approves**, Claude implements per the **Step 4.5 mode*
 
 **Progress tracking:** After completing each plan task, append `[DONE]` to its `### Task N:` heading in the plan file. This makes resume self-documenting - on re-entry, skip tasks already marked `[DONE]`. After each task print the progress line (`## Progress and time`). A commit point's Verify commands that share a runner run as ONE batched run, unless the plan asks for a red run first.
 
-After the last task -> Step 5-F, then Step 6.
+After the last task -> Step 5-F. Before Step 6, compose `{RUN_TIMES}` (execute start -> last task; per-task durations; final checks duration) and `{FINAL_RESULTS}` (the Step 5-F results) from this run's own timestamps - the same strings 5-D.9 composes for a delegated run; a value no longer in context stays empty, never guessed. Then Step 6.
 
 **Deviation gate (every mode, every task).** Before each edit, compare reality with the plan step. A deviation is a change of the plan's approach the team cannot settle, not a line of code: a dependency/tool behaving differently than the plan assumed (other API, parameters, version); a step infeasible as described; a file/module the plan never names becoming necessary. **Not a stop, at any level** (the core rules' deviation stop): your own failures - a task's Verify that fails because of your change and that you can fix inside the plan -, a moved anchor, and an unplanned test file a task's Verify needs: fix them, write a `**Deviation:** ...` note under the task in the plan file (what differed, what you did, any path you added), continue. A Verify that still does not match after that, or a fix that would change the approach, is a deviation. On a deviation: STOP - no further edits - and show what the plan expected, what reality is, and what each option would change. Not under `--auto`, add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer). Then:
 
@@ -430,7 +430,7 @@ The plan file provides the roadmap; the plan-mode approval (or the Start gate) a
 
 Run every `FINAL CHECKS` command (Step 4) once, from the repository root, on the final head - name `git rev-parse --short HEAD` with the results - and record its start and end (`## Progress and time`). Per check:
 - **pass** -> its line in the result.
-- **fail, pre-existing** - its output names only paths this run did not change (`git diff --name-only {start}..HEAD`; `{start}` = the inline run's start ref, or the first chunk's `base`) -> reported as `pre-existing` with its output; never fixed here, never a stop.
+- **fail, pre-existing** - its output names only paths this run did not change (`git diff --name-only {start}..HEAD`; `{start}` = the inline run's start ref, or the first chunk's `base`) -> reported as `pre-existing` with its output; never fixed here, never a stop. A failure whose output names no path is judged by running that same check once at `{start}`: it fails there too -> pre-existing; otherwise caused by the run.
 - **fail, caused by the run** -> fix it, then run the FULL `FINAL CHECKS` list again on the new head:
   - inline: an own failure - fix it inside the plan, add a `**Deviation:**` note under the last task, commit through the Step 4.5 mode's commit (`approved=run` straight-through / auto, `approved=plan-files` step-by-step);
   - delegated: this session writes no code - the failure output becomes a fix chunk `f<n>` built as 5-D.8 **Correct** builds one (allowlist = the paths the failure names, `risk: high`, `op=next`), under the run's gate policy.
@@ -438,7 +438,7 @@ Run every `FINAL CHECKS` command (Step 4) once, from the repository root, on the
 
 `FINAL CHECKS` is `none found` -> one line `Final checks: none found`, and go on.
 
-Print a progress line per check (`## Progress and time`). Then: inline -> Step 6. Delegated -> back to 5-D.8 (`at-end` / `high-only`), whose preview lists these results first, or to 5-D.9 (`per-commit`).
+Print a progress line per check (`## Progress and time`). Then: inline -> Step 6. Delegated -> 5-D.8's Run review gate (`at-end` / `high-only`), whose preview lists these results first, or 5-D.9 (`per-commit`).
 
 ## Step 5-D: Delegated run (Implementers)
 
@@ -889,7 +889,7 @@ A chunk `accepted` with any of its `### Task` headings not yet `[DONE]` -> mark 
 
 ### 5-D.8 Run review (`at-end` and `high-only`)
 
-Every chunk `accepted` and every caller task `done` -> Step 5-F first; it returns here. Under `gate_policy` `at-end` or `high-only` - before completion the owner sees the finished run (under `per-commit` every chunk was already reviewed: go to Step 5-F, then 5-D.9). The order is Run review -> Completion. Show, as the preview of the first option, a first line `Final checks on {short sha}: {results}`, then the commits in `{start}..HEAD` (`{start}` = the first chunk's `base`: `git log --format='%h %s' {start}..HEAD`), each with its chunk's report file, `risk`, `check`, `skeptic`, `accepted_by`, `committed_by` and any deviation it went through - a chunk with a `GAP` check or a `missing-report` is listed first and never shown as clean:
+Every chunk `accepted` and every caller task `done` -> Step 5-F first (once per head); it returns to this section's Run review gate. Under `gate_policy` `at-end` or `high-only` - before completion the owner sees the finished run (under `per-commit` every chunk was already reviewed: go to Step 5-F, then 5-D.9). The order is Run review -> Completion. Show, as the preview of the first option, a first line `Final checks on {short sha}: {results}`, then the commits in `{start}..HEAD` (`{start}` = the first chunk's `base`: `git log --format='%h %s' {start}..HEAD`), each with its chunk's report file, `risk`, `check`, `skeptic`, `accepted_by`, `committed_by` and any deviation it went through - a chunk with a `GAP` check or a `missing-report` is listed first and never shown as clean:
 
 The gate policy the owner picked at Start decides - this asks at every level.
 
@@ -964,7 +964,7 @@ else
   COUNT="unknown - no task boundary"; LOG="(commit range unavailable - no valid start: in this branch's task-state and no run base)"
 fi
 B=$(git branch --show-current); NOW=$(date +%s); T0=""; TFROM=""
-[ -n "$B" ] && T0=$(git reflog show --date=unix --format=%gd "refs/heads/$B" 2>/dev/null | tail -1 | sed -n 's/.*@{\([0-9][0-9]*\)}$/\1/p')
+[ -n "$B" ] && [ "$B" != "{LETS_MERGE_BRANCH}" ] && T0=$(git reflog show --date=unix --format=%gd "refs/heads/$B" 2>/dev/null | tail -1 | sed -n 's/.*@{\([0-9][0-9]*\)}$/\1/p')
 [ -n "$T0" ] && TFROM="branch created"
 if [ -z "$T0" ]; then
   P=$(ls "$LETS_PROJECT_ROOT/.lets/plans/"*"-"${TASK_ID}"-plan"*.md 2>/dev/null | sort | head -1)

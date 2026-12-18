@@ -41,14 +41,17 @@ func executeChecksProblems(exec string) []string {
 	if final == "" || !strings.Contains(final, "once") || !strings.Contains(final, "final head") {
 		add("Step 5-F must exist and run FINAL CHECKS once on the final head")
 	}
-	if !strings.Contains(between(exec, "## Step 5: Enter Native Plan Mode", "## Step 5-F"), "Step 5-F") {
+	if !strings.Contains(between(exec, "## Step 5: Enter Native Plan Mode", "## Step 5-F"), "-> Step 5-F") {
 		add("inline Step 5 must go to Step 5-F after the last task")
 	}
 	run8 := between(exec, "### 5-D.8 Run review", "### 5-D.9")
 	if i, j := strings.Index(run8, "Step 5-F first"), strings.Index(run8, `header: "Run review"`); i < 0 || j < 0 || i > j {
 		add("5-D.8 must go to Step 5-F before the Run review gate")
 	}
-	if !strings.Contains(between(exec, "### 5-D.9 Completion", "## Step 6"), "Step 5-F") {
+	if !strings.Contains(run8, "once per head") {
+		add("5-D.8 must say Step 5-F runs once per head")
+	}
+	if !strings.Contains(between(exec, "### 5-D.9 Completion", "## Step 6"), "Step 5-F passed") {
 		add("5-D.9 must require Step 5-F passed")
 	}
 
@@ -80,10 +83,13 @@ func TestExecuteChecks_Mutants(t *testing.T) {
 	exec := readPlugin(t, filepath.Join("commands", "execute.md"))
 	mutants := []struct{ name, old, repl, want string }{
 		{"the brief gains FINAL CHECKS", "Never run a project-wide gate", "FINAL CHECKS:\nmake lint\nNever run a project-wide gate", "never carry FINAL CHECKS"},
-		{"inline Step 5 drops its Step 5-F call", "After the last task -> Step 5-F, then Step 6.", "After the last task -> Step 6.", "inline Step 5 must go to Step 5-F"},
-		{"5-D.8 drops its Step 5-F call", "-> Step 5-F first; it returns here.", "-> the run review.", "5-D.8 must go to Step 5-F"},
+		{"inline Step 5 drops its Step 5-F call", "After the last task -> Step 5-F.", "After the last task.", "inline Step 5 must go to Step 5-F"},
+		{"5-D.8 drops its Step 5-F call", "Step 5-F first (once per head); it returns to this section's Run review gate.", "the run review.", "5-D.8 must go to Step 5-F"},
 		{"the rules-first sentence is dropped", "The project's own rules decide first", "The CI files decide first", "The project's own rules decide first"},
 		{"CI CHECKS is reintroduced", "Never run a project-wide gate", "CI CHECKS: make test\nNever run a project-wide gate", "CI CHECKS"},
+		{"5-D.8 drops once per head", "Step 5-F first (once per head)", "Step 5-F first", "once per head"},
+		{"5-D.9 drops Step 5-F passed", "Step 5-F passed, ", "", "5-D.9 must require Step 5-F"},
+		{"the record drops dispatched_at", `"dispatched_at": null, `, "", "started_at and dispatched_at"},
 		{"Step 6 drops Wall time", "\nWall time: ", "\nElapsed: ", "Wall time:"},
 	}
 	for _, m := range mutants {

@@ -135,6 +135,20 @@ func TestExecuteStep6Record(t *testing.T) {
 			t.Errorf("elapsed in %q does not match %dh%dm computed in Go", line, h, m)
 		}
 	})
+	t.Run("merge branch skips the reflog anchor", func(t *testing.T) {
+		dir, _ := setup(t)
+		git(t, dir, "checkout", "-q", "-b", "main") // trunk mode: the reflog's oldest entry is not the task start
+		got := run(t, dir, "/p/x.md", "")
+		var line string
+		for _, l := range strings.Split(got, "\n") {
+			if strings.HasPrefix(l, "Wall time: ") {
+				line = l
+			}
+		}
+		if strings.Contains(line, "branch created") || !strings.Contains(line, "since the plan start") {
+			t.Errorf("on the merge branch want 'since the plan start', never 'branch created', got %q", line)
+		}
+	})
 	t.Run("lost plan is named unconfirmed, run base fallback", func(t *testing.T) {
 		dir, base := setup(t)
 		got := run(t, dir, "", base)
