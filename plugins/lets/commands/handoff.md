@@ -107,7 +107,7 @@ git log --oneline "$BASE"..HEAD 2>/dev/null | head -30
 
 Never render a `url` - beads returns none; include a link only when the adapter's `show` declares it. `--spec <path>` is named in the brief as an absolute path, a bare task id resolves through the tracker, `none` means no spec line and no caveat; with no `--spec` the active task's description is the spec. A spec that is a **file** is named by path - the external agent opens it; a spec that is the **tracker task** is named by its SCOPE_FILE path too (the block's detail file), no longer inlined.
 
-**Build the scope block:** `Skill(skill: "lets:scope-block", args: "task=<its id or none> spec=<from --spec: task | file:<abs path> | none | unresolved> plan=<the Step 3 plan or none>[ write=no]")` - `write=no` when no delivery flag is set (handoff without one writes no file; the block's DETAIL line then says the spec is the tracker task, not written). Step 5 renders it as `{scope_block: external}`.
+**Build the scope block:** `Skill(skill: "lets:scope-block", args: "task=<its id or none> spec=<from --spec: task | file:<abs path> | none | unresolved> plan=<the Step 3 plan or none>[ write=no]")` - `write=no` when no delivery flag is set (handoff without one writes no file; a tracker spec's DETAIL line then says the task is not written; a file spec keeps its path, and with no task and no file there is no tracker reference). Step 5 renders it as `{scope_block: external}`.
 
 With `--execute`, compare the plan's `**Task:**` line with the id resolved here: a mismatch is one warning line, never a refusal - one worktree can host several tasks.
 
@@ -221,7 +221,7 @@ echo "title_block_go=$(awk '/^## /{exit} /NOT A GO/{c++} END{print c+0}' "$CLEAN
 ```bash
 CLEAN='<the cleaned plan path from the Assemble step>'
 grep -E '^Run: `' "$CLEAN" | sed -E 's/^Run: `//; s/`.*//' \
-  | sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g; s/[0-9]*>&[0-9]*//g; s/&>>? *[^ ]*//g; s/[0-9]*>>? *[^ ]*//g" \
+  | sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g; s/[0-9]*>&[0-9]*//g; s/&>>? *[^ ;&|]*//g; s/[0-9]*>>? *[^ ;&|]*//g" \
   | tr '&|;' '\n\n\n' \
   | sed -E 's/^[[:space:]]*//; s/^env( -u [A-Za-z_]+)* //; s/^([A-Za-z_]+=[^ ]* )+//' \
   | grep -v -e '^cd ' -e '^$' | cut -d' ' -f1 | grep -v -E '^\.|^[^/]+/' | sort -u \

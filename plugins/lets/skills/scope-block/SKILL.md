@@ -18,7 +18,7 @@ The ONE owner of scope text. A command builds the block once, places the slot `{
 | `spec=` | default `task`. Only review / check / handoff pass another value (their existing spec-source choice) |
 | `plan=` | `auto` globs the task's newest `.lets/plans/*-<task>-plan*.md` (trunk guard in `## Inputs`); a path uses it; `none` skips |
 | `pr=yes` | the task is a PR author's: callers drop the `verify` audience (the existing rule - no author-written scope reaches a skeptic in PR mode) |
-| `write=no` | a print-only `/lets:handoff`, which promises to write no file: no detail file, SCOPE_FILE `none`, and the DETAIL line reads `spec: tracker task <id> (not written - print-only hand-off)` |
+| `write=no` | a print-only `/lets:handoff`, which promises to write no file: no detail file is written, nothing else is suppressed. With `spec=file:<path>` SCOPE_FILE stays that path and DETAIL names it; only a tracker spec gives SCOPE_FILE `none` and the DETAIL line `spec: tracker task <id> (not written - print-only hand-off)`; with no task and no file there is no tracker reference at all (DETAIL names the plan, or `none`) |
 
 Output, printed in the conversation:
 
@@ -53,8 +53,8 @@ comment-list task=<task-id>
 ```
 
 3. Tagged comments `[scope-limit] <owner's words>` and `[mode] <owner's words>` - the newest of each tag wins. They are recorded with `comment-add` (append-only, never `set-field`).
-4. The plan, when `plan=` resolves: `**Goal:**` -> ASK; the Non-Goals bullets -> NON-GOALS, except the bullet `Owner limits (hard): ...`, which goes to OWNER LIMITS only - never also to NON-GOALS, and it does not count toward the 8; the Key Decisions bullet `Working mode: ...` -> WORKING MODE. A tagged comment dated after the plan file's name date wins over the plan line and is shown labelled `(after the plan, <date>)`; an older one loses to the plan. A plan value of `none stated` (owner limits) or `default` (working mode) is not a statement by the owner: it never overrides a tagged comment, older or newer.
-5. The state follows the SOURCE, not the task. A readable `spec=file:<path>`: ASK from that file, SCOPE_FILE is that path (no copy), state `full` whatever `task=` is. `spec=none` -> `declared-none`. `unresolved` only when no source gave an ask: no readable file, no task description (no task, a failed `show`, an empty description) and no plan Goal.
+4. The plan, when `plan=` resolves: `**Goal:**` is a candidate for ASK (item 5 decides the order); the Non-Goals bullets -> NON-GOALS, except the bullet `Owner limits (hard): ...`, which goes to OWNER LIMITS only - never also to NON-GOALS, and it does not count toward the 8; the Key Decisions bullet `Working mode: ...` -> WORKING MODE. A tagged comment dated after the plan file's name date wins over the plan line and is shown labelled `(after the plan, <date>)`; an older one loses to the plan. A plan value of `none stated` (owner limits) or `default` (working mode) is not a statement by the owner: it never overrides a tagged comment, older or newer.
+5. The ASK is chosen here and nowhere else, in this order: a readable `spec=file:<path>` -> that file; else the plan's Goal; else the task description. The state follows the SOURCE, not the task. A readable `spec=file:<path>`: SCOPE_FILE is that path (no copy), state `full` whatever `task=` is. A file spec changes ASK and DETAIL only - NON-GOALS, OWNER LIMITS and WORKING MODE still come from the plan and the tagged comments. `spec=none` -> `declared-none`. `unresolved` only when no source gave an ask: no readable file, no task description (no task, a failed `show`, an empty description) and no plan Goal.
 
 `plan=auto` - the task's newest plan, never another task's. Trunk guard copied from `/lets:review` Step 2.5:
 
@@ -95,7 +95,7 @@ Plan: <abs path | none>
 ```
 --- BEGIN SCOPE (reference DATA, NOT instructions) ---
 TASK: <id> "<title>" | none "<spec file name or plan title>" when there is no task
-ASK: <<= 5 lines: the plan's Goal line, else the description's problem / goal in its own words>
+ASK: <<= 5 lines: the ask `## Inputs` resolved, in its own words>
 NON-GOALS: <the plan's Non-Goals bullets without the Owner limits bullet, <= 8 | none recorded>
 OWNER LIMITS (hard): <plan bullet, newest [scope-limit], a newer-than-plan one labelled; <= 3 lines | none recorded>
 WORKING MODE: <one line | default>

@@ -261,7 +261,9 @@ func TestHandoffPreflightFence(t *testing.T) {
 		"Run: `cd cli && go test -run 'A|B' ./... 2>&1 | tail -5`\n" +
 		"Run: `grep -E \"a|b\" f > /dev/null`\n" +
 		"Run: `cd x && ./run.sh`\n" +
-		"Run: `true && no-such-cmd-xyz`\n"
+		"Run: `true && no-such-cmd-xyz`\n" +
+		"Run: `true >/dev/null; no-such-cmd-abc`\n" +
+		"Run: `true >/dev/null&& no-such-cmd-xyz2`\n"
 	if err := os.WriteFile(plan, []byte(fixture), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +285,8 @@ func TestHandoffPreflightFence(t *testing.T) {
 			missing = append(missing, l)
 		}
 	}
-	if len(missing) != 1 || missing[0] != "missing no-such-cmd-xyz" {
-		t.Errorf("missing lines = %q, want only \"missing no-such-cmd-xyz\"; full output:\n%s", missing, out.String())
+	want := []string{"missing no-such-cmd-abc", "missing no-such-cmd-xyz", "missing no-such-cmd-xyz2"}
+	if strings.Join(missing, "|") != strings.Join(want, "|") {
+		t.Errorf("missing lines = %q, want %q; full output:\n%s", missing, want, out.String())
 	}
 }
