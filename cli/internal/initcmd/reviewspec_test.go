@@ -252,6 +252,7 @@ func TestPlanGlobsHandleTrunkMode(t *testing.T) {
 	for _, file := range []string{
 		filepath.Join("commands", "review.md"),
 		filepath.Join("commands", "check.md"),
+		filepath.Join("skills", "scope-block", "SKILL.md"),
 	} {
 		var seen int
 		for _, f := range bashFences(readPlugin(t, file)) {
