@@ -480,7 +480,7 @@ Before the first spawn, write `.lets/cache/delegated-run-{TASK_ID}.json` (`.lets
   "model": null,
   "caller": [ { "task": 0, "state": "pending" } ],
   "groups": [ { "id": "a", "agent": "impl-{RUN}", "generation": 1, "isolation": null, "base": null, "agent_id": null, "dismissed": false, "team": null, "agent_branch": null, "agent_worktree_path": null, "integrated_source": null } ],
-  "analysts": { "explorer": { "agent": "explorer-{RUN}", "agent_id": null, "dismissed": false }, "skeptic": { "agent": "skeptic-{RUN}", "agent_id": null, "dismissed": false }, "architect": { "agent": "architect-{RUN}", "agent_id": null, "dismissed": false } },
+  "analysts": { "explorer": { "agent": "explorer-{RUN}", "agent_id": null, "dismissed": false }, "skeptic": { "agent": "skeptic-{RUN}", "agent_id": null, "dismissed": false }, "architect": { "agent": "architect-{RUN}", "agent_id": null, "dismissed": false }, "pragmatist": { "agent": "pragmatist-{RUN}", "agent_id": null, "dismissed": false } },
   "chunks": [
     { "id": "c1", "tasks": [1, 2], "group": "a", "risk": "high", "allowlist": ["path/a", "path/b"], "allowlist_amendments": [], "agent": "impl-{RUN}", "generation": 1, "base": null, "agent_branch": null, "agent_worktree_path": null, "commit_sha": null, "corrections": [], "review_sha": null, "accepted_sha": null, "picked_sha": null, "patch_path": null, "phase": "pending", "round": 0, "nudged": false, "next_pending": false, "report": null, "status": null, "reason": null, "received": null, "patch_sha": null, "check": null, "skeptic": null, "domain": {}, "accepted_by": null, "committed_by": null, "commit": null }
   ]
@@ -848,6 +848,8 @@ A chunk `accepted` with any of its `### Task` headings not yet `[DONE]` -> mark 
 ### 5-D.8 Run review (`at-end` and `high-only`)
 
 Every chunk `accepted` and every caller task `done`, under `gate_policy` `at-end` or `high-only` - before completion the owner sees the finished run (under `per-commit` every chunk was already reviewed: go to 5-D.9). The order is Run review -> Completion. Show, as the preview of the first option, the commits in `{start}..HEAD` (`{start}` = the first chunk's `base`: `git log --format='%h %s' {start}..HEAD`), each with its chunk's report file, `risk`, `check`, `skeptic`, `accepted_by`, `committed_by` and any deviation it went through - a chunk with a `GAP` check or a `missing-report` is listed first and never shown as clean:
+
+**Scope guardian.** Before the question, one run analyst `pragmatist-{RUN}` through member-run, as `explorer-{RUN}` / `skeptic-{RUN}`: `Skill(skill: "lets:member-run", args: "op=route command=execute roles=pragmatist fallback=run")`. Input: the `{start}..HEAD` diff, the plan path and `{scope_block: judge}` (`lets:scope-block`, `plan=` the run's plan). It checks the run for drift from the plan, machinery nobody asked for and a required part dropped; its findings join the preview as one "Pragmatist" row. It is recorded under `analysts` like the others (`agent_id`, `dismissed`), so 5-D.7 recovery and dismiss see it. Only here - `at-end` / `high-only` runs; per-commit runs never reach this step.
 
 The gate policy the owner picked at Start decides - this asks at every level.
 
