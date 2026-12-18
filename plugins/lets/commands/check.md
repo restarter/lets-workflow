@@ -114,7 +114,7 @@ If no plan found: "No plan found for this branch in `.lets/plans/`. Run `/lets:p
 
 Read the plan and review with 5 lenses (same confidence filter):
 
-- **[Feasibility]** Can this be implemented as described? Missing steps, impossible constraints?
+- **[Feasibility]** Can this be implemented as described? Missing steps, impossible constraints? Is every file a step names in that task's **Files:** list, does task order respect dependencies (no task uses what a later task creates), does sample code agree with its Verify (the command exercises the code shown, Expected matches it), does a global config change name the tests it touches?
 - **[Completeness]** Are all requirements covered? Edge cases? Error handling?
 - **[Risk]** What could go wrong? Dependencies, breaking changes, migration risks?
 - **[Scope]** Is the plan proportional to the problem? Overengineered? Underspecified?

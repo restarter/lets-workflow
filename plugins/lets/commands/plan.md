@@ -760,10 +760,12 @@ Write a detailed implementation plan for the chosen architecture.
 {condensed from Step 4 - only parts relevant to chosen approach}
 
 ### Key Decisions
+- Working mode: {the owner's words, or "default"}
 - {decision 1}: {rationale}
 - {decision 2}: {rationale}
 
 ### Non-Goals (out of scope)
+- Owner limits (hard): {the owner's words, or "none stated"}
 - {thing 1}
 - {thing 2}
 
@@ -795,7 +797,7 @@ READ FIRST: {plan section name} - a delegated brief carries only Key Decisions, 
 ...
 
 **Verify:**
-Run: `{verification command}` - one check per command; never `cmd && check; test $? -eq 1`, which passes when `cmd` itself fails
+Run: `{verification command}` - one check per command, and one batched run of this task's tests (e.g. one `go test -run 'A|B|C'`, not one run per test); never `cmd && check; test $? -eq 1`, which passes when `cmd` itself fails
 Expected: {what output looks like}
 
 **Commit:**
@@ -845,6 +847,12 @@ Before saving, verify the plan passes these gates:
 - The STOP banner (`THIS PLAN IS NOT A GO`) is the first thing after the title block and the REMINDER footer is the last line - a plan without them is not finished
 - No Verify masks a failure: each check is its own command with its own Expected - `cmd && git grep -q X; test $? -eq 1` passes when `cmd` fails
 - A task that depends on any prose section other than Key Decisions and Non-Goals opens with `READ FIRST: <section>` - `/lets:execute`'s delegated brief carries only those two sections and the task itself
+- Every file a step names is in that task's **Files:** list; task order respects dependencies (no task uses what a later task creates); sample code agrees with its Verify (the command exercises the code shown and Expected matches it); a global config change names the tests it touches.
+- Verify cost: per task one batched run of its tests; planted red/green defects only on `Risk: high` tasks, as few as prove the point.
+- Non-Goals fit in 8 bullets - they ride every agent prompt through the SCOPE block.
+
+> **Keep in sync:** the first three bullets above also live in `skills/plan-workflow/plan.workflow.js` (`planPrompt`, and `planCheckPrompt`'s `[Feasibility]` for the first) and `commands/check.md` `--plan` `[Feasibility]` (the first).
+
 - More than one PR -> a `## Delivery` section shows the calendar cost of sequential reviews, whether each later part is blocked by the previous MERGE or only needs a rebase, and keeps one PR with per-task commits as the default unless a merge dependency is real
 
 ## Step 10: Save & Output
