@@ -275,6 +275,7 @@ func TestScopeAskRule(t *testing.T) {
 		"commands/review.md":                    {"`## Inputs` item 5", "the checked-out branch is not the PR's", "pass `spec=task plan=auto` with the id - the one the user named (`--spec <task-id>` or **Other**)", "**Whose plan it is:** found by the lookup"},
 		"commands/handoff.md":                   {"`## Inputs` item 5", "plan=<the Step 3 plan, else auto; none for another branch's PR with no id>", "**Whose plan it is**, before any fact is taken from it"},
 		"commands/check.md":                     {"**Whose plan it is:** found by the lookup"},
+		"commands/done.md":                      {"the newest one whose `**Task:**` line names this task"},
 		"commands/execute.md":                   {"It names another task -> never execute it"},
 		"commands/plan.md":                      {"every comment that changes what is asked (the rule of scope-block `## Inputs` item 5"},
 		"commands/plan-workflow.md":             {"the comments that change what is asked (read them all; the rule of scope-block `## Inputs` item 5"},
