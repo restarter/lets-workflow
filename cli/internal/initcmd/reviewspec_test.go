@@ -128,6 +128,19 @@ func TestRecurringCauseBoundary(t *testing.T) {
 			t.Errorf("scope-block ## Finding classes and READY: lost %q", need)
 		}
 	}
+	js := readPlugin(t, filepath.Join("skills", "review-workflow", "review.workflow.js"))
+	if !strings.Contains(region(t, js, "review.workflow.js FINDING_SCHEMA", "const FINDING_SCHEMA", "const VERDICT_SCHEMA"), "recurring:") {
+		t.Error("review.workflow.js: FINDING_SCHEMA lost `recurring` - --workflow reviewers cannot mark a recurring cause")
+	}
+	if !strings.Contains(region(t, js, "review.workflow.js final sort", "const finalFindings =", "\n"), "Recurring") {
+		t.Error("review.workflow.js: the final sort no longer puts a recurring cause first")
+	}
+	if !strings.Contains(region(t, js, "review.workflow.js systemic split", "const systemic =", "\n"), "isRecurring") {
+		t.Error("review.workflow.js: the systemic list no longer puts a recurring cause first")
+	}
+	if strings.Contains(funcBody(t, js, "function skepticPrompt"), "recurring") {
+		t.Error("review.workflow.js: skepticPrompt sees `recurring` - earlier rounds would become a refute ground")
+	}
 }
 
 // funcBody returns a JS function's source so an interpolation check is scoped to
