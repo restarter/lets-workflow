@@ -67,8 +67,8 @@ Classify each finding into a tier:
 
 For each finding:
 
-**Anchor:** the part of the SCOPE it is judged against (or `no SCOPE block`)
 ### [{TIER}] {title}
+**Anchor:** the part of the SCOPE it is judged against (or `no SCOPE block`)
 **Where:** file:line or general area reference
 **Complexity cost:** what it adds (files, abstractions, indirection)
 **Saves / loses:** what the cut saves and what is lost

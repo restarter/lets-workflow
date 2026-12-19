@@ -65,7 +65,7 @@ const PROPOSALS_PROP = {
   type: 'array',
   items: {
     type: 'object', additionalProperties: false,
-    properties: { class: { type: 'string', enum: ['required', 'recommended'] }, title: { type: 'string' }, consequence: { type: 'string' }, scope_change: { type: 'string' }, size: { type: 'string' } },
+    properties: { class: { type: 'string', enum: ['required', 'recommended'] }, title: { type: 'string' }, consequence: { type: 'string' }, evidence: { type: 'string' }, scope_change: { type: 'string' }, size: { type: 'string' } },
     required: ['class', 'title'],
   },
 }
@@ -225,7 +225,7 @@ function finalizeProposals() {
   }
   return [...byTitle.values()]
     .sort((x, y) => (x.class === 'required' ? 0 : 1) - (y.class === 'required' ? 0 : 1))
-    .map((p, i) => ({ id: i + 1, class: p.class, title: p.title, consequence: p.consequence || '', scope_change: p.scope_change || '', size: p.size || '', stage: p.stages.join(', '), agent: p.agents.join(', ') }))
+    .map((p, i) => ({ id: i + 1, class: p.class, title: p.title, consequence: p.consequence || '', evidence: p.evidence || '', scope_change: p.scope_change || '', size: p.size || '', stage: p.stages.join(', '), agent: p.agents.join(', ') }))
 }
 
 // ── PROMPTS (built from args) ──
