@@ -279,8 +279,8 @@ if [ "$BRANCH" = "{LETS_MERGE_BRANCH}" ]; then SLUG="{task-id}"; else SLUG="${BR
 PLAN=""
 # .lets/plans is shared across worktrees through a symlink, so a global `ls -t` surfaces another
 # branch's plan. Slug-scoped, and an empty slug (detached HEAD) must not collapse the glob to *.md.
-# task-id first (artifact-path naming, lets-05c4s); branch slug = legacy fallback
-[ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"{task-id}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+# task-id first (artifact-path naming, lets-05c4s); branch slug = only without a task id
+[ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"{task-id}"-*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
 [ -z "{task-id}" ] && [ -n "$SLUG" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
 [ -n "$PLAN" ] && echo "PLAN CANDIDATE: $PLAN"
 ```
@@ -292,7 +292,7 @@ Build the options from what was actually found, in this order, and drop any whos
 | Option | Present when | Label carries |
 |---|---|---|
 | The task **(Recommended)** | an id resolved | the id and title, e.g. `Task lets-2z0hw`; its description says `the plan's Goal is the ask, plus newer comments` when a plan matched, else `the task description, plus its comments` |
-| Plan file | a plan matched the slug | the basename of the newest match |
+| Plan file | a plan matched the task (the branch, when no task is known) | the basename of the newest match |
 | No spec | always | - |
 
 `AskUserQuestion` needs 2-4 options and adds "Other" itself: **"Other" is how a task id or a file path gets in** when the discovered candidates are wrong or absent - say so in the question text. If the only surviving option is "No spec", ask nothing: proceed with no spec and say so in one line.
@@ -339,7 +339,7 @@ AskUserQuestion(
       header: "Spec",
       options: [
         { label: "Task {task-id} (Recommended)", description: "{task title} - {the plan's Goal is the ask | the task description is the ask}, plus newer comments" },
-        { label: "Plan file", description: "{basename of the newest plan matching this branch}" },
+        { label: "Plan file", description: "{basename of the newest plan matching this task}" },
         { label: "No spec", description: "Nothing describes intended scope - review at full strength, no caveat" }
       ],
       multiSelect: false
@@ -1186,9 +1186,9 @@ if [ -z "$SLUG" ]; then
 else
   # Latest plan for this slug - date-prefixed or legacy bare name. Slug-scoped (shared .lets
   # across worktrees via symlink, so global latest would grab another branch's plan - lets-fe788).
-  # task-id first (artifact-path naming, lets-05c4s); branch slug = legacy fallback
-  [ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"{task-id}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
-  [ -z "$PLAN" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+  # task-id first (artifact-path naming, lets-05c4s); branch slug = only without a task id
+  [ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"{task-id}"-*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+  [ -z "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
   # an idea document only when no plan exists - reviewers are told it is one (P3)
   [ -z "$PLAN" ] && [ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"-{task-id}-idea"*.md 2>/dev/null | head -1)
 fi

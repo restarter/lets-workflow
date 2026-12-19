@@ -109,9 +109,9 @@ if [ -z "$PLAN" ] && [ -z "$IDEA_REFUSED" ]; then
   else
     # Latest plan for this slug - matches date-prefixed (YYYY-MM-DD-HHMM-<slug>.md) AND legacy bare
     # <slug>.md. Slug-scoped, NOT global latest: .lets/plans is shared across worktrees via symlink.
-    # task-id first (artifact-path naming, lets-05c4s); branch slug = legacy fallback
-    [ -n "${TASK_ID}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${TASK_ID}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
-    [ -z "$PLAN" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+    # task-id first (artifact-path naming, lets-05c4s); branch slug = only without a task id
+    [ -n "${TASK_ID}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${TASK_ID}"-*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+    [ -z "${TASK_ID}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
   fi
 fi
 
@@ -137,9 +137,9 @@ BRANCH=$(git branch --show-current)
 # Show plan info (re-resolve: each bash block is a fresh shell). Same guarded lookup as Step 2.
 SLUG=${BRANCH#feature/}; [ "$BRANCH" = "{LETS_MERGE_BRANCH}" ] && SLUG="${TASK_ID}"
 PLAN=""
-# task-id first (artifact-path naming, lets-05c4s); branch slug = legacy fallback
-[ -n "${TASK_ID}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${TASK_ID}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
-[ -z "$PLAN" ] && [ -n "$SLUG" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+# task-id first (artifact-path naming, lets-05c4s); branch slug = only without a task id
+[ -n "${TASK_ID}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${TASK_ID}"-*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+[ -z "${TASK_ID}" ] && [ -n "$SLUG" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
 echo "Plan: ${PLAN:-(none found)}"
 ```
 
@@ -453,8 +453,9 @@ else
   git merge-base --is-ancestor "${START:-none}" HEAD 2>/dev/null || START=""
   # start: can be reset mid-run (a task switch): step back before this task's oldest commit since the plan was written
   D=$(basename '{PLAN_USED}' | sed -n 's/^\(....-..-..\)-\([0-9][0-9]\)\([0-9][0-9]\)-.*/\1 \2:\3/p')
+  # (a plan name with no date -> all of the task's commits: only ever an earlier baseline)
   I=$(printf '%s' '{TASK_ID}' | sed 's/\./\\./g')   # a dot in an id is a dot, not "any character"
-  F=""; [ -n "$D" ] && F=$(git log --since="$D" --format=%H --grep="^Task: $I\$" HEAD | tail -1)
+  F=$(git log ${D:+--since="$D"} --format=%H --grep="^Task: $I\$" HEAD | tail -1)
   [ -n "$F" ] && git merge-base --is-ancestor "$F" "${START:-HEAD}" && START=$(git rev-parse -q --verify "$F^")
 fi
 [ "$START" = "$H" ] && START=""
@@ -984,8 +985,8 @@ PLAN_LINE='{PLAN_USED}'   # single-quoted, '\'' for a quote inside: a path is da
 if [ -z "$PLAN_LINE" ]; then
   SLUG=${BRANCH#feature/}; [ "$BRANCH" = "{LETS_MERGE_BRANCH}" ] && SLUG="${TASK_ID}"
   G=""
-  [ -n "${TASK_ID}" ] && G=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${TASK_ID}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
-  [ -z "$G" ] && [ -n "$SLUG" ] && G=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+  [ -n "${TASK_ID}" ] && G=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${TASK_ID}"-*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+  [ -z "${TASK_ID}" ] && [ -n "$SLUG" ] && G=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
   PLAN_LINE="${G:+$G (newest plan for the task, not confirmed as the one that ran)}"
 fi
 # The range is TASK-scoped (a plan can run across sessions): the task boundary start: first, then the

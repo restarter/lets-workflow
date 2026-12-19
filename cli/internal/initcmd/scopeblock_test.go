@@ -202,12 +202,14 @@ func TestPlanLookupByTask(t *testing.T) {
 		for _, c := range []struct {
 			name, id, pr string
 			planB        bool
+			child        bool // the only other plan belongs to lets-b.1
 			want         string
 		}{
-			{"task B without a plan", "lets-b", "no", false, ""},
-			{"task B with a plan", "lets-b", "no", true, "2026-01-01-0000-lets-b-plan.md"},
-			{"no id on the branch of A", "", "no", false, "2026-01-01-0000-lets-a-fix-plan.md"},
-			{"PR without an id", "", "yes", false, ""},
+			{"task B without a plan", "lets-b", "no", false, false, ""},
+			{"task B with a plan", "lets-b", "no", true, false, "2026-01-01-0000-lets-b-plan.md"},
+			{"no id on the branch of A", "", "no", false, false, "2026-01-01-0000-lets-a-fix-plan.md"},
+			{"PR without an id", "", "yes", false, false, ""},
+			{"task B, a plan of B.1 only", "lets-b", "no", false, true, ""},
 		} {
 			if c.pr == "yes" && !strings.Contains(block, "{PR mode: yes | no}") {
 				continue // scope-block: its caller passes plan=none there
@@ -228,6 +230,9 @@ func TestPlanLookupByTask(t *testing.T) {
 				if c.planB {
 					names = append(names, "2026-01-01-0000-lets-b-plan.md")
 				}
+				if c.child {
+					names = append(names, "2026-01-01-0000-lets-b.1-plan.md")
+				}
 				for _, n := range names {
 					if err := os.WriteFile(filepath.Join(plans, n), []byte("# p\n"), 0o600); err != nil {
 						t.Fatal(err)
@@ -245,6 +250,19 @@ func TestPlanLookupByTask(t *testing.T) {
 					t.Errorf("got %q, want %q", got, want)
 				}
 			})
+		}
+	}
+}
+
+// TestPlanLookupGuards: every plan lookup matches the whole task id and uses the branch name only
+// when no id is known.
+func TestPlanLookupGuards(t *testing.T) {
+	for _, file := range []string{"commands/review.md", "commands/check.md", "commands/execute.md", "skills/scope-block/SKILL.md"} {
+		src := readPlugin(t, file)
+		for _, bad := range []string{`"{task-id}"*.md`, `"${TASK_ID}"*.md`, `[ -z "$PLAN" ] && PLAN=$(ls`, `[ -z "$PLAN" ] && [ -n "$SLUG" ]`, `[ -z "$G" ] && [ -n "$SLUG" ]`} {
+			if strings.Contains(src, bad) {
+				t.Errorf("%s: %s can pick another task's plan", file, bad)
+			}
 		}
 	}
 }

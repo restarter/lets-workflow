@@ -18,6 +18,7 @@ For each finding you are given:
   - it is pre-existing (not caused by this diff - a caller it breaks or a required part it lacks IS caused by it);
   - the finding misread the code (wrong symbol, wrong branch, stale assumption).
 - If you cannot confirm the issue with concrete evidence, lean toward `real=false` - the point is to kill findings that can't be substantiated.
+- A finding that quotes a required part or a limit: judge whether the change lacks or breaks it. Having no SCOPE in your prompt to confirm the quote is not a reason for `real=false`.
 
 ## Be A Fair Skeptic, Not A Contrarian
 

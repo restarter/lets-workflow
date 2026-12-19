@@ -124,21 +124,24 @@ func TestExecuteBaseline(t *testing.T) {
 		footer       bool   // the run's commits carry Task: lets-x.1
 		old          bool   // an earlier life of the task was committed before the base
 		other        bool   // a look-alike id (lets-xa1) was committed before the base, after the plan
+		plan         string // the plan this run executes; "" = the dated default, "none" = no longer known
 		lets         bool   // the stub lets answers "worktree base"
 		want         string // "base" or "none"
 	}{
-		{"feature branch, start reset to HEAD", "feature/lets-x-y", 2, "head", false, false, false, true, "base"},
-		{"feature branch, no task state", "feature/lets-x-y", 2, "", false, false, false, true, "base"},
-		{"feature branch without commits", "feature/lets-x-y", 0, "base", false, false, false, true, "none"},
-		{"feature branch, no base resolved", "feature/lets-x-y", 2, "base", false, false, false, false, "none"},
-		{"merge branch, older start", "main", 2, "base", false, false, false, true, "base"},
-		{"merge branch, start reset to HEAD", "main", 2, "head", false, false, false, true, "none"},
-		{"merge branch, no start", "main", 2, "", false, false, false, true, "none"},
-		{"merge branch, start reset between run commits", "main", 2, "first", true, false, false, true, "base"},
-		{"merge branch, start reset to HEAD, Task footers", "main", 2, "head", true, false, false, true, "base"},
-		{"merge branch, reopened task", "main", 2, "base", true, true, false, true, "base"},
-		{"merge branch, reopened task, start reset", "main", 2, "head", true, true, false, true, "base"},
-		{"merge branch, look-alike task id", "main", 2, "base", true, false, true, true, "base"},
+		{"feature branch, start reset to HEAD", "feature/lets-x-y", 2, "head", false, false, false, "", true, "base"},
+		{"feature branch, no task state", "feature/lets-x-y", 2, "", false, false, false, "", true, "base"},
+		{"feature branch without commits", "feature/lets-x-y", 0, "base", false, false, false, "", true, "none"},
+		{"feature branch, no base resolved", "feature/lets-x-y", 2, "base", false, false, false, "", false, "none"},
+		{"merge branch, older start", "main", 2, "base", false, false, false, "", true, "base"},
+		{"merge branch, start reset to HEAD", "main", 2, "head", false, false, false, "", true, "none"},
+		{"merge branch, no start", "main", 2, "", false, false, false, "", true, "none"},
+		{"merge branch, start reset between run commits", "main", 2, "first", true, false, false, "", true, "base"},
+		{"merge branch, start reset to HEAD, Task footers", "main", 2, "head", true, false, false, "", true, "base"},
+		{"merge branch, reopened task", "main", 2, "base", true, true, false, "", true, "base"},
+		{"merge branch, reopened task, start reset", "main", 2, "head", true, true, false, "", true, "base"},
+		{"merge branch, look-alike task id", "main", 2, "base", true, false, true, "", true, "base"},
+		{"merge branch, start reset, plan without a date", "main", 2, "first", true, false, false, "/p/.lets/plans/lets-x.md", true, "base"},
+		{"merge branch, start reset, plan unknown", "main", 2, "first", true, false, false, "none", true, "base"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir, err := filepath.EvalSymlinks(t.TempDir())
@@ -201,7 +204,14 @@ func TestExecuteBaseline(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(bin, "lets"), []byte(stub), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			cmd := exec.Command("bash", "-c", strings.NewReplacer("{LETS_MERGE_BRANCH}", "main", "{TASK_ID}", "lets-x.1", "{PLAN_USED}", "/p/.lets/plans/2026-01-15-0000-lets-x-plan.md").Replace(fences[0]))
+			plan := c.plan
+			switch plan {
+			case "":
+				plan = "/p/.lets/plans/2026-01-15-0000-lets-x-plan.md"
+			case "none":
+				plan = ""
+			}
+			cmd := exec.Command("bash", "-c", strings.NewReplacer("{LETS_MERGE_BRANCH}", "main", "{TASK_ID}", "lets-x.1", "{PLAN_USED}", plan).Replace(fences[0]))
 			cmd.Dir = dir
 			cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 			out, err := cmd.CombinedOutput()

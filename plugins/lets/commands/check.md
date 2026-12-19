@@ -100,9 +100,9 @@ if [ -z "$SLUG" ]; then
 else
   # Latest plan for THIS slug - matches date-prefixed (YYYY-MM-DD-HHMM-<slug>.md) and legacy bare
   # <slug>.md. Slug-scoped, NOT global `ls -t`: .lets/plans is shared across worktrees via symlink.
-  # task-id first (artifact-path naming, lets-05c4s); branch slug = legacy fallback
-  [ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"{task-id}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
-  [ -z "$PLAN" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+  # task-id first (artifact-path naming, lets-05c4s); branch slug = only without a task id
+  [ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"{task-id}"-*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+  [ -z "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
   # an idea document only when no plan exists (it is reviewed with the concept lenses below)
   [ -z "$PLAN" ] && [ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"-{task-id}-idea"*.md 2>/dev/null | head -1)
 fi
@@ -296,7 +296,7 @@ Review the target (diff for local/PR modes, full file content for `--file` mode)
 
 ### Scope Alignment (a constraint on the six lenses above - NOT a seventh lens)
 
-It produces no findings of its own and has no `[Tag]`: it decides planned or missing wiring for the `[Quality]` lens's "dead code, unused imports" bullet; scope proposals are listed apart under `### Scope proposals` and never tiered. The lens count above stays **6**.
+It adds no lens: it decides planned or missing wiring for the `[Quality]` lens's "dead code, unused imports" bullet, and a part the ASK requires and the change lacks, or a broken OWNER LIMIT / NON-GOAL, is a DEFECT tagged `[Bug]`; scope proposals are listed apart under `### Scope proposals` and never tiered. The lens count above stays **6**.
 
 {scope_block: judge}
 
