@@ -108,6 +108,8 @@ else
 fi
 ```
 
+**Whose plan it is:** found by the lookup and its `**Task:**` line names another task -> take the next newest match that names this one, else the no-plan message (the rule of the scope-block skill's `## Inputs`).
+
 If no plan found: "No plan found for this branch in `.lets/plans/`. Run `/lets:plan` first, or pass a path: `/lets:check --plan <path>`."
 
 **Idea document** (the file name matches `-idea` or it carries `IDEA BANK ENTRY`): review it with the concept lenses instead - **[Clarity]** is the wish stated so someone else could build it? **[Scope]** is it one idea, with what is out named? **[Feasibility]** is anything asked for impossible or in conflict? **[Open questions]** which decisions are still missing? **[Handoff]** is it clear who takes it over and what they need? Then print "Idea check done - run /lets:plan to turn it into a plan." and the same box.

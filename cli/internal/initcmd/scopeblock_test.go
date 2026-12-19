@@ -271,9 +271,10 @@ func TestPlanLookupGuards(t *testing.T) {
 // it reads from the description plus the comments.
 func TestScopeAskRule(t *testing.T) {
 	for file, needs := range map[string][]string{
-		"skills/scope-block/SKILL.md":           {"otherwise the plan's Goal when a plan exists, else the task description", "It names another task -> not this plan", "every newer comment that changes what is asked", "VERDICT (review, plan review, check) = over the defects only"},
-		"commands/review.md":                    {"`## Inputs` item 5", "the checked-out branch is not the PR's", "pass `spec=task plan=auto` with the id - the one typed under **Other**"},
-		"commands/handoff.md":                   {"`## Inputs` item 5", "plan=<the Step 3 plan, else auto; none for another branch's PR with no id>", "A plan the lookup found that names another task is not this plan"},
+		"skills/scope-block/SKILL.md":           {"otherwise the plan's Goal when a plan exists, else the task description", "It names another task -> not this plan", "No task id known -> nothing to compare", "every newer comment that changes what is asked", "VERDICT (review, plan review, check) = over the defects only"},
+		"commands/review.md":                    {"`## Inputs` item 5", "the checked-out branch is not the PR's", "pass `spec=task plan=auto` with the id - the one the user named (`--spec <task-id>` or **Other**)", "**Whose plan it is:** found by the lookup"},
+		"commands/handoff.md":                   {"`## Inputs` item 5", "plan=<the Step 3 plan, else auto; none for another branch's PR with no id>", "**Whose plan it is**, before any fact is taken from it"},
+		"commands/check.md":                     {"**Whose plan it is:** found by the lookup"},
 		"commands/execute.md":                   {"It names another task -> never execute it"},
 		"commands/plan.md":                      {"every comment that changes what is asked (the rule of scope-block `## Inputs` item 5"},
 		"commands/plan-workflow.md":             {"the comments that change what is asked (read them all; the rule of scope-block `## Inputs` item 5"},

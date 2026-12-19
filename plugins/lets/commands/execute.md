@@ -118,7 +118,7 @@ fi
 [ -n "$PLAN" ] && { echo "PLAN=$PLAN"; cat "$PLAN"; }
 ```
 
-**Whose plan it is.** With no plan path typed, read the plan's `**Task:**` line first. It names another task -> never execute it: take the next newest match whose line names this task and print its `PLAN=` path, else the no-plan message below. No such line (an old plan) -> judge by its content.
+**Whose plan it is.** With no plan path typed, read the plan's `**Task:**` line first. It names another task -> never execute it: take the next newest match whose line names this task and print its `PLAN=` path, else the no-plan message below. No such line (an old plan) -> judge by its content. No task id known -> nothing to compare: keep the branch's match and name its task.
 
 Keep the echoed `PLAN=` path: it is the plan this run executes, and Step 6 records it as `{PLAN_USED}`.
 

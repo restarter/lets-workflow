@@ -538,7 +538,7 @@ Reviewing agents must know what the change is SUPPOSED to do. Without it, planne
 
 | `spec_source` | What to do here |
 |---|---|
-| `task` | pass `spec=task plan=auto` with the id - the one typed under **Other** when there is one, else the resolved id (below) |
+| `task` | pass `spec=task plan=auto` with the id - the one the user named (`--spec <task-id>` or **Other**) when there is one, else the resolved id (below) |
 | `file` | pass the chosen path as `spec=file:<abs path>` - the skill reads and sanitizes it |
 | `none` | **no SCOPE block, no caveat.** The user said none exists; do not render the `SCOPE: none reached` line and do not add the Step 8/9 caveat |
 | `unresolved` | no candidate was found. The skill renders `SCOPE: none reached this dispatch.` and the report DOES carry the caveat - something may exist that we failed to read |
@@ -1195,6 +1195,8 @@ fi
 
 [ -n "$PLAN" ] && cat "$PLAN"
 ```
+
+**Whose plan it is:** found by the lookup and its `**Task:**` line names another task -> take the next newest match that names this one, else the no-plan message (the rule of the scope-block skill's `## Inputs`).
 
 If no plan files found, inform user and exit:
 > "No plans found in `.lets/plans/`. Run `/lets:plan` first."

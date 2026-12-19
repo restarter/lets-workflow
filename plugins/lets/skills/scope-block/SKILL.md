@@ -73,7 +73,7 @@ PLAN=""
 
 A plan can be a superseded revision: take the newest and name the file in the DETAIL line.
 
-**Whose plan it is.** A found plan belongs to the task its `**Task:**` line names - Read that line before you use the plan, a caller's lookup result included. It names another task -> not this plan: take the next newest match whose line names this task, else go on with no plan. No such line (an old plan) -> judge by its content. A path the user typed is used as given.
+**Whose plan it is.** A found plan belongs to the task its `**Task:**` line names - Read that line before you use the plan, a caller's lookup result included. It names another task -> not this plan: take the next newest match whose line names this task, else go on with no plan. No such line (an old plan) -> judge by its content. No task id known -> nothing to compare: keep the branch's match and name its task. A path the user typed is used as given.
 
 ## Sanitize
 
