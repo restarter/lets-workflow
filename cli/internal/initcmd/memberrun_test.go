@@ -171,8 +171,8 @@ func delegatedContractProblems(f map[string]string) []string {
 	if !strings.Contains(anchor, "`Skill(skill: \"lets:member-run\", args: \"op=route command=execute roles=explorer spawn=no fallback=inline\")`") || !strings.Contains(anchor, `args: "op=receive scope=<callsign> `) || !strings.Contains(anchor, "never a retry") {
 		add("the Step 4.6 anchor check routes with spawn=no fallback=inline and reads a member explorer with member-run op=receive - never an agent-report retry")
 	}
-	if !strings.Contains(split, "`CI CHECKS:`") || !strings.Contains(split, "CI workflow") || !strings.Contains(split, "Makefile") {
-		add("Step 4.6 must take the brief's CI CHECKS from the CI workflow and the Makefile")
+	if !strings.Contains(split, "`CHUNK CHECKS:`") {
+		add("Step 4.6 must put the Step 4 CHUNK CHECKS in every brief")
 	}
 	if !strings.Contains(split, "missing = high") {
 		add("Step 4.6 must read a missing Risk as high")
@@ -213,8 +213,8 @@ func delegatedContractProblems(f map[string]string) []string {
 		if n := strings.Count(delegated, `preview: "{the review block}"`); n != 3 {
 			add(fmt.Sprintf("each of the 3 Review gates must carry the review block as its first option's preview, found %d", n))
 		}
-		if !strings.Contains(delegated, "\nCI CHECKS: ") {
-			add("the chunk brief template must carry CI CHECKS:")
+		if !strings.Contains(delegated, "\nCHUNK CHECKS: ") {
+			add("the chunk brief template must carry CHUNK CHECKS:")
 		}
 		for _, need := range []string{`Skill(skill: "lets:member-run"`, "brief-file=", "scope=run-{RUN}", "TaskStop(", "git ls-files --others --exclude-standard", "--untracked-files=all", "git diff HEAD", "git diff --cached --name-only", `args: "approved=review-accept"`, "patch_sha", "**Render review**", "**What is a report.**", "malformed-report", "REPORT_WRITTEN", "missing-report", "READ EVERY REPORT IN FULL", "retry=no", "| `pending` |", "| `review` / `paused` |", "| `committing` |", "AMENDMENT to chunk"} {
 			if !strings.Contains(delegated, need) {
@@ -574,7 +574,7 @@ func TestMemberRun(t *testing.T) {
 		{"unresolvable name refuses", "execute", "resolves ambiguously, is a warning", "resolves ambiguously, refuses delegation", "resolve paths before it refuses", 1},
 		{"removed-symbol check refuses", "execute", "it never refuses delegation", "it refuses delegation", "warning only", 1},
 		{"anchor check adds an option", "execute", "adds no gate and no option", "adds an option", "anchor check", 1},
-		{"brief loses CI CHECKS", "execute", "\nCI CHECKS: ", "\nCHECKS: ", "CI CHECKS:", 1},
+		{"brief loses CHUNK CHECKS", "execute", "\nCHUNK CHECKS: ", "\nCHECKS: ", "CHUNK CHECKS:", 1},
 		{"plan.workflow.js drops Risk in review", "planWorkflowJS", "every task with a commit point states **Risk:** high|low", "every task with a commit point states a risk", "planReviewPrompt", 1},
 		{"plan.md drops the Risk template line", "plan", "**Risk:** {high|low}", "**Risk:** {level}", "Risk field", 1},
 		{"dispatch respawns every chunk", "execute", `args: "op=next scope=run-{RUN}`, `args: "op=spawn scope=run-{RUN}`, "op=next", 1},

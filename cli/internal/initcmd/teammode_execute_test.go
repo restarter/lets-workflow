@@ -177,7 +177,7 @@ func teamModeExecuteProblems(exec string) []string {
 	}
 
 	// Step 4.6 anchor check: spawn=no.
-	anchor := between(exec, "**Anchor check against BASE - a WARNING only.**", "**CI checks.**")
+	anchor := between(exec, "**Anchor check against BASE - a WARNING only.**", "**Chunk checks.**")
 	if !strings.Contains(anchor, executeAnchorRoute) {
 		add("the Step 4.6 anchor check must route with spawn=no - nothing is spawned before Start")
 	}
