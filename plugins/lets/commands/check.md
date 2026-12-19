@@ -380,7 +380,7 @@ The verdict is over the defects. An open REQUIRED scope proposal makes it at lea
 
 ## Step 4.5: JSON Output (--json only)
 
-If `--json` was provided, emit a structured object instead of the console report. The shape mirrors `/lets:review --json` so a consumer can parse either: same `verdict` values, same severity `tier` values, same `findings[]` fields (`id`, `title`, `tier`, `file`, `line`, `description`, `suggestion`, `agent`), same `summary` object keyed by reviewer. For check, the "reviewer" is always `"check"` and each finding also carries the originating `lens` as an extra field; there is no `systemic[]` array (inline check doesn't do cross-pattern detection - omit it).
+If `--json` was provided, emit a structured object instead of the console report. The shape mirrors `/lets:review --json` so a consumer can parse either: same `verdict` values, same severity `tier` values, same `findings[]` fields (`id`, `title`, `tier`, `file`, `line`, `description`, `suggestion`, `agent`, `recurring`), same `summary` object keyed by reviewer. For check, the "reviewer" is always `"check"` and each finding also carries the originating `lens` as an extra field; there is no `systemic[]` array (inline check doesn't do cross-pattern detection - omit it).
 
 ```json
 {
@@ -429,7 +429,7 @@ If clean (no issues) - skip, don't add noise to the task.
 
 ## Step 5.5: Apply Fixes (--fix only)
 
-Build the `apply-fixes` table from Step 3.5 - in team mode from the member report's CONFIRMED findings only - Remedy in your own words. In a team worktree the edits go to the implementer the Step 0 **Team mode** branch routed (`--solo` keeps them inline): a `member` or `spawn` line -> add its route result, `apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>`, to the call below. Then invoke `Skill(skill: "lets:apply-fixes", args: "source=check mode=<local|staged|last-commit|branch|pr|file|plan> base=<BASE> path=<path> [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]")`: `base` is the Step 1 `BASE` for `--branch`; in PR mode list the changed files of the PR diff Step 1 fetched, taken from that diff, in the conversation (`apply-fixes` PR scope) - never a new fetch, never a local merge-base; `path` for `--file` / `--plan`. Its output replaces the Output box.
+Build the `apply-fixes` table from Step 3.5 - in team mode from the member report's CONFIRMED findings only - Remedy in your own words; a marked finding's Finding cell carries its `recurring` (`apply-fixes` `## Input`). In a team worktree the edits go to the implementer the Step 0 **Team mode** branch routed (`--solo` keeps them inline): a `member` or `spawn` line -> add its route result, `apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>`, to the call below. Then invoke `Skill(skill: "lets:apply-fixes", args: "source=check mode=<local|staged|last-commit|branch|pr|file|plan> base=<BASE> path=<path> [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]")`: `base` is the Step 1 `BASE` for `--branch`; in PR mode list the changed files of the PR diff Step 1 fetched, taken from that diff, in the conversation (`apply-fixes` PR scope) - never a new fetch, never a local merge-base; `path` for `--file` / `--plan`. Its output replaces the Output box.
 
 ## Output
 

@@ -1000,7 +1000,8 @@ Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=review-{kin
       "file": "src/search.py",
       "line": 42,
       "description": "User input concatenated directly into SQL query",
-      "suggestion": "Use parameterized queries"
+      "suggestion": "Use parameterized queries",
+      "recurring": "<earlier round - shared cause, empty when unmarked>"
     }
   ],
   "proposals": [
@@ -1152,7 +1153,7 @@ Build the `apply-fixes` findings table from the verified set - Remedy in your ow
 | downgraded, a split vote, no usable vote (`verify_failed`), or not verified | `UNCLEAR` |
 | dropped (`refuted_findings[]` in `--workflow`) | `REFUTED` |
 
-Scope proposals never become fix rows - an open REQUIRED becomes an Open item row (it stops the run and the stop names the defects waiting on it); a RECOMMENDED is listed once at the end. Systemic findings and `[NIT]`s never enter the table - except one marked `recurring cause`, an Open item row (`apply-fixes` `## Input`): Step 6.5 only measures how far a pattern spreads, it does not verify the defect, and a systemic finding spans files outside the scope. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=<local|staged|last-commit|branch|pr|file> base=<BASE> path=<path> [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]")` - `apply=member` from the Fix flag's **Who edits** route - `base` is the Step 2 `BASE` for `--branch`; in PR mode list the changed files of the PR diff Step 2 fetched, taken from that diff, in the conversation (`apply-fixes` PR scope) - never a new fetch, never a local merge-base; `path` for `--file`. Its output replaces the Output box.
+Scope proposals never become fix rows - an open REQUIRED becomes an Open item row (it stops the run and the stop names the defects waiting on it); a RECOMMENDED is listed once at the end. Systemic findings and `[NIT]`s never enter the table - except one marked `recurring cause`, an Open item row whose Finding cell carries its `recurring` (`apply-fixes` `## Input`): Step 6.5 only measures how far a pattern spreads, it does not verify the defect, and a systemic finding spans files outside the scope. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=<local|staged|last-commit|branch|pr|file> base=<BASE> path=<path> [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]")` - `apply=member` from the Fix flag's **Who edits** route - `base` is the Step 2 `BASE` for `--branch`; in PR mode list the changed files of the PR diff Step 2 fetched, taken from that diff, in the conversation (`apply-fixes` PR scope) - never a new fetch, never a local merge-base; `path` for `--file`. Its output replaces the Output box.
 
 ---
 

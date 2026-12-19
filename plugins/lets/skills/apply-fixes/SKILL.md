@@ -18,7 +18,7 @@ Args: `source=<check|review|handoff|review-round> mode=<local|staged|last-commit
 
 **Scope proposals:** a RECOMMENDED one never becomes a row; an open REQUIRED one is an Open item row (Verdict `UNCLEAR`), so the run stops - the stop line reads `REQUIRED (lead-checked, not verified)` and names the defect rows that wait on the owner's answer.
 
-**Recurring cause:** a row whose finding is marked `recurring cause` (`skills/scope-block/SKILL.md` `## Finding classes and READY`) is an Open item row (Verdict `UNCLEAR`) whatever its verification short of `REFUTED` (a refuted one is skipped as Gate 1 says) - the owner picks restructure or patch; with source=review-round the owner's triage already picked.
+**Recurring cause:** a row whose finding is marked `recurring cause` (`skills/scope-block/SKILL.md` `## Finding classes and READY`; the caller carries the finding's `recurring` in the Finding cell) is an Open item row (Verdict `UNCLEAR`) whatever its verification short of `REFUTED` (a refuted one is skipped as Gate 1 says) - the owner picks restructure or patch; with source=review-round the owner's triage already picked.
 
 **PR scope** (`mode=pr`) - the caller lists, in this conversation, the changed files of the PR diff it reviewed, taken from that diff itself: never a new fetch (the PR may have moved) and never a local merge-base (it may be stale). No file is written for it.
 

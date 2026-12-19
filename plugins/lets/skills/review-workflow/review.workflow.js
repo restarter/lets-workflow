@@ -297,21 +297,23 @@ const systemic = pool.filter(f => f.systemic).sort((x, y) => isRecurring(y) - is
 const regular = pool.filter(f => !f.systemic && (f.tier !== 'NIT' || smallDiff || isRecurring(f)))
 // Dedupe by file::title, keep highest tier, and MERGE the attributions of every agent who raised it
 // (agents[]) so the summary reflects convergence, not just the single survivor's agent.
-// The marked copy carries the structural remedy: when an unmarked copy wins the tier, keep that remedy too.
-const withRemedy = (win, other) => (rec(win.recurring) || !rec(other.recurring) || !rec(other.suggestion))
-  ? win.suggestion
-  : `${rec(win.suggestion)}${rec(win.suggestion) ? '\n' : ''}Structural fix (recurring cause): ${rec(other.suggestion)}`
+// The marked copy carries the structural remedy in its own field: the first marked copy's suggestion,
+// kept across every merge and appended to the winner's suggestion ONCE after the loop.
+const remedyOf = f => (isRecurring(f) ? rec(f.suggestion) : '')
 const byKey = new Map()
 for (const f of regular) {
   const key = `${f.file || ''}::${String(f.title).toLowerCase().trim()}`
   const prev = byKey.get(key)
-  if (!prev) { byKey.set(key, { ...f, agents: [f.agent] }); continue }
+  if (!prev) { byKey.set(key, { ...f, remedy: remedyOf(f), agents: [f.agent] }); continue }
   if (!prev.agents.includes(f.agent)) prev.agents.push(f.agent)
   const recurring = rec(prev.recurring) || rec(f.recurring)
-  if (TIER_RANK[f.tier] < TIER_RANK[prev.tier]) byKey.set(key, { ...f, suggestion: withRemedy(f, prev), recurring, agents: prev.agents })
-  else { prev.suggestion = withRemedy(prev, f); prev.recurring = recurring }
+  const remedy = prev.remedy || remedyOf(f)
+  if (TIER_RANK[f.tier] < TIER_RANK[prev.tier]) byKey.set(key, { ...f, recurring, remedy, agents: prev.agents })
+  else { prev.recurring = recurring; prev.remedy = remedy }
 }
-const deduped = [...byKey.values()].sort((x, y) => TIER_RANK[x.tier] - TIER_RANK[y.tier])
+const deduped = [...byKey.values()].map(({ remedy, ...f }) => (remedy && remedy !== rec(f.suggestion)
+  ? { ...f, suggestion: `${rec(f.suggestion)}${rec(f.suggestion) ? '\n' : ''}Structural fix (recurring cause): ${remedy}` }
+  : f)).sort((x, y) => TIER_RANK[x.tier] - TIER_RANK[y.tier])
 
 // Stage 3: adversarial verification of BLOCKER/SUGGESTION findings.
 phase('Verify')
