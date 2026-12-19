@@ -271,7 +271,7 @@ func TestPlanLookupGuards(t *testing.T) {
 // it reads from the description plus the comments.
 func TestScopeAskRule(t *testing.T) {
 	for file, needs := range map[string][]string{
-		"skills/scope-block/SKILL.md":           {"otherwise the plan's Goal when a plan exists, else the task description", "It names another task -> not this plan", "No task id known -> nothing to compare", "every newer comment that changes what is asked", "the caller's `task=` counts only when there is no such line", "VERDICT (review, plan review, check) = over the defects only"},
+		"skills/scope-block/SKILL.md":           {"otherwise the plan's Goal when a plan exists, else the task description", "It names another task -> not this plan", "No task id known -> nothing to compare", "every newer comment that changes what is asked", "the caller's `task=` when the line names it (a plan can cover several tasks)", "it passes detect-task's id gate first", "VERDICT (review, plan review, check) = over the defects only"},
 		"commands/review.md":                    {"`## Inputs` item 5", "the checked-out branch is not the PR's", "pass `spec=task plan=auto` with the id - the one the user named (`--spec <task-id>` or **Other**)", "**Whose plan it is:** found by the lookup"},
 		"commands/handoff.md":                   {"`## Inputs` item 5", "plan=<the Step 3 plan, else auto; none for another branch's PR with no id>", "**Whose plan it is**, before any fact is taken from it", "run Step 4's `detect-task` call first"},
 		"commands/check.md":                     {"**Whose plan it is:** found by the lookup", "[ pr=yes in PR mode]"},
