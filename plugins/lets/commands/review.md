@@ -802,7 +802,7 @@ Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/review-workflow/review.work
 
 The skeleton is a committed asset in the `review-workflow` skill (`skills/review-workflow/review.workflow.js`) - NOT reproduced inline. `${CLAUDE_PLUGIN_ROOT}` is substituted at command-load time, so this markdown already carries the literal absolute path. The script is static; all per-review data travels in `args`. See `skills/review-workflow/SKILL.md` for the `args` contract and the stage flow (fan-out -> dedupe -> verify -> aggregate).
 
-The skeleton's stages: **(1) Review** - fan out `lets:<name>` agents (structured `FINDING_SCHEMA`); **(2) Reduce** - split systemic (any tier) into its own section, NIT-filter the rest (unless small diff), dedupe keep-highest-tier, sort; **(3) Verify** - per BLOCKER/SUGGESTION, fan out `lets:skeptic` (2, or 3 for BLOCKER) with the asymmetric drop rule (Step 6.6); **(4) Aggregate** - verdict over the verified set, summary, `counts` incl. `refuted`. Scope proposals (`class` `required` | `recommended`) are split first, never verified, a REQUIRED with an empty `consequence` becomes RECOMMENDED. It returns `{ verdict, verdict_note, findings, proposals, systemic, summary, counts }`.
+The skeleton's stages: **(1) Review** - fan out `lets:<name>` agents (structured `FINDING_SCHEMA`); **(2) Reduce** - split systemic (any tier) into its own section, NIT-filter the rest (unless small diff or marked `recurring cause`), dedupe keep-highest-tier, sort; **(3) Verify** - per BLOCKER/SUGGESTION, fan out `lets:skeptic` (2, or 3 for BLOCKER) with the asymmetric drop rule (Step 6.6); **(4) Aggregate** - verdict over the verified set, summary, `counts` incl. `refuted`. Scope proposals (`class` `required` | `recommended`) are split first, never verified, a REQUIRED with an empty `consequence` becomes RECOMMENDED. It returns `{ verdict, verdict_note, findings, proposals, systemic, summary, counts }`.
 
 **The workflow runs in the BACKGROUND.** The tool returns immediately with a task ID / `runId` - NOT the aggregate. Do not try to read findings from the tool's immediate return. The fan-out continues in the background and a `<task-notification>` arrives when it completes; the orchestrator is re-invoked at that point. Optionally tell the user "Review fan-out running in the background - {N} agents" so the wait is visible (they can watch via `/workflows`).
 
@@ -824,8 +824,8 @@ When the workflow's completion notification arrives, the orchestrator resumes wi
 Wait for all agents, then `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names={the names opened in Step 5}")`, and each member with `op=receive`. READ EVERY REPORT IN FULL - the steps below run over the reports read, never over final texts. Keep every `GAP` for Step 8 / 9.
 
 1. **Separate systemic and scope proposals first:** Split scope proposals (the reviewers' `### Scope proposals`: REQUIRED, RECOMMENDED) out of the findings BEFORE anything else - they are never tiered, filtered or verified (Step 6.6 sees defects only; scope belongs to the owner). Dedupe them by file + title, REQUIRED first; a REQUIRED with no named consequence becomes RECOMMENDED. Then split `[SYSTEMIC]` findings into their own section BEFORE any tier filter. The systemic instruction downgrades tier by one, so a `[SUGGESTION]`-systemic arrives as `[NIT]`; filtering NITs first would drop it before the split can capture it.
-2. **Filter:** From the regular (non-systemic) findings, keep [BLOCKER] and [SUGGESTION]. Include [NIT] only for small diffs (<50 lines)
-3. **Dedupe:** Remove duplicate issues found by multiple agents. When deduplicating, keep the highest tier (BLOCKER > SUGGESTION > NIT) and a `recurring cause` mark any copy carries
+2. **Filter:** From the regular (non-systemic) findings, keep [BLOCKER] and [SUGGESTION]. Include [NIT] only for small diffs (<50 lines) or when marked `recurring cause` (`skills/scope-block/SKILL.md` `## Finding classes and READY`)
+3. **Dedupe:** Remove duplicate issues found by multiple agents. When deduplicating, keep the highest tier (BLOCKER > SUGGESTION > NIT) and a `recurring cause` mark any copy carries; when the surviving copy is unmarked, it also keeps the marked copy's structural fix
 4. **Prioritize:** a `recurring cause` first (`skills/scope-block/SKILL.md` `## Finding classes and READY`), then by tier ([BLOCKER] first, then [SUGGESTION], then [NIT])
 5. **Count:** Tally issues by category
 6. **Number:** ids run `1..N` over the findings in rendered order across tiers, then `N+1..` over the scope proposals (REQUIRED first) - so "fix 2 and 5" names one thing
@@ -1511,7 +1511,7 @@ Whatever the verdict, this command ends here; fixes go into the plan file only.
 
 - Use `gh` CLI for GitHub operations
 - Always use full git SHA in links
-- Filter by tier: keep [BLOCKER] and [SUGGESTION], skip [NIT] for large diffs
+- Filter by tier: keep [BLOCKER] and [SUGGESTION], skip [NIT] for large diffs, unless marked `recurring cause`
 - For PR: post comment even if no issues (confirms review happened)
 - For local: show full report in console + save to file
 - Agents define their own expertise, tiered scoring, output format, and mode behavior in agents/*.md

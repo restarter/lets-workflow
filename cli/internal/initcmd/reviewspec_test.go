@@ -138,6 +138,27 @@ func TestRecurringCauseBoundary(t *testing.T) {
 	if !strings.Contains(region(t, js, "review.workflow.js systemic split", "const systemic =", "\n"), "isRecurring") {
 		t.Error("review.workflow.js: the systemic list no longer puts a recurring cause first")
 	}
+	if !strings.Contains(core, "at any tier") {
+		t.Error("scope-block CORE: lost `at any tier` - a NIT filter or an issue cap drops a recurring cause again")
+	}
+	if !strings.Contains(region(t, js, "review.workflow.js NIT filter", "const regular =", "\n"), "isRecurring(f)") {
+		t.Error("review.workflow.js: the NIT filter drops a recurring cause again")
+	}
+	dedupe := region(t, js, "review.workflow.js dedupe", "const byKey = new Map()", "const deduped =")
+	if !strings.Contains(dedupe, "suggestion: withRemedy(f, prev)") {
+		t.Error("review.workflow.js: the dedupe tier-win branch no longer keeps the marked copy's structural remedy")
+	}
+	if !strings.Contains(dedupe, "prev.suggestion = withRemedy(prev, f)") {
+		t.Error("review.workflow.js: the dedupe keep-first branch no longer keeps the marked copy's structural remedy")
+	}
+	reviewMD := readPlugin(t, filepath.Join("commands", "review.md"))
+	if !strings.Contains(region(t, reviewMD, "review.md Step 6 filter", "2. **Filter:**", "\n"), "recurring cause") {
+		t.Error("review.md Step 6: the NIT filter drops a recurring cause again")
+	}
+	checkMD := readPlugin(t, filepath.Join("commands", "check.md"))
+	if !strings.Contains(region(t, checkMD, "check.md issue cap", "Max 5 issues**", "\n"), "recurring cause") {
+		t.Error("check.md: the 5-issue cap drops a recurring cause again")
+	}
 	if strings.Contains(funcBody(t, js, "function skepticPrompt"), "recurring") {
 		t.Error("review.workflow.js: skepticPrompt sees `recurring` - earlier rounds would become a refute ground")
 	}

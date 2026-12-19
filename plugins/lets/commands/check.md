@@ -336,9 +336,9 @@ FINDING BAR: A finding names a concrete failing case - the input or state and th
 Classify each finding:
 - **[BLOCKER]** - Bug, security issue, or rule violation - always report
 - **[SUGGESTION]** - Concern experienced developers would flag - report
-- **[NIT]** - Minor improvement - skip in quick check
+- **[NIT]** - Minor improvement - skip in quick check (a `recurring cause` is reported anyway)
 
-**Only report [BLOCKER] and [SUGGESTION]. Max 5 issues** - defects only: scope proposals (`### Scope proposals`, the judge line of the SCOPE block) are listed apart and never count toward the 5.
+**Only report [BLOCKER] and [SUGGESTION]. Max 5 issues** - a `recurring cause` (`skills/scope-block/SKILL.md` `## Finding classes and READY`) is reported at any tier and never cut by the 5; defects only: scope proposals (`### Scope proposals`, the judge line of the SCOPE block) are listed apart and never count toward the 5.
 
 ## Step 3.5: Verify Findings (--fix only)
 
