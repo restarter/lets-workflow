@@ -1,6 +1,8 @@
 package initcmd
 
 import (
+	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -53,6 +55,9 @@ func executeChecksProblems(exec string) []string {
 	if !strings.Contains(final, "at `{start}`") || !strings.Contains(final, "worktree add --detach") {
 		add("Step 5-F must judge a failure by running the check at {start} in a detached worktree")
 	}
+	if strings.Contains(exec, "**Start commit:**") || !strings.Contains(final, "never `HEAD`") {
+		add("the baseline must come from the Step 5-F block, never from HEAD")
+	}
 	if !strings.Contains(between(exec, "**Fallback:**", "The plan file provides the roadmap"), "Step 5-F") {
 		add("the Fallback list must go to Step 5-F after the last task")
 	}
@@ -93,6 +98,115 @@ func TestExecuteChecks(t *testing.T) {
 	}
 }
 
+// TestExecuteBaseline runs Step 5-F's baseline block: it must never print a commit that holds the
+// run's own work, also after a rebase made take-task reset start: to HEAD.
+func TestExecuteBaseline(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash not on PATH")
+	}
+	src := readPlugin(t, filepath.Join("commands", "execute.md"))
+	fences := bashFences(region(t, src, "execute.md", "## Step 5-F: Final checks (both paths)", "## Step 5-D"))
+	if len(fences) == 0 || !strings.Contains(fences[0], "BASELINE:") {
+		t.Fatal("Step 5-F must open with the bash block that prints BASELINE:")
+	}
+	for _, c := range []struct {
+		name, branch string
+		commits      int    // run commits on top of the base
+		start        string // task-state start: "base", "first" (the first run commit), "head" or ""
+		footer       bool   // the run's commits carry Task: lets-x.1
+		old          bool   // an earlier life of the task was committed before the base
+		other        bool   // a look-alike id (lets-xa1) was committed before the base, after the plan
+		lets         bool   // the stub lets answers "worktree base"
+		want         string // "base" or "none"
+	}{
+		{"feature branch, start reset to HEAD", "feature/lets-x-y", 2, "head", false, false, false, true, "base"},
+		{"feature branch, no task state", "feature/lets-x-y", 2, "", false, false, false, true, "base"},
+		{"feature branch without commits", "feature/lets-x-y", 0, "base", false, false, false, true, "none"},
+		{"feature branch, no base resolved", "feature/lets-x-y", 2, "base", false, false, false, false, "none"},
+		{"merge branch, older start", "main", 2, "base", false, false, false, true, "base"},
+		{"merge branch, start reset to HEAD", "main", 2, "head", false, false, false, true, "none"},
+		{"merge branch, no start", "main", 2, "", false, false, false, true, "none"},
+		{"merge branch, start reset between run commits", "main", 2, "first", true, false, false, true, "base"},
+		{"merge branch, start reset to HEAD, Task footers", "main", 2, "head", true, false, false, true, "base"},
+		{"merge branch, reopened task", "main", 2, "base", true, true, false, true, "base"},
+		{"merge branch, reopened task, start reset", "main", 2, "head", true, true, false, true, "base"},
+		{"merge branch, look-alike task id", "main", 2, "base", true, false, true, true, "base"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			when := "2026-01-01T00:00:00Z" // before the plan's date, 2026-01-15
+			git := func(args ...string) string {
+				cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...)
+				cmd.Env = append(os.Environ(), "GIT_AUTHOR_DATE="+when, "GIT_COMMITTER_DATE="+when)
+				out, err := cmd.CombinedOutput()
+				if err != nil {
+					t.Fatalf("git %v: %v %s", args, err, out)
+				}
+				return strings.TrimSpace(string(out))
+			}
+			git("init", "-q", "-b", "main")
+			if c.old {
+				git("commit", "-q", "--allow-empty", "-m", "root")
+				git("commit", "-q", "--allow-empty", "-m", "old\n\nTask: lets-x.1")
+			}
+			if c.other {
+				when = "2026-01-20T00:00:00Z"
+				git("commit", "-q", "--allow-empty", "-m", "root")
+				git("commit", "-q", "--allow-empty", "-m", "other\n\nTask: lets-xa1")
+			}
+			git("commit", "-q", "--allow-empty", "-m", "base")
+			shas := map[string]string{"base": git("rev-parse", "HEAD"), "none": "none"}
+			if c.branch != "main" {
+				git("checkout", "-q", "-b", c.branch)
+			}
+			when = "2026-02-01T00:00:00Z"
+			msg := "run"
+			if c.footer {
+				msg = "run\n\nTask: lets-x.1"
+			}
+			for i := range c.commits {
+				git("commit", "-q", "--allow-empty", "-m", msg)
+				if i == 0 {
+					shas["first"] = git("rev-parse", "HEAD")
+				}
+			}
+			shas["head"] = git("rev-parse", "HEAD")
+			if c.start != "" {
+				state := filepath.Join(dir, ".lets", "sessions")
+				if err := os.MkdirAll(state, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				f := filepath.Join(state, ".task-"+strings.ReplaceAll(c.branch, "/", "-"))
+				if err := os.WriteFile(f, []byte("task: lets-x\nstart: "+shas[c.start]+"\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// The remote choice is Go's (internal/gitutil); a stub stands in for the binary.
+			bin := t.TempDir()
+			stub := "#!/bin/sh\nexit 1\n"
+			if c.lets {
+				stub = "#!/bin/sh\n[ \"$*\" = 'worktree base --json' ] || exit 1\nprintf '{\\n  \"sha\": \"" + shas["base"] + "\",\\n  \"fetched\": true\\n}\\n'\n"
+			}
+			if err := os.WriteFile(filepath.Join(bin, "lets"), []byte(stub), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command("bash", "-c", strings.NewReplacer("{LETS_MERGE_BRANCH}", "main", "{TASK_ID}", "lets-x.1", "{PLAN_USED}", "/p/.lets/plans/2026-01-15-0000-lets-x-plan.md").Replace(fences[0]))
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("baseline block: %v\n%s", err, out)
+			}
+			if got, want := strings.TrimSpace(string(out)), "BASELINE: "+shas[c.want]; got != want {
+				t.Errorf("got %q, want %q", got, want)
+			}
+		})
+	}
+}
+
 // TestExecuteChecks_Mutants proves each guard of executeChecksProblems can fail.
 func TestExecuteChecks_Mutants(t *testing.T) {
 	exec := readPlugin(t, filepath.Join("commands", "execute.md"))
@@ -106,7 +220,8 @@ func TestExecuteChecks_Mutants(t *testing.T) {
 		{"5-D.8 drops its Step 5-F call", "Step 5-F first (once per head); it returns to this section's Run review gate.", "the run review.", "5-D.8 must go to Step 5-F"},
 		{"the rules-first sentence is dropped", "The project's own rules decide first", "The CI files decide first", "The project's own rules decide first"},
 		{"CI CHECKS is reintroduced", "Never run a FINAL CHECKS command", "CI CHECKS: make test\nNever run a FINAL CHECKS command", "CI CHECKS"},
-		{"Step 5-F restores the path-only rule", "judged by running that same check once at `{start}` in a temporary detached worktree (`git worktree add --detach", "its output names only paths this run did not change (`git diff --name-only", "judge a failure by running the check at {start}"},
+		{"Step 5-F restores the path-only rule", "judged by running that same check once at `{start}` in the baseline worktree", "its output names only paths this run did not change", "judge a failure by running the check at {start}"},
+		{"the baseline returns to HEAD", "and never `HEAD`: a resumed", "or `HEAD`: a resumed", "never from HEAD"},
 		{"the Fallback list drops Step 5-F", "6. After the last task -> Step 5-F,", "6. After the last task,", "Fallback list must go to Step 5-F"},
 		{"5-D.8 drops once per head", "Step 5-F first (once per head)", "Step 5-F first", "once per head"},
 		{"5-D.9 drops Step 5-F passed", "Step 5-F passed, ", "", "5-D.9 must require Step 5-F"},

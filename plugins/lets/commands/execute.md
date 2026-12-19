@@ -373,7 +373,6 @@ Present the plan summary to the user, then enter plan mode.
 **Key files:** {top 3-5 files from plan}
 **Final checks:** {FINAL CHECKS | none found}
 **Started:** {time} ({anchor})
-**Start commit:** {`git rev-parse HEAD` at the execute start}
 
 Entering plan mode to create an execution strategy.
 ```
@@ -421,7 +420,7 @@ AskUserQuestion(
 - **Under `--auto`** (unattended - cannot ask): a deviation is a HARD-STOP. Write the `blocked` marker, fire the execute-blocked notify (`--title 'Execute blocked — plan deviation'`, body = the one-line expected vs actual), and halt. Never adapt silently.
 
 **Fallback:** If `EnterPlanMode` tool is not available or returns an error, skip plan mode tools entirely. Instead:
-1. Present the plan summary (its Started and Start commit lines included), then Ask: input - ask in words "Start implementing?" and WAIT - no edit before an explicit yes (this replaces the plan-mode approval as the one code-write approval)
+1. Present the plan summary (its Started line included), then Ask: input - ask in words "Start implementing?" and WAIT - no edit before an explicit yes (this replaces the plan-mode approval as the one code-write approval)
 2. Present each plan task one by one with files to change and expected outcome
 3. Implement the task; pause for the user's review before the next one only in the step-by-step mode the owner picked in Step 4.5 - straight-through and `--auto` go on without a pause
 4. Commit at the commit points the plan indicates, by the Step 4.5 mode: straight-through or auto -> `Skill(skill: "lets:commit", args: "approved=run")` (the `run` grant: no commit question at any level, `strict` included); step-by-step -> `Skill(skill: "lets:commit", args: "approved=plan-files")` (no grant: it confirms each commit at `strict`)
@@ -434,11 +433,43 @@ The plan file provides the roadmap; the plan-mode approval (or the Start gate) a
 
 Run every `FINAL CHECKS` command (Step 4) once, from the repository root, on the final head - name `git rev-parse --short HEAD` with the results - and record its start and end (`## Progress and time`). Per check:
 - **pass** -> its line in the result.
-- **fail, pre-existing** - judged by running that same check once at `{start}` in a temporary detached worktree (`git worktree add --detach <tmp under .lets/cache> {start}`, run it there, `git worktree remove <tmp>`) - never a checkout in the task tree; `{start}` = the inline run's start commit, recorded in Step 5, or the first chunk's `base`. Compare the failure SETS, read from the two outputs (failing test names, lint findings - no parser): pre-existing only when the head's failures are the same set as the baseline's -> reported as `pre-existing` with its output; never fixed here, never a stop. Any failure present only at the head is caused by the run. A baseline that cannot run (setup, dependencies, build) is inconclusive -> treated as caused by the run, and the report names the check and why the baseline could not run.
+- **fail, pre-existing** - judged by running that same check once at `{start}` in the baseline worktree (**Baseline** below) - never a checkout in the task tree. Compare the failure SETS, read from the two outputs (failing test names, lint findings - no parser): pre-existing only when the head's failures are the same set as the baseline's -> reported as `pre-existing` with its output; never fixed here, never a stop. Any failure present only at the head is caused by the run. A baseline of `none`, or one that cannot run (setup, dependencies, build), is inconclusive -> treated as caused by the run, and the report names the check and why the baseline could not run.
 - **fail, caused by the run** -> fix it, then run the FULL `FINAL CHECKS` list again on the new head:
   - inline: an own failure - fix it inside the plan, add a `**Deviation:**` note under the last task, commit through the Step 4.5 mode's commit (`approved=run` straight-through / auto, `approved=plan-files` step-by-step);
-  - delegated: this session writes no code - the failure output becomes a fix chunk `f<n>` built as 5-D.8 **Correct** builds one (allowlist = the paths the failure names, `risk: high`, `op=next`), under the run's gate policy.
+  - delegated: this session writes no code - the failure output becomes a fix chunk `f<n>` built as 5-D.8 **Correct** builds one (allowlist = the paths the fix names, chosen by the lead from the failure and the files the run's commits changed, `risk: high`, `op=next`), under the run's gate policy.
   - A fix that changes the plan's approach is a deviation stop; the same check failing a third time is the 3-failures stop; under `--auto` an unfixable failure is a hard stop (blocked marker + notify).
+
+**Baseline.** Both paths: `{start}` here = the `BASELINE` this block prints - computed again on every run, never taken from context or the run record, and never `HEAD`: a resumed run's `HEAD`, and a first chunk's `base` after a re-plan, already hold the run's own commits. Earlier commits of the same branch count as the run's. `{PLAN_USED}` is the plan this run executes, as in Step 6.
+
+```bash
+B=$(git branch --show-current); H=$(git rev-parse HEAD); START=""
+if [ "$B" != "{LETS_MERGE_BRANCH}" ]; then
+  S=$(lets worktree base --json 2>/dev/null | sed -n 's/.*"sha": *"\([0-9a-f]*\)".*/\1/p' | head -1)   # Go picks the remote
+  [ -n "$S" ] && START=$(git merge-base "$S" HEAD 2>/dev/null)
+else
+  LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel); BRANCH_SLUG=$(echo "$B" | tr '/' '-')
+  TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
+  START=$(sed -n 's/^start: //p' "$TASK_FILE" 2>/dev/null | head -1)
+  git merge-base --is-ancestor "${START:-none}" HEAD 2>/dev/null || START=""
+  # start: can be reset mid-run (a task switch): step back before this task's oldest commit since the plan was written
+  D=$(basename '{PLAN_USED}' | sed -n 's/^\(....-..-..\)-\([0-9][0-9]\)\([0-9][0-9]\)-.*/\1 \2:\3/p')
+  I=$(printf '%s' '{TASK_ID}' | sed 's/\./\\./g')   # a dot in an id is a dot, not "any character"
+  F=""; [ -n "$D" ] && F=$(git log --since="$D" --format=%H --grep="^Task: $I\$" HEAD | tail -1)
+  [ -n "$F" ] && git merge-base --is-ancestor "$F" "${START:-HEAD}" && START=$(git rev-parse -q --verify "$F^")
+fi
+[ "$START" = "$H" ] && START=""
+echo "BASELINE: ${START:-none}"
+```
+
+Run the failed check in a worktree of its own; inline, `{RUN}` is the first 6 characters of `$CLAUDE_CODE_SESSION_ID`, as in 5-D:
+
+```bash
+W="$(git rev-parse --show-toplevel)/.lets/cache/baseline-{TASK_ID}-{RUN}"
+git worktree remove --force "$W" 2>/dev/null   # this run's own leftover
+git worktree add --detach "$W" '{start}'
+```
+
+Afterwards `git worktree remove --force` on exactly that path: a check leaves untracked files there, and this run created it, detached, with no commits.
 
 `FINAL CHECKS` is `none found` -> one line `Final checks: none found`, and go on.
 
