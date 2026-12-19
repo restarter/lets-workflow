@@ -167,7 +167,7 @@ LETS ships **15 specialized agents**. You don't have to pick them by hand — th
 | qa | Test strategy, coverage, assertion quality, mocking |
 | compliance | Project standards and conventions (`CLAUDE.md`, style) |
 | docs | Documentation sync, README accuracy, changelog |
-| pragmatist | ROI analysis, overengineering detection, scope creep |
+| pragmatist | ROI analysis, overengineering detection, scope guardian - weighs proportion against what the task actually asked |
 | git-historian | Blame analysis, past-decision context, change patterns |
 | explorer | Codebase mapping, pattern discovery (used in `/lets:plan`) |
 | implementer | Full-stack implementation (used by `/lets:execute` delegated runs and a standing team's `/lets:team spawn implementer`) |

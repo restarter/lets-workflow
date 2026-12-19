@@ -31,6 +31,7 @@ A multi-stage chain so per-agent opinions never enter the conversation - only th
 | `decision` | string | what is being decided |
 | `options` | `[{id, text}]` | the options under consideration (keep `id` simple: `A`, `B`, ...) |
 | `constraints` | string | time / compat / legacy / budget context |
+| `scopeBlock` | string | the rendered SCOPE block (`advise`) from the `scope-block` skill, or empty; interpolated as `scopeText` after CONSTRAINTS in the opinion and challenge prompts |
 | `projectRoot` | string | absolute project root (agents must not read outside it) |
 | `claudeMd` | string | CLAUDE.md context |
 

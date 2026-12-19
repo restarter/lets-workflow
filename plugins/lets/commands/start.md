@@ -336,6 +336,12 @@ If the user picks a `/lets:*` option, auto-invoke it via the `Skill` tool per th
 
 After task is selected and branch is ready, show reminders and welcome box.
 
+When the owner states a limit or a working mode for this task - in any words ("fast, no ceremony, it's burning", "I'll test it myself", "no big new machinery") - record it at once, append-only (never set-field; newest of each tag wins; after a plan exists it is read on top of the plan, labelled with its date - `lets:scope-block`). Tracker protocol: `Skill(skill: "lets:protocol-tracker")` before this block, unless its text is in your current context.
+
+```lets-tracker
+comment-add task=<id> body="[scope-limit] <owner's words>"   # a limit; use [mode] for a working mode
+```
+
 ## Main Mode (--main / --assistant)
 
 A persistent project-assistant / personal-PM session stance. NOT tied to a task. Read + triage only on `$LETS_MERGE_BRANCH`.

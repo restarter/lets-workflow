@@ -13,7 +13,7 @@ LETS ships 15 specialized agents. You don't have to pick them — the commands t
 | qa | Test strategy, coverage, assertions | Test files, testing patterns |
 | compliance | Project standards, conventions | Always included in reviews |
 | docs | Documentation sync, README accuracy | Always included in reviews |
-| pragmatist | ROI analysis, overengineering detection | Large changes (over ~200 lines) |
+| pragmatist | ROI analysis, overengineering detection, scope guardian (anchored on the task's SCOPE block) | Large changes (over ~200 lines); plan reviews; a hand-off review round that carries a scope proposal; the run review of a delegated `at-end` / `high-only` execute run |
 | git-historian | Blame analysis, change patterns | Changes to existing code |
 | explorer | Codebase mapping, pattern discovery | Used during `/lets:plan` |
 | implementer | Full-stack implementation | Used by `/lets:execute` delegated runs and a standing team's `/lets:team spawn implementer` |
@@ -23,6 +23,8 @@ LETS ships 15 specialized agents. You don't have to pick them — the commands t
 ## How agents work
 
 **Dynamic selection.** Commands analyze the change (or the plan, or the question) and select only the relevant experts. The security agent won't review a docs-only PR; the database agent won't review CSS.
+
+**Everyone judges against the task's scope.** Every agent a command dispatches gets one SCOPE block - the ask, the plan's Non-Goals, the owner's limits, the working mode - built once by the internal `scope-block` skill, plus a detail file it can Read (the inline ask is a summary, not the whole description). Reviewers file a *defect* (wrong inside the scope, with a concrete failing case) or a *scope proposal* (REQUIRED with a named consequence, or RECOMMENDED with its size); only you change the scope. The skeptic gets a narrower version, because its only lever is real / not real. Commands that judge something outside the task (backlog, research) say so with a `SCOPE-EXEMPT` line, and a soft test keeps every dispatch honest.
 
 **Tiered scoring.** Findings are `[BLOCKER]` (must fix), `[SUGGESTION]` (should fix), or `[NIT]` (nice to have). Agents are tuned to skip the obvious and focus on what matters — no noise.
 

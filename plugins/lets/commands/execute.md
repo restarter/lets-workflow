@@ -523,7 +523,7 @@ Before the first spawn, write `.lets/cache/delegated-run-{TASK_ID}.json` (`.lets
   "model": null,
   "caller": [ { "task": 0, "state": "pending" } ],
   "groups": [ { "id": "a", "agent": "impl-{RUN}", "generation": 1, "isolation": null, "base": null, "agent_id": null, "dismissed": false, "team": null, "agent_branch": null, "agent_worktree_path": null, "integrated_source": null } ],
-  "analysts": { "explorer": { "agent": "explorer-{RUN}", "agent_id": null, "dismissed": false }, "skeptic": { "agent": "skeptic-{RUN}", "agent_id": null, "dismissed": false }, "architect": { "agent": "architect-{RUN}", "agent_id": null, "dismissed": false } },
+  "analysts": { "explorer": { "agent": "explorer-{RUN}", "agent_id": null, "dismissed": false }, "skeptic": { "agent": "skeptic-{RUN}", "agent_id": null, "dismissed": false }, "architect": { "agent": "architect-{RUN}", "agent_id": null, "dismissed": false }, "pragmatist": { "agent": "pragmatist-{RUN}", "agent_id": null, "dismissed": false } },
   "chunks": [
     { "id": "c1", "tasks": [1, 2], "group": "a", "risk": "high", "allowlist": ["path/a", "path/b"], "allowlist_amendments": [], "agent": "impl-{RUN}", "generation": 1, "base": null, "agent_branch": null, "agent_worktree_path": null, "commit_sha": null, "dispatched_at": null, "accepted_at": null, "corrections": [], "review_sha": null, "accepted_sha": null, "picked_sha": null, "patch_path": null, "phase": "pending", "round": 0, "nudged": false, "next_pending": false, "report": null, "status": null, "reason": null, "received": null, "patch_sha": null, "check": null, "skeptic": null, "domain": {}, "accepted_by": null, "committed_by": null, "commit": null }
   ]
@@ -543,17 +543,15 @@ Walk the Step 4.6 split:
 - **Caller task** -> wait until every group has no chunk open, record its `state: running`, run it here, now, exactly as the plan writes it - except a command Step 4 deferred to Step 5-F, which is not run here - then record `state: done`.
 - **Chunk** -> record `base` = `git rev-parse HEAD` and `phase: running`, write its brief, hand it to its group's agent (below), and end the turn - the report arrives as the agent's message (5-D.5 says what counts as one).
 
-The brief, `.lets/cache/chunk-{TASK_ID}-{RUN}-{chunk}.md`:
+The SCOPE block (goal, non-goals, owner limits, working mode) is built ONCE per run, at the first 5-D.4 dispatch: `Skill(skill: "lets:scope-block", args: "task={TASK_ID} plan=<the run's plan path>")`, reused for every chunk. The brief, `.lets/cache/chunk-{TASK_ID}-{RUN}-{chunk}.md`:
 
 ```
 MODE: {solo | isolated | pipelined}
 TASK: {TASK_ID}   PLAN: {plan path}   RUN: {RUN}   CHUNK: {chunk} (group {group})
-GOAL: {the plan's Goal line}
+{scope_block: build}
 APPROACH: {the plan's Approach line}
 KEY DECISIONS (all bind you):
 {the plan's Key Decisions section, verbatim}
-OUT OF SCOPE:
-{the plan's Non-Goals section, verbatim}
 YOU MAY WRITE ONLY:
 {the chunk's allowlist, one path per line}
 CORRECTIONS: your reviewer may send corrections for this chunk. Each arrives as an AMENDMENT to this brief and changes what it names, within YOU MAY WRITE ONLY - or within a path the AMENDMENT itself adds to it; one that needs any other file is a deviation. The one path you may add yourself is a test file a Verify needs: name it in your report's **Deviation (resolved)** block.
@@ -894,6 +892,8 @@ A chunk `accepted` with any of its `### Task` headings not yet `[DONE]` -> mark 
 ### 5-D.8 Run review (`at-end` and `high-only`)
 
 Every chunk `accepted` and every caller task `done` -> Step 5-F first (once per head); it returns to this section's Run review gate. Under `gate_policy` `at-end` or `high-only` - before completion the owner sees the finished run (under `per-commit` every chunk was already reviewed: go to Step 5-F, then 5-D.9). The order is Run review -> Completion. Show, as the preview of the first option, a first line `Final checks on {short sha}: {results}`, then the commits in `{start}..HEAD` (`{start}` = the first chunk's `base`: `git log --format='%h %s' {start}..HEAD`), each with its chunk's report file, `risk`, `check`, `skeptic`, `accepted_by`, `committed_by` and any deviation it went through - a chunk with a `GAP` check or a `missing-report` is listed first and never shown as clean:
+
+**Scope guardian.** Before the question, one run analyst `pragmatist-{RUN}` through member-run, as `explorer-{RUN}` / `skeptic-{RUN}`: `Skill(skill: "lets:member-run", args: "op=route command=execute roles=pragmatist fallback=run")`. Input: the `{start}..HEAD` diff, the plan path and `{scope_block: judge}` (`lets:scope-block`, `plan=` the run's plan). The hand-over is a brief file `.lets/cache/pragmatist-{TASK_ID}-{RUN}.md` with its own `REPORT_FILE:` line, and the report is `.lets/cache/run-{TASK_ID}-{RUN}-pragmatist-n{round}.md` (`{round}` = 0, one more each time this review returns after a fix chunk); the member-run call passes the same absolute path as `report-file=`. The route's answer is sent and read as 5-D.5 **Who checks** does for the skeptic: a `member` line -> `op=next scope=<callsign> name=<name> id=<agentId>`; a `spawn` line -> `op=spawn scope=<c> name=<name> role=lets:pragmatist brief-file=<brief> report-file=<path>` (append its `Member:` line to the team file `## 7`); a `run` line -> `op=spawn scope=run-{RUN}` the first time, `op=next scope=run-{RUN} name=pragmatist-{RUN} id={agent_id}` after; then `op=receive` on every notification, READ EVERY REPORT IN FULL. A `GAP` is shown in the preview as `no report`, never as clean. It checks the run for drift from the plan, machinery nobody asked for and a required part dropped; its findings join the preview as one "Pragmatist" row. It is recorded under `analysts` like the others (`agent_id`, `dismissed`), so 5-D.7 recovery and dismiss see it. Only here - `at-end` / `high-only` runs; per-commit runs never reach this step.
 
 The gate policy the owner picked at Start decides - this asks at every level.
 

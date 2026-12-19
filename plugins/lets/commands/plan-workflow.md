@@ -68,6 +68,8 @@ Detect the active task (`detect-task` skill) for context. From goal + rubric + C
 - **judges** - default `pragmatist, backend, security`. **NEVER `architect`** (it designs the approaches - judging its own work is self-preferential bias).
 - **experts** - winner evaluation panel, default `pragmatist` + any domain expert the goal implies.
 
+**Scope block.** Before the Workflow call build it once: `Skill(skill: "lets:scope-block", args: "task=<id or none> plan=none")`, rendered for `build+judge` (the block, then both audience lines), and pass it as `scopeBlock` in Step 3. A scope proposal never justifies diverging from the judged winner.
+
 ## Step 2.5: Budget panel
 
 Show what the run will spend before launch, and let the user lower it or pick a model. **KEEP IN SYNC** with the `BUDGET` block in `plan.workflow.js` (stage names, MIN/MAX, drop log).
@@ -127,7 +129,7 @@ Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/plan-workflow/plan.workflow
   fast: true,            // ONLY when --fast was parsed in Step 1 - omit the key entirely on default runs
   model: "opus",         // ONLY when Step 2.5 changed the model - omit for the session model
   budget: { judges: 1 }, // ONLY the stages Step 2.5 lowered - omit the key when nothing changed
-  taskContext: "{task title + description, or empty}",
+  scopeBlock: "{the rendered build+judge SCOPE block, or empty}",
   projectRoot: "{LETS_PROJECT_ROOT}",
   claudeMd: "{CLAUDE.md content from Step 2}"
 }})
@@ -139,7 +141,7 @@ Pass `args` as a real JSON value (the script defensively parses a JSON string to
 
 ## Step 4: On completion
 
-Aggregate: `{ plan_markdown, delivered_approach, diverged_from_winner, divergence_reason, decision_log, winner, winner_name, approaches, eval_findings, counts }`.
+Aggregate: `{ plan_markdown, delivered_approach, diverged_from_winner, divergence_reason, decision_log, winner, winner_name, approaches, eval_findings, proposals, counts }`.
 
 - **Anti-silent-fail:** if `error` is set, or `plan_markdown` is null, or `counts.explorers === 0` -> surface the failure plainly, do NOT fabricate a plan; offer a re-run (optionally with an adjusted rubric).
 - **Judge<->plan divergence:** if `diverged_from_winner` is true, say so PROMINENTLY - the judged `winner` was overridden by the Plan stage after the Evaluate findings (`divergence_reason`); the plan implements `delivered_approach`, not `winner`. Do not present `winner` as the delivered design.
@@ -151,7 +153,7 @@ Aggregate: `{ plan_markdown, delivered_approach, diverged_from_winner, divergenc
   > **REMINDER: do not start writing code from this plan. The user runs `/lets:execute` when ready - nothing happens before that.**
   ```
 - Spawn-claimed run: after the plan file is saved, write the `gate-approve` pipeline-state marker and fire the GATE 2 notify (see the gate-notification block) - the plan is ready for human approval.
-- Show the **decision log** (winner + judge votes/totals + rationale), the approach list, the eval findings, and the plan summary.
+- Show the **decision log** (winner + judge votes/totals + rationale), the approach list, the eval findings, and the plan summary. Then the scope proposals (`proposals`, already deduped, REQUIRED first, never fed to any stage): each REQUIRED as a question for the owner with its consequence and the smallest scope change, marked `REQUIRED (lead-checked, not verified)`; each RECOMMENDED one line with its size. Say plainly that none of them is in the plan - the owner decides, and the answer becomes a Key Decision on the next run. Print nothing when `proposals` is empty.
 - Ask: input - User approves -> reply "Plan accepted - run `/lets:execute` when ready." and STOP - approval of the plan is not a go for code; this command never implements. Wants changes -> adjust the rubric and re-run (`Workflow` `resumeFromRunId` caches completed stages while you iterate the script).
 - **Orchestrator offer (Nav)** -> per the Orchestrator offer protocol (load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer): with the approve prompt add one prose line "Want the orchestrator's view on this plan? `/lets:orc ask`". An offer only - the answer informs, approval stays the user's.
 
