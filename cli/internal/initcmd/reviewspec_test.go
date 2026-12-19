@@ -64,9 +64,30 @@ func TestSkepticSpecBlockIsNarrower(t *testing.T) {
 	// The verify audience wording: ONE pin, in the skill that owns it.
 	verify := squash(region(t, readPlugin(t, filepath.Join("skills", "scope-block", "SKILL.md")),
 		"scope-block verify audience", "- **verify**", "- **build**"))
-	for _, need := range []string{"NEVER use the SCOPE", "grounds to refute a correctness"} {
+	for _, need := range []string{"NEVER use the SCOPE", "grounds to refute a correctness", "places its use later", "missing-part defect - real", "lacks a part the ASK requires"} {
 		if !strings.Contains(verify, need) {
 			t.Errorf("scope-block verify audience: lost %q - a skeptic must not refute a real bug on scope grounds", need)
+		}
+	}
+	// check's dead-code lens must not widen the judge line: a required part nobody calls is a defect.
+	if strings.Contains(readPlugin(t, filepath.Join("commands", "check.md")), "unless the SCOPE below covers it") {
+		t.Error("check.md [Quality]: the SCOPE covering code does not make it alive - leave that to the judge line")
+	}
+	// The reviewer must not be told that missing wiring is never a finding.
+	if !strings.Contains(readPlugin(t, filepath.Join("skills", "scope-block", "SKILL.md")), "missing wiring is a DEFECT") {
+		t.Error("scope-block judge audience: lost \"missing wiring is a DEFECT\" - the reviewer would only note it")
+	}
+	if strings.Contains(readPlugin(t, filepath.Join("commands", "check.md")), "It produces no findings of its own") {
+		t.Error("check.md Scope Alignment: a missing required part is a DEFECT - do not say the scope produces no findings")
+	}
+	if !strings.Contains(readPlugin(t, filepath.Join("agents", "skeptic.md")), "Having no SCOPE in your prompt to confirm the quote is not a reason") {
+		t.Error("skeptic.md: in PR mode it sees no SCOPE - lost the rule for a finding that quotes a required part")
+	}
+	// The refute ground is about the diff; worded as "scope" it collides with the SCOPE block (lets-mj6cz).
+	for _, file := range []string{filepath.Join("commands", "review.md"), filepath.Join("skills", "review-workflow", "review.workflow.js"), filepath.Join("agents", "skeptic.md")} {
+		src := readPlugin(t, file)
+		if strings.Contains(src, "out of scope for this diff") || !strings.Contains(src, "pre-existing (not caused by this diff") {
+			t.Errorf("%s: the refute ground must read \"pre-existing (not caused by this diff ...)\"", file)
 		}
 	}
 	// The reviewer's wording the skeptic must never receive: it can only be expressed as real=false.

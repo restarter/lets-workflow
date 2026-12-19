@@ -93,7 +93,7 @@ if [ -n "{PLAN_ARG}" ] && [ -f "{PLAN_ARG}" ]; then
 fi
 
 if [ -z "$PLAN" ] && [ -z "$IDEA_REFUSED" ]; then
-  # Derive slug: trunk-mode uses task-id (plan.md saves <date>-<task-id>.md on the merge-branch);
+  # Derive slug: trunk-mode uses task-id (plan.md saves <date>-<HHMM>-<task-id>-plan.md);
   # otherwise the branch slug (covers feature/* and worktree-* branches).
   # ${TASK_ID} is substituted by the orchestrator from the Step 1 detect-task result.
   if [ "$BRANCH" = "{LETS_MERGE_BRANCH}" ]; then
@@ -107,16 +107,18 @@ if [ -z "$PLAN" ] && [ -z "$IDEA_REFUSED" ]; then
   if [ -z "$SLUG" ]; then
     echo "Could not derive a plan slug (detached HEAD or unresolved task-id). Pass a plan path (/lets:execute <path>.md) or run /lets:start."
   else
-    # Latest plan for this slug - matches date-prefixed (YYYY-MM-DD-HHMM-<slug>.md) AND legacy bare
-    # <slug>.md. Slug-scoped, NOT global latest: .lets/plans is shared across worktrees via symlink.
-    # task-id first (artifact-path naming, lets-05c4s); branch slug = legacy fallback
-    [ -n "${TASK_ID}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${TASK_ID}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
-    [ -z "$PLAN" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+    # Latest plan for this slug - by id: <date>-<HHMM>-<task-id>-plan.md and the old
+    # <task-id>-<slug>.md; a file that ends in the id needs an explicit path. Scoped, NOT global latest: .lets/plans is shared across worktrees via symlink.
+    # task-id first (artifact-path naming, lets-05c4s); branch slug = only without a task id
+    [ -n "${TASK_ID}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${TASK_ID}"-*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+    [ -z "${TASK_ID}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
   fi
 fi
 
 [ -n "$PLAN" ] && { echo "PLAN=$PLAN"; cat "$PLAN"; }
 ```
+
+**Whose plan it is.** With no plan path typed, read the plan's `**Task:**` line first. It names another task -> never execute it: take the next newest match whose line names this task and print its `PLAN=` path, else the no-plan message below. No such line (an old plan) -> judge by its content. No task id known -> nothing to compare: keep the branch's match and name its task.
 
 Keep the echoed `PLAN=` path: it is the plan this run executes, and Step 6 records it as `{PLAN_USED}`.
 
@@ -137,9 +139,9 @@ BRANCH=$(git branch --show-current)
 # Show plan info (re-resolve: each bash block is a fresh shell). Same guarded lookup as Step 2.
 SLUG=${BRANCH#feature/}; [ "$BRANCH" = "{LETS_MERGE_BRANCH}" ] && SLUG="${TASK_ID}"
 PLAN=""
-# task-id first (artifact-path naming, lets-05c4s); branch slug = legacy fallback
-[ -n "${TASK_ID}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${TASK_ID}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
-[ -z "$PLAN" ] && [ -n "$SLUG" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+# task-id first (artifact-path naming, lets-05c4s); branch slug = only without a task id
+[ -n "${TASK_ID}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${TASK_ID}"-*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+[ -z "${TASK_ID}" ] && [ -n "$SLUG" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
 echo "Plan: ${PLAN:-(none found)}"
 ```
 
@@ -215,7 +217,7 @@ AskUserQuestion(
 - `CHUNK CHECKS` - cheap, limited to the files a chunk or task touches: its Verify commands, the tests of the touched files or packages, a linter limited to those files where the tool allows it.
 - `FINAL CHECKS` - the project-wide gates: full lint, static analysis, the full suite, the CI-pipeline equivalent. They run ONCE, on the final head (Step 5-F), on the inline and the delegated path alike - never per task, never per chunk.
 
-**Checks the plan already names.** A plan task or Verify command that is a `FINAL CHECKS` command is deferred to Step 5-F - it runs once there, not in the task or chunk; a caller task made only of final checks is satisfied by Step 5-F. Print ONE line per deferred item - `deferred to 5-F: <command> from Task N` or `deferred to 5-F: <command> from the Verify of chunk M` - never drop a plan's check silently. A targeted Verify (the touched files or packages) stays per task / chunk.
+**Checks the plan already names.** A plan task or Verify command that is a `FINAL CHECKS` command is deferred to Step 5-F - it runs once there, not in the task or chunk; a caller task made only of final checks is satisfied by Step 5-F. Print ONE line per deferred item - `deferred to 5-F: <command> from Task N` - never drop a plan's check silently. A targeted Verify (the touched files or packages) stays per task / chunk.
 
 Every check runs in its check mode; a target that rewrites files (a formatter in write mode) is never a check. No CI workflow and no rule -> each list reads `none found`, and the Start preview's warnings (delegated) or the Step 5 summary (inline) say so.
 
@@ -373,7 +375,6 @@ Present the plan summary to the user, then enter plan mode.
 **Key files:** {top 3-5 files from plan}
 **Final checks:** {FINAL CHECKS | none found}
 **Started:** {time} ({anchor})
-**Start commit:** {`git rev-parse HEAD` at the execute start}
 
 Entering plan mode to create an execution strategy.
 ```
@@ -421,7 +422,7 @@ AskUserQuestion(
 - **Under `--auto`** (unattended - cannot ask): a deviation is a HARD-STOP. Write the `blocked` marker, fire the execute-blocked notify (`--title 'Execute blocked — plan deviation'`, body = the one-line expected vs actual), and halt. Never adapt silently.
 
 **Fallback:** If `EnterPlanMode` tool is not available or returns an error, skip plan mode tools entirely. Instead:
-1. Present the plan summary (its Started and Start commit lines included), then Ask: input - ask in words "Start implementing?" and WAIT - no edit before an explicit yes (this replaces the plan-mode approval as the one code-write approval)
+1. Present the plan summary (its Started line included), then Ask: input - ask in words "Start implementing?" and WAIT - no edit before an explicit yes (this replaces the plan-mode approval as the one code-write approval)
 2. Present each plan task one by one with files to change and expected outcome
 3. Implement the task; pause for the user's review before the next one only in the step-by-step mode the owner picked in Step 4.5 - straight-through and `--auto` go on without a pause
 4. Commit at the commit points the plan indicates, by the Step 4.5 mode: straight-through or auto -> `Skill(skill: "lets:commit", args: "approved=run")` (the `run` grant: no commit question at any level, `strict` included); step-by-step -> `Skill(skill: "lets:commit", args: "approved=plan-files")` (no grant: it confirms each commit at `strict`)
@@ -434,15 +435,48 @@ The plan file provides the roadmap; the plan-mode approval (or the Start gate) a
 
 Run every `FINAL CHECKS` command (Step 4) once, from the repository root, on the final head - name `git rev-parse --short HEAD` with the results - and record its start and end (`## Progress and time`). Per check:
 - **pass** -> its line in the result.
-- **fail, pre-existing** - judged by running that same check once at `{start}` in a temporary detached worktree (`git worktree add --detach <tmp under .lets/cache> {start}`, run it there, `git worktree remove <tmp>`) - never a checkout in the task tree; `{start}` = the inline run's start commit, recorded in Step 5, or the first chunk's `base`. Compare the failure SETS, read from the two outputs (failing test names, lint findings - no parser): pre-existing only when the head's failures are the same set as the baseline's -> reported as `pre-existing` with its output; never fixed here, never a stop. Any failure present only at the head is caused by the run. A baseline that cannot run (setup, dependencies, build) is inconclusive -> treated as caused by the run, and the report names the check and why the baseline could not run.
+- **fail, pre-existing** - judged by running that same check once at `{start}` in the baseline worktree (**Baseline** below) - never a checkout in the task tree. Compare the failure SETS, read from the two outputs (failing test names, lint findings - no parser): pre-existing only when the head's failures are the same set as the baseline's -> reported as `pre-existing` with its output; never fixed here, never a stop. Any failure present only at the head is caused by the run. A baseline of `none`, or one that cannot run (setup, dependencies, build), is inconclusive -> treated as caused by the run, and the report names the check and why the baseline could not run.
 - **fail, caused by the run** -> fix it, then run the FULL `FINAL CHECKS` list again on the new head:
   - inline: an own failure - fix it inside the plan, add a `**Deviation:**` note under the last task, commit through the Step 4.5 mode's commit (`approved=run` straight-through / auto, `approved=plan-files` step-by-step);
-  - delegated: this session writes no code - the failure output becomes a fix chunk `f<n>` built as 5-D.8 **Correct** builds one (allowlist = the paths the failure names, `risk: high`, `op=next`), under the run's gate policy.
+  - delegated: this session writes no code - the failure output becomes a fix chunk `f<n>` built as 5-D.8 **Correct** builds one (allowlist = the paths the fix names, chosen by the lead from the failure and the files the run's commits changed, `risk: high`, `op=next`), under the run's gate policy.
   - A fix that changes the plan's approach is a deviation stop; the same check failing a third time is the 3-failures stop; under `--auto` an unfixable failure is a hard stop (blocked marker + notify).
+
+**Baseline.** Both paths: `{start}` here = the `BASELINE` this block prints - computed again on every run, never taken from context or the run record, and never `HEAD`: a resumed run's `HEAD`, and a first chunk's `base` after a re-plan, already hold the run's own commits. Earlier commits of the same branch count as the run's. `{PLAN_USED}` is the plan this run executes, as in Step 6.
+
+```bash
+B=$(git branch --show-current); H=$(git rev-parse HEAD); START=""
+if [ "$B" != "{LETS_MERGE_BRANCH}" ]; then
+  S=$(lets worktree base --json 2>/dev/null | sed -n 's/.*"sha": *"\([0-9a-f]*\)".*/\1/p' | head -1)   # Go picks the remote
+  [ -n "$S" ] && START=$(git merge-base "$S" HEAD 2>/dev/null)
+else
+  LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel); BRANCH_SLUG=$(echo "$B" | tr '/' '-')
+  TASK_FILE=$(lets worktree task-state path 2>/dev/null) && case "$TASK_FILE" in /*/.task-*) ;; *) false ;; esac || TASK_FILE="$LETS_PROJECT_ROOT/.lets/sessions/.task-${BRANCH_SLUG}"
+  START=$(sed -n 's/^start: //p' "$TASK_FILE" 2>/dev/null | head -1)
+  git merge-base --is-ancestor "${START:-none}" HEAD 2>/dev/null || START=""
+  # start: can be reset mid-run (a task switch): step back before this task's oldest commit since the plan was written
+  D=$(basename '{PLAN_USED}' | sed -n 's/^\(....-..-..\)-\([0-9][0-9]\)\([0-9][0-9]\)-.*/\1 \2:\3/p')
+  # (a plan name with no date -> all of the task's commits: only ever an earlier baseline)
+  I=$(printf '%s' '{TASK_ID}' | sed 's/\./\\./g')   # a dot in an id is a dot, not "any character"
+  F=$(git log ${D:+--since="$D"} --format=%H --grep="^Task: $I\$" HEAD | tail -1)
+  [ -n "$F" ] && git merge-base --is-ancestor "$F" "${START:-HEAD}" && START=$(git rev-parse -q --verify "$F^")
+fi
+[ "$START" = "$H" ] && START=""
+echo "BASELINE: ${START:-none}"
+```
+
+Run the failed check in a worktree of its own; inline, `{RUN}` is the first 6 characters of `$CLAUDE_CODE_SESSION_ID`, as in 5-D:
+
+```bash
+W="$(git rev-parse --show-toplevel)/.lets/cache/baseline-{TASK_ID}-{RUN}"
+git worktree remove --force "$W" 2>/dev/null   # this run's own leftover
+git worktree add --detach "$W" '{start}'
+```
+
+Afterwards `git worktree remove --force` on exactly that path: a check leaves untracked files there, and this run created it, detached, with no commits.
 
 `FINAL CHECKS` is `none found` -> one line `Final checks: none found`, and go on.
 
-Print a progress line per check (`## Progress and time`). Then: inline -> Step 6. Delegated -> 5-D.8's Run review gate (`at-end` / `high-only`), whose preview lists these results first, or 5-D.9 (`per-commit`).
+Print a progress line per check (`## Progress and time`). Delegated: write the record's `final` after every check and before a fix chunk is sent - `head`; `results` (`{check, result}`, `result` = `pass`, `pre-existing` or `failed`), emptied first whenever `head` changes; and `attempts` (per check, only failures caused by the run, kept across heads, for the 3-failures stop). Then: inline -> Step 6. Delegated -> 5-D.8's Run review gate (`at-end` / `high-only`), whose preview lists these results first, or 5-D.9 (`per-commit`).
 
 ## Step 5-D: Delegated run (Implementers)
 
@@ -520,6 +554,7 @@ Before the first spawn, write `.lets/cache/delegated-run-{TASK_ID}.json` (`.lets
   "approval": "start",
   "commit_policy": "lead",
   "started_at": null, "final_started_at": null, "final_done_at": null,
+  "final": { "head": null, "results": [], "attempts": {} },
   "model": null,
   "caller": [ { "task": 0, "state": "pending" } ],
   "groups": [ { "id": "a", "agent": "impl-{RUN}", "generation": 1, "isolation": null, "base": null, "agent_id": null, "dismissed": false, "team": null, "agent_branch": null, "agent_worktree_path": null, "integrated_source": null } ],
@@ -606,6 +641,8 @@ Every implementer call of a group whose `team` is set (`op=next`, `op=correct`, 
 Every call passes `report-file=` = the absolute path of the brief's own `REPORT_FILE:` line; a new chunk for the persistent implementer is round 0 of that chunk (one report path per chunk and round). One chunk per group is live at a time; in the parallel shape the groups run at the same time.
 
 **One writer per tree.** The task worktree has one writer at a time: its in-tree group's agent while that chunk is `running` or `correcting`, or this session - which writes it only through `lets integrate` and the lead's commit, and only while the tree is clean. An isolated agent writes only its own worktree. A request to edit meanwhile -> say which `{agent}` is still working, and offer to wait for its report or to stop it (5-D.6).
+
+**No item left** - every chunk `accepted` and every caller task `done`, under every gate policy -> Step 5-F.
 
 ### 5-D.5 Review - one report at a time
 
@@ -887,11 +924,13 @@ HEAD moved, anything staged, or a path outside the chunk's amended allowlist cha
 - **Discard it and replace** -> Ask: gate destroy - ask in words, listing every file, before touching anything (destructive). On yes: `git restore --staged --worktree -- <each changed tracked allowlist path>` and `rm -- "<each untracked allowlist path>"`, check the tree is clean, then **Start a replacement**.
 - **Keep it and stop** / **Stop** -> leave the record as it is.
 
+**Nothing left but the final checks** (every chunk `accepted`, every caller task `done`) -> when `final.head` equals `git rev-parse HEAD`, `results` holds every `FINAL CHECKS` command and none is `failed`, do not run them again: take `{FINAL_RESULTS}` from `final.results` and go where Step 5-F goes next. Otherwise, also without `final` -> Step 5-F, `attempts` kept.
+
 A chunk `accepted` with any of its `### Task` headings not yet `[DONE]` -> mark the missing ones; nothing else. Never present a replacement as the same agent, and never discard a diff without the separate confirmation above.
 
 ### 5-D.8 Run review (`at-end` and `high-only`)
 
-Every chunk `accepted` and every caller task `done` -> Step 5-F first (once per head); it returns to this section's Run review gate. Under `gate_policy` `at-end` or `high-only` - before completion the owner sees the finished run (under `per-commit` every chunk was already reviewed: go to Step 5-F, then 5-D.9). The order is Run review -> Completion. Show, as the preview of the first option, a first line `Final checks on {short sha}: {results}`, then the commits in `{start}..HEAD` (`{start}` = the first chunk's `base`: `git log --format='%h %s' {start}..HEAD`), each with its chunk's report file, `risk`, `check`, `skeptic`, `accepted_by`, `committed_by` and any deviation it went through - a chunk with a `GAP` check or a `missing-report` is listed first and never shown as clean:
+Reached from Step 5-F under `gate_policy` `at-end` or `high-only`: before completion the owner sees the finished run. The order is Run review -> Completion. Show, as the preview of the first option, a first line `Final checks on {short sha}: {results}`, then the commits in `{start}..HEAD` (`{start}` = the first chunk's `base`: `git log --format='%h %s' {start}..HEAD`), each with its chunk's report file, `risk`, `check`, `skeptic`, `accepted_by`, `committed_by` and any deviation it went through - a chunk with a `GAP` check or a `missing-report` is listed first and never shown as clean:
 
 **Scope guardian.** Before the question, one run analyst `pragmatist-{RUN}` through member-run, as `explorer-{RUN}` / `skeptic-{RUN}`: `Skill(skill: "lets:member-run", args: "op=route command=execute roles=pragmatist fallback=run")`. Input: the `{start}..HEAD` diff, the plan path and `{scope_block: judge}` (`lets:scope-block`, `plan=` the run's plan). The hand-over is a brief file `.lets/cache/pragmatist-{TASK_ID}-{RUN}.md` with its own `REPORT_FILE:` line, and the report is `.lets/cache/run-{TASK_ID}-{RUN}-pragmatist-n{round}.md` (`{round}` = 0, one more each time this review returns after a fix chunk); the member-run call passes the same absolute path as `report-file=`. The route's answer is sent and read as 5-D.5 **Who checks** does for the skeptic: a `member` line -> `op=next scope=<callsign> name=<name> id=<agentId>`; a `spawn` line -> `op=spawn scope=<c> name=<name> role=lets:pragmatist brief-file=<brief> report-file=<path>` (append its `Member:` line to the team file `## 7`); a `run` line -> `op=spawn scope=run-{RUN}` the first time, `op=next scope=run-{RUN} name=pragmatist-{RUN} id={agent_id}` after; then `op=receive` on every notification, READ EVERY REPORT IN FULL. A `GAP` is shown in the preview as `no report`, never as clean. It checks the run for drift from the plan, machinery nobody asked for and a required part dropped; its findings join the preview as one "Pragmatist" row. It is recorded under `analysts` like the others (`agent_id`, `dismissed`), so 5-D.7 recovery and dismiss see it. Only here - `at-end` / `high-only` runs; per-commit runs never reach this step.
 
@@ -921,7 +960,7 @@ Nothing here pushes - that is `/lets:done`'s job.
 
 ### 5-D.9 Completion
 
-Every chunk `accepted`, every caller task `done`, Step 5-F passed, and - under `at-end` / `high-only` - the 5-D.8 run review accepted -> clean up, read the record's `plan` and the first chunk's `base` (5-D.4 records it at dispatch in every shape) - they are Step 6's `{PLAN_USED}` and `{RUN_BASE}` - then delete `.lets/cache/delegated-run-{TASK_ID}.json` and go to Step 6. The order is Run review -> Completion. Before deleting the record, compose `{RUN_TIMES}` = `execute {Start -> last accept}; chunks c1 9m, c2 14m, ...; final checks {d}` (inline Step 5 composes the same string from its own timestamps) and `{FINAL_RESULTS}` from Step 5-F. A group whose `team` is set is never dismissed here: the team's implementer stays idle (`protocol/roles.md` `## Team flow`), and the record is deleted as for any run.
+Reached from Step 5-F, or from 5-D.8: every chunk `accepted`, every caller task `done`, Step 5-F settled (every check passes or is pre-existing), and - under `at-end` / `high-only` - the 5-D.8 run review accepted -> clean up, read the record's `plan` and the first chunk's `base` (5-D.4 records it at dispatch in every shape) - they are Step 6's `{PLAN_USED}` and `{RUN_BASE}` - then delete `.lets/cache/delegated-run-{TASK_ID}.json` and go to Step 6. The order is Run review -> Completion. Before deleting the record, compose `{RUN_TIMES}` = `execute {Start -> last accept}; chunks c1 9m, c2 14m, ...; final checks {d}` (inline Step 5 composes the same string from its own timestamps) and `{FINAL_RESULTS}` from Step 5-F. A group whose `team` is set is never dismissed here: the team's implementer stays idle (`protocol/roles.md` `## Team flow`), and the record is deleted as for any run.
 
 **Isolated groups' worktrees.** For each isolated group, compare its `integrated_source` with the tip of its `agent_branch` (`git rev-parse {agent_branch}`). Not equal, or the branch is gone -> remove nothing; say which commits were never integrated (`git log --oneline {integrated_source}..{agent_branch}`). Equal -> Ask: gate destroy - it asks at every level: at `strict` / `standard` ask in words, naming the branch and the worktree; only on the user's yes, each a separate command, in this order:
 
@@ -948,8 +987,8 @@ PLAN_LINE='{PLAN_USED}'   # single-quoted, '\'' for a quote inside: a path is da
 if [ -z "$PLAN_LINE" ]; then
   SLUG=${BRANCH#feature/}; [ "$BRANCH" = "{LETS_MERGE_BRANCH}" ] && SLUG="${TASK_ID}"
   G=""
-  [ -n "${TASK_ID}" ] && G=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${TASK_ID}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
-  [ -z "$G" ] && [ -n "$SLUG" ] && G=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+  [ -n "${TASK_ID}" ] && G=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${TASK_ID}"-*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+  [ -z "${TASK_ID}" ] && [ -n "$SLUG" ] && G=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
   PLAN_LINE="${G:+$G (newest plan for the task, not confirmed as the one that ran)}"
 fi
 # The range is TASK-scoped (a plan can run across sessions): the task boundary start: first, then the

@@ -2,6 +2,7 @@ package initcmd
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -33,7 +34,6 @@ const scopeExemptMinReason = 12
 // rule for the others: a slot named in prose does not satisfy a section that has a template.
 var proseOnlySlots = map[string]string{
 	"commands/opinion.md### Step 4.6: Challenge the Leading Option (Adversarial)": "the challenge prompt is described in prose (the critics re-use the Step 4 prompt plus the challenge text)",
-	"commands/handoff.md#### 7.4 Relay and verify":                                "the one scope-sort pragmatist prompt is described in a sentence of the lead's sort step",
 }
 
 // typedDispatches is the number of typed lets:* agent() dispatches in the workflow assets, counted
@@ -179,6 +179,114 @@ func TestScopeBlockLint(t *testing.T) {
 	}
 	if typed != typedDispatches {
 		t.Errorf("scanned %d typed lets:* workflow dispatches, want %d - the scanner went blind or a dispatch was added (update typedDispatches deliberately)", typed, typedDispatches)
+	}
+}
+
+// TestPlanLookupByTask (lets-mj6cz) runs the two plan lookups: a known task id finds only its own
+// plan, never the plan of the task the checked-out branch is named for.
+func TestPlanLookupByTask(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash not on PATH")
+	}
+	for _, file := range []string{"commands/review.md", "skills/scope-block/SKILL.md"} {
+		block := ""
+		for _, f := range bashFences(readPlugin(t, file)) {
+			if strings.Contains(f, "PLAN CANDIDATE:") {
+				block = f
+				break
+			}
+		}
+		if block == "" {
+			t.Fatalf("%s: no bash block prints PLAN CANDIDATE:", file)
+		}
+		for _, c := range []struct {
+			name, id, pr string
+			planB        bool
+			child        bool // the only other plan belongs to lets-b.1
+			want         string
+		}{
+			{"task B without a plan", "lets-b", "no", false, false, ""},
+			{"task B with a plan", "lets-b", "no", true, false, "2026-01-01-0000-lets-b-plan.md"},
+			{"no id on the branch of A", "", "no", false, false, "2026-01-01-0000-lets-a-fix-plan.md"},
+			{"PR without an id", "", "yes", false, false, ""},
+			{"task B, a plan of B.1 only", "lets-b", "no", false, true, ""},
+		} {
+			if c.pr == "yes" && !strings.Contains(block, "{PR mode: yes | no}") {
+				continue // scope-block: its caller passes plan=none there
+			}
+			t.Run(file+"/"+c.name, func(t *testing.T) {
+				dir, err := filepath.EvalSymlinks(t.TempDir())
+				if err != nil {
+					t.Fatal(err)
+				}
+				if out, err := exec.Command("git", "init", "-q", "-b", "feature/lets-a-fix", dir).CombinedOutput(); err != nil {
+					t.Fatalf("git init: %v %s", err, out)
+				}
+				plans := filepath.Join(dir, ".lets", "plans")
+				if err := os.MkdirAll(plans, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				names := []string{"2026-01-01-0000-lets-a-fix-plan.md"}
+				if c.planB {
+					names = append(names, "2026-01-01-0000-lets-b-plan.md")
+				}
+				if c.child {
+					names = append(names, "2026-01-01-0000-lets-b.1-plan.md")
+				}
+				for _, n := range names {
+					if err := os.WriteFile(filepath.Join(plans, n), []byte("# p\n"), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				cmd := exec.Command("bash", "-c", strings.NewReplacer("{LETS_MERGE_BRANCH}", "main", "{task-id}", c.id, "{PR mode: yes | no}", c.pr).Replace(block))
+				cmd.Dir = dir
+				out, _ := cmd.CombinedOutput() // the block's last test exits 1 when no plan is found
+				got := strings.TrimSpace(string(out))
+				want := ""
+				if c.want != "" {
+					want = "PLAN CANDIDATE: " + filepath.Join(plans, c.want)
+				}
+				if got != want {
+					t.Errorf("got %q, want %q", got, want)
+				}
+			})
+		}
+	}
+}
+
+// TestPlanLookupGuards: every plan lookup matches the whole task id and uses the branch name only
+// when no id is known.
+func TestPlanLookupGuards(t *testing.T) {
+	for _, file := range []string{"commands/review.md", "commands/check.md", "commands/execute.md", "skills/scope-block/SKILL.md"} {
+		src := readPlugin(t, file)
+		for _, bad := range []string{`"{task-id}"*.md`, `"${TASK_ID}"*.md`, `[ -z "$PLAN" ] && PLAN=$(ls`, `[ -z "$PLAN" ] && [ -n "$SLUG" ]`, `[ -z "$G" ] && [ -n "$SLUG" ]`} {
+			if strings.Contains(src, bad) {
+				t.Errorf("%s: %s can pick another task's plan", file, bad)
+			}
+		}
+	}
+}
+
+// TestScopeAskRule (lets-mj6cz): the ask rule lives in scope-block, and both planners write the Goal
+// it reads from the description plus the comments.
+func TestScopeAskRule(t *testing.T) {
+	for file, needs := range map[string][]string{
+		"skills/scope-block/SKILL.md":           {"otherwise the plan's Goal when a plan exists, else the task description", "It names another task -> not this plan", "No task id known -> nothing to compare", "every newer comment that changes what is asked", "VERDICT (review, plan review, check) = over the defects only"},
+		"commands/review.md":                    {"`## Inputs` item 5", "the checked-out branch is not the PR's", "pass `spec=task plan=auto` with the id - the one the user named (`--spec <task-id>` or **Other**)", "**Whose plan it is:** found by the lookup"},
+		"commands/handoff.md":                   {"`## Inputs` item 5", "plan=<the Step 3 plan, else auto; none for another branch's PR with no id>", "**Whose plan it is**, before any fact is taken from it"},
+		"commands/check.md":                     {"**Whose plan it is:** found by the lookup"},
+		"commands/done.md":                      {"the newest one whose `**Task:**` line names this task"},
+		"commands/execute.md":                   {"It names another task -> never execute it"},
+		"commands/plan.md":                      {"every comment that changes what is asked (the rule of scope-block `## Inputs` item 5"},
+		"commands/plan-workflow.md":             {"the comments that change what is asked (read them all; the rule of scope-block `## Inputs` item 5"},
+		"skills/plan-workflow/plan.workflow.js": {"`**Goal:**\\` line that restates GOAL"},
+	} {
+		src := readPlugin(t, file)
+		for _, need := range needs {
+			if !strings.Contains(src, need) {
+				t.Errorf("%s: lost %q", file, need)
+			}
+		}
 	}
 }
 
