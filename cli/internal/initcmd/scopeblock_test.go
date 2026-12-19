@@ -211,7 +211,7 @@ func TestPlanLookupByTask(t *testing.T) {
 			{"PR without an id", "", "yes", false, false, ""},
 			{"task B, a plan of B.1 only", "lets-b", "no", false, true, ""},
 		} {
-			if c.pr == "yes" && !strings.Contains(block, "{PR mode: yes | no}") {
+			if c.pr == "yes" && file != "commands/review.md" {
 				continue // scope-block: its caller passes plan=none there
 			}
 			t.Run(file+"/"+c.name, func(t *testing.T) {
@@ -271,10 +271,10 @@ func TestPlanLookupGuards(t *testing.T) {
 // it reads from the description plus the comments.
 func TestScopeAskRule(t *testing.T) {
 	for file, needs := range map[string][]string{
-		"skills/scope-block/SKILL.md":           {"otherwise the plan's Goal when a plan exists, else the task description", "It names another task -> not this plan", "No task id known -> nothing to compare", "every newer comment that changes what is asked", "VERDICT (review, plan review, check) = over the defects only"},
+		"skills/scope-block/SKILL.md":           {"otherwise the plan's Goal when a plan exists, else the task description", "It names another task -> not this plan", "No task id known -> nothing to compare", "every newer comment that changes what is asked", "the caller's `task=` counts only when there is no such line", "VERDICT (review, plan review, check) = over the defects only"},
 		"commands/review.md":                    {"`## Inputs` item 5", "the checked-out branch is not the PR's", "pass `spec=task plan=auto` with the id - the one the user named (`--spec <task-id>` or **Other**)", "**Whose plan it is:** found by the lookup"},
-		"commands/handoff.md":                   {"`## Inputs` item 5", "plan=<the Step 3 plan, else auto; none for another branch's PR with no id>", "**Whose plan it is**, before any fact is taken from it"},
-		"commands/check.md":                     {"**Whose plan it is:** found by the lookup"},
+		"commands/handoff.md":                   {"`## Inputs` item 5", "plan=<the Step 3 plan, else auto; none for another branch's PR with no id>", "**Whose plan it is**, before any fact is taken from it", "run Step 4's `detect-task` call first"},
+		"commands/check.md":                     {"**Whose plan it is:** found by the lookup", "[ pr=yes in PR mode]"},
 		"commands/done.md":                      {"the newest one whose `**Task:**` line names this task"},
 		"commands/execute.md":                   {"It names another task -> never execute it"},
 		"commands/plan.md":                      {"every comment that changes what is asked (the rule of scope-block `## Inputs` item 5"},
@@ -285,6 +285,36 @@ func TestScopeAskRule(t *testing.T) {
 		for _, need := range needs {
 			if !strings.Contains(src, need) {
 				t.Errorf("%s: lost %q", file, need)
+			}
+		}
+	}
+}
+
+// TestFindingClassRules (lets-mj6cz): the class and verdict rules, and the old wording they replaced.
+func TestFindingClassRules(t *testing.T) {
+	for _, c := range []struct {
+		file       string
+		has, hasnt []string
+	}{
+		{"skills/scope-block/SKILL.md", []string{
+			"with a concrete failing case, wherever it lands;",        // the judge line
+			"breaks something, wherever it lands: a concrete failing", // the class table
+			"never move a finding with a concrete failing case out of DEFECT",
+		}, []string{"wrong inside the scope"}},
+		{"commands/check.md", []string{"The verdict is over the defects only"}, []string{"makes it at least `[!] REVIEW`"}},
+		{"commands/handoff.md", nil, []string{"lets:pragmatist"}},
+		{"commands/review-round.md", []string{"only the owner's word turns one into a `defer`", "{scope_block: fact}"}, []string{"trigger `owner, end of round`"}},
+		{"agents/pragmatist.md", []string{"Other unrequested work is a RECOMMENDED removal"}, []string{"work beyond the SCOPE or an owner limit"}},
+	} {
+		src := readPlugin(t, c.file)
+		for _, s := range c.has {
+			if !strings.Contains(src, s) {
+				t.Errorf("%s: lost %q", c.file, s)
+			}
+		}
+		for _, s := range c.hasnt {
+			if strings.Contains(src, s) {
+				t.Errorf("%s: carries %q again", c.file, s)
 			}
 		}
 	}

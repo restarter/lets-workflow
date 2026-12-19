@@ -16,7 +16,7 @@ The ONE owner of scope text. A command builds the block once, places the slot `{
 |---|---|
 | `task=` | required. The id the caller already resolved under its own rule (review keeps `fallback=no`); this skill never calls detect-task |
 | `spec=` | default `task` - the task as a whole: `## Inputs` item 5 picks the plan's Goal or the description. Only review / check / handoff pass another value (their existing spec-source choice) |
-| `plan=` | `auto` globs the task's newest `.lets/plans/*-<task>-plan*.md` (trunk guard in `## Inputs`); a path uses it; `none` skips |
+| `plan=` | `auto` finds the task's newest plan by its id (`## Inputs`); a path uses that plan and its own task; `none` skips |
 | `pr=yes` | the task is a PR author's: callers drop the `verify` audience (the existing rule - no author-written scope reaches a skeptic in PR mode), and the judge line gains its PR sentence (`## Audience lines`) |
 | `write=no` | a print-only `/lets:handoff`, which promises to write no file: no detail file is written, nothing else is suppressed. With `spec=file:<path>` SCOPE_FILE stays that path and DETAIL names it; only a tracker spec gives SCOPE_FILE `none` and the DETAIL line `spec: tracker task <id> (not written - print-only hand-off)`; with no task and no file there is no tracker reference at all (DETAIL names the plan, or `none`) |
 
@@ -73,7 +73,7 @@ PLAN=""
 
 A plan can be a superseded revision: take the newest and name the file in the DETAIL line.
 
-**Whose plan it is.** A found plan belongs to the task its `**Task:**` line names - Read that line before you use the plan, a caller's lookup result included. It names another task -> not this plan: take the next newest match whose line names this task, else go on with no plan. No such line (an old plan) -> judge by its content. No task id known -> nothing to compare: keep the branch's match and name its task. A path the user typed is used as given.
+**Whose plan it is.** `plan=<path>`: the caller chose this plan, so it is used as given, and the task of the block - title, description, comments - is the one its `**Task:**` line names; the caller's `task=` counts only when there is no such line. `plan=auto`: a found plan belongs to the task its `**Task:**` line names - Read that line before you use the plan. It names another task -> not this plan: take the next newest match whose line names this task, else go on with no plan. No such line (an old plan) -> judge by its content. No task id known -> nothing to compare: keep the branch's match and name its task.
 
 ## Sanitize
 

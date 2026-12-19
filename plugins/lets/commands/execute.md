@@ -133,17 +133,7 @@ Exit with LETS box suggesting `/lets:plan`.
 
 If argument is `--status`:
 
-```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
-BRANCH=$(git branch --show-current)
-# Show plan info (re-resolve: each bash block is a fresh shell). Same guarded lookup as Step 2.
-SLUG=${BRANCH#feature/}; [ "$BRANCH" = "{LETS_MERGE_BRANCH}" ] && SLUG="${TASK_ID}"
-PLAN=""
-# task-id first (artifact-path naming, lets-05c4s); branch slug = only without a task id
-[ -n "${TASK_ID}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${TASK_ID}"-*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
-[ -z "${TASK_ID}" ] && [ -n "$SLUG" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
-echo "Plan: ${PLAN:-(none found)}"
-```
+`Plan:` is the `PLAN=` path Step 2 kept after its **Whose plan it is** check - no second lookup.
 
 **Tracker protocol:** `Skill(skill: "lets:protocol-tracker")` before this and any later `lets-tracker` block here, unless its text is in your current context.
 

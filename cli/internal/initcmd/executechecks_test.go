@@ -58,6 +58,13 @@ func executeChecksProblems(exec string) []string {
 	if strings.Contains(exec, "**Start commit:**") || !strings.Contains(final, "never `HEAD`") {
 		add("the baseline must come from the Step 5-F block, never from HEAD")
 	}
+	rm, wt := strings.Index(final, `git worktree remove --force "$W"`), strings.Index(final, `git worktree add --detach "$W"`)
+	if rm < 0 || wt < 0 || rm > wt || !strings.Contains(final, "baseline-{TASK_ID}-{RUN}") {
+		add("Step 5-F must name the baseline worktree by task and run, and remove a leftover before adding it")
+	}
+	if !strings.Contains(final, "the paths the fix names, chosen by the lead") {
+		add("a final-check fix chunk's allowlist must be the paths the fix names")
+	}
 	if !strings.Contains(between(exec, "**Fallback:**", "The plan file provides the roadmap"), "Step 5-F") {
 		add("the Fallback list must go to Step 5-F after the last task")
 	}
@@ -120,7 +127,7 @@ func TestExecuteBaseline(t *testing.T) {
 	for _, c := range []struct {
 		name, branch string
 		commits      int    // run commits on top of the base
-		start        string // task-state start: "base", "first" (the first run commit), "head" or ""
+		start        string // task-state start: "base", "first" (the first run commit), "head", "orphan" (a run commit outside HEAD's history, as after a rebase) or ""
 		footer       bool   // the run's commits carry Task: lets-x.1
 		old          bool   // an earlier life of the task was committed before the base
 		other        bool   // a look-alike id (lets-xa1) was committed before the base, after the plan
@@ -139,6 +146,8 @@ func TestExecuteBaseline(t *testing.T) {
 		{"merge branch, start reset to HEAD, Task footers", "main", 2, "head", true, false, false, "", true, "base"},
 		{"merge branch, reopened task", "main", 2, "base", true, true, false, "", true, "base"},
 		{"merge branch, reopened task, start reset", "main", 2, "head", true, true, false, "", true, "base"},
+		{"merge branch, start outside HEAD's history", "main", 2, "orphan", true, false, false, "", true, "base"},
+		{"merge branch, no start, Task footers", "main", 2, "", true, false, false, "", true, "base"},
 		{"merge branch, look-alike task id", "main", 2, "base", true, false, true, "", true, "base"},
 		{"merge branch, start reset, plan without a date", "main", 2, "first", true, false, false, "/p/.lets/plans/lets-x.md", true, "base"},
 		{"merge branch, start reset, plan unknown", "main", 2, "first", true, false, false, "none", true, "base"},
@@ -177,6 +186,14 @@ func TestExecuteBaseline(t *testing.T) {
 			msg := "run"
 			if c.footer {
 				msg = "run\n\nTask: lets-x.1"
+			}
+			if c.start == "orphan" {
+				git("checkout", "-q", "-b", "before-rebase")
+				git("commit", "-q", "--allow-empty", "-m", msg)
+				shas["orphan"] = git("rev-parse", "HEAD")
+				git("checkout", "-q", c.branch)
+				git("commit", "-q", "--allow-empty", "-m", "main moved on")
+				shas["base"] = git("rev-parse", "HEAD")
 			}
 			for i := range c.commits {
 				git("commit", "-q", "--allow-empty", "-m", msg)
@@ -243,6 +260,9 @@ func TestExecuteChecks_Mutants(t *testing.T) {
 		{"the rules-first sentence is dropped", "The project's own rules decide first", "The CI files decide first", "The project's own rules decide first"},
 		{"CI CHECKS is reintroduced", "Never run a FINAL CHECKS command", "CI CHECKS: make test\nNever run a FINAL CHECKS command", "CI CHECKS"},
 		{"Step 5-F restores the path-only rule", "judged by running that same check once at `{start}` in the baseline worktree", "its output names only paths this run did not change", "judge a failure by running the check at {start}"},
+		{"a leftover baseline worktree stays", "git worktree remove --force \"$W\" 2>/dev/null", "true", "remove a leftover"},
+		{"concurrent runs share a worktree", "baseline-{TASK_ID}-{RUN}", "baseline", "by task and run"},
+		{"the allowlist is the failing paths", "the paths the fix names, chosen by the lead", "the paths the failure names", "allowlist must be"},
 		{"the baseline returns to HEAD", "and never `HEAD`: a resumed", "or `HEAD`: a resumed", "never from HEAD"},
 		{"the Fallback list drops Step 5-F", "6. After the last task -> Step 5-F,", "6. After the last task,", "Fallback list must go to Step 5-F"},
 		{"5-D.9 drops Step 5-F settled", "Step 5-F settled (every check passes or is pre-existing), ", "", "5-D.9 must require Step 5-F"},
