@@ -84,7 +84,7 @@ PLAN=""
 
 # Explicit path wins: /lets:check --plan path/to/plan.md - use it directly and skip this derivation.
 
-# Derive slug: trunk-mode uses task-id (plan.md saves <date>-<task-id>.md on the merge-branch);
+# Derive slug: trunk-mode uses task-id (plan.md saves <date>-<HHMM>-<task-id>-plan.md);
 # otherwise the branch slug (covers feature/* and worktree-* branches).
 # {task-id} is substituted by the orchestrator from the detect-task result above.
 if [ "$BRANCH" = "{LETS_MERGE_BRANCH}" ]; then
@@ -98,8 +98,8 @@ fi
 if [ -z "$SLUG" ]; then
   PLAN=""
 else
-  # Latest plan for THIS slug - matches date-prefixed (YYYY-MM-DD-HHMM-<slug>.md) and legacy bare
-  # <slug>.md. Slug-scoped, NOT global `ls -t`: .lets/plans is shared across worktrees via symlink.
+  # Latest plan for THIS slug - by id: <date>-<HHMM>-<task-id>-plan.md and the old
+  # <task-id>-<slug>.md; a file that ends in the id needs an explicit path. Scoped, NOT global `ls -t`: .lets/plans is shared across worktrees via symlink.
   # task-id first (artifact-path naming, lets-05c4s); branch slug = only without a task id
   [ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"{task-id}"-*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
   [ -z "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)

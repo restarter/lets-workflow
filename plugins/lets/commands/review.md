@@ -285,7 +285,7 @@ PLAN=""
 [ -n "$PLAN" ] && echo "PLAN CANDIDATE: $PLAN"
 ```
 
-**A plan file can be a superseded revision.** Take the newest and **say which one you took** - `lets-yobxe` had two, and its rev 1 proposed a design that was explicitly rejected. Naming the file is what lets the user notice.
+**A plan file can be a superseded revision, or another task's.** Take the newest whose `**Task:**` line names this task (the scope-block skill's `## Inputs` rule) and **say which one you took** - `lets-yobxe` had two, and its rev 1 proposed a design that was explicitly rejected. Naming the file is what lets the user notice.
 
 Build the options from what was actually found, in this order, and drop any whose candidate is missing:
 
@@ -538,7 +538,7 @@ Reviewing agents must know what the change is SUPPOSED to do. Without it, planne
 
 | `spec_source` | What to do here |
 |---|---|
-| `task` | pass `spec=task` with the id (below) and the Step 2.5 plan |
+| `task` | pass `spec=task plan=auto` with the id - the one typed under **Other** when there is one, else the resolved id (below) |
 | `file` | pass the chosen path as `spec=file:<abs path>` - the skill reads and sanitizes it |
 | `none` | **no SCOPE block, no caveat.** The user said none exists; do not render the `SCOPE: none reached` line and do not add the Step 8/9 caveat |
 | `unresolved` | no candidate was found. The skill renders `SCOPE: none reached this dispatch.` and the report DOES carry the caveat - something may exist that we failed to read |
@@ -555,7 +555,7 @@ Reviewing agents must know what the change is SUPPOSED to do. Without it, planne
 
 **Build the block** (no id resolved -> pass `task=none`):
 
-`Skill(skill: "lets:scope-block", args: "task=<id or none> spec=<task | file:<abs path> | none | unresolved> plan=<Step 2.5 PLAN or none>[ pr=yes]")` - `spec=` is `spec_source` (the `file` case passes the chosen absolute path); `pr=yes` in PR mode. It prints `SCOPE_FILE`, `SCOPE_STATE` and the DATA block; every `{scope_block: <audience>}` slot below renders that block plus the audience's line from the skill's `## Audience lines`. `spec_source` `none` -> `declared-none`, `unresolved` -> `unresolved` (the skill renders each).
+`Skill(skill: "lets:scope-block", args: "task=<id or none> spec=<task | file:<abs path> | none | unresolved> plan=<auto for `task`, else the Step 2.5 PLAN or none>[ pr=yes]")` - `spec=` is `spec_source` (the `file` case passes the chosen absolute path); `pr=yes` in PR mode. It prints `SCOPE_FILE`, `SCOPE_STATE` and the DATA block; every `{scope_block: <audience>}` slot below renders that block plus the audience's line from the skill's `## Audience lines`. `spec_source` `none` -> `declared-none`, `unresolved` -> `unresolved` (the skill renders each).
 
 **There is NO "use the PR body as the spec" fallback.** There used to be, from before the body reached agents at all; now it has its own block with an honest frame - the author's CLAIM, not the intent - so using it as the spec would render the same text twice under two contradictory headings. On a PR with no resolvable task the spec is simply `unresolved`: reviewers still see the description in PR CONTEXT and can judge for themselves, they just are not told "this is planned, do not report it".
 

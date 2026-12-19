@@ -109,7 +109,7 @@ Never render a `url` - beads returns none; include a link only when the adapter'
 
 **Build the scope block:** `Skill(skill: "lets:scope-block", args: "task=<its id or none> spec=<from --spec: task | file:<abs path> | none | unresolved> plan=<the Step 3 plan, else auto; none for another branch's PR with no id>[ pr=yes for another branch's PR][ write=no]")` - `write=no` when no delivery flag is set (handoff without one writes no file; a tracker spec's DETAIL line then says the task is not written; a file spec keeps its path, and with no task and no file there is no tracker reference). Step 5 renders it as `{scope_block: external}`.
 
-With `--execute`, compare the plan's `**Task:**` line with the id resolved here: a mismatch is one warning line, never a refusal - one worktree can host several tasks.
+With `--execute`, compare the plan's `**Task:**` line with the id resolved here. A plan the lookup found that names another task is not this plan: take the next newest match whose line names this task, else stop with `no plan of <id> found - pass --plan <path>`. For a typed path a mismatch is one warning line, never a refusal - one worktree can host several tasks.
 
 ## Step 5: Compose the brief
 

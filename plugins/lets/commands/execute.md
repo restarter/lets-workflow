@@ -93,7 +93,7 @@ if [ -n "{PLAN_ARG}" ] && [ -f "{PLAN_ARG}" ]; then
 fi
 
 if [ -z "$PLAN" ] && [ -z "$IDEA_REFUSED" ]; then
-  # Derive slug: trunk-mode uses task-id (plan.md saves <date>-<task-id>.md on the merge-branch);
+  # Derive slug: trunk-mode uses task-id (plan.md saves <date>-<HHMM>-<task-id>-plan.md);
   # otherwise the branch slug (covers feature/* and worktree-* branches).
   # ${TASK_ID} is substituted by the orchestrator from the Step 1 detect-task result.
   if [ "$BRANCH" = "{LETS_MERGE_BRANCH}" ]; then
@@ -107,8 +107,8 @@ if [ -z "$PLAN" ] && [ -z "$IDEA_REFUSED" ]; then
   if [ -z "$SLUG" ]; then
     echo "Could not derive a plan slug (detached HEAD or unresolved task-id). Pass a plan path (/lets:execute <path>.md) or run /lets:start."
   else
-    # Latest plan for this slug - matches date-prefixed (YYYY-MM-DD-HHMM-<slug>.md) AND legacy bare
-    # <slug>.md. Slug-scoped, NOT global latest: .lets/plans is shared across worktrees via symlink.
+    # Latest plan for this slug - by id: <date>-<HHMM>-<task-id>-plan.md and the old
+    # <task-id>-<slug>.md; a file that ends in the id needs an explicit path. Scoped, NOT global latest: .lets/plans is shared across worktrees via symlink.
     # task-id first (artifact-path naming, lets-05c4s); branch slug = only without a task id
     [ -n "${TASK_ID}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${TASK_ID}"-*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
     [ -z "${TASK_ID}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
@@ -117,6 +117,8 @@ fi
 
 [ -n "$PLAN" ] && { echo "PLAN=$PLAN"; cat "$PLAN"; }
 ```
+
+**Whose plan it is.** With no plan path typed, read the plan's `**Task:**` line first. It names another task -> never execute it: take the next newest match whose line names this task and print its `PLAN=` path, else the no-plan message below. No such line (an old plan) -> judge by its content.
 
 Keep the echoed `PLAN=` path: it is the plan this run executes, and Step 6 records it as `{PLAN_USED}`.
 
