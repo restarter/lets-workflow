@@ -96,8 +96,11 @@ const FINDING_SCHEMA = {
           consequence: { type: 'string' },
           scope_change: { type: 'string' },
           size: { type: 'string' },
+          // skills/scope-block/SKILL.md ## Finding classes and READY `DEFECT - recurring cause`: the earlier
+          // round's path + the shared cause, empty when none. Never reaches skepticPrompt - verify judges the code only.
+          recurring: { type: 'string' },
         },
-        required: ['title', 'tier', 'description', 'class', 'consequence', 'scope_change', 'size'],
+        required: ['title', 'tier', 'description', 'class', 'consequence', 'scope_change', 'size', 'recurring'],
       },
     },
   },
@@ -229,7 +232,7 @@ ${changedFiles}
 CODE:
 ${code}
 
-Return your findings as structured output: an array under "findings". Each finding has tier (one of BLOCKER, SUGGESTION, NIT), file, line (or null), a short title, a description, and a concrete suggestion, a class per the SCOPE lines (defect, or a scope proposal: required | recommended), and a consequence (what happens if we skip it; for a proposal also scope_change and size, empty for a defect). Use the tier definitions and scoring rules from your own system prompt. If there are no issues, return an empty findings array - do not fabricate.`
+Return your findings as structured output: an array under "findings". Each finding has tier (one of BLOCKER, SUGGESTION, NIT), file, line (or null), a short title, a description, and a concrete suggestion, a class per the SCOPE lines (defect, or a scope proposal: required | recommended), and a consequence (what happens if we skip it; for a proposal also scope_change and size, empty for a defect), and recurring (for a defect the SCOPE's CORE line marks a recurring cause: the earlier round's path and the shared cause; empty otherwise). Use the tier definitions and scoring rules from your own system prompt. If there are no issues, return an empty findings array - do not fabricate.`
 }
 
 function skepticPrompt(f) {
@@ -264,7 +267,7 @@ const raw = await parallel((agents || []).map(a => () =>
 ))
 
 // Reduce: split systemic FIRST (own section, reported regardless of tier), THEN NIT-filter the regular
-// findings, THEN dedupe. Systemic MUST come out before the NIT filter - the systemic instruction tells
+// findings (a recurring cause always stays), THEN dedupe. Systemic MUST come out before the NIT filter - the systemic instruction tells
 // agents to downgrade tier-by-one, so a SUGGESTION-systemic arrives as NIT and the filter would drop it
 // before the split could capture it. KEEP IN SYNC with review.md Step 6 (systemic -> own section, any tier).
 const all = raw.filter(Boolean).flat()
@@ -286,17 +289,27 @@ for (const f of all.filter(isProposal)) {
 }
 const proposalList = [...propByKey.values()].sort((x, y) => (x.class === 'required' ? 0 : 1) - (y.class === 'required' ? 0 : 1))
 const requiredCount = proposalList.filter(f => f.class === 'required').length
-const systemic = pool.filter(f => f.systemic)
-const regular = pool.filter(f => !f.systemic && (f.tier !== 'NIT' || smallDiff))
+// A recurring cause (skills/scope-block/SKILL.md ## Finding classes and READY) - one trimmed reading for
+// the merge and both sorts, so a blank value never outranks a real round reference.
+const rec = s => String(s || '').trim()
+const isRecurring = f => rec(f.recurring) !== ''
+const systemic = pool.filter(f => f.systemic).sort((x, y) => isRecurring(y) - isRecurring(x))
+const regular = pool.filter(f => !f.systemic && (f.tier !== 'NIT' || smallDiff || isRecurring(f)))
 // Dedupe by file::title, keep highest tier, and MERGE the attributions of every agent who raised it
 // (agents[]) so the summary reflects convergence, not just the single survivor's agent.
+// The marked copy carries the structural remedy: when an unmarked copy wins the tier, keep that remedy too.
+const withRemedy = (win, other) => (rec(win.recurring) || !rec(other.recurring) || !rec(other.suggestion))
+  ? win.suggestion
+  : `${rec(win.suggestion)}${rec(win.suggestion) ? '\n' : ''}Structural fix (recurring cause): ${rec(other.suggestion)}`
 const byKey = new Map()
 for (const f of regular) {
   const key = `${f.file || ''}::${String(f.title).toLowerCase().trim()}`
   const prev = byKey.get(key)
   if (!prev) { byKey.set(key, { ...f, agents: [f.agent] }); continue }
   if (!prev.agents.includes(f.agent)) prev.agents.push(f.agent)
-  if (TIER_RANK[f.tier] < TIER_RANK[prev.tier]) byKey.set(key, { ...f, agents: prev.agents })
+  const recurring = rec(prev.recurring) || rec(f.recurring)
+  if (TIER_RANK[f.tier] < TIER_RANK[prev.tier]) byKey.set(key, { ...f, suggestion: withRemedy(f, prev), recurring, agents: prev.agents })
+  else { prev.suggestion = withRemedy(prev, f); prev.recurring = recurring }
 }
 const deduped = [...byKey.values()].sort((x, y) => TIER_RANK[x.tier] - TIER_RANK[y.tier])
 
@@ -334,7 +347,10 @@ for (let i = 0; i < toVerify.length; i++) {
   else kept.push({ ...j.f, verification })
 }
 
-const finalFindings = [...kept, ...passthrough].sort((x, y) => TIER_RANK[x.tier] - TIER_RANK[y.tier])
+// A recurring cause first, then by tier. KEEP IN SYNC with review.md Step 6 items 3-4 and
+// skills/scope-block/SKILL.md ## Finding classes and READY. isRecurring is defined above the systemic split.
+const byRecurringThenTier = (x, y) => (isRecurring(y) - isRecurring(x)) || (TIER_RANK[x.tier] - TIER_RANK[y.tier])
+const finalFindings = [...kept, ...passthrough].sort(byRecurringThenTier)
 const { verdict, blockers, suggestions } = computeVerdict(finalFindings)
 
 const summary = {}

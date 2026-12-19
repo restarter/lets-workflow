@@ -609,7 +609,7 @@ After all experts respond, present findings:
 **{Expert 1}:** {verdict} - {key point}
 **{Expert 2}:** {verdict} - {key point}
 
-### Risks (defects within the scope)
+### Risks (defects within the scope; a `recurring cause` first - `skills/scope-block/SKILL.md` `## Finding classes and READY`)
 {consolidated list of actionable items from all experts}
 
 ### Scope proposals (the owner decides - REQUIRED first with its consequence; RECOMMENDED one line with its size)

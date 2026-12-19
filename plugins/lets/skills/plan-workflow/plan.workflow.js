@@ -364,7 +364,7 @@ MODE: plan (quick sanity check)
 GOAL: ${goal}
 ${RUBRIC_BLOCK}
 ${scopeText}
-Quick 5-lens sanity pass on this plan, like /lets:check --plan: [Feasibility] can it be built as described - is every file a step names in that task's Files list, does task order respect dependencies, does sample code agree with its Verify, does a global config change name the tests it touches? [Completeness] requirements/edge cases covered? [Risk] dependencies/breaking changes? [Scope] proportional, not over/under-specified? [Clarity] can a dev follow without guessing? Report ONLY BLOCKER/SUGGESTION findings (skip nits). Return verdict (GOOD | REVIEW | FIX) + findings (lens + tier + issue + fix).
+Quick 5-lens sanity pass on this plan, like /lets:check --plan: [Feasibility] can it be built as described - is every file a step names in that task's Files list, does task order respect dependencies, does sample code agree with its Verify, does a global config change name the tests it touches? [Completeness] requirements/edge cases covered? [Risk] dependencies/breaking changes? [Scope] proportional, not over/under-specified? [Clarity] can a dev follow without guessing? Report ONLY BLOCKER/SUGGESTION findings (skip nits - except one you mark recurring cause). Return verdict (GOOD | REVIEW | FIX) + findings (lens + tier + issue + fix).
 
 PLAN:
 ${planMd}`

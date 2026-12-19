@@ -64,13 +64,13 @@ func TestSkepticSpecBlockIsNarrower(t *testing.T) {
 	// The verify audience wording: ONE pin, in the skill that owns it.
 	verify := squash(region(t, readPlugin(t, filepath.Join("skills", "scope-block", "SKILL.md")),
 		"scope-block verify audience", "- **verify**", "- **build**"))
-	for _, need := range []string{"NEVER use the SCOPE", "grounds to refute a correctness"} {
+	for _, need := range []string{"NEVER use the SCOPE", "grounds to refute a correctness", "Earlier review rounds"} {
 		if !strings.Contains(verify, need) {
 			t.Errorf("scope-block verify audience: lost %q - a skeptic must not refute a real bug on scope grounds", need)
 		}
 	}
 	// The reviewer's wording the skeptic must never receive: it can only be expressed as real=false.
-	for _, banned := range []string{"Size your work", "never a cut", "Sort everything"} {
+	for _, banned := range []string{"Size your work", "never a cut", "Sort everything", "recurring cause", "owning boundary"} {
 		if strings.Contains(verify, banned) {
 			t.Errorf("scope-block verify audience: carries the REVIEWER's %q - a skeptic can only express it as real=false, i.e. a drop", banned)
 		}
@@ -105,6 +105,62 @@ func TestSkepticSpecBlockIsNarrower(t *testing.T) {
 	}
 	if strings.Contains(rr, "{scope_block: judge") {
 		t.Error("review-round.md Step 3: carries {scope_block: judge - a skeptic can only express the reviewer's wording as real=false, i.e. a drop")
+	}
+}
+
+// TestRecurringCauseBoundary pins lets-5yovl's structure: scope-block owns the round history, the
+// reviewer's mark and the class row; the verify audience never gets the mark (TestSkepticSpecBlockIsNarrower).
+func TestRecurringCauseBoundary(t *testing.T) {
+	skill := readPlugin(t, filepath.Join("skills", "scope-block", "SKILL.md"))
+	if !strings.Contains(region(t, skill, "scope-block detail file", "## Detail file", "## The block"), "## Earlier review rounds (newest first)") {
+		t.Error("scope-block: the detail file lost `## Earlier review rounds` - reviewers no longer see earlier rounds")
+	}
+	core := squash(region(t, skill, "scope-block CORE", "> CORE - SCOPE:", "- **judge**"))
+	for _, need := range []string{"Earlier review rounds", "recurring cause"} {
+		if !strings.Contains(core, need) {
+			t.Errorf("scope-block CORE: lost %q - reviewers no longer mark a recurring cause", need)
+		}
+	}
+	// "\n## ..." - the bare heading first occurs inside the external audience line.
+	classes := region(t, skill, "scope-block classes", "\n## Finding classes and READY", "## No task")
+	for _, need := range []string{"| DEFECT - recurring cause |", "READY = no DEFECT left"} {
+		if !strings.Contains(classes, need) {
+			t.Errorf("scope-block ## Finding classes and READY: lost %q", need)
+		}
+	}
+	js := readPlugin(t, filepath.Join("skills", "review-workflow", "review.workflow.js"))
+	if !strings.Contains(region(t, js, "review.workflow.js FINDING_SCHEMA", "const FINDING_SCHEMA", "const VERDICT_SCHEMA"), "recurring:") {
+		t.Error("review.workflow.js: FINDING_SCHEMA lost `recurring` - --workflow reviewers cannot mark a recurring cause")
+	}
+	if !strings.Contains(region(t, js, "review.workflow.js final sort", "const finalFindings =", "\n"), "Recurring") {
+		t.Error("review.workflow.js: the final sort no longer puts a recurring cause first")
+	}
+	if !strings.Contains(region(t, js, "review.workflow.js systemic split", "const systemic =", "\n"), "isRecurring") {
+		t.Error("review.workflow.js: the systemic list no longer puts a recurring cause first")
+	}
+	if !strings.Contains(core, "at any tier") {
+		t.Error("scope-block CORE: lost `at any tier` - a NIT filter or an issue cap drops a recurring cause again")
+	}
+	if !strings.Contains(region(t, js, "review.workflow.js NIT filter", "const regular =", "\n"), "isRecurring(f)") {
+		t.Error("review.workflow.js: the NIT filter drops a recurring cause again")
+	}
+	dedupe := region(t, js, "review.workflow.js dedupe", "const byKey = new Map()", "const deduped =")
+	if !strings.Contains(dedupe, "suggestion: withRemedy(f, prev)") {
+		t.Error("review.workflow.js: the dedupe tier-win branch no longer keeps the marked copy's structural remedy")
+	}
+	if !strings.Contains(dedupe, "prev.suggestion = withRemedy(prev, f)") {
+		t.Error("review.workflow.js: the dedupe keep-first branch no longer keeps the marked copy's structural remedy")
+	}
+	reviewMD := readPlugin(t, filepath.Join("commands", "review.md"))
+	if !strings.Contains(region(t, reviewMD, "review.md Step 6 filter", "2. **Filter:**", "\n"), "recurring cause") {
+		t.Error("review.md Step 6: the NIT filter drops a recurring cause again")
+	}
+	checkMD := readPlugin(t, filepath.Join("commands", "check.md"))
+	if !strings.Contains(region(t, checkMD, "check.md issue cap", "Max 5 issues**", "\n"), "recurring cause") {
+		t.Error("check.md: the 5-issue cap drops a recurring cause again")
+	}
+	if strings.Contains(funcBody(t, js, "function skepticPrompt"), "recurring") {
+		t.Error("review.workflow.js: skepticPrompt sees `recurring` - earlier rounds would become a refute ground")
 	}
 }
 
