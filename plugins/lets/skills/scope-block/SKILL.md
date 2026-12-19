@@ -15,7 +15,7 @@ The ONE owner of scope text. A command builds the block once, places the slot `{
 | arg | meaning |
 |---|---|
 | `task=` | required. The id the caller already resolved under its own rule (review keeps `fallback=no`); this skill never calls detect-task |
-| `spec=` | default `task`. Only review / check / handoff pass another value (their existing spec-source choice) |
+| `spec=` | default `task` - the task as a whole: `## Inputs` item 5 picks the plan's Goal or the description. Only review / check / handoff pass another value (their existing spec-source choice) |
 | `plan=` | `auto` globs the task's newest `.lets/plans/*-<task>-plan*.md` (trunk guard in `## Inputs`); a path uses it; `none` skips |
 | `pr=yes` | the task is a PR author's: callers drop the `verify` audience (the existing rule - no author-written scope reaches a skeptic in PR mode), and the judge line gains its PR sentence (`## Audience lines`) |
 | `write=no` | a print-only `/lets:handoff`, which promises to write no file: no detail file is written, nothing else is suppressed. With `spec=file:<path>` SCOPE_FILE stays that path and DETAIL names it; only a tracker spec gives SCOPE_FILE `none` and the DETAIL line `spec: tracker task <id> (not written - print-only hand-off)`; with no task and no file there is no tracker reference at all (DETAIL names the plan, or `none`) |
@@ -34,7 +34,7 @@ A caller renders `{scope_block: <audience>}` as the DATA block followed by that 
 
 Already built in this conversation for the same task AND the same source -> carry the value forward, skip the build. A local-mode block is YOUR task's, a PR-mode block is the PR author's: the ids can coincide while the provenance does not. A local build is reusable only by a local run; a `pr=yes` build only by a run against the SAME PR. Never ask - there is no gate here. This is reliability, not speed: the tracker may be remote and a `show` can be slow or fail, which would send the whole fan-out in blind; a value already in context cannot fail that way.
 
-Rebuild when: the active task changes; a newer plan file for the task exists than the block names; this conversation recorded a `[scope-limit]` / `[mode]` comment after the build; the user says the description changed; this skill's text is no longer in context (after `/compact`).
+Rebuild when: the active task changes; a newer plan file for the task exists than the block names; this conversation recorded a `[scope-limit]` / `[mode]` comment, or any comment that changes what is asked, after the build; the user says the description changed; this skill's text is no longer in context (after `/compact`).
 
 ## Inputs
 
@@ -54,7 +54,7 @@ comment-list task=<task-id>
 
 3. Tagged comments `[scope-limit] <owner's words>` and `[mode] <owner's words>` - the newest of each tag wins. They are recorded with `comment-add` (append-only, never `set-field`).
 4. The plan, when `plan=` resolves: `**Goal:**` is a candidate for ASK (item 5 decides the order); the Non-Goals bullets -> NON-GOALS, except the bullet `Owner limits (hard): ...`, which goes to OWNER LIMITS only - never also to NON-GOALS, and it does not count toward the 8; the Key Decisions bullet `Working mode: ...` -> WORKING MODE. A tagged comment dated after the plan file's name date wins over the plan line and is shown labelled `(after the plan, <date>)`; an older one loses to the plan. A plan value of `none stated` (owner limits) or `default` (working mode) is not a statement by the owner: it never overrides a tagged comment, older or newer.
-5. The ASK is chosen here and nowhere else, in this order: a readable `spec=file:<path>` -> that file; else the plan's Goal; else the task description. The state follows the SOURCE, not the task. A readable `spec=file:<path>`: SCOPE_FILE is that path (no copy), state `full` whatever `task=` is. A file spec changes ASK and DETAIL only - NON-GOALS, OWNER LIMITS and WORKING MODE still come from the plan and the tagged comments. `spec=none` -> `declared-none`. `unresolved` only when no source gave an ask: no readable file, no task description (no task, a failed `show`, an empty description) and no plan Goal.
+5. The ASK is chosen here and nowhere else: a readable `spec=file:<path>` -> that file; otherwise the plan's Goal when a plan exists, else the task description. To the Goal or the description add every newer comment that changes what is asked, labelled `(after the plan, <date>)` or `(comment, <date>)`; where they conflict the newer one wins. Progress notes, commit / PR records and review notes are not such comments. The state follows the SOURCE, not the task. A readable `spec=file:<path>`: SCOPE_FILE is that path (no copy), state `full` whatever `task=` is. A file spec changes ASK and DETAIL only - NON-GOALS, OWNER LIMITS and WORKING MODE still come from the plan and the tagged comments. `spec=none` -> `declared-none`. `unresolved` only when no source gave an ask: no readable file, no task description (no task, a failed `show`, an empty description) and no plan Goal.
 
 `plan=auto` - the task's newest plan, never another task's. Trunk guard copied from `/lets:review` Step 2.5:
 
@@ -67,7 +67,7 @@ BRANCH=$(git branch --show-current)
 if [ "$BRANCH" = "{LETS_MERGE_BRANCH}" ]; then SLUG="{task-id}"; else SLUG="${BRANCH#feature/}"; fi
 PLAN=""
 [ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"{task-id}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
-[ -z "$PLAN" ] && [ -n "$SLUG" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+[ -z "{task-id}" ] && [ -n "$SLUG" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
 [ -n "$PLAN" ] && echo "PLAN CANDIDATE: $PLAN"
 ```
 
@@ -103,7 +103,7 @@ DETAIL: spec + comments <SCOPE_FILE>; plan <abs path | none>
 --- END SCOPE ---
 ```
 
-The DETAIL line names only what exists: `spec + comments <SCOPE_FILE>` when a detail file was written; a file spec with no plan and no comments reads `DETAIL: spec <path>; plan none`.
+The DETAIL line names only what exists: `spec + comments <SCOPE_FILE>` when a detail file was written; a file spec with no plan and no comments reads `DETAIL: spec <path>; plan none`. A file spec of a task that has comments still writes the detail file for them: `DETAIL: spec <path>; comments <abs path of scope-<task>.md>; plan <abs path | none>` (SCOPE_FILE stays the spec file; `write=no` writes none).
 
 An overflowing field ends `[... more in DETAIL]`. Never a copy of CLAUDE.md or the rules - only task-specific facts. Rendering by `SCOPE_STATE`:
 
@@ -154,6 +154,8 @@ Every audience except `verify` gets CORE first.
 | SCOPE PROPOSAL - RECOMMENDED | one line with its size; the removal of other unrequested work included | never applied by `--fix`, never stops the run; listed once at the end for the owner |
 
 READY = no DEFECT left and no open REQUIRED proposal - whatever word a reviewer uses.
+
+VERDICT (review, plan review, check) = over the defects only. An open REQUIRED proposal never changes it: it appends ` - owner decision: N required scope proposal(s)` to the rendered line, never to a JSON `verdict` value.
 
 ## No task
 

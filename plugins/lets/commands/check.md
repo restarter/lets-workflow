@@ -220,7 +220,7 @@ Mode-specific extras:
 
 **`--spec` wins over everything below.** `--spec <path>` reads that file (`spec=file:<abs path>`), `--spec none` means no scope block and no caveat (`spec=none`), a bare task id goes straight to the tracker (`task=<id>`). A plan file is written by the same person whose work is under review - the scope-block skill sanitizes it like a tracker description.
 
-**Build the block once.** Reuse, sanitize and the tracker calls are the scope-block skill's (`skills/scope-block/SKILL.md` `## Reuse`, `## Inputs`, `## Sanitize`): `Skill(skill: "lets:scope-block", args: "task=<id or none> spec=<task|file:<path>|none|unresolved> plan=auto")` - a block built earlier in this conversation for the same task from the same source is carried forward, a local block never reused for a PR run. No question to the user, ever: `/lets:check` is invoked to run, not to be asked whether it should. It prints `SCOPE_FILE`, `SCOPE_STATE` and the DATA block; the slot `{scope_block: judge}` in Step 3 renders it.
+**Build the block once.** Reuse, sanitize and the tracker calls are the scope-block skill's (`skills/scope-block/SKILL.md` `## Reuse`, `## Inputs`, `## Sanitize`): `Skill(skill: "lets:scope-block", args: "task=<id or none> spec=<task|file:<path>|none|unresolved> plan=<auto; none in PR mode unless `--spec` names a task>")` - a block built earlier in this conversation for the same task from the same source is carried forward, a local block never reused for a PR run. No question to the user, ever: `/lets:check` is invoked to run, not to be asked whether it should. It prints `SCOPE_FILE`, `SCOPE_STATE` and the DATA block; the slot `{scope_block: judge}` in Step 3 renders it.
 
 **Task id (local modes only - PR and `--file` are covered below):** `Skill(skill: "lets:detect-task", args: "fallback=no")` - the active task for the current branch, which is what `/lets:check` normally reviews. `fallback=no` keeps the searched fallback out of the scope path: it now asks before it answers, and `/lets:check` never asks - a wrong scope is worse than none. Reuse the id in Step 5 rather than calling detect-task again - `None` there means no comment, and do not re-call with the fallback enabled to recover a target.
 
@@ -376,7 +376,7 @@ Without `--fix`, skip. Inline: check spawns no subagent (fact 1 in What This Is 
 - Minor issues only -> [!] REVIEW
 - Security or critical bugs -> [X] FIX
 
-The verdict is over the defects. An open REQUIRED scope proposal makes it at least `[!] REVIEW` and appends ` - owner decision: N required scope proposal(s)`; a RECOMMENDED one never changes it.
+The verdict is over the defects only; an open REQUIRED scope proposal appends its owner-decision note (`skills/scope-block/SKILL.md` `## Finding classes and READY`).
 
 ## Step 4.5: JSON Output (--json only)
 

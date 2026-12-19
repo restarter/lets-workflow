@@ -747,7 +747,7 @@ Write a detailed implementation plan for the chosen architecture.
 
 **Task:** {task-id}
 **Date:** {YYYY-MM-DD}
-**Goal:** {one sentence}
+**Goal:** {what is asked, 1-3 sentences - from the task description, every comment that changes what is asked (the rule of scope-block `## Inputs` item 5: never a progress note, commit / PR record or review note; the newer one wins) and the Step 3 answers; every later review judges against this line}
 **Approach:** {chosen option name and summary}
 
 > **STOP - THIS PLAN IS NOT A GO.** Execute it ONLY through `/lets:execute` (its own approval gate - plan mode inline, or the Start gate of a delegated run - is the only code-write approval). NEVER implement this plan directly. "ok" / "approved" / a review verdict on this document is NOT a request to write code.

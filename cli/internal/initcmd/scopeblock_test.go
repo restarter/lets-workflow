@@ -2,6 +2,7 @@ package initcmd
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -179,6 +180,93 @@ func TestScopeBlockLint(t *testing.T) {
 	}
 	if typed != typedDispatches {
 		t.Errorf("scanned %d typed lets:* workflow dispatches, want %d - the scanner went blind or a dispatch was added (update typedDispatches deliberately)", typed, typedDispatches)
+	}
+}
+
+// TestPlanLookupByTask (lets-mj6cz) runs the two plan lookups: a known task id finds only its own
+// plan, never the plan of the task the checked-out branch is named for.
+func TestPlanLookupByTask(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash not on PATH")
+	}
+	for _, file := range []string{"commands/review.md", "skills/scope-block/SKILL.md"} {
+		block := ""
+		for _, f := range bashFences(readPlugin(t, file)) {
+			if strings.Contains(f, "PLAN CANDIDATE:") {
+				block = f
+				break
+			}
+		}
+		if block == "" {
+			t.Fatalf("%s: no bash block prints PLAN CANDIDATE:", file)
+		}
+		for _, c := range []struct {
+			name, id, pr string
+			planB        bool
+			want         string
+		}{
+			{"task B without a plan", "lets-b", "no", false, ""},
+			{"task B with a plan", "lets-b", "no", true, "2026-01-01-0000-lets-b-plan.md"},
+			{"no id on the branch of A", "", "no", false, "2026-01-01-0000-lets-a-fix-plan.md"},
+			{"PR without an id", "", "yes", false, ""},
+		} {
+			if c.pr == "yes" && !strings.Contains(block, "{PR mode: yes | no}") {
+				continue // scope-block: its caller passes plan=none there
+			}
+			t.Run(file+"/"+c.name, func(t *testing.T) {
+				dir, err := filepath.EvalSymlinks(t.TempDir())
+				if err != nil {
+					t.Fatal(err)
+				}
+				if out, err := exec.Command("git", "init", "-q", "-b", "feature/lets-a-fix", dir).CombinedOutput(); err != nil {
+					t.Fatalf("git init: %v %s", err, out)
+				}
+				plans := filepath.Join(dir, ".lets", "plans")
+				if err := os.MkdirAll(plans, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				names := []string{"2026-01-01-0000-lets-a-fix-plan.md"}
+				if c.planB {
+					names = append(names, "2026-01-01-0000-lets-b-plan.md")
+				}
+				for _, n := range names {
+					if err := os.WriteFile(filepath.Join(plans, n), []byte("# p\n"), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				cmd := exec.Command("bash", "-c", strings.NewReplacer("{LETS_MERGE_BRANCH}", "main", "{task-id}", c.id, "{PR mode: yes | no}", c.pr).Replace(block))
+				cmd.Dir = dir
+				out, _ := cmd.CombinedOutput() // the block's last test exits 1 when no plan is found
+				got := strings.TrimSpace(string(out))
+				want := ""
+				if c.want != "" {
+					want = "PLAN CANDIDATE: " + filepath.Join(plans, c.want)
+				}
+				if got != want {
+					t.Errorf("got %q, want %q", got, want)
+				}
+			})
+		}
+	}
+}
+
+// TestScopeAskRule (lets-mj6cz): the ask rule lives in scope-block, and both planners write the Goal
+// it reads from the description plus the comments.
+func TestScopeAskRule(t *testing.T) {
+	for file, needs := range map[string][]string{
+		"skills/scope-block/SKILL.md":           {"otherwise the plan's Goal when a plan exists, else the task description", "every newer comment that changes what is asked", "VERDICT (review, plan review, check) = over the defects only"},
+		"commands/review.md":                    {"`## Inputs` item 5", "the checked-out branch is not the PR's"},
+		"commands/handoff.md":                   {"`## Inputs` item 5", "plan=<the Step 3 plan, else auto; none for another branch's PR with no id>"},
+		"commands/plan.md":                      {"every comment that changes what is asked (the rule of scope-block `## Inputs` item 5"},
+		"commands/plan-workflow.md":             {"the comments that change what is asked (read them all; the rule of scope-block `## Inputs` item 5"},
+		"skills/plan-workflow/plan.workflow.js": {"`**Goal:**\\` line that restates GOAL"},
+	} {
+		src := readPlugin(t, file)
+		for _, need := range needs {
+			if !strings.Contains(src, need) {
+				t.Errorf("%s: lost %q", file, need)
+			}
+		}
 	}
 }
 

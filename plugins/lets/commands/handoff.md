@@ -97,7 +97,7 @@ git log --oneline "$BASE"..HEAD 2>/dev/null | head -30
 
 ## Step 4: Task and spec context
 
-`Skill(skill: "lets:detect-task", args: "fallback=no")` yields the id; the neutral `show` yields the metadata. Two calls, two independent outcomes - report them as such, and derive an identifier **no other way**.
+`Skill(skill: "lets:detect-task", args: "fallback=no")` yields the id - for a PR of another branch with `args: "branch=<the PR's head branch> fallback=no"`, as `/lets:review` does; the neutral `show` yields the metadata. Without a delivery flag, skip both for another branch's PR: the lookup writes a file and a print-only hand-off writes none - the id is None, with no `Task:` line and no plan. Two calls, two independent outcomes - report them as such, and derive an identifier **no other way**.
 
 | detect-task | `show` | Brief carries |
 |---|---|---|
@@ -105,9 +105,9 @@ git log --oneline "$BASE"..HEAD 2>/dev/null | head -30
 | an id | failed / unsupported (`LETS_TRACKER=none`) / no adapter | `Task: <id> (tracker metadata unavailable - title and description could not be read)`. The id came from the branch name or the `.task-<slug>` file and is real; a second, independent call failing is no reason to discard it |
 | None | not called | the `Task:` line is **omitted entirely**. Never emit a guessed or fabricated id |
 
-Never render a `url` - beads returns none; include a link only when the adapter's `show` declares it. `--spec <path>` is named in the brief as an absolute path, a bare task id resolves through the tracker, `none` means no spec line and no caveat; with no `--spec` the active task's description is the spec. A spec that is a **file** is named by path - the external agent opens it; a spec that is the **tracker task** is named by its SCOPE_FILE path too (the block's detail file), no longer inlined.
+Never render a `url` - beads returns none; include a link only when the adapter's `show` declares it. `--spec <path>` is named in the brief as an absolute path, a bare task id resolves through the tracker, `none` means no spec line and no caveat; with no `--spec` the active task is the spec, its ask chosen by the scope-block skill (`## Inputs` item 5: the plan's Goal, else the description, plus newer comments). A spec that is a **file** is named by path - the external agent opens it; a spec that is the **tracker task** is named by its SCOPE_FILE path too (the block's detail file), no longer inlined.
 
-**Build the scope block:** `Skill(skill: "lets:scope-block", args: "task=<its id or none> spec=<from --spec: task | file:<abs path> | none | unresolved> plan=<the Step 3 plan or none>[ write=no]")` - `write=no` when no delivery flag is set (handoff without one writes no file; a tracker spec's DETAIL line then says the task is not written; a file spec keeps its path, and with no task and no file there is no tracker reference). Step 5 renders it as `{scope_block: external}`.
+**Build the scope block:** `Skill(skill: "lets:scope-block", args: "task=<its id or none> spec=<from --spec: task | file:<abs path> | none | unresolved> plan=<the Step 3 plan, else auto; none for another branch's PR with no id>[ pr=yes for another branch's PR][ write=no]")` - `write=no` when no delivery flag is set (handoff without one writes no file; a tracker spec's DETAIL line then says the task is not written; a file spec keeps its path, and with no task and no file there is no tracker reference). Step 5 renders it as `{scope_block: external}`.
 
 With `--execute`, compare the plan's `**Task:**` line with the id resolved here: a mismatch is one warning line, never a refusal - one worktree can host several tasks.
 

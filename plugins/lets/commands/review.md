@@ -274,13 +274,14 @@ BRANCH=$(git branch --show-current)
 # as the Plan Review section below, INCLUDING its task-id fallback - a partial copy of that logic
 # is how this silently picks another branch's plan. {task-id} comes from the detect-task run below.
 if [ "$BRANCH" = "{LETS_MERGE_BRANCH}" ]; then SLUG="{task-id}"; else SLUG="${BRANCH#feature/}"; fi
+[ "{PR mode: yes | no}" = yes ] && SLUG=""   # the checked-out branch is not the PR's: only {task-id} finds its plan
 
 PLAN=""
 # .lets/plans is shared across worktrees through a symlink, so a global `ls -t` surfaces another
 # branch's plan. Slug-scoped, and an empty slug (detached HEAD) must not collapse the glob to *.md.
 # task-id first (artifact-path naming, lets-05c4s); branch slug = legacy fallback
 [ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"{task-id}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
-[ -z "$PLAN" ] && [ -n "$SLUG" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+[ -z "{task-id}" ] && [ -n "$SLUG" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
 [ -n "$PLAN" ] && echo "PLAN CANDIDATE: $PLAN"
 ```
 
@@ -290,7 +291,7 @@ Build the options from what was actually found, in this order, and drop any whos
 
 | Option | Present when | Label carries |
 |---|---|---|
-| Task description **(Recommended)** | an id resolved | the id and title, e.g. `Task lets-2z0hw` |
+| The task **(Recommended)** | an id resolved | the id and title, e.g. `Task lets-2z0hw`; its description says `the plan's Goal is the ask, plus newer comments` when a plan matched, else `the task description, plus its comments` |
 | Plan file | a plan matched the slug | the basename of the newest match |
 | No spec | always | - |
 
@@ -337,7 +338,7 @@ AskUserQuestion(
       question: "Where is the spec for PR #{number}? Pick Other to give a task id or a file path.",
       header: "Spec",
       options: [
-        { label: "Task {task-id} (Recommended)", description: "{task title} - its description from the tracker" },
+        { label: "Task {task-id} (Recommended)", description: "{task title} - {the plan's Goal is the ask | the task description is the ask}, plus newer comments" },
         { label: "Plan file", description: "{basename of the newest plan matching this branch}" },
         { label: "No spec", description: "Nothing describes intended scope - review at full strength, no caveat" }
       ],
@@ -533,11 +534,11 @@ Reviewing agents must know what the change is SUPPOSED to do. Without it, planne
 
 **Reuse and sanitize are the scope-block skill's** (`skills/scope-block/SKILL.md` `## Reuse`, `## Sanitize`): a block already built in this conversation for the same task from the same source is carried forward, a local block only by a local run and a PR block only by a run against the SAME PR - never asked. The PR body and each discussion item are sanitized by the same rule (`## Sanitize`) before they reach PR CONTEXT.
 
-**Step 2.5 already chose the source** - this step executes that choice, it does not re-decide:
+**Step 2.5 already chose the source** - this step executes that choice, it does not re-decide. What a task's ask is - its plan's Goal, else its description, plus newer comments - is the scope-block skill's rule (`## Inputs` item 5):
 
 | `spec_source` | What to do here |
 |---|---|
-| `task` | fetch the id's `description` (below) |
+| `task` | pass `spec=task` with the id (below) and the Step 2.5 plan |
 | `file` | pass the chosen path as `spec=file:<abs path>` - the skill reads and sanitizes it |
 | `none` | **no SCOPE block, no caveat.** The user said none exists; do not render the `SCOPE: none reached` line and do not add the Step 8/9 caveat |
 | `unresolved` | no candidate was found. The skill renders `SCOPE: none reached this dispatch.` and the report DOES carry the caveat - something may exist that we failed to read |
