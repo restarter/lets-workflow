@@ -215,7 +215,7 @@ AskUserQuestion(
 - `CHUNK CHECKS` - cheap, limited to the files a chunk or task touches: its Verify commands, the tests of the touched files or packages, a linter limited to those files where the tool allows it.
 - `FINAL CHECKS` - the project-wide gates: full lint, static analysis, the full suite, the CI-pipeline equivalent. They run ONCE, on the final head (Step 5-F), on the inline and the delegated path alike - never per task, never per chunk.
 
-**Checks the plan already names.** A plan task or Verify command that is a `FINAL CHECKS` command is deferred to Step 5-F - it runs once there, not in the task or chunk; a caller task made only of final checks is satisfied by Step 5-F. Print ONE line per deferred item - `deferred to 5-F: <command> from Task N` or `deferred to 5-F: <command> from the Verify of chunk M` - never drop a plan's check silently. A targeted Verify (the touched files or packages) stays per task / chunk.
+**Checks the plan already names.** A plan task or Verify command that is a `FINAL CHECKS` command is deferred to Step 5-F - it runs once there, not in the task or chunk; a caller task made only of final checks is satisfied by Step 5-F. Print ONE line per deferred item - `deferred to 5-F: <command> from Task N` - never drop a plan's check silently. A targeted Verify (the touched files or packages) stays per task / chunk.
 
 Every check runs in its check mode; a target that rewrites files (a formatter in write mode) is never a check. No CI workflow and no rule -> each list reads `none found`, and the Start preview's warnings (delegated) or the Step 5 summary (inline) say so.
 
@@ -473,7 +473,7 @@ Afterwards `git worktree remove --force` on exactly that path: a check leaves un
 
 `FINAL CHECKS` is `none found` -> one line `Final checks: none found`, and go on.
 
-Print a progress line per check (`## Progress and time`). Then: inline -> Step 6. Delegated -> 5-D.8's Run review gate (`at-end` / `high-only`), whose preview lists these results first, or 5-D.9 (`per-commit`).
+Print a progress line per check (`## Progress and time`). Delegated: write the record's `final` after every check and before a fix chunk is sent - `head`; `results` (`{check, result}`, `result` = `pass`, `pre-existing` or `failed`), emptied first whenever `head` changes; and `attempts` (per check, only failures caused by the run, kept across heads, for the 3-failures stop). Then: inline -> Step 6. Delegated -> 5-D.8's Run review gate (`at-end` / `high-only`), whose preview lists these results first, or 5-D.9 (`per-commit`).
 
 ## Step 5-D: Delegated run (Implementers)
 
@@ -551,6 +551,7 @@ Before the first spawn, write `.lets/cache/delegated-run-{TASK_ID}.json` (`.lets
   "approval": "start",
   "commit_policy": "lead",
   "started_at": null, "final_started_at": null, "final_done_at": null,
+  "final": { "head": null, "results": [], "attempts": {} },
   "model": null,
   "caller": [ { "task": 0, "state": "pending" } ],
   "groups": [ { "id": "a", "agent": "impl-{RUN}", "generation": 1, "isolation": null, "base": null, "agent_id": null, "dismissed": false, "team": null, "agent_branch": null, "agent_worktree_path": null, "integrated_source": null } ],
@@ -637,6 +638,8 @@ Every implementer call of a group whose `team` is set (`op=next`, `op=correct`, 
 Every call passes `report-file=` = the absolute path of the brief's own `REPORT_FILE:` line; a new chunk for the persistent implementer is round 0 of that chunk (one report path per chunk and round). One chunk per group is live at a time; in the parallel shape the groups run at the same time.
 
 **One writer per tree.** The task worktree has one writer at a time: its in-tree group's agent while that chunk is `running` or `correcting`, or this session - which writes it only through `lets integrate` and the lead's commit, and only while the tree is clean. An isolated agent writes only its own worktree. A request to edit meanwhile -> say which `{agent}` is still working, and offer to wait for its report or to stop it (5-D.6).
+
+**No item left** - every chunk `accepted` and every caller task `done`, under every gate policy -> Step 5-F.
 
 ### 5-D.5 Review - one report at a time
 
@@ -918,11 +921,13 @@ HEAD moved, anything staged, or a path outside the chunk's amended allowlist cha
 - **Discard it and replace** -> Ask: gate destroy - ask in words, listing every file, before touching anything (destructive). On yes: `git restore --staged --worktree -- <each changed tracked allowlist path>` and `rm -- "<each untracked allowlist path>"`, check the tree is clean, then **Start a replacement**.
 - **Keep it and stop** / **Stop** -> leave the record as it is.
 
+**Nothing left but the final checks** (every chunk `accepted`, every caller task `done`) -> when `final.head` equals `git rev-parse HEAD`, `results` holds every `FINAL CHECKS` command and none is `failed`, do not run them again: take `{FINAL_RESULTS}` from `final.results` and go where Step 5-F goes next. Otherwise, also without `final` -> Step 5-F, `attempts` kept.
+
 A chunk `accepted` with any of its `### Task` headings not yet `[DONE]` -> mark the missing ones; nothing else. Never present a replacement as the same agent, and never discard a diff without the separate confirmation above.
 
 ### 5-D.8 Run review (`at-end` and `high-only`)
 
-Every chunk `accepted` and every caller task `done` -> Step 5-F first (once per head); it returns to this section's Run review gate. Under `gate_policy` `at-end` or `high-only` - before completion the owner sees the finished run (under `per-commit` every chunk was already reviewed: go to Step 5-F, then 5-D.9). The order is Run review -> Completion. Show, as the preview of the first option, a first line `Final checks on {short sha}: {results}`, then the commits in `{start}..HEAD` (`{start}` = the first chunk's `base`: `git log --format='%h %s' {start}..HEAD`), each with its chunk's report file, `risk`, `check`, `skeptic`, `accepted_by`, `committed_by` and any deviation it went through - a chunk with a `GAP` check or a `missing-report` is listed first and never shown as clean:
+Reached from Step 5-F under `gate_policy` `at-end` or `high-only`: before completion the owner sees the finished run. The order is Run review -> Completion. Show, as the preview of the first option, a first line `Final checks on {short sha}: {results}`, then the commits in `{start}..HEAD` (`{start}` = the first chunk's `base`: `git log --format='%h %s' {start}..HEAD`), each with its chunk's report file, `risk`, `check`, `skeptic`, `accepted_by`, `committed_by` and any deviation it went through - a chunk with a `GAP` check or a `missing-report` is listed first and never shown as clean:
 
 **Scope guardian.** Before the question, one run analyst `pragmatist-{RUN}` through member-run, as `explorer-{RUN}` / `skeptic-{RUN}`: `Skill(skill: "lets:member-run", args: "op=route command=execute roles=pragmatist fallback=run")`. Input: the `{start}..HEAD` diff, the plan path and `{scope_block: judge}` (`lets:scope-block`, `plan=` the run's plan). The hand-over is a brief file `.lets/cache/pragmatist-{TASK_ID}-{RUN}.md` with its own `REPORT_FILE:` line, and the report is `.lets/cache/run-{TASK_ID}-{RUN}-pragmatist-n{round}.md` (`{round}` = 0, one more each time this review returns after a fix chunk); the member-run call passes the same absolute path as `report-file=`. The route's answer is sent and read as 5-D.5 **Who checks** does for the skeptic: a `member` line -> `op=next scope=<callsign> name=<name> id=<agentId>`; a `spawn` line -> `op=spawn scope=<c> name=<name> role=lets:pragmatist brief-file=<brief> report-file=<path>` (append its `Member:` line to the team file `## 7`); a `run` line -> `op=spawn scope=run-{RUN}` the first time, `op=next scope=run-{RUN} name=pragmatist-{RUN} id={agent_id}` after; then `op=receive` on every notification, READ EVERY REPORT IN FULL. A `GAP` is shown in the preview as `no report`, never as clean. It checks the run for drift from the plan, machinery nobody asked for and a required part dropped; its findings join the preview as one "Pragmatist" row. It is recorded under `analysts` like the others (`agent_id`, `dismissed`), so 5-D.7 recovery and dismiss see it. Only here - `at-end` / `high-only` runs; per-commit runs never reach this step.
 
@@ -952,7 +957,7 @@ Nothing here pushes - that is `/lets:done`'s job.
 
 ### 5-D.9 Completion
 
-Every chunk `accepted`, every caller task `done`, Step 5-F passed, and - under `at-end` / `high-only` - the 5-D.8 run review accepted -> clean up, read the record's `plan` and the first chunk's `base` (5-D.4 records it at dispatch in every shape) - they are Step 6's `{PLAN_USED}` and `{RUN_BASE}` - then delete `.lets/cache/delegated-run-{TASK_ID}.json` and go to Step 6. The order is Run review -> Completion. Before deleting the record, compose `{RUN_TIMES}` = `execute {Start -> last accept}; chunks c1 9m, c2 14m, ...; final checks {d}` (inline Step 5 composes the same string from its own timestamps) and `{FINAL_RESULTS}` from Step 5-F. A group whose `team` is set is never dismissed here: the team's implementer stays idle (`protocol/roles.md` `## Team flow`), and the record is deleted as for any run.
+Reached from Step 5-F, or from 5-D.8: every chunk `accepted`, every caller task `done`, Step 5-F settled (every check passes or is pre-existing), and - under `at-end` / `high-only` - the 5-D.8 run review accepted -> clean up, read the record's `plan` and the first chunk's `base` (5-D.4 records it at dispatch in every shape) - they are Step 6's `{PLAN_USED}` and `{RUN_BASE}` - then delete `.lets/cache/delegated-run-{TASK_ID}.json` and go to Step 6. The order is Run review -> Completion. Before deleting the record, compose `{RUN_TIMES}` = `execute {Start -> last accept}; chunks c1 9m, c2 14m, ...; final checks {d}` (inline Step 5 composes the same string from its own timestamps) and `{FINAL_RESULTS}` from Step 5-F. A group whose `team` is set is never dismissed here: the team's implementer stays idle (`protocol/roles.md` `## Team flow`), and the record is deleted as for any run.
 
 **Isolated groups' worktrees.** For each isolated group, compare its `integrated_source` with the tip of its `agent_branch` (`git rev-parse {agent_branch}`). Not equal, or the branch is gone -> remove nothing; say which commits were never integrated (`git log --oneline {integrated_source}..{agent_branch}`). Equal -> Ask: gate destroy - it asks at every level: at `strict` / `standard` ask in words, naming the branch and the worktree; only on the user's yes, each a separate command, in this order:
 

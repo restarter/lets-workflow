@@ -64,15 +64,23 @@ func executeChecksProblems(exec string) []string {
 	if !strings.Contains(between(exec, "## Step 5: Enter Native Plan Mode", "## Step 5-F"), "\nAfter the last task -> Step 5-F.") {
 		add("inline Step 5 must go to Step 5-F after the last task")
 	}
-	run8 := between(exec, "### 5-D.8 Run review", "### 5-D.9")
-	if i, j := strings.Index(run8, "Step 5-F first"), strings.Index(run8, `header: "Run review"`); i < 0 || j < 0 || i > j {
-		add("5-D.8 must go to Step 5-F before the Run review gate")
+	if !strings.Contains(between(exec, "### 5-D.4 Dispatch", "### 5-D.5"), "under every gate policy -> Step 5-F.") {
+		add("5-D.4 must send every gate policy to Step 5-F when no item is left")
 	}
-	if !strings.Contains(run8, "once per head") {
-		add("5-D.8 must say Step 5-F runs once per head")
+	if !strings.Contains(between(exec, "### 5-D.8 Run review", "### 5-D.9"), "Reached from Step 5-F") {
+		add("5-D.8 must be reached from Step 5-F")
 	}
-	if !strings.Contains(between(exec, "### 5-D.9 Completion", "## Step 6"), "Step 5-F passed") {
-		add("5-D.9 must require Step 5-F passed")
+	if !strings.Contains(between(exec, "### 5-D.9 Completion", "## Step 6"), "Step 5-F settled (every check passes or is pre-existing)") {
+		add("5-D.9 must require Step 5-F settled")
+	}
+	if !strings.Contains(between(exec, "### 5-D.3 Run record", "### 5-D.4"), `"final": { "head": null`) {
+		add("the 5-D.3 run record must hold the final checks' result")
+	}
+	if !strings.Contains(final, "emptied first whenever `head` changes") {
+		add("Step 5-F must empty the recorded results when the head changes")
+	}
+	if !strings.Contains(between(exec, "### 5-D.7 Recovery", "### 5-D.8"), "none is `failed`, do not run them again") {
+		add("5-D.7 must skip Step 5-F only on a settled result for this head")
 	}
 
 	// 4. The old name is gone.
@@ -215,16 +223,19 @@ func TestExecuteChecks_Mutants(t *testing.T) {
 		{"the brief drops the FINAL CHECKS prohibition", "Never run a FINAL CHECKS command", "Run what you like", "forbid running a FINAL CHECKS command"},
 		{"Step 5-F drops the same-set rule", "the head's failures are the same set as the baseline's", "the head's failures name no new path", "compare failure sets"},
 		{"Step 5-F drops inconclusive", "is inconclusive -> treated", "is ignored -> treated", "compare failure sets"},
-		{"Step 4 drops the deferred line", "Print ONE line per deferred item - `deferred to 5-F: <command> from Task N` or `deferred to 5-F: <command> from the Verify of chunk M` -", "Say nothing -", "deferred to 5-F"},
+		{"Step 4 drops the deferred line", "Print ONE line per deferred item - `deferred to 5-F: <command> from Task N` -", "Say nothing -", "deferred to 5-F"},
 		{"inline Step 5 drops its Step 5-F call", "After the last task -> Step 5-F.", "After the last task.", "inline Step 5 must go to Step 5-F"},
-		{"5-D.8 drops its Step 5-F call", "Step 5-F first (once per head); it returns to this section's Run review gate.", "the run review.", "5-D.8 must go to Step 5-F"},
+		{"5-D.4 drops its Step 5-F route", "under every gate policy -> Step 5-F.", "-> 5-D.8.", "5-D.4 must send every gate policy"},
+		{"5-D.8 loses its entry", "Reached from Step 5-F under `gate_policy`", "Under `gate_policy`", "5-D.8 must be reached from Step 5-F"},
+		{"the record drops the final result", "  \"final\": { \"head\": null, \"results\": [], \"attempts\": {} },\n", "", "hold the final checks' result"},
+		{"stale results survive a new head", ", emptied first whenever `head` changes", "", "empty the recorded results"},
+		{"recovery skips a failed check", " and none is `failed`, do not run them again", ", do not run them again", "only on a settled result"},
 		{"the rules-first sentence is dropped", "The project's own rules decide first", "The CI files decide first", "The project's own rules decide first"},
 		{"CI CHECKS is reintroduced", "Never run a FINAL CHECKS command", "CI CHECKS: make test\nNever run a FINAL CHECKS command", "CI CHECKS"},
 		{"Step 5-F restores the path-only rule", "judged by running that same check once at `{start}` in the baseline worktree", "its output names only paths this run did not change", "judge a failure by running the check at {start}"},
 		{"the baseline returns to HEAD", "and never `HEAD`: a resumed", "or `HEAD`: a resumed", "never from HEAD"},
 		{"the Fallback list drops Step 5-F", "6. After the last task -> Step 5-F,", "6. After the last task,", "Fallback list must go to Step 5-F"},
-		{"5-D.8 drops once per head", "Step 5-F first (once per head)", "Step 5-F first", "once per head"},
-		{"5-D.9 drops Step 5-F passed", "Step 5-F passed, ", "", "5-D.9 must require Step 5-F"},
+		{"5-D.9 drops Step 5-F settled", "Step 5-F settled (every check passes or is pre-existing), ", "", "5-D.9 must require Step 5-F"},
 		{"the record drops dispatched_at", `"dispatched_at": null, `, "", "started_at and dispatched_at"},
 		{"Step 6 drops Wall time", "\nWall time: ", "\nElapsed: ", "Wall time:"},
 	}
