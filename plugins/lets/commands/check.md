@@ -126,7 +126,7 @@ Read the plan and review with 5 lenses (same confidence filter):
 
 REMEDY QUALITY: for each reported issue, ask whether the proposed fix removes the cause or only makes this instance pass - and hold the plan's own remedies to the same standard, since a step that patches a symptom where it surfaces rather than at the component that owns the behavior is itself an issue. Prefer the smallest fix at the owning boundary; do not propose broad refactoring in a quick check.
 
-FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result, or the part the ASK requires or the owner limit / Non-Goal it breaks; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
 
 Output same format as code check, then print: Plan check done. I will not implement it - run `/lets:execute` when ready. Fixes go into the plan file only. With `--fix`: verify each issue as Step 3.5 does, then Step 5.5 with `mode=plan path=<the plan>`. Then, without `--fix` (with it, `apply-fixes` renders the box):
 
@@ -329,7 +329,7 @@ Ask yourself:
 
 REMEDY QUALITY: for each reported issue, ask whether the proposed fix removes the cause or only makes this instance pass. Prefer the smallest fix at the owning boundary - the component that canonically owns the behavior, which is not always where the symptom surfaced; a fix that compensates inside a consumer for a defect owned elsewhere masks it for every other consumer. Do not propose broad refactoring in a quick check: when the systemic correction is disproportionate, say so and name it.
 
-FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result, or the part the ASK requires or the owner limit / Non-Goal it breaks; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
 
 ### Severity Filter
 
@@ -402,7 +402,7 @@ If `--json` was provided, emit a structured object instead of the console report
     }
   ],
   "proposals": [
-    { "id": 3, "class": "required", "title": "Retry needs idempotency keys", "consequence": "a retried request double-charges", "scope_change": "add an idempotency key to the charge call", "size": "S", "file": "src/billing/charge.py", "line": 57, "description": "The charge call is retried on timeout with no idempotency key", "suggestion": "Add an idempotency key to the charge call", "agent": "check" }
+    { "id": 3, "class": "required", "title": "Stored exports need a migration", "consequence": "exports saved before this task stop opening when format v1 is retired next release", "scope_change": "migrate the stored exports to v2", "size": "S", "file": "src/export/store.py", "line": 57, "description": "The task adds v2 for new exports only; the stored ones stay on v1", "suggestion": "Add a one-off migration of the stored exports", "agent": "check" }
   ],
   "summary": {
     "check": "2 findings (0 blocker, 2 suggestion); inline 6-lens, no agents"

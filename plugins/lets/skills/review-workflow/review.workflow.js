@@ -90,7 +90,7 @@ const FINDING_SCHEMA = {
           suggestion: { type: 'string' },
           systemic: { type: 'boolean' },
           systemic_count: { type: ['integer', 'null'] },
-          // skills/scope-block/SKILL.md ## Finding classes: a defect is wrong inside the scope; a proposal
+          // skills/scope-block/SKILL.md ## Finding classes: a defect is a failure the change causes, wherever it lands; a proposal
           // (required | recommended) asks the owner to change the scope and sets tier NIT (ignored).
           class: { type: 'string', enum: ['defect', 'required', 'recommended'] },
           consequence: { type: 'string' },
@@ -165,7 +165,7 @@ const remedyQualityBlock = `REMEDY QUALITY:\nFor every BLOCKER or SUGGESTION, di
 
 // KEEP IN SYNC with review.md Step 5 (FINDING BAR). Standing text beside REMEDY QUALITY: interpolated by reviewPrompt only,
 // never the skeptic (its only lever is `real`, so a bar on how to report comes out as a silent DROP).
-const findingBarBlock = `FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add \`If we skip it:\` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.\n\n`
+const findingBarBlock = `FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result, or the part the ASK requires or the owner limit / Non-Goal it breaks; without one it is not a finding. Add \`If we skip it:\` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.\n\n`
 
 // KEEP IN SYNC with review.md Step 5 (`{scope_block: judge}` -> scopeText) and skills/scope-block/SKILL.md
 // (the text itself). reviewspec_test.go pins that the slot EXISTS and is interpolated (TestReviewSpecBlockExists, TestWorkflowPromptsAreWired) -

@@ -73,6 +73,10 @@ func TestSkepticSpecBlockIsNarrower(t *testing.T) {
 	if strings.Contains(readPlugin(t, filepath.Join("commands", "check.md")), "unless the SCOPE below covers it") {
 		t.Error("check.md [Quality]: the SCOPE covering code does not make it alive - leave that to the judge line")
 	}
+	// The reviewer must not be told that missing wiring is never a finding.
+	if !strings.Contains(readPlugin(t, filepath.Join("skills", "scope-block", "SKILL.md")), "missing wiring is a DEFECT") {
+		t.Error("scope-block judge audience: lost \"missing wiring is a DEFECT\" - the reviewer would only note it")
+	}
 	// The refute ground is about the diff; worded as "scope" it collides with the SCOPE block (lets-mj6cz).
 	for _, file := range []string{filepath.Join("commands", "review.md"), filepath.Join("skills", "review-workflow", "review.workflow.js"), filepath.Join("agents", "skeptic.md")} {
 		src := readPlugin(t, file)

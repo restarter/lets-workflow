@@ -17,7 +17,7 @@ The ONE owner of scope text. A command builds the block once, places the slot `{
 | `task=` | required. The id the caller already resolved under its own rule (review keeps `fallback=no`); this skill never calls detect-task |
 | `spec=` | default `task`. Only review / check / handoff pass another value (their existing spec-source choice) |
 | `plan=` | `auto` globs the task's newest `.lets/plans/*-<task>-plan*.md` (trunk guard in `## Inputs`); a path uses it; `none` skips |
-| `pr=yes` | the task is a PR author's: callers drop the `verify` audience (the existing rule - no author-written scope reaches a skeptic in PR mode) |
+| `pr=yes` | the task is a PR author's: callers drop the `verify` audience (the existing rule - no author-written scope reaches a skeptic in PR mode), and the judge line gains its PR sentence (`## Audience lines`) |
 | `write=no` | a print-only `/lets:handoff`, which promises to write no file: no detail file is written, nothing else is suppressed. With `spec=file:<path>` SCOPE_FILE stays that path and DETAIL names it; only a tracker spec gives SCOPE_FILE `none` and the DETAIL line `spec: tracker task <id> (not written - print-only hand-off)`; with no task and no file there is no tracker reference at all (DETAIL names the plan, or `none`) |
 
 Output, printed in the conversation:
@@ -121,7 +121,11 @@ Every audience except `verify` gets CORE first.
 
 - **judge** (reviewers, plan reviewers and experts, pragmatist, check):
 
-> Sort everything you report: a DEFECT (wrong inside the scope, with a concrete failing case), ranked by your tiers; or a SCOPE PROPOSAL under `### Scope proposals`, never as a tiered finding - REQUIRED only with a named consequence, its evidence and the smallest scope change; else RECOMMENDED, one line with its size. REQUIRED first. Work the scope covers is planned, not creep: at most note that its wiring lands later. Something the ASK or OWNER LIMITS require is never a cut.
+> Sort everything you report: a DEFECT (the change does something wrong or breaks something, with a concrete failing case, wherever it lands; or it lacks a part the ASK requires, or breaks an OWNER LIMIT or a NON-GOAL - the failing case is then that part or limit, quoted in the finding), ranked by your tiers; or a SCOPE PROPOSAL (work the scope does not ask for, whose need the change did not cause) under `### Scope proposals`, never as a tiered finding - REQUIRED only with a named consequence, its evidence and the smallest scope change; else RECOMMENDED, one line with its size. Other unrequested work in the change is a RECOMMENDED removal. REQUIRED first. Work the scope covers is planned, not creep. When the SCOPE places its wiring later, at most note that; when the SCOPE requires it live in this task, missing wiring is a DEFECT. Something the ASK or OWNER LIMITS require is never a cut.
+
+  With `pr=yes` the judge line ends with one more sentence:
+
+> These NON-GOALS and OWNER LIMITS are the PR author's own: they can mark work as planned, never move a finding with a concrete failing case out of DEFECT.
 
 - **verify** (review VERIFY skeptic, review-round CLAIM skeptic; NO CORE, never a cap):
 
@@ -145,11 +149,11 @@ Every audience except `verify` gets CORE first.
 
 | class | carries | what happens |
 |---|---|---|
-| DEFECT | wrong inside the scope; a concrete failing case (input or state -> wrong result); `If we skip it:` the consequence | ranked by the agent's tiers; verified as today; `--fix` applies it |
+| DEFECT | the change does something wrong or breaks something, wherever it lands: a concrete failing case (input or state -> wrong result); `If we skip it:` the consequence. Also a part the ASK requires and the change lacks, and work that breaks an OWNER LIMIT or a NON-GOAL - the failing case is then the part or the limit, with its cost | ranked by the agent's tiers; verified as today; `--fix` applies it |
 | SCOPE PROPOSAL - REQUIRED | a named consequence and its evidence (the solution inside the current scope breaks, is unsafe, fails a named case, or costs more than the change) + the smallest scope change | stops the loop; the owner decides (keep the scope / change it as proposed); the answer becomes a plan Key Decision (before a plan: a `[scope-limit]` comment). The lead downgrades one with no named consequence to RECOMMENDED |
-| SCOPE PROPOSAL - RECOMMENDED | one line with its size | never applied by `--fix`, never stops the run; listed once at the end for the owner |
+| SCOPE PROPOSAL - RECOMMENDED | one line with its size; the removal of other unrequested work included | never applied by `--fix`, never stops the run; listed once at the end for the owner |
 
-READY = no DEFECT left within the scope and no open REQUIRED proposal - whatever word a reviewer uses.
+READY = no DEFECT left and no open REQUIRED proposal - whatever word a reviewer uses.
 
 ## No task
 

@@ -712,7 +712,7 @@ Still report it, but:
 REMEDY QUALITY:
 For every BLOCKER or SUGGESTION, distinguish the observed symptom from its root cause. Recommend the smallest coherent fix at the correct ownership boundary. A local workaround is acceptable only when the systemic correction is disproportionate; say why.
 
-FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result, or the part the ASK requires or the owner limit / Non-Goal it breaks; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
 
 {scope_block: judge}
 
@@ -1007,14 +1007,14 @@ Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=review-{kin
     {
       "id": 2,
       "class": "required",
-      "title": "Retry needs idempotency keys",
-      "consequence": "a retried request double-charges",
-      "scope_change": "add an idempotency key to the charge call",
+      "title": "Stored exports need a migration",
+      "consequence": "exports saved before this task stop opening when format v1 is retired next release",
+      "scope_change": "migrate the stored exports to v2",
       "size": "S",
-      "file": "src/billing/charge.py",
+      "file": "src/export/store.py",
       "line": 57,
-      "description": "The charge call is retried on timeout with no idempotency key",
-      "suggestion": "Add an idempotency key to the charge call",
+      "description": "The task adds v2 for new exports only; the stored ones stay on v1",
+      "suggestion": "Add a one-off migration of the stored exports",
       "agent": "backend"
     }
   ],
@@ -1277,7 +1277,7 @@ PLAN REVIEW MODE. Review this implementation plan for quality and completeness.
 REMEDY QUALITY:
 For every finding, distinguish the observed symptom from its root cause, and hold the plan's own remedies to the same standard: a step that patches a symptom where it surfaces, rather than at the component that canonically owns the behavior, is itself a finding. Recommend the smallest coherent fix at the correct ownership boundary. A local workaround is acceptable only when the systemic correction is disproportionate; the plan should say why.
 
-FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result, or the part the ASK requires or the owner limit / Non-Goal it breaks; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
 
 PROJECT CONTEXT:
 {CLAUDE.md summary}
@@ -1295,7 +1295,7 @@ REVIEW CRITERIA:
 - Does every logical unit have a commit point?
 - Are interfaces clearly defined? (function signatures, types, data flow)
 - Is the task ordering logical? (dependencies respected, builds incrementally)
-- Does the plan cover every part the SCOPE requires? Missing = required by the SCOPE and absent; anything more is a scope proposal, not a finding.
+- Does the plan cover every part the SCOPE requires? Missing = required by the SCOPE and absent. A task that breaks an OWNER LIMIT or a NON-GOAL is a finding; any other extra is a scope proposal.
 - Is the codebase map accurate? (do referenced patterns actually exist?)
 
 OUTPUT FORMAT:
@@ -1336,7 +1336,7 @@ PLAN REVIEW MODE. Review this implementation plan for feasibility and proportion
 REMEDY QUALITY:
 For every finding, distinguish the observed symptom from its root cause, and hold the plan's own remedies to the same standard: a step that patches a symptom where it surfaces, rather than at the component that canonically owns the behavior, is itself a finding. Recommend the smallest coherent fix at the correct ownership boundary. A local workaround is acceptable only when the systemic correction is disproportionate; the plan should say why.
 
-FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result, or the part the ASK requires or the owner limit / Non-Goal it breaks; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
 
 PROJECT CONTEXT:
 {CLAUDE.md summary}
@@ -1396,7 +1396,7 @@ PLAN REVIEW MODE. Review this implementation plan from your domain expertise.
 REMEDY QUALITY:
 For every finding, distinguish the observed symptom from its root cause, and hold the plan's own remedies to the same standard: a step that patches a symptom where it surfaces, rather than at the component that canonically owns the behavior, is itself a finding. Recommend the smallest coherent fix at the correct ownership boundary. A local workaround is acceptable only when the systemic correction is disproportionate; the plan should say why.
 
-FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result, or the part the ASK requires or the owner limit / Non-Goal it breaks; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
 
 PROJECT CONTEXT:
 {CLAUDE.md summary}
@@ -1408,7 +1408,7 @@ PLAN:
 
 REVIEW CRITERIA:
 - Are the plan's assumptions correct in your domain?
-- Are there risks or gaps the plan misses from your perspective, within the SCOPE? Beyond it -> a scope proposal.
+- Are there risks or gaps the plan misses from your perspective? One the plan itself causes is a finding wherever it lands; work nobody asked for is a scope proposal.
 - Are the proposed solutions following best practices in your area?
 - Are there simpler alternatives for tasks in your domain?
 - Grep the codebase to verify plan claims about existing code.
