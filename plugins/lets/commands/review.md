@@ -860,7 +860,7 @@ Cut false positives before reporting: each finding gets a refutation pass from t
 
 **After the skeptics return** (when this run dispatched skeptics - inline verification above 10 findings dispatches nothing and writes no files): `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names={the skeptic names}")`, and the skeptic member with `op=receive` - READ EVERY REPORT IN FULL; the drop rule below runs over the fresh skeptics' reports; the member's report goes through the **Member-verdict rule** above. A skeptic `GAP` is an errored skeptic: the finding counts toward `verify_failed` and is kept unverified, never refuted.
 
-**Skeptic prompt template.** The skeptic's scope block is NARROWER than the reviewer's: it returns a verdict and cannot set a tier, so its only lever is `real`. Any reviewer-style "do NOT report this" therefore comes out as `real=false`, which this step maps to a **drop** - a deleted finding, not a softened one. The reviewer's "if the SCOPE covers it, do NOT report it as creep" is exactly that shape; the skeptic is told the narrower thing instead (a scope-covered finding is not real). It also gets the same REVIEW TREE state as the reviewers; a skeptic on the wrong tree refutes real findings.
+**Skeptic prompt template.** The skeptic's scope block is NARROWER than the reviewer's: it returns a verdict and cannot set a tier, so its only lever is `real`. Any reviewer-style "do NOT report this" therefore comes out as `real=false`, which this step maps to a **drop** - a deleted finding, not a softened one. The reviewer's "if the SCOPE covers it, do NOT report it as creep" is exactly that shape; the skeptic is told the narrower thing instead (a creep claim the SCOPE covers is not real; a dead / unused claim only when the SCOPE also places its use later). It also gets the same REVIEW TREE state as the reviewers; a skeptic on the wrong tree refutes real findings.
 
 ```
 ultrathink
@@ -891,7 +891,7 @@ CODE:
 {diff_content}
 
 Return {real, confidence, reason}. real=true only if the issue genuinely holds against the code;
-real=false if it is already handled, unreachable, out of scope for this diff, or misread. Be a fair
+real=false if it is already handled, unreachable, pre-existing (not caused by this diff - a caller it breaks or a required part it lacks IS caused by it), or misread. Be a fair
 skeptic - do not refute a genuine issue. Calibrate confidence to your evidence.
 ```
 

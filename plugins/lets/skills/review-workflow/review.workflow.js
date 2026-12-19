@@ -192,9 +192,9 @@ const prContextBlock = (PR_BODY || PR_DISCUSSION)
 // ANY reviewer instruction of the form "do not report this" is executed as real=false, which
 // decide() maps to a DROP for a SUGGESTION. The reviewer's judge line (work the scope covers is planned,
 // not creep) is exactly that shape, so it must not appear here - the skeptic is told the narrower
-// thing instead: a scope-covered finding is not real. It also must not read "the SCOPE covers
-// this file" as grounds to refute a real bug: "out of scope for this diff" is already a listed
-// refute ground below. KEEP IN SYNC with review.md Step 6.6's `{scope_block: verify}` slot and skills/scope-block/SKILL.md.
+// thing instead: a creep claim the SCOPE covers is not real, a dead / unused claim only when the SCOPE
+// also places its use later. It also must not read "the SCOPE covers this file" as grounds to refute a
+// real bug: the refute ground below is about the DIFF, so it never says "scope". KEEP IN SYNC with review.md Step 6.6's `{scope_block: verify}` slot and skills/scope-block/SKILL.md.
 // NO scope reaches a skeptic in PR mode - no flag, no exception. This used to be a specTrusted
 // boolean guarding only the case where the spec WAS the PR body, but that fallback is gone (the
 // body is PR CONTEXT now, which is what it always was) and the narrower rule never held anyway: in
@@ -253,7 +253,7 @@ ${changedFiles}
 CODE:
 ${code}
 
-Return {real, confidence, reason}. real=true only if the issue genuinely holds against the code; real=false if it is already handled, unreachable, out of scope for this diff, or misread. Be a fair skeptic - do not refute a genuine issue. Calibrate confidence to your evidence.`
+Return {real, confidence, reason}. real=true only if the issue genuinely holds against the code; real=false if it is already handled, unreachable, pre-existing (not caused by this diff - a caller it breaks or a required part it lacks IS caused by it), or misread. Be a fair skeptic - do not refute a genuine issue. Calibrate confidence to your evidence.`
 }
 
 // ── ORCHESTRATION (multi-stage off-context chain) ──
