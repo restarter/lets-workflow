@@ -64,13 +64,13 @@ func TestSkepticSpecBlockIsNarrower(t *testing.T) {
 	// The verify audience wording: ONE pin, in the skill that owns it.
 	verify := squash(region(t, readPlugin(t, filepath.Join("skills", "scope-block", "SKILL.md")),
 		"scope-block verify audience", "- **verify**", "- **build**"))
-	for _, need := range []string{"NEVER use the SCOPE", "grounds to refute a correctness"} {
+	for _, need := range []string{"NEVER use the SCOPE", "grounds to refute a correctness", "Earlier review rounds"} {
 		if !strings.Contains(verify, need) {
 			t.Errorf("scope-block verify audience: lost %q - a skeptic must not refute a real bug on scope grounds", need)
 		}
 	}
 	// The reviewer's wording the skeptic must never receive: it can only be expressed as real=false.
-	for _, banned := range []string{"Size your work", "never a cut", "Sort everything"} {
+	for _, banned := range []string{"Size your work", "never a cut", "Sort everything", "recurring cause", "owning boundary"} {
 		if strings.Contains(verify, banned) {
 			t.Errorf("scope-block verify audience: carries the REVIEWER's %q - a skeptic can only express it as real=false, i.e. a drop", banned)
 		}
@@ -105,6 +105,28 @@ func TestSkepticSpecBlockIsNarrower(t *testing.T) {
 	}
 	if strings.Contains(rr, "{scope_block: judge") {
 		t.Error("review-round.md Step 3: carries {scope_block: judge - a skeptic can only express the reviewer's wording as real=false, i.e. a drop")
+	}
+}
+
+// TestRecurringCauseBoundary pins lets-5yovl's structure: scope-block owns the round history, the
+// reviewer's mark and the class row; the verify audience never gets the mark (TestSkepticSpecBlockIsNarrower).
+func TestRecurringCauseBoundary(t *testing.T) {
+	skill := readPlugin(t, filepath.Join("skills", "scope-block", "SKILL.md"))
+	if !strings.Contains(region(t, skill, "scope-block detail file", "## Detail file", "## The block"), "## Earlier review rounds (newest first)") {
+		t.Error("scope-block: the detail file lost `## Earlier review rounds` - reviewers no longer see earlier rounds")
+	}
+	core := squash(region(t, skill, "scope-block CORE", "> CORE - SCOPE:", "- **judge**"))
+	for _, need := range []string{"Earlier review rounds", "recurring cause"} {
+		if !strings.Contains(core, need) {
+			t.Errorf("scope-block CORE: lost %q - reviewers no longer mark a recurring cause", need)
+		}
+	}
+	// "\n## ..." - the bare heading first occurs inside the external audience line.
+	classes := region(t, skill, "scope-block classes", "\n## Finding classes and READY", "## No task")
+	for _, need := range []string{"| DEFECT - recurring cause |", "READY = no DEFECT left"} {
+		if !strings.Contains(classes, need) {
+			t.Errorf("scope-block ## Finding classes and READY: lost %q", need)
+		}
 	}
 }
 
