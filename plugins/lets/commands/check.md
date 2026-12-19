@@ -360,7 +360,7 @@ Without `--fix`, skip. Inline: check spawns no subagent (fact 1 in What This Is 
 ### Verdict: {[OK] GOOD | [!] REVIEW | [X] FIX}
 
 ### Issues
-{Only if found; numbered across tiers}
+{Only if found; numbered across tiers; a `recurring cause` first, marked - `skills/scope-block/SKILL.md` `## Finding classes and READY`}
 1. [{TIER}][Tag] **file:line** {issue} - {fix suggestion}
 
 ### Scope proposals

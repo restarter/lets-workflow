@@ -825,8 +825,8 @@ Wait for all agents, then `Skill(skill: "lets:agent-report", args: "op=collect d
 
 1. **Separate systemic and scope proposals first:** Split scope proposals (the reviewers' `### Scope proposals`: REQUIRED, RECOMMENDED) out of the findings BEFORE anything else - they are never tiered, filtered or verified (Step 6.6 sees defects only; scope belongs to the owner). Dedupe them by file + title, REQUIRED first; a REQUIRED with no named consequence becomes RECOMMENDED. Then split `[SYSTEMIC]` findings into their own section BEFORE any tier filter. The systemic instruction downgrades tier by one, so a `[SUGGESTION]`-systemic arrives as `[NIT]`; filtering NITs first would drop it before the split can capture it.
 2. **Filter:** From the regular (non-systemic) findings, keep [BLOCKER] and [SUGGESTION]. Include [NIT] only for small diffs (<50 lines)
-3. **Dedupe:** Remove duplicate issues found by multiple agents. When deduplicating, keep the highest tier (BLOCKER > SUGGESTION > NIT)
-4. **Prioritize:** Sort by tier ([BLOCKER] first, then [SUGGESTION], then [NIT])
+3. **Dedupe:** Remove duplicate issues found by multiple agents. When deduplicating, keep the highest tier (BLOCKER > SUGGESTION > NIT) and a `recurring cause` mark any copy carries
+4. **Prioritize:** a `recurring cause` first (`skills/scope-block/SKILL.md` `## Finding classes and READY`), then by tier ([BLOCKER] first, then [SUGGESTION], then [NIT])
 5. **Count:** Tally issues by category
 6. **Number:** ids run `1..N` over the findings in rendered order across tiers, then `N+1..` over the scope proposals (REQUIRED first) - so "fix 2 and 5" names one thing
 
@@ -1073,7 +1073,7 @@ gh pr comment <PR> --body "$(cat <<'EOF'
 
 Found {N} issues (numbered across tiers):
 
-1. **[{TIER}] {issue title}**
+1. **[{TIER}] {issue title}**{ - `recurring cause`: {earlier round}, when marked}
 
    {file link with full SHA}
 
@@ -1097,7 +1097,7 @@ A REQUIRED shows its `file:line` and evidence (`description`), so the owner can 
 
 These patterns exist across the project, not just in this PR:
 
-1. **{issue title}** - found in {N} files
+1. **{issue title}** - found in {N} files{ - `recurring cause`: {earlier round}, first when marked}
    {brief description and scope}
 
 {end if}
@@ -1152,7 +1152,7 @@ Build the `apply-fixes` findings table from the verified set - Remedy in your ow
 | downgraded, a split vote, no usable vote (`verify_failed`), or not verified | `UNCLEAR` |
 | dropped (`refuted_findings[]` in `--workflow`) | `REFUTED` |
 
-Scope proposals never become fix rows - an open REQUIRED becomes an Open item row (it stops the run and the stop names the defects waiting on it); a RECOMMENDED is listed once at the end. Systemic findings and `[NIT]`s never enter the table: Step 6.5 only measures how far a pattern spreads, it does not verify the defect, and a systemic finding spans files outside the scope. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=<local|staged|last-commit|branch|pr|file> base=<BASE> path=<path> [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]")` - `apply=member` from the Fix flag's **Who edits** route - `base` is the Step 2 `BASE` for `--branch`; in PR mode list the changed files of the PR diff Step 2 fetched, taken from that diff, in the conversation (`apply-fixes` PR scope) - never a new fetch, never a local merge-base; `path` for `--file`. Its output replaces the Output box.
+Scope proposals never become fix rows - an open REQUIRED becomes an Open item row (it stops the run and the stop names the defects waiting on it); a RECOMMENDED is listed once at the end. Systemic findings and `[NIT]`s never enter the table - except one marked `recurring cause`, an Open item row (`apply-fixes` `## Input`): Step 6.5 only measures how far a pattern spreads, it does not verify the defect, and a systemic finding spans files outside the scope. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=<local|staged|last-commit|branch|pr|file> base=<BASE> path=<path> [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]")` - `apply=member` from the Fix flag's **Who edits** route - `base` is the Step 2 `BASE` for `--branch`; in PR mode list the changed files of the PR diff Step 2 fetched, taken from that diff, in the conversation (`apply-fixes` PR scope) - never a new fetch, never a local merge-base; `path` for `--file`. Its output replaces the Output box.
 
 ---
 
@@ -1458,7 +1458,7 @@ After all agents respond: `Skill(skill: "lets:agent-report", args: "op=collect d
 
 {if NEEDS REVISION}
 ### Action Items
-1. {specific fix}
+1. {specific fix - a `recurring cause` first (`skills/scope-block/SKILL.md` `## Finding classes and READY`)}
 2. {specific fix}
 ...
 {end if}

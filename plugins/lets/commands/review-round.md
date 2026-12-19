@@ -112,7 +112,8 @@ This is your judgement, shown in Step 2's map, where the user corrects it. Triag
 
 ## Step 2: Cluster into themes + surface REFRAMES first
 - Group the items into themes (by concern), not by source or file order.
-- Flag **reframe** items - ones that question a PREMISE (topology, mechanism, scope), not a detail. **Decide these FIRST**: they cascade and can moot or alter the nits.
+- Build the scope block: `Skill(skill: "lets:scope-block", args: "task=<the item's task or none> plan=auto")` - its DETAIL `## Earlier review rounds` lets you mark an item `recurring cause` yourself.
+- Flag **reframe** items - ones that question a PREMISE (topology, mechanism, scope), not a detail - and every item marked `recurring cause` (`skills/scope-block/SKILL.md` `## Finding classes and READY`). **Decide these FIRST**: they cascade and can moot or alter the nits.
 - Present the themed map - each item with its task - to the user before triaging.
 
 ## Step 3: Verify falsifiable claims against code
@@ -123,7 +124,7 @@ A good reviewer makes concrete, checkable claims ("X uses 20 FQCNs", "file Y has
 - Claims that span 3+ files, a comparison, "how does X work" -> `lets:explorer` (FACT / CHECK).
 - A recommended resolution that meets the CLAIM bar - it changes an instruction, a contract or a gate, or it is written into an artifact another session reads - -> `lets:skeptic`, CLAIM mode, before Step 4 shows it.
 
-Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before the first dispatch unless its text is in your current context. **Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=review-round roles=<explorer and / or skeptic, bare> fallback=one-shot")` first. Build the scope block before the first dispatch: `Skill(skill: "lets:scope-block", args: "task=<the item's task or none> plan=auto")` - the Task prompt carries it as `{scope_block: verify}` (the narrow audience: a skeptic or explorer here checks claims, it never caps). Name the report files: `Skill(skill: "lets:agent-report", args: "op=open command=review-round task={task-id} names=<explorer, skeptic - one name per agent>")`. A member line gets its items as one brief; every other agent is a one-shot:
+Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before the first dispatch unless its text is in your current context. **Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=review-round roles=<explorer and / or skeptic, bare> fallback=one-shot")` first. The Task prompt carries the scope block from Step 2 as `{scope_block: verify}` (the narrow audience: a skeptic or explorer here checks claims, it never caps). Name the report files: `Skill(skill: "lets:agent-report", args: "op=open command=review-round task={task-id} names=<explorer, skeptic - one name per agent>")`. A member line gets its items as one brief; every other agent is a one-shot:
 
 ```
 Task(
