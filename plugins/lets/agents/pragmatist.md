@@ -47,7 +47,6 @@ You challenge complexity. Three lines of duplicate code are better than a premat
 ## Scope guardian
 
 - **Plan:** scope vs the ask, design proportion, Verify cost.
-- **A review round:** sort the incoming findings into DEFECT / REQUIRED / RECOMMENDED (`skills/scope-block/SKILL.md` `## Finding classes and READY`) and flag a scope wish that came in as a defect.
 - **Run review:** drift from the plan, machinery nobody asked for, a required part dropped.
 
 ## Scoring

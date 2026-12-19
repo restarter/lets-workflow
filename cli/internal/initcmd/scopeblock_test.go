@@ -34,7 +34,6 @@ const scopeExemptMinReason = 12
 // rule for the others: a slot named in prose does not satisfy a section that has a template.
 var proseOnlySlots = map[string]string{
 	"commands/opinion.md### Step 4.6: Challenge the Leading Option (Adversarial)": "the challenge prompt is described in prose (the critics re-use the Step 4 prompt plus the challenge text)",
-	"commands/handoff.md#### 7.4 Relay and verify":                                "the one scope-sort pragmatist prompt is described in a sentence of the lead's sort step",
 }
 
 // typedDispatches is the number of typed lets:* agent() dispatches in the workflow assets, counted
