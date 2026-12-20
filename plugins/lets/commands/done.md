@@ -715,7 +715,7 @@ Do NOT delete the branch or remove the worktree here - `/lets:worktree remove` h
 - **the task was closed** (trunk or a local merge WITHOUT **PR only, keep open**, or a PR merged by "Merge by level") -> the variant's status lines, then its remaining "Next step" options as a Nav box, never a card: `Next task?  /lets:start` where the variant offers Next task, `End?  /lets:end`, and in a worktree the line `/lets:worktree remove {name}` from the main repo. "Stay on branch" / "Stay here" / "Keep working" is the default and needs no line.
 - **the task is still open** (Bitbucket, **PR only, keep open** - trunk and local merge included -, the Merge question's **Not now**) -> the variant's "Next step" card as written, without "Merge & close": the task is still active and its handlers carry the checkout to the merge branch, so it stays a real choice.
 
-**PR watch (the PR stays open).** In every "After PR" variant, a **Stay on branch** / **Stay here** pick on the card shown while the PR stays open (the Merge question's **Not now**, **PR only, keep open**, Bitbucket, the `strict` card) arms the watch of `/lets:review-round` on PR #{number} as the turn's last action: Read `${CLAUDE_PLUGIN_ROOT}/commands/review-round.md` `## Watch` unless its text is in your current context, and run its **Arm** - arm only, no round now; its baseline is the ids **Comments first** read, and the comments it listed stay with `/lets:review-round {number}`. It wakes this session on a new comment or review, a failed or all-green check, a merge or a close; it merges, posts and closes nothing - the Merge question stays here. While it is armed, this command's questions go out as plain text (`## Watch` **Questions while armed**). Its one line says it lives with this session.
+**PR watch (the PR stays open).** In every "After PR" variant, the **Stay + watch PR #{number}** / **Stay here + watch PR #{number}** pick arms the watch of `/lets:review-round` on PR #{number} as the turn's last action: Read `${CLAUDE_PLUGIN_ROOT}/commands/review-round.md` `## Watch` unless its text is in your current context, and run its **Arm** - arm only, no round now; its baseline is the ids **Comments first** read, and the comments it listed stay with `/lets:review-round {number}`. It wakes this session on a new comment or review, a failed or all-green check, a merge or a close; it merges, posts and closes nothing - the Merge question stays here. While it is armed, this command's questions go out as plain text (`## Watch` **Questions while armed**). Its one line says it lives with this session. Plain **Stay on branch** / **Stay here** arm nothing, and neither do **Not now** or **PR only, keep open** by themselves.
 
 **`--end` (finish, then end the session).** With `--end`, every variant runs as written up to its "Next step" question - the Session record, its status lines, the Branch summary or Ping offer, and the Merge question of "Merge by level" (at `strict` too) - and a **Merge & close** answer runs the variant's handler, its branch switch and cleanup reminder included; a merge that does not reach `MERGED` stops the run there, with the skip line above. Then, instead of its "Next step" card or Nav box, it runs `Skill(skill: "lets:end")` - with no branch switch of its own (the **End session** handlers switch first; `--end` does not) and no PR watch - and `/lets:end` prints its footer here as this response's only footer, an exception to the core rule that a `/lets:*` called by another emits none; this command emits none. A worktree variant prints its cleanup reminder before it runs `/lets:end`, and nothing after it.
 
@@ -854,14 +854,16 @@ AskUserQuestion(
     header: "Next step",
     options: [
       { label: "Merge & close", description: "Merge PR #{number} ({merge-method}), close task, switch to {LETS_MERGE_BRANCH}" },
-      { label: "Stay on branch", description: "Stay on the feature branch and watch PR #{number} for comments and checks" },
-      { label: "Next task", description: "Switch to {LETS_MERGE_BRANCH}, then claim another task via take-task" },
+      { label: "Stay + watch PR #{number}", description: "Stay and watch PR #{number} for comments and checks (a background poll every 5 min; questions go out as plain text)" },
+      { label: "Stay on branch", description: "Stay on the feature branch; nothing is watched" },
       { label: "End session", description: "Switch to {LETS_MERGE_BRANCH}, run /lets:end" }
     ],
     multiSelect: false
   }]
 )
 ```
+
+Next task: `/lets:start` (after the branch switch to {LETS_MERGE_BRANCH}) - a line under the card, not an option.
 
 **Handle response:**
 - **Merge & close**:
@@ -870,8 +872,8 @@ AskUserQuestion(
   3. close the task (tracker `close` verb) - read what it returned: `closed` means closed; another status means the board advanced the task instead, so report the handoff and do NOT call it done; no status means no tracker; a failed close HARD-FAILs
   4. `git checkout {LETS_MERGE_BRANCH} && git pull`
   5. If merge fails (conflicts, checks not passed) -> inform user, fall back to "Stay on branch"
-- **Stay on branch** -> stay on current branch, no checkout. User continues working freely. Then the **PR watch** (Step 9).
-- **Next task** -> `git checkout {LETS_MERGE_BRANCH}`, then show the tracker's `ready` view (top 5). When user picks: invoke `Skill(skill: "lets:take-task", args: "<task-id>")` for status update + branch setup.
+- **Stay + watch PR #{number}** -> stay on current branch, no checkout. User continues working freely. Then the **PR watch** (Step 9).
+- **Stay on branch** -> stay on current branch, no checkout. User continues working freely.
 - **End session** -> `git checkout {LETS_MERGE_BRANCH}`, then invoke `Skill(skill: "lets:end")`
 
 ### After PR ($LETS_PR_FLOW == github), IN worktree:
@@ -896,7 +898,8 @@ AskUserQuestion(
     header: "Next step",
     options: [
       { label: "Merge & close", description: "Merge PR #{number} ({merge-method}), close task" },
-      { label: "Stay here", description: "Stay in this worktree and watch PR #{number} for comments and checks" },
+      { label: "Stay here + watch PR #{number}", description: "Stay and watch PR #{number} for comments and checks (a background poll every 5 min; questions go out as plain text)" },
+      { label: "Stay here", description: "Stay in this worktree; nothing is watched" },
       { label: "End session", description: "Run /lets:end - save context and wrap up" }
     ],
     multiSelect: false
@@ -913,7 +916,8 @@ No "Next task" option - can't switch branches in a worktree. To start a new task
   3. close the task (tracker `close` verb) - read what it returned: `closed` means closed; another status means the board advanced the task instead, so report the handoff and do NOT call it done; no status means no tracker; a failed close HARD-FAILs
   4. If merge fails (conflicts, checks not passed) -> inform user, fall back to "Stay here"
   5. After a `MERGED` merge, remind: "Worktree can be removed: `/lets:worktree remove {name}` from the main repo terminal."
-- **Stay here** -> stay in worktree. User continues working. Then the **PR watch** (Step 9).
+- **Stay here + watch PR #{number}** -> stay in worktree. User continues working. Then the **PR watch** (Step 9).
+- **Stay here** -> stay in worktree. User continues working.
 - **End session** -> invoke `Skill(skill: "lets:end")`. After the end-session flow completes, remind:
   "After PR merges, clean up: `/lets:worktree remove {name}` from the main repo terminal."
 
@@ -934,8 +938,8 @@ AskUserQuestion(
     question: "Task done. What's next?",
     header: "Next step",
     options: [
-      { label: "Stay on branch", description: "Stay on the feature branch and watch PR #{number} for comments and checks" },
-      { label: "Next task", description: "Switch to {LETS_MERGE_BRANCH}, then claim another task via take-task" },
+      { label: "Stay + watch PR #{number}", description: "Stay and watch PR #{number} for comments and checks (a background poll every 5 min; questions go out as plain text)" },
+      { label: "Stay on branch", description: "Stay on the feature branch; nothing is watched" },
       { label: "End session", description: "Switch to {LETS_MERGE_BRANCH}, run /lets:end" }
     ],
     multiSelect: false
@@ -943,9 +947,11 @@ AskUserQuestion(
 )
 ```
 
+Next task: `/lets:start` (after the branch switch to {LETS_MERGE_BRANCH}) - a line under the card, not an option.
+
 **Handle response:**
-- **Stay on branch** -> stay on current branch, no checkout. Then the **PR watch** (Step 9).
-- **Next task** -> `git checkout {LETS_MERGE_BRANCH}`, then show the tracker's `ready` view (top 5); on pick, invoke `Skill(skill: "lets:take-task", args: "<task-id>")`.
+- **Stay + watch PR #{number}** -> stay on current branch, no checkout. Then the **PR watch** (Step 9).
+- **Stay on branch** -> stay on current branch, no checkout.
 - **End session** -> `git checkout {LETS_MERGE_BRANCH}`, then invoke `Skill(skill: "lets:end")`.
 
 ### After PR ($LETS_PR_FLOW == bitbucket), IN worktree:
@@ -966,7 +972,8 @@ AskUserQuestion(
     question: "PR #{number} ready. What's next?",
     header: "Next step",
     options: [
-      { label: "Stay here", description: "Stay in this worktree and watch PR #{number} for comments and checks" },
+      { label: "Stay here + watch PR #{number}", description: "Stay and watch PR #{number} for comments and checks (a background poll every 5 min; questions go out as plain text)" },
+      { label: "Stay here", description: "Stay in this worktree; nothing is watched" },
       { label: "End session", description: "Run /lets:end - save context and wrap up" }
     ],
     multiSelect: false
@@ -975,7 +982,8 @@ AskUserQuestion(
 ```
 
 **Handle response:**
-- **Stay here** -> stay in worktree. User continues working. Then the **PR watch** (Step 9).
+- **Stay here + watch PR #{number}** -> stay in worktree. User continues working. Then the **PR watch** (Step 9).
+- **Stay here** -> stay in worktree. User continues working.
 - **End session** -> invoke `Skill(skill: "lets:end")`. After the end-session flow completes, remind:
   "After the PR merges, clean up: `/lets:worktree remove {name}` from the main repo terminal."
 

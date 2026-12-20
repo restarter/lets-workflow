@@ -515,6 +515,54 @@ func TestDoneKeepOpenLint(t *testing.T) {
 	}
 }
 
+// lets-o2ahi: the PR watch arms only on an option whose label names it. Every
+// handler bullet that ends in "Then the **PR watch**" belongs to a label holding
+// "watch PR #{number}", and the four PR-open cards each carry such a handler.
+var doneWatchHandler = regexp.MustCompile(`(?m)^- \*\*([^*]+)\*\* -> .*Then the \*\*PR watch\*\*`)
+
+func doneWatchProblems(done string) []string {
+	const f = "commands/done.md: "
+	var bad []string
+	n := 0
+	for _, m := range doneWatchHandler.FindAllStringSubmatch(done, -1) {
+		n++
+		if !strings.Contains(m[1], "watch PR #{number}") {
+			bad = append(bad, f+"PR watch: the handler of "+strconv.Quote(m[1])+" arms the watch, but its label does not name it")
+		}
+	}
+	if n != 4 {
+		bad = append(bad, f+"PR watch: want 4 watch handlers (one per PR-open card), found "+strconv.Itoa(n))
+	}
+	return bad
+}
+
+func TestDoneWatchLint(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "lets", "commands", "done.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := string(b)
+	for _, p := range doneWatchProblems(done) {
+		t.Error(p)
+	}
+	for _, m := range []struct{ name, old, repl, want string }{
+		{"the plain Stay handler arms the watch", "- **Stay on branch** -> stay on current branch, no checkout. User continues working freely.\n", "- **Stay on branch** -> stay on current branch, no checkout. User continues working freely. Then the **PR watch** (Step 9).\n", "does not name it"},
+		{"a watch handler is dropped", "- **Stay here + watch PR #{number}** -> stay in worktree. User continues working. Then the **PR watch** (Step 9).\n", "- **Stay here + watch PR #{number}** -> stay in worktree. User continues working.\n", "want 4 watch handlers"},
+	} {
+		t.Run(m.name, func(t *testing.T) {
+			if !strings.Contains(done, m.old) {
+				t.Fatalf("mutant cannot apply: %q is not in done.md - update the mutant with the text it guards", m.old)
+			}
+			for _, p := range doneWatchProblems(strings.Replace(done, m.old, m.repl, 1)) {
+				if strings.Contains(p, m.want) {
+					return
+				}
+			}
+			t.Errorf("mutant %q was not caught (want a PR watch problem naming %q)", m.name, m.want)
+		})
+	}
+}
+
 // lets-wu2xl (Codex round 1): a `gh pr merge` can queue a PR, arm auto-merge or
 // fail. Every merge in Step 8 / Step 9 must be followed by the MERGED
 // state check before the task is closed.
