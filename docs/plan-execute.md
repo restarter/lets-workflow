@@ -26,7 +26,7 @@ When it is too early to design anything, `/lets:plan --idea` writes a concept do
 
 ## `/lets:execute` — build it
 
-`/lets:execute` loads the plan from `/lets:plan` and implements it - in this session under Claude Code's native plan mode, or by handing its commit-point chunks to implementer agents you review and correct. You approve before any code is written, then pick how it runs:
+`/lets:execute` loads the plan from `/lets:plan` and implements it - in this session, or by handing its commit-point chunks to implementer agents you review and correct. Typing `/lets:execute` is your approval for the inline modes (a delegated run asks at its Start gate), then you pick how it runs:
 
 | Run mode | Flag | What happens | Commits |
 |----------|------|--------------|---------|
