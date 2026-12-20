@@ -108,6 +108,12 @@ func fixContractProblems(f map[string]string) []string {
 	if !strings.Contains(sectionSpan(skill, "## Input"), "**Open items**") {
 		add("apply-fixes must turn every open item of the source into a row that stops the run")
 	}
+	if !strings.Contains(sectionSpan(skill, "## Input"), "`recurring cause`") {
+		add("apply-fixes ## Input must make a recurring-cause row an Open item - the owner picks restructure or patch before any edit")
+	}
+	if !strings.Contains(sectionSpan(skill, "## Input"), "short of `REFUTED`") {
+		add("apply-fixes ## Input: a refuted recurring-cause row must stay skipped (Gate 1)")
+	}
 	if !strings.Contains(skill, "No file is written for it.") || strings.Contains(skill, ".lets/cache/fix-scope-") {
 		add("apply-fixes PR scope must come from the reviewed diff in the conversation, never a scratch file")
 	}
@@ -256,6 +262,8 @@ func TestApplyFixes(t *testing.T) {
 		{"review-round edits outside apply-fixes", "review-round", `Skill(skill: "lets:apply-fixes", args: "source=review-round mode=files`, `Skill(skill: "lets:other", args: "source=review-round mode=files`, "exactly once"},
 		{"review-round grows a --fix flag", "review-round", `argument-hint: "`, `argument-hint: "[--fix] `, "must not offer a --fix flag"},
 		{"skill loses the review-round verdicts", "skill", "`source=review-round`", "`source=other`", "source=review-round"},
+		{"recurring cause stops nothing", "skill", "`recurring cause`", "recurring cause", "recurring-cause row an Open item"},
+		{"recurring cause un-skips a refuted row", "skill", "short of `REFUTED`", "short of nothing", "a refuted recurring-cause row must stay skipped"},
 		{"skill loses apply=member", "skill", "**`apply=member`**", "apply=member", "apply=member branch"},
 		{"Apply mandatory on every path", "skill", " - or, at `minimal` or under a live review-loop grant (review-round `## Review-loop grant`), review-round's displayed final-pass list itself, authorized by that level or grant; the list is shown either way", " on every path", "minimal with no grant / a live review-loop grant"},
 		{"Apply dropped at standard", "skill", "it is the owner's **Apply** on that command's final-pass list at `strict` / `standard`", "it is the displayed final-pass list at `strict` / `standard`", "standard / strict with no grant asks for Apply"},

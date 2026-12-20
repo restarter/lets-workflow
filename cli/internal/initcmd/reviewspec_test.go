@@ -1,6 +1,7 @@
 package initcmd
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -64,7 +65,7 @@ func TestSkepticSpecBlockIsNarrower(t *testing.T) {
 	// The verify audience wording: ONE pin, in the skill that owns it.
 	verify := squash(region(t, readPlugin(t, filepath.Join("skills", "scope-block", "SKILL.md")),
 		"scope-block verify audience", "- **verify**", "- **build**"))
-	for _, need := range []string{"NEVER use the SCOPE", "grounds to refute a correctness", "places its use later", "missing-part defect - real", "lacks a part the ASK requires"} {
+	for _, need := range []string{"NEVER use the SCOPE", "grounds to refute a correctness", "places its use later", "missing-part defect - real", "lacks a part the ASK requires", "Earlier review rounds"} {
 		if !strings.Contains(verify, need) {
 			t.Errorf("scope-block verify audience: lost %q - a skeptic must not refute a real bug on scope grounds", need)
 		}
@@ -91,7 +92,7 @@ func TestSkepticSpecBlockIsNarrower(t *testing.T) {
 		}
 	}
 	// The reviewer's wording the skeptic must never receive: it can only be expressed as real=false.
-	for _, banned := range []string{"Size your work", "never a cut", "Sort everything"} {
+	for _, banned := range []string{"Size your work", "never a cut", "Sort everything", "recurring cause", "owning boundary"} {
 		if strings.Contains(verify, banned) {
 			t.Errorf("scope-block verify audience: carries the REVIEWER's %q - a skeptic can only express it as real=false, i.e. a drop", banned)
 		}
@@ -127,6 +128,182 @@ func TestSkepticSpecBlockIsNarrower(t *testing.T) {
 	if strings.Contains(rr, "{scope_block: judge") {
 		t.Error("review-round.md Step 3: carries {scope_block: judge - a skeptic can only express the reviewer's wording as real=false, i.e. a drop")
 	}
+}
+
+// TestRecurringCauseBoundary pins lets-5yovl's structure: scope-block owns the round history, the
+// reviewer's mark and the class row; the verify audience never gets the mark (TestSkepticSpecBlockIsNarrower).
+func TestRecurringCauseBoundary(t *testing.T) {
+	skill := readPlugin(t, filepath.Join("skills", "scope-block", "SKILL.md"))
+	if !strings.Contains(region(t, skill, "scope-block detail file", "## Detail file", "## The block"), "## Earlier review rounds (newest first)") {
+		t.Error("scope-block: the detail file lost `## Earlier review rounds` - reviewers no longer see earlier rounds")
+	}
+	core := squash(region(t, skill, "scope-block CORE", "> CORE - SCOPE:", "- **judge**"))
+	for _, need := range []string{"Earlier review rounds", "recurring cause", "owning boundary", "still open"} {
+		if !strings.Contains(core, need) {
+			t.Errorf("scope-block CORE: lost %q - reviewers no longer mark a recurring cause", need)
+		}
+	}
+	// "\n## ..." - the bare heading first occurs inside the external audience line.
+	classes := region(t, skill, "scope-block classes", "\n## Finding classes and READY", "## No task")
+	for _, need := range []string{"| DEFECT - recurring cause |", "READY = no DEFECT left", "ONE field `recurring`"} {
+		if !strings.Contains(classes, need) {
+			t.Errorf("scope-block ## Finding classes and READY: lost %q", need)
+		}
+	}
+	if !strings.Contains(region(t, skill, "scope-block interface", "## Interface", "## Reuse"), "`exclude=`") {
+		t.Error("scope-block ## Interface: lost `exclude=` - the round a caller works on lands in its own earlier-rounds list again")
+	}
+	if !strings.Contains(region(t, skill, "scope-block reuse", "## Reuse", "## Inputs"), "drops a listed `exclude=` path") {
+		t.Error("scope-block ## Reuse: a carried-forward block no longer drops a listed `exclude=` path - the round being worked on reappears in earlier rounds")
+	}
+	if !strings.Contains(readPlugin(t, filepath.Join("commands", "review-round.md")), "exclude=<the round's saved source file") {
+		t.Error("review-round.md: Step 2 no longer passes `exclude=` - every item matches its own round")
+	}
+	js := readPlugin(t, filepath.Join("skills", "review-workflow", "review.workflow.js"))
+	if !strings.Contains(region(t, js, "review.workflow.js FINDING_SCHEMA required", "required: [", "]"), "'recurring'") {
+		t.Error("review.workflow.js: FINDING_SCHEMA `required` lost 'recurring' - structured output can leave the mark out")
+	}
+	if !strings.Contains(funcBody(t, js, "function reviewPrompt"), "recurring (") {
+		t.Error("review.workflow.js: reviewPrompt lost the `recurring (` instruction - reviewers get a required field with no meaning")
+	}
+	if !strings.Contains(region(t, js, "review.workflow.js FINDING_SCHEMA", "const FINDING_SCHEMA", "const VERDICT_SCHEMA"), "recurring:") {
+		t.Error("review.workflow.js: FINDING_SCHEMA lost `recurring` - --workflow reviewers cannot mark a recurring cause")
+	}
+	if !strings.Contains(region(t, js, "review.workflow.js final sort", "const finalFindings =", "\n"), "Recurring") {
+		t.Error("review.workflow.js: the final sort no longer puts a recurring cause first")
+	}
+	if !strings.Contains(region(t, js, "review.workflow.js systemic split", "const systemic =", "\n"), "isRecurring") {
+		t.Error("review.workflow.js: the systemic list no longer puts a recurring cause first")
+	}
+	if !strings.Contains(core, "at any tier") {
+		t.Error("scope-block CORE: lost `at any tier` - a NIT filter or an issue cap drops a recurring cause again")
+	}
+	if !strings.Contains(region(t, js, "review.workflow.js NIT filter", "const regular =", "\n"), "isRecurring(f)") {
+		t.Error("review.workflow.js: the NIT filter drops a recurring cause again")
+	}
+	reviewMD := readPlugin(t, filepath.Join("commands", "review.md"))
+	if !strings.Contains(region(t, reviewMD, "review.md Step 6 filter", "2. **Filter:**", "\n"), "recurring cause") {
+		t.Error("review.md Step 6: the NIT filter drops a recurring cause again")
+	}
+	checkMD := readPlugin(t, filepath.Join("commands", "check.md"))
+	if !strings.Contains(region(t, checkMD, "check.md issue cap", "Max 5 issues**", "\n"), "recurring cause") {
+		t.Error("check.md: the 5-issue cap drops a recurring cause again")
+	}
+	if strings.Contains(funcBody(t, js, "function skepticPrompt"), "recurring") {
+		t.Error("review.workflow.js: skepticPrompt sees `recurring` - earlier rounds would become a refute ground")
+	}
+}
+
+// TestRecurringReduceBehaviour runs the SHIPPED reduce of review.workflow.js (NIT filter, dedupe with the
+// structural remedy, both sorts) under node on hand-built findings. The lines are extracted from the
+// file, never retyped, so the test cannot check a copy: a revert in any of them fails here.
+func TestRecurringReduceBehaviour(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not available")
+	}
+	js := readPlugin(t, filepath.Join("skills", "review-workflow", "review.workflow.js"))
+	block := "const rec =" + region(t, js, "review.workflow.js reduce", "const rec =", "\n\n// Stage 3")
+	sortLine := regexp.MustCompile(`(?m)^const byRecurringThenTier = .*$`).FindString(js)
+	if sortLine == "" {
+		t.Fatal("review.workflow.js: `const byRecurringThenTier = ...` not found - renamed? update this guard")
+	}
+	driver := "const TIER_RANK = { BLOCKER: 0, SUGGESTION: 1, NIT: 2 }\n" +
+		"function run(smallDiff, pool) {\n" + block + "\n" + sortLine + "\n" +
+		"  return { regular: regular.map(f => f.title), systemic: systemic.map(f => f.title), deduped, sorted: [...deduped].sort(byRecurringThenTier).map(f => f.title) }\n}\n" +
+		"const cases = JSON.parse(require('fs').readFileSync(0, 'utf8'))\n" +
+		"console.log(JSON.stringify(cases.map(c => run(c.smallDiff, c.pool))))"
+	path := filepath.Join(t.TempDir(), "reduce.js")
+	if err := os.WriteFile(path, []byte(driver), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := func(title, tier, agent, recurring, suggestion string, systemic bool) map[string]any {
+		return map[string]any{"title": title, "tier": tier, "agent": agent, "file": "a.go", "recurring": recurring, "suggestion": suggestion, "systemic": systemic}
+	}
+	same := func(tier, agent, recurring, suggestion string) map[string]any {
+		return f("same", tier, agent, recurring, suggestion, false)
+	}
+	cases := []map[string]any{
+		{"smallDiff": false, "pool": []any{f("marked", "NIT", "a", "r1", "", false), f("plain", "NIT", "a", "", "", false)}},                                                            // 0
+		{"smallDiff": false, "pool": []any{f("blank", "NIT", "a", "   ", "", false), f("big", "BLOCKER", "a", "", "", false)}},                                                          // 1
+		{"smallDiff": false, "pool": []any{same("SUGGESTION", "a", "r1", "S"), same("BLOCKER", "b", "", "P")}},                                                                          // 2
+		{"smallDiff": false, "pool": []any{same("BLOCKER", "b", "", "P"), same("SUGGESTION", "a", "r1", "S")}},                                                                          // 3
+		{"smallDiff": false, "pool": []any{same("SUGGESTION", "a", "", "local patch A"), same("NIT", "b", "r1", "restructure at boundary"), same("BLOCKER", "c", "", "local patch C")}}, // 4
+		{"smallDiff": false, "pool": []any{f("plain", "BLOCKER", "a", "", "", false), f("marked", "NIT", "a", "r1", "", false), f("mid", "SUGGESTION", "a", "", "", false)}},            // 5
+		{"smallDiff": false, "pool": []any{f("s-plain", "BLOCKER", "a", "", "", true), f("s-marked", "NIT", "a", "r1", "", true), f("s-blank", "BLOCKER", "a", "  ", "", true)}},        // 6
+		{"smallDiff": false, "pool": []any{f("solo", "SUGGESTION", "a", "r1", "restructure once", false)}},                                                                              // 7
+		{"smallDiff": false, "pool": []any{same("BLOCKER", "a", "", "P"), same("SUGGESTION", "b", "r1", "first fix"), same("NIT", "c", "r2", "second fix")}},                            // 8
+	}
+	in, err := json.Marshal(cases)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(node, path)
+	cmd.Stdin = strings.NewReader(string(in))
+	cmd.Env = append(os.Environ(), "NODE_OPTIONS=")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("driver failed: %v\n%s", err, out)
+	}
+	var res []struct {
+		Regular, Systemic, Sorted []string
+		Deduped                   []map[string]any
+	}
+	if err := json.Unmarshal(out, &res); err != nil {
+		t.Fatalf("driver output: %v\n%s", err, out)
+	}
+	if len(res) != len(cases) {
+		t.Fatalf("driver returned %d results for %d cases", len(res), len(cases))
+	}
+	eq := func(what string, got, want []string) {
+		t.Helper()
+		if strings.Join(got, "|") != strings.Join(want, "|") {
+			t.Errorf("%s: got %v, want %v", what, got, want)
+		}
+	}
+	str := func(m map[string]any, k string) string { s, _ := m[k].(string); return s }
+	eq("case 0: a large diff keeps only the marked NIT", res[0].Regular, []string{"marked"})
+	eq("case 1: a blank recurring is unmarked - its NIT is dropped", res[1].Regular, []string{"big"})
+	for _, i := range []int{2, 3} {
+		if len(res[i].Deduped) != 1 {
+			t.Fatalf("case %d: want one merged finding, got %d", i, len(res[i].Deduped))
+		}
+		d := res[i].Deduped[0]
+		if str(d, "tier") != "BLOCKER" || str(d, "recurring") != "r1" {
+			t.Errorf("case %d: the winner must be the BLOCKER and carry recurring r1, got tier %q recurring %q", i, str(d, "tier"), str(d, "recurring"))
+		}
+		if sg := str(d, "suggestion"); !strings.Contains(sg, "P") || !strings.Contains(sg, "Structural fix (recurring cause): S") {
+			t.Errorf("case %d: the winner's suggestion must keep P and add the marked copy's fix S, got %q", i, sg)
+		}
+		if _, has := d["remedy"]; has {
+			t.Errorf("case %d: the internal remedy key leaked into the returned finding", i)
+		}
+	}
+	if len(res[4].Deduped) != 1 {
+		t.Fatalf("case 4: want one merged finding, got %d", len(res[4].Deduped))
+	}
+	sg := str(res[4].Deduped[0], "suggestion")
+	if strings.Count(sg, "Structural fix (recurring cause): restructure at boundary") != 1 {
+		t.Errorf("case 4: the structural fix must appear exactly once, got %q", sg)
+	}
+	if i := strings.Index(sg, "Structural fix"); i < 0 || strings.Contains(sg[i:], "local patch A") {
+		t.Errorf("case 4: a local patch is labelled as the structural fix: %q", sg)
+	}
+	if len(res[7].Deduped) != 1 {
+		t.Fatalf("case 7: want one finding, got %d", len(res[7].Deduped))
+	}
+	if sg := str(res[7].Deduped[0], "suggestion"); sg != "restructure once" {
+		t.Errorf("case 7: a marked copy whose remedy is its own suggestion must not get a Structural fix suffix, got %q", sg)
+	}
+	if len(res[8].Deduped) != 1 {
+		t.Fatalf("case 8: want one merged finding, got %d", len(res[8].Deduped))
+	}
+	sg8 := str(res[8].Deduped[0], "suggestion")
+	if !strings.Contains(sg8, "Structural fix (recurring cause): first fix") || strings.Contains(sg8, "second fix") {
+		t.Errorf("case 8: the FIRST marked copy's fix must be the structural fix, got %q", sg8)
+	}
+	eq("case 5: a recurring cause sorts first, then by tier", res[5].Sorted, []string{"marked", "plain", "mid"})
+	eq("case 6: a marked systemic finding sorts first; blank is unmarked", res[6].Systemic, []string{"s-marked", "s-plain", "s-blank"})
 }
 
 // funcBody returns a JS function's source so an interpolation check is scoped to

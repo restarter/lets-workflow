@@ -19,7 +19,7 @@ Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/review-workflow/review.work
 A multi-stage chain so per-agent reports never enter the conversation - only the final aggregate returns:
 
 1. **Review** - fan out the selected `lets:<name>` review agents in parallel (structured `FINDING_SCHEMA` output).
-2. **Reduce** - split systemic (any tier) into its own section, NIT-filter the rest (unless small diff), dedupe (keep highest tier), sort by tier.
+2. **Reduce** - split systemic (any tier) into its own section, NIT-filter the rest (unless small diff or marked `recurring cause`), dedupe (keep highest tier, any `recurring cause` mark and the first marked copy's structural fix), sort a `recurring cause` first, then by tier (`skills/scope-block/SKILL.md` `## Finding classes and READY`).
 3. **Verify** - for each BLOCKER/SUGGESTION, fan out `lets:skeptic` agents (2, or 3 for BLOCKER) to refute it. Apply the **asymmetric drop rule**: SUGGESTION drops on a simple majority `real=false`; BLOCKER drops only on near-unanimous high-confidence refute, otherwise downgrades. Count `refuted`.
 4. **Aggregate** - verdict over the verified set, per-agent summary, counts.
 
@@ -44,7 +44,7 @@ A multi-stage chain so per-agent reports never enter the conversation - only the
 
 ## Returns
 
-`{ verdict, findings[], systemic[], summary{}, counts{blockers,suggestions,total,refuted,verify_failed}, refuted_findings[] }` - the same shape `review.md` Step 8/8.5 persists. `verify_failed` > 0 means that many findings could not be verified (skeptics errored) and were kept unverified - surface it, never treat as "verified clean". `findings` + `verdict` are the `/lets:github-pr --json` contract; do not rename them. Each verified finding carries `verification: {action: 'keep'|'downgrade', real, votes}` (a `[NIT]` passthrough carries none - it is never verified), and `refuted_findings[]` lists the dropped ones as `{title, file, line, tier}` - both additive, read by `/lets:review --fix` (Step 10.5).
+`{ verdict, findings[], systemic[], summary{}, counts{blockers,suggestions,total,refuted,verify_failed}, refuted_findings[] }` - the same shape `review.md` Step 8/8.5 persists. `verify_failed` > 0 means that many findings could not be verified (skeptics errored) and were kept unverified - surface it, never treat as "verified clean". `findings` + `verdict` are the `/lets:github-pr --json` contract; do not rename them. Each verified finding carries `verification: {action: 'keep'|'downgrade', real, votes}` (a `[NIT]` passthrough carries none - it is never verified), and `refuted_findings[]` lists the dropped ones as `{title, file, line, tier}` - both additive (as is `recurring` - the earlier round and shared cause of a marked finding, empty when unmarked; scope-block `## Finding classes and READY`), read by `/lets:review --fix` (Step 10.5).
 
 ## Constraints (Dynamic Workflow runtime)
 
