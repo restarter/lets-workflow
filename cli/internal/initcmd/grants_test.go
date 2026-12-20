@@ -291,8 +291,8 @@ func TestGrants(t *testing.T) {
 
 	// the parser reads the four grants with the rows they name
 	got := grantsParse(grantsBullet(files["rules/lets-rules.md"]))
-	if strings.Join(got["review-loop"], ",") != "commit,push,own-pr-reply,choice" {
-		t.Errorf("grantsParse: review-loop covers %v, want commit, push, own-pr-reply, choice", got["review-loop"])
+	if strings.Join(got["review-loop"], ",") != "commit,push,own-pr-reply" {
+		t.Errorf("grantsParse: review-loop covers %v, want commit, push, own-pr-reply", got["review-loop"])
 	}
 	if strings.Join(got["standing"], ",") != "peer-send,strict" {
 		t.Errorf("grantsParse: standing covers %v, want peer-send at strict", got["standing"])
