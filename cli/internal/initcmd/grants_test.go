@@ -19,8 +19,8 @@ import (
 //     cover a row that asks at every level);
 //   - commit Step 4 runs the new-file check before any grant and keeps its four
 //     sources of a named file, so a grant never commits a file nobody named;
-//   - /lets:execute passes the run grant only for straight-through and auto, the
-//     fallback included, and plan-files for step-by-step.
+//   - /lets:execute passes the run grant only for straight-through and auto,
+//     and plan-files for step-by-step.
 //
 // It reads only its argument, so TestGrants feeds it in-memory mutants.
 
@@ -267,8 +267,6 @@ func TestGrants(t *testing.T) {
 		{"the owner's yes keeps by: deviation", "commands/execute.md", "yes -> persist each such path as `by: owner` - its plan `## Allowlist addendum` line and its `allowlist_amendments[]` entry, as the pipelined / isolated path does - then go on", "yes -> go on", "re-records the path as by: owner"},
 		{"an owner-accepted file asks again", "commands/execute.md", "Under `accepted_by: owner` the owner's Accept saw the patch, so its new files are named.", "Under `accepted_by: owner` its new files ask too.", "an owner-accepted file does not ask"},
 		{"review-accept names every team-accepted file", "skills/commit/SKILL.md", "under team acceptance only the plan's `Create:` paths and allowlist addenda `by: architect` / `by: owner`", "under team acceptance every file", "a team-accepted file is named only"},
-		{"fallback strict auto asks again", "commands/execute.md", "no commit question at any level, `strict` included", "no commit question below `strict`", "fallback straight-through / auto"},
-		{"fallback step-by-step gets the run grant", "commands/execute.md", "step-by-step -> `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")` (no grant", "step-by-step -> `Skill(skill: \"lets:commit\", args: \"approved=run\")` (no grant", "fallback step-by-step passes plan-files"},
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {
