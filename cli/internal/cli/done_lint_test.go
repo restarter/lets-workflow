@@ -520,6 +520,8 @@ func TestDoneKeepOpenLint(t *testing.T) {
 // "watch PR #{number}", and the four PR-open cards each carry such a handler.
 var doneWatchHandler = regexp.MustCompile(`(?m)^- \*\*([^*]+)\*\* -> .*Then the \*\*PR watch\*\*`)
 
+var doneWatchLabel = regexp.MustCompile(`label: "[^"]*watch PR #\{number\}"`)
+
 func doneWatchProblems(done string) []string {
 	const f = "commands/done.md: "
 	var bad []string
@@ -532,6 +534,18 @@ func doneWatchProblems(done string) []string {
 	}
 	if n != 4 {
 		bad = append(bad, f+"PR watch: want 4 watch handlers (one per PR-open card), found "+strconv.Itoa(n))
+	}
+	if labels := doneWatchLabel.FindAllString(done, -1); len(labels) != 4 {
+		bad = append(bad, f+"PR watch: want 4 card labels naming \"watch PR #{number}\" (one per PR-open card), found "+strconv.Itoa(len(labels)))
+	}
+	para := region(done, "**PR watch (the PR stays open).**", "**`--end`")
+	for _, need := range []string{
+		"**Stay here + watch PR #{number}** pick arms the watch of `/lets:review-round` on PR #{number}",
+		"Plain **Stay on branch** / **Stay here** arm nothing",
+	} {
+		if !strings.Contains(para, need) {
+			bad = append(bad, f+"PR watch: the central paragraph must state "+strconv.Quote(need))
+		}
 	}
 	return bad
 }
@@ -547,6 +561,8 @@ func TestDoneWatchLint(t *testing.T) {
 	}
 	for _, m := range []struct{ name, old, repl, want string }{
 		{"the plain Stay handler arms the watch", "- **Stay on branch** -> stay on current branch, no checkout. User continues working freely.\n", "- **Stay on branch** -> stay on current branch, no checkout. User continues working freely. Then the **PR watch** (Step 9).\n", "does not name it"},
+		{"the paragraph arms the watch on a plain Stay", "pick arms the watch of `/lets:review-round` on PR #{number}", "pick or a plain **Stay on branch** arms the watch of `/lets:review-round` on PR #{number}", "central paragraph must state"},
+		{"a card loses its watch option", "      { label: \"Stay here + watch PR #{number}\", description: \"Stay and watch PR #{number} for comments and checks (a background poll every 5 min; questions go out as plain text)\" },\n", "", "want 4 card labels"},
 		{"a watch handler is dropped", "- **Stay here + watch PR #{number}** -> stay in worktree. User continues working. Then the **PR watch** (Step 9).\n", "- **Stay here + watch PR #{number}** -> stay in worktree. User continues working.\n", "want 4 watch handlers"},
 	} {
 		t.Run(m.name, func(t *testing.T) {
