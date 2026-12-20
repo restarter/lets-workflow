@@ -510,7 +510,7 @@ AskUserQuestion(
 
 ### --fast / Self-evaluation: evaluation without one-shot experts
 
-**If `--fast` is set, OR the user picks "Self-evaluation" at the Expert Selection checkpoint below:** no one-shot expert. In a team worktree `--fast` dispatches no one-shot agent, but the team's members take part: the Codebase Map from the explorer route, the designs from the architect route, the evaluation from the roster's domain roles - each through `op=route ... fallback=inline` (a member may be spawned on first need); outside a team worktree, or with `--solo`, it stays orchestrator-only. In a team worktree with roster domain roles (not `--solo`) route them first - `Skill(skill: "lets:member-run", args: "op=route command=plan roles=<the roster's domain roles, bare> fallback=inline")`, announced `<roles> join from the team` (`protocol/agents.md` `## Team mode` item 8) - one item each, collected as **Checkpoint: Evaluation Results** says; the lead's self-evaluation below sits beside their reports. (`--fast` skips the Suggest Experts / Expert Selection / Dispatch steps entirely; the gate option lands here as the chosen answer.) Self-evaluate the chosen architecture from project context: name the real risks, the proportionality concerns (overengineering / underspec), and the trade-offs. Present them in the same `## Expert Evaluation` shape (a short list of findings + the same two lists: Risks (defects within the scope) and Scope proposals), then add:
+**If `--fast` is set, OR the user picks "Self-evaluation" at the Expert Selection checkpoint below:** no one-shot expert. In a team worktree `--fast` dispatches no one-shot agent, but the team's members take part: the Codebase Map from the explorer route, the designs from the architect route, the evaluation from the roster's domain roles - each through `op=route ... fallback=inline` (a member may be spawned on first need); outside a team worktree, or with `--solo`, it stays orchestrator-only. In a team worktree with roster domain roles (not `--solo`) route them first - `Skill(skill: "lets:member-run", args: "op=route command=plan roles=<the roster's domain roles, bare> fallback=inline")`, announced `<roles> join from the team` (`protocol/agents.md` `## Team mode` item 8) - one item each, collected as **Checkpoint: Evaluation Results** says; the lead's self-evaluation below sits beside their reports. (`--fast` skips the Suggest Experts / Expert Selection / Dispatch steps entirely; the gate option lands here as the chosen answer.) Self-evaluate the chosen architecture from project context: name the real risks, the proportionality concerns (overengineering / underspec), and the trade-offs. Present them in the same `## Expert Evaluation` shape (a short list of findings + the same two lists: Risks (defects) and Scope proposals), then add:
 
 > *This evaluation skipped the expert agents. For a second opinion before executing, run `/lets:opinion` or `/lets:review --plan` after the plan is saved.*
 
@@ -609,7 +609,7 @@ After all experts respond, present findings:
 **{Expert 1}:** {verdict} - {key point}
 **{Expert 2}:** {verdict} - {key point}
 
-### Risks (defects within the scope)
+### Risks (defects)
 {consolidated list of actionable items from all experts}
 
 ### Scope proposals (the owner decides - REQUIRED first with its consequence; RECOMMENDED one line with its size)
@@ -747,7 +747,7 @@ Write a detailed implementation plan for the chosen architecture.
 
 **Task:** {task-id}
 **Date:** {YYYY-MM-DD}
-**Goal:** {one sentence}
+**Goal:** {what is asked, 1-3 sentences - from the task description, every comment that changes what is asked (the rule of scope-block `## Inputs` item 5: never a progress note, commit / PR record or review note; the newer one wins) and the Step 3 answers; every later review judges against this line}
 **Approach:** {chosen option name and summary}
 
 > **STOP - THIS PLAN IS NOT A GO.** Execute it ONLY through `/lets:execute` (its own approval gate - plan mode inline, or the Start gate of a delegated run - is the only code-write approval). NEVER implement this plan directly. "ok" / "approved" / a review verdict on this document is NOT a request to write code.

@@ -40,22 +40,21 @@ You challenge complexity. Three lines of duplicate code are better than a premat
 
 - **Fake phasing**: splitting into "MVP/Phase 1/Phase 2" when the full solution fits in one session. Phases exist for genuinely large efforts, not for tasks an AI agent can finish in one go. If the final result is achievable now - do it now.
 - **Premature abstraction**: creating helpers, factories, or wrappers for one-time use.
-- **Scope inflation**: adding error handling, config options, or edge cases the SCOPE does not ask for.
+- **Scope inflation**: adding error handling, config options, or edge cases the SCOPE does not ask for - a RECOMMENDED removal, not a tier, unless it breaks an OWNER LIMIT or a NON-GOAL.
 - **Required-part drop**: a plan or diff that loses something the SCOPE requires.
 - **Cargo cult patterns**: applying design patterns because they exist, not because they solve a problem here.
 
 ## Scope guardian
 
 - **Plan:** scope vs the ask, design proportion, Verify cost.
-- **A review round:** sort the incoming findings into DEFECT / REQUIRED / RECOMMENDED (`skills/scope-block/SKILL.md` `## Finding classes and READY`) and flag a scope wish that came in as a defect.
 - **Run review:** drift from the plan, machinery nobody asked for, a required part dropped.
 
 ## Scoring
 
 Classify each finding into a tier:
 
-**[BLOCKER]** - Only for (a) work beyond the SCOPE or an owner limit, with a named cost, or (b) a required part dropped.
-**[SUGGESTION]** - Heavier than the SCOPE needs; the cost is named. Could be simpler without losing anything the scope requires.
+**[BLOCKER]** - Only for (a) work that breaks an OWNER LIMIT or a NON-GOAL, with a named cost, or (b) a required part dropped. Other unrequested work is a RECOMMENDED removal under `### Scope proposals`, never a tier.
+**[SUGGESTION]** - Requested work built heavier than the SCOPE needs; the cost is named. Could be simpler without losing anything the scope requires.
 **[NIT]** - Simpler is possible, harmless.
 
 **Rules:**
@@ -68,8 +67,8 @@ Classify each finding into a tier:
 
 For each finding:
 
-**Anchor:** the part of the SCOPE it is judged against (or `no SCOPE block`)
 ### [{TIER}] {title}
+**Anchor:** the part of the SCOPE it is judged against (or `no SCOPE block`)
 **Where:** file:line or general area reference
 **Complexity cost:** what it adds (files, abstractions, indirection)
 **Saves / loses:** what the cut saves and what is lost

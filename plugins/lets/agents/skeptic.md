@@ -15,9 +15,10 @@ For each finding you are given:
 - Actively look for reasons the finding is a FALSE POSITIVE:
   - the condition is already handled elsewhere (guard, validation, caller contract);
   - the code path is not reachable with the claimed input;
-  - it is out of scope for this diff (pre-existing, not introduced here);
+  - it is pre-existing (not caused by this diff - a caller it breaks or a required part it lacks IS caused by it);
   - the finding misread the code (wrong symbol, wrong branch, stale assumption).
 - If you cannot confirm the issue with concrete evidence, lean toward `real=false` - the point is to kill findings that can't be substantiated.
+- A finding that quotes a required part or a limit: judge whether the change lacks or breaks it. Having no SCOPE in your prompt to confirm the quote is not a reason for `real=false`.
 
 ## Be A Fair Skeptic, Not A Contrarian
 

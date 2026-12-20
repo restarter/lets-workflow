@@ -110,7 +110,7 @@ Decision over the PRs the lookup kept - first matching row wins, so an open PR a
 show task=<task-id>   # returns {id,title,status,url,description}; read description - plus any field the adapter's `show` declares (beads: `type`) - to verify scope
 ```
 
-**Newer comments first.** Read the task's comments (`comment-list`) posted after its latest plan file (`.lets/plans/*-<task-id>-plan*.md`, by the date in its name; no plan -> after the date of the task-state `start:` commit). List each one that changes scope or the plan in one line, `{date} {author}: {gist}`, before the checklist - an owner decision posted mid-run overrides the plan, and a requirement it adds is checked like any other. None -> nothing printed.
+**Newer comments first.** Read the task's comments (`comment-list`) posted after its latest plan file (`.lets/plans/*-<task-id>-plan*.md`, by the date in its name - the newest one whose `**Task:**` line names this task, or that has no such line and is this task's by its content; no plan -> after the date of the task-state `start:` commit). List each one that changes scope or the plan in one line, `{date} {author}: {gist}`, before the checklist - an owner decision posted mid-run overrides the plan, and a requirement it adds is checked like any other. None -> nothing printed.
 
 ```lets-tracker
 comment-list task=<task-id>   # every comment with its date and author; only those newer than the plan file (or the start: commit) are read here

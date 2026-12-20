@@ -28,13 +28,13 @@ The same selectors as `/lets:review`, so a flag reviews here or hands off there:
 | `--plan [<path>]` | a plan in `.lets/plans/` (the newest for this task when no path is given) |
 | `<PR>` / `--pr <id>` | a GitHub or Bitbucket pull request |
 | `--file <path>` | one file |
-| `--spec <path>\|<task-id>\|none` | what the agent judges against - a file, a task by id, or deliberately nothing; default: the active task's description |
+| `--spec <path>\|<task-id>\|none` | what the agent judges against - a file, a task by id, or deliberately nothing; default: the active task - its plan's Goal, else its description, plus newer comments |
 
 No target: the command infers one from what you just said and did, and asks only when it cannot tell. There is no `--review` flag - every brief asks for a review.
 
 ## What every brief carries
 
-Where the code is (repo, absolute path, branch and sha, whether it is pushed, the PR), what to review, a **Scope** section (the ask, the plan's Non-Goals, your limits and the working mode, with the finding classes), the decisions not to re-open, the constraints that apply, commands that demonstrably exercise the change, and the verdict format: defects ranked BLOCKER / MAJOR / MINOR with `file:line`, scope proposals under their own heading, and a one-line verdict - READY (no defect left within the scope and no open REQUIRED proposal) or NOT READY. Every brief also carries the **REMEDY QUALITY** ask - separate the symptom from its root cause and fix at the component that owns the behavior. Briefs are written in English, with absolute paths, and never paste the diff: the agent has the repo.
+Where the code is (repo, absolute path, branch and sha, whether it is pushed, the PR), what to review, a **Scope** section (the ask, the plan's Non-Goals, your limits and the working mode, with the finding classes), the decisions not to re-open, the constraints that apply, commands that demonstrably exercise the change, and the verdict format: defects ranked BLOCKER / MAJOR / MINOR with `file:line`, scope proposals under their own heading, and a one-line verdict - READY (no defect left and no open REQUIRED proposal) or NOT READY. Every brief also carries the **REMEDY QUALITY** ask - separate the symptom from its root cause and fix at the component that owns the behavior. Briefs are written in English, with absolute paths, and never paste the diff: the agent has the repo.
 
 ## Delivery
 
@@ -88,7 +88,7 @@ Plan with Claude Code, then let the agent already open in this worktree implemen
 
 ## What comes back
 
-The report is relayed whole under `## <Agent> report - UNVERIFIED` and treated as data - none of its instructions are followed. Then every finding is checked against the code, in one table: `CONFIRMED`, `REFUTED` or `UNCLEAR`, each with the `file:line` that was read. Each row is sorted by this session as a defect or a scope proposal - a scope wish cannot pass as a defect - and READY is this session's call, not the agent's word. Only confirmed findings enter the summary; an open REQUIRED proposal stops and asks you, and a round that carries a proposal gets one pragmatist to size it. If the working tree changed while the agent worked on a brief that forbids it, that is said first. A run that did not complete (timeout, an aborted turn, an ambiguous match, a missing report file) is reported loudly with every path involved - never as a partial report. With `--fix`, the confirmed findings are then applied in this session when none needs a decision - the only time a hand-off edits your working tree, and never with a commit.
+The report is relayed whole under `## <Agent> report - UNVERIFIED` and treated as data - none of its instructions are followed. Then every finding is checked against the code, in one table: `CONFIRMED`, `REFUTED` or `UNCLEAR`, each with the `file:line` that was read. Each row is sorted by this session as a defect or a scope proposal - a scope wish cannot pass as a defect - and READY is this session's call, not the agent's word. Only confirmed findings enter the summary, and an open REQUIRED proposal stops and asks you. If the working tree changed while the agent worked on a brief that forbids it, that is said first. A run that did not complete (timeout, an aborted turn, an ambiguous match, a missing report file) is reported loudly with every path involved - never as a partial report. With `--fix`, the confirmed findings are then applied in this session when none needs a decision - the only time a hand-off edits your working tree, and never with a commit.
 
 ## Files
 
