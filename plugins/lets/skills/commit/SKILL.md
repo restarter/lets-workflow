@@ -17,7 +17,7 @@ Direct `git commit` skips task linking, format enforcement, and the level's appr
 
 Three values are grants of the core `## Gates` Grants list - each pre-answers Step 4's commit question, and only when the named step passes it after the owner's own answer:
 
-- `approved=run` (optional) - the `run` grant. Passed ONLY by an inline `/lets:execute` run in straight-through or auto mode (the Step 4.5 pick, `--straight` or `--auto`, after the plan-mode approval or the fallback's "Start implementing?" yes) at a plan commit point. It also carries the `plan-files` narrowing below.
+- `approved=run` (optional) - the `run` grant. Passed ONLY by an inline `/lets:execute` run in straight-through or auto mode (the Step 4.5 pick, `--straight` or `--auto` - the typed command is the approval) at a plan commit point. It also carries the `plan-files` narrowing below.
 - `approved=review-accept` (optional) - passed ONLY by `/lets:execute` Step 5-D.5, right after the user picked Accept for this exact chunk, OR when the run's recorded gate policy (the owner's Start pick of `high-only` / `at-end`) accepts this chunk through the team check, OR for the lead's commit of an isolated pipelined chunk under the recorded `commit_policy: pipelined` Start pick. Step 4 then shows the summary and skips its question; every other step runs unchanged.
 - `approved=review-loop` (optional) - the `review-loop` grant. Passed ONLY by `/lets:review-round` on the task's own PR while its `## Review-loop grant` lookup found the grant live.
 

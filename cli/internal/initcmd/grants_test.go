@@ -53,18 +53,16 @@ var grantsNewFileCases = []struct{ name, needle string }{
 	{"a genuinely unnamed file", "Any other new file asks at every level (`gate commit-new-file`), whatever the grant"},
 }
 
-// execute: which value each mode passes, the fallback included.
+// execute: which value each mode passes.
 var grantsExecuteCases = []struct{ name, section, needle string }{
 	{"--auto passes run", "", "commit at each plan commit point through `Skill(skill: \"lets:commit\", args: \"approved=run\")` WITHOUT re-asking - the `run` grant"},
-	{"straight-through passes run", "**Handle response (sets the mode that Step 5 obeys):**", "- **Straight-through** -> Step 5 (native plan mode); after the plan-mode approval, implement all tasks with NO per-task pause and commit at each plan commit point through `Skill(skill: \"lets:commit\", args: \"approved=run\")`"},
-	{"step-by-step passes plan-files", "**Handle response (sets the mode that Step 5 obeys):**", "- **Step-by-step** -> Step 5 (native plan mode); after the plan-mode approval, implement one task, pause for user review before the next, and commit through `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")`"},
-	{"fallback straight-through / auto (strict too) passes run", "**Fallback:**", "straight-through or auto -> `Skill(skill: \"lets:commit\", args: \"approved=run\")` (the `run` grant: no commit question at any level, `strict` included)"},
+	{"straight-through passes run", "**Handle response (sets the mode that Step 5 obeys):**", "- **Straight-through** -> Step 5; implement all tasks with NO per-task pause and commit at each plan commit point through `Skill(skill: \"lets:commit\", args: \"approved=run\")`"},
+	{"step-by-step passes plan-files", "**Handle response (sets the mode that Step 5 obeys):**", "- **Step-by-step** -> Step 5; implement one task, pause for user review before the next, and commit through `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")`"},
 	{"a team-accepted deviation test file still asks", "", "Under `accepted_by: team`, a new path of the chunk (untracked, or a staged addition) that is neither in the plan's `Create:` lines nor an allowlist addendum `by: architect` / `by: owner` - a `by: deviation` test file included - was named by nobody: before staging, Ask: gate commit-new-file"},
 	{"pipelined / isolated: the owner answers before the implementer commits the file", "", "In a `pipelined` run or an isolated group the path arrives uncommitted (`Path added: <path> (uncommitted - awaiting the owner)`): the implementer commits nothing outside its allowlist, so before any amendment, Ask: gate commit-new-file"},
 	{"pipelined: no move-on while the path waits", "", "A report whose `**Deviation (resolved)**` names an uncommitted path does not move on: the owner's answer above comes first."},
 	{"the owner's yes re-records the path as by: owner", "", "yes -> persist each such path as `by: owner` - its plan `## Allowlist addendum` line and its `allowlist_amendments[]` entry, as the pipelined / isolated path does - then go on"},
 	{"an owner-accepted file does not ask", "", "Under `accepted_by: owner` the owner's Accept saw the patch, so its new files are named."},
-	{"fallback step-by-step passes plan-files", "**Fallback:**", "step-by-step -> `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")` (no grant: it confirms each commit at `strict`)"},
 }
 
 // grantsBullet returns the core `- **Grants**` line.

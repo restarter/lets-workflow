@@ -516,6 +516,9 @@ func delegatedContractProblems(f map[string]string) []string {
 		"its plan-mode approval is the only code-write approval",
 		"native plan mode execution with user approval gates. No subagents",
 		"**NEVER edit before the plan-mode approval**",
+		"EnterPlanMode",
+		"ExitPlanMode",
+		"native plan mode",
 	}
 	for _, key := range []string{"rules", "execute", "plan", "planWorkflow", "claude"} {
 		for _, s := range stale {
@@ -625,7 +628,8 @@ func TestMemberRun(t *testing.T) {
 		{"isolated row loses --fixup", "agent", "a correction is a `git commit --fixup=<that sha>`", "a correction is a new commit", "isolated with --fixup", 1},
 		{"amendment loses its message", "execute", "carries the fix's COMMIT MESSAGE", "carries nothing", "corrected by an ordinary commit", 1},
 		{"isolated pipelined commits at once", "execute", "4. **Only then the lead's commit**", "0. **Committed by the lead at once**", "before the lead's commit", 1},
-		{"unscoped gate sentence returns", "rules", "`/lets:execute` (plan mode inline, the Start gate delegated)", "`/lets:execute` (after its plan-mode approval)", "still asserts", 1},
+		{"execute re-enters plan mode", "execute", "## Step 5: Run inline\n\n", "## Step 5: Run inline\n\nCall `EnterPlanMode`.\n\n", "still asserts", 1},
+		{"unscoped gate sentence returns", "rules", "`/lets:execute` (delegated: its Start gate)", "`/lets:execute` (after its plan-mode approval)", "still asserts", 1},
 		{"a replacement keeps the old report path", "execute", "a replacement never writes an earlier generation's report", "keep the copied lines", "new generation's round-0 REPORT_FILE", 1},
 		{"the final text gates the report again", "execute", "EMPTY ones included", "non-empty ones", "EMPTY ones included", 1},
 		{"interim notifications conclude a gap", "execute", "op=peek", "op=collect", "EMPTY ones included", -1},

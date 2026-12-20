@@ -10,7 +10,7 @@ The ONE definition of `--fix`. `/lets:check`, `/lets:review` and `/lets:handoff`
 
 ## Authorization
 
-The user typing `--fix` IS the write authorization for this run - the same standing as `/lets:execute`'s plan-mode approval; for `/lets:review-round` it is the owner's **Apply** on that command's final-pass list at `strict` / `standard` - or, at `minimal` or under a live review-loop grant (review-round `## Review-loop grant`), review-round's displayed final-pass list itself, authorized by that level or grant; the list is shown either way. It covers editing the files in scope, nothing more: NEVER commit, stage, push, open or update a pull request, or touch the tracker. No test runs here - `/lets:check` is the next step.
+The user typing `--fix` IS the write authorization for this run - the same standing as a typed `/lets:execute`; for `/lets:review-round` it is the owner's **Apply** on that command's final-pass list at `strict` / `standard` - or, at `minimal` or under a live review-loop grant (review-round `## Review-loop grant`), review-round's displayed final-pass list itself, authorized by that level or grant; the list is shown either way. It covers editing the files in scope, nothing more: NEVER commit, stage, push, open or update a pull request, or touch the tracker. No test runs here - `/lets:check` is the next step.
 
 ## Input
 
