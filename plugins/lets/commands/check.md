@@ -84,7 +84,7 @@ PLAN=""
 
 # Explicit path wins: /lets:check --plan path/to/plan.md - use it directly and skip this derivation.
 
-# Derive slug: trunk-mode uses task-id (plan.md saves <date>-<task-id>.md on the merge-branch);
+# Derive slug: trunk-mode uses task-id (plan.md saves <date>-<HHMM>-<task-id>-plan.md);
 # otherwise the branch slug (covers feature/* and worktree-* branches).
 # {task-id} is substituted by the orchestrator from the detect-task result above.
 if [ "$BRANCH" = "{LETS_MERGE_BRANCH}" ]; then
@@ -98,15 +98,17 @@ fi
 if [ -z "$SLUG" ]; then
   PLAN=""
 else
-  # Latest plan for THIS slug - matches date-prefixed (YYYY-MM-DD-HHMM-<slug>.md) and legacy bare
-  # <slug>.md. Slug-scoped, NOT global `ls -t`: .lets/plans is shared across worktrees via symlink.
-  # task-id first (artifact-path naming, lets-05c4s); branch slug = legacy fallback
-  [ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"{task-id}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
-  [ -z "$PLAN" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+  # Latest plan for THIS slug - by id: <date>-<HHMM>-<task-id>-plan.md and the old
+  # <task-id>-<slug>.md; a file that ends in the id needs an explicit path. Scoped, NOT global `ls -t`: .lets/plans is shared across worktrees via symlink.
+  # task-id first (artifact-path naming, lets-05c4s); branch slug = only without a task id
+  [ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"{task-id}"-*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+  [ -z "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
   # an idea document only when no plan exists (it is reviewed with the concept lenses below)
   [ -z "$PLAN" ] && [ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"-{task-id}-idea"*.md 2>/dev/null | head -1)
 fi
 ```
+
+**Whose plan it is:** found by the lookup and its `**Task:**` line names another task -> take the next newest match that names this one, else the no-plan message (the rule of the scope-block skill's `## Inputs`).
 
 If no plan found: "No plan found for this branch in `.lets/plans/`. Run `/lets:plan` first, or pass a path: `/lets:check --plan <path>`."
 
@@ -126,7 +128,7 @@ Read the plan and review with 5 lenses (same confidence filter):
 
 REMEDY QUALITY: for each reported issue, ask whether the proposed fix removes the cause or only makes this instance pass - and hold the plan's own remedies to the same standard, since a step that patches a symptom where it surfaces rather than at the component that owns the behavior is itself an issue. Prefer the smallest fix at the owning boundary; do not propose broad refactoring in a quick check.
 
-FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result, or the part the ASK requires or the owner limit / Non-Goal it breaks; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
 
 Output same format as code check, then print: Plan check done. I will not implement it - run `/lets:execute` when ready. Fixes go into the plan file only. With `--fix`: verify each issue as Step 3.5 does, then Step 5.5 with `mode=plan path=<the plan>`. Then, without `--fix` (with it, `apply-fixes` renders the box):
 
@@ -220,7 +222,7 @@ Mode-specific extras:
 
 **`--spec` wins over everything below.** `--spec <path>` reads that file (`spec=file:<abs path>`), `--spec none` means no scope block and no caveat (`spec=none`), a bare task id goes straight to the tracker (`task=<id>`). A plan file is written by the same person whose work is under review - the scope-block skill sanitizes it like a tracker description.
 
-**Build the block once.** Reuse, sanitize and the tracker calls are the scope-block skill's (`skills/scope-block/SKILL.md` `## Reuse`, `## Inputs`, `## Sanitize`): `Skill(skill: "lets:scope-block", args: "task=<id or none> spec=<task|file:<path>|none|unresolved> plan=auto")` - a block built earlier in this conversation for the same task from the same source is carried forward, a local block never reused for a PR run. No question to the user, ever: `/lets:check` is invoked to run, not to be asked whether it should. It prints `SCOPE_FILE`, `SCOPE_STATE` and the DATA block; the slot `{scope_block: judge}` in Step 3 renders it.
+**Build the block once.** Reuse, sanitize and the tracker calls are the scope-block skill's (`skills/scope-block/SKILL.md` `## Reuse`, `## Inputs`, `## Sanitize`): `Skill(skill: "lets:scope-block", args: "task=<id or none> spec=<task|file:<path>|none|unresolved> plan=<auto; none in PR mode unless `--spec` names a task>[ pr=yes in PR mode]")` - a block built earlier in this conversation for the same task from the same source is carried forward, a local block never reused for a PR run. No question to the user, ever: `/lets:check` is invoked to run, not to be asked whether it should. It prints `SCOPE_FILE`, `SCOPE_STATE` and the DATA block; the slot `{scope_block: judge}` in Step 3 renders it.
 
 **Task id (local modes only - PR and `--file` are covered below):** `Skill(skill: "lets:detect-task", args: "fallback=no")` - the active task for the current branch, which is what `/lets:check` normally reviews. `fallback=no` keeps the searched fallback out of the scope path: it now asks before it answers, and `/lets:check` never asks - a wrong scope is worse than none. Reuse the id in Step 5 rather than calling detect-task again - `None` there means no comment, and do not re-call with the fallback enabled to recover a target.
 
@@ -280,7 +282,7 @@ Review the target (diff for local/PR modes, full file content for `--file` mode)
 ### [Quality] Code Quality
 - Unclear naming, high complexity
 - Code duplication (3+ similar blocks)
-- Dead code, unused imports - unless the SCOPE below covers it (see Scope Alignment)
+- Dead code, unused imports (wiring the SCOPE plans for later is not dead; wiring it requires now is missing - see Scope Alignment)
 - Readability issues
 
 ### [Compliance] Project Rules
@@ -296,7 +298,7 @@ Review the target (diff for local/PR modes, full file content for `--file` mode)
 
 ### Scope Alignment (a constraint on the six lenses above - NOT a seventh lens)
 
-It produces no findings of its own and has no `[Tag]`: it narrows the `[Quality]` lens's "dead code, unused imports" bullet; scope proposals are listed apart under `### Scope proposals` and never tiered. The lens count above stays **6**.
+It adds no lens: it decides planned or missing wiring for the `[Quality]` lens's "dead code, unused imports" bullet, and a part the ASK requires and the change lacks, or a broken OWNER LIMIT / NON-GOAL, is a DEFECT tagged `[Bug]`; scope proposals are listed apart under `### Scope proposals` and never tiered. The lens count above stays **6**.
 
 {scope_block: judge}
 
@@ -329,7 +331,7 @@ Ask yourself:
 
 REMEDY QUALITY: for each reported issue, ask whether the proposed fix removes the cause or only makes this instance pass. Prefer the smallest fix at the owning boundary - the component that canonically owns the behavior, which is not always where the symptom surfaced; a fix that compensates inside a consumer for a defect owned elsewhere masks it for every other consumer. Do not propose broad refactoring in a quick check: when the systemic correction is disproportionate, say so and name it.
 
-FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result, or the part the ASK requires or the owner limit / Non-Goal it breaks; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
 
 ### Severity Filter
 
@@ -376,7 +378,7 @@ Without `--fix`, skip. Inline: check spawns no subagent (fact 1 in What This Is 
 - Minor issues only -> [!] REVIEW
 - Security or critical bugs -> [X] FIX
 
-The verdict is over the defects. An open REQUIRED scope proposal makes it at least `[!] REVIEW` and appends ` - owner decision: N required scope proposal(s)`; a RECOMMENDED one never changes it.
+The verdict is over the defects only; an open REQUIRED scope proposal appends its owner-decision note (`skills/scope-block/SKILL.md` `## Finding classes and READY`).
 
 ## Step 4.5: JSON Output (--json only)
 
@@ -402,7 +404,7 @@ If `--json` was provided, emit a structured object instead of the console report
     }
   ],
   "proposals": [
-    { "id": 3, "class": "required", "title": "Retry needs idempotency keys", "consequence": "a retried request double-charges", "scope_change": "add an idempotency key to the charge call", "size": "S", "file": "src/billing/charge.py", "line": 57, "description": "The charge call is retried on timeout with no idempotency key", "suggestion": "Add an idempotency key to the charge call", "agent": "check" }
+    { "id": 3, "class": "required", "title": "Stored exports need a migration", "consequence": "exports saved before this task stop opening when format v1 is retired next release", "scope_change": "migrate the stored exports to v2", "size": "S", "file": "src/export/store.py", "line": 57, "description": "The task adds v2 for new exports only; the stored ones stay on v1", "suggestion": "Add a one-off migration of the stored exports", "agent": "check" }
   ],
   "summary": {
     "check": "2 findings (0 blocker, 2 suggestion); inline 6-lens, no agents"

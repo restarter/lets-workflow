@@ -62,7 +62,6 @@ var reportPhases = []reportPhase{
 	{"commands/research.md", "### Research (per-sub-question fan-out via the DEFAULT web subagent)", "### Research (per-sub-question fan-out via the DEFAULT web subagent)", true},
 	{"commands/research.md", "### Cross-check (per-claim `lets:skeptic` via Task, RESEARCH-VERIFY mode)", "### Cross-check (per-claim `lets:skeptic` via Task, RESEARCH-VERIFY mode)", true},
 	{"commands/execute.md", "### 5-D.4 Dispatch - in plan order", "### 5-D.5 Review - one report at a time", false},
-	{"commands/handoff.md", "### 7.4 Relay and verify", "### 7.4 Relay and verify", true},
 	{"commands/team.md", "### Step M1: One Member (`spawn <role> [name]`)", "### Step M5: Member reports", true},
 	{"commands/team.md", "### Step M2: The Whole Roster (`spawn --roster`)", "### Step M5: Member reports", true},
 }

@@ -274,24 +274,25 @@ BRANCH=$(git branch --show-current)
 # as the Plan Review section below, INCLUDING its task-id fallback - a partial copy of that logic
 # is how this silently picks another branch's plan. {task-id} comes from the detect-task run below.
 if [ "$BRANCH" = "{LETS_MERGE_BRANCH}" ]; then SLUG="{task-id}"; else SLUG="${BRANCH#feature/}"; fi
+[ "{PR mode: yes | no}" = yes ] && SLUG=""   # the checked-out branch is not the PR's: only {task-id} finds its plan
 
 PLAN=""
 # .lets/plans is shared across worktrees through a symlink, so a global `ls -t` surfaces another
 # branch's plan. Slug-scoped, and an empty slug (detached HEAD) must not collapse the glob to *.md.
-# task-id first (artifact-path naming, lets-05c4s); branch slug = legacy fallback
-[ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"{task-id}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
-[ -z "$PLAN" ] && [ -n "$SLUG" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+# task-id first (artifact-path naming, lets-05c4s); branch slug = only without a task id
+[ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"{task-id}"-*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+[ -z "{task-id}" ] && [ -n "$SLUG" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
 [ -n "$PLAN" ] && echo "PLAN CANDIDATE: $PLAN"
 ```
 
-**A plan file can be a superseded revision.** Take the newest and **say which one you took** - `lets-yobxe` had two, and its rev 1 proposed a design that was explicitly rejected. Naming the file is what lets the user notice.
+**A plan file can be a superseded revision, or another task's.** Take the newest whose `**Task:**` line names this task (the scope-block skill's `## Inputs` rule) and **say which one you took** - `lets-yobxe` had two, and its rev 1 proposed a design that was explicitly rejected. Naming the file is what lets the user notice.
 
 Build the options from what was actually found, in this order, and drop any whose candidate is missing:
 
 | Option | Present when | Label carries |
 |---|---|---|
-| Task description **(Recommended)** | an id resolved | the id and title, e.g. `Task lets-2z0hw` |
-| Plan file | a plan matched the slug | the basename of the newest match |
+| The task **(Recommended)** | an id resolved | the id and title, e.g. `Task lets-2z0hw`; its description says `the plan's Goal is the ask, plus newer comments` when a plan matched, else `the task description, plus its comments` |
+| Plan file | a plan matched the task (the branch, when no task is known) | the basename of the newest match |
 | No spec | always | - |
 
 `AskUserQuestion` needs 2-4 options and adds "Other" itself: **"Other" is how a task id or a file path gets in** when the discovered candidates are wrong or absent - say so in the question text. If the only surviving option is "No spec", ask nothing: proceed with no spec and say so in one line.
@@ -337,8 +338,8 @@ AskUserQuestion(
       question: "Where is the spec for PR #{number}? Pick Other to give a task id or a file path.",
       header: "Spec",
       options: [
-        { label: "Task {task-id} (Recommended)", description: "{task title} - its description from the tracker" },
-        { label: "Plan file", description: "{basename of the newest plan matching this branch}" },
+        { label: "Task {task-id} (Recommended)", description: "{task title} - {the plan's Goal is the ask | the task description is the ask}, plus newer comments" },
+        { label: "Plan file", description: "{basename of the newest plan matching this task}" },
         { label: "No spec", description: "Nothing describes intended scope - review at full strength, no caveat" }
       ],
       multiSelect: false
@@ -533,11 +534,11 @@ Reviewing agents must know what the change is SUPPOSED to do. Without it, planne
 
 **Reuse and sanitize are the scope-block skill's** (`skills/scope-block/SKILL.md` `## Reuse`, `## Sanitize`): a block already built in this conversation for the same task from the same source is carried forward, a local block only by a local run and a PR block only by a run against the SAME PR - never asked. The PR body and each discussion item are sanitized by the same rule (`## Sanitize`) before they reach PR CONTEXT.
 
-**Step 2.5 already chose the source** - this step executes that choice, it does not re-decide:
+**Step 2.5 already chose the source** - this step executes that choice, it does not re-decide. What a task's ask is - its plan's Goal, else its description, plus newer comments - is the scope-block skill's rule (`## Inputs` item 5):
 
 | `spec_source` | What to do here |
 |---|---|
-| `task` | fetch the id's `description` (below) |
+| `task` | pass `spec=task plan=auto` with the id - the one the user named (`--spec <task-id>` or **Other**) when there is one, else the resolved id (below) |
 | `file` | pass the chosen path as `spec=file:<abs path>` - the skill reads and sanitizes it |
 | `none` | **no SCOPE block, no caveat.** The user said none exists; do not render the `SCOPE: none reached` line and do not add the Step 8/9 caveat |
 | `unresolved` | no candidate was found. The skill renders `SCOPE: none reached this dispatch.` and the report DOES carry the caveat - something may exist that we failed to read |
@@ -554,7 +555,7 @@ Reviewing agents must know what the change is SUPPOSED to do. Without it, planne
 
 **Build the block** (no id resolved -> pass `task=none`):
 
-`Skill(skill: "lets:scope-block", args: "task=<id or none> spec=<task | file:<abs path> | none | unresolved> plan=<Step 2.5 PLAN or none>[ pr=yes]")` - `spec=` is `spec_source` (the `file` case passes the chosen absolute path); `pr=yes` in PR mode. It prints `SCOPE_FILE`, `SCOPE_STATE` and the DATA block; every `{scope_block: <audience>}` slot below renders that block plus the audience's line from the skill's `## Audience lines`. `spec_source` `none` -> `declared-none`, `unresolved` -> `unresolved` (the skill renders each).
+`Skill(skill: "lets:scope-block", args: "task=<id or none> spec=<task | file:<abs path> | none | unresolved> plan=<auto for `task`, else the Step 2.5 PLAN or none>[ pr=yes]")` - `spec=` is `spec_source` (the `file` case passes the chosen absolute path); `pr=yes` in PR mode. It prints `SCOPE_FILE`, `SCOPE_STATE` and the DATA block; every `{scope_block: <audience>}` slot below renders that block plus the audience's line from the skill's `## Audience lines`. `spec_source` `none` -> `declared-none`, `unresolved` -> `unresolved` (the skill renders each).
 
 **There is NO "use the PR body as the spec" fallback.** There used to be, from before the body reached agents at all; now it has its own block with an honest frame - the author's CLAIM, not the intent - so using it as the spec would render the same text twice under two contradictory headings. On a PR with no resolvable task the spec is simply `unresolved`: reviewers still see the description in PR CONTEXT and can judge for themselves, they just are not told "this is planned, do not report it".
 
@@ -712,7 +713,7 @@ Still report it, but:
 REMEDY QUALITY:
 For every BLOCKER or SUGGESTION, distinguish the observed symptom from its root cause. Recommend the smallest coherent fix at the correct ownership boundary. A local workaround is acceptable only when the systemic correction is disproportionate; say why.
 
-FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result, or the part the ASK requires or the owner limit / Non-Goal it breaks; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
 
 {scope_block: judge}
 
@@ -860,7 +861,7 @@ Cut false positives before reporting: each finding gets a refutation pass from t
 
 **After the skeptics return** (when this run dispatched skeptics - inline verification above 10 findings dispatches nothing and writes no files): `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names={the skeptic names}")`, and the skeptic member with `op=receive` - READ EVERY REPORT IN FULL; the drop rule below runs over the fresh skeptics' reports; the member's report goes through the **Member-verdict rule** above. A skeptic `GAP` is an errored skeptic: the finding counts toward `verify_failed` and is kept unverified, never refuted.
 
-**Skeptic prompt template.** The skeptic's scope block is NARROWER than the reviewer's: it returns a verdict and cannot set a tier, so its only lever is `real`. Any reviewer-style "do NOT report this" therefore comes out as `real=false`, which this step maps to a **drop** - a deleted finding, not a softened one. The reviewer's "if the SCOPE covers it, do NOT report it as creep" is exactly that shape; the skeptic is told the narrower thing instead (a scope-covered finding is not real). It also gets the same REVIEW TREE state as the reviewers; a skeptic on the wrong tree refutes real findings.
+**Skeptic prompt template.** The skeptic's scope block is NARROWER than the reviewer's: it returns a verdict and cannot set a tier, so its only lever is `real`. Any reviewer-style "do NOT report this" therefore comes out as `real=false`, which this step maps to a **drop** - a deleted finding, not a softened one. The reviewer's "if the SCOPE covers it, do NOT report it as creep" is exactly that shape; the skeptic is told the narrower thing instead (a creep claim the SCOPE covers is not real; a dead / unused claim only when the SCOPE also places its use later). It also gets the same REVIEW TREE state as the reviewers; a skeptic on the wrong tree refutes real findings.
 
 ```
 ultrathink
@@ -891,7 +892,7 @@ CODE:
 {diff_content}
 
 Return {real, confidence, reason}. real=true only if the issue genuinely holds against the code;
-real=false if it is already handled, unreachable, out of scope for this diff, or misread. Be a fair
+real=false if it is already handled, unreachable, pre-existing (not caused by this diff - a caller it breaks or a required part it lacks IS caused by it), or misread. Be a fair
 skeptic - do not refute a genuine issue. Calibrate confidence to your evidence.
 ```
 
@@ -1008,14 +1009,14 @@ Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=review-{kin
     {
       "id": 2,
       "class": "required",
-      "title": "Retry needs idempotency keys",
-      "consequence": "a retried request double-charges",
-      "scope_change": "add an idempotency key to the charge call",
+      "title": "Stored exports need a migration",
+      "consequence": "exports saved before this task stop opening when format v1 is retired next release",
+      "scope_change": "migrate the stored exports to v2",
       "size": "S",
-      "file": "src/billing/charge.py",
+      "file": "src/export/store.py",
       "line": 57,
-      "description": "The charge call is retried on timeout with no idempotency key",
-      "suggestion": "Add an idempotency key to the charge call",
+      "description": "The task adds v2 for new exports only; the stored ones stay on v1",
+      "suggestion": "Add a one-off migration of the stored exports",
       "agent": "backend"
     }
   ],
@@ -1186,15 +1187,17 @@ if [ -z "$SLUG" ]; then
 else
   # Latest plan for this slug - date-prefixed or legacy bare name. Slug-scoped (shared .lets
   # across worktrees via symlink, so global latest would grab another branch's plan - lets-fe788).
-  # task-id first (artifact-path naming, lets-05c4s); branch slug = legacy fallback
-  [ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"{task-id}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
-  [ -z "$PLAN" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+  # task-id first (artifact-path naming, lets-05c4s); branch slug = only without a task id
+  [ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"{task-id}"-*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
+  [ -z "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"${SLUG}"*.md 2>/dev/null | grep -v -E -- '-idea(-v[0-9]+)?\.md$' | head -1)
   # an idea document only when no plan exists - reviewers are told it is one (P3)
   [ -z "$PLAN" ] && [ -n "{task-id}" ] && PLAN=$(ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"-{task-id}-idea"*.md 2>/dev/null | head -1)
 fi
 
 [ -n "$PLAN" ] && cat "$PLAN"
 ```
+
+**Whose plan it is:** found by the lookup and its `**Task:**` line names another task -> take the next newest match that names this one, else the no-plan message (the rule of the scope-block skill's `## Inputs`).
 
 If no plan files found, inform user and exit:
 > "No plans found in `.lets/plans/`. Run `/lets:plan` first."
@@ -1278,7 +1281,7 @@ PLAN REVIEW MODE. Review this implementation plan for quality and completeness.
 REMEDY QUALITY:
 For every finding, distinguish the observed symptom from its root cause, and hold the plan's own remedies to the same standard: a step that patches a symptom where it surfaces, rather than at the component that canonically owns the behavior, is itself a finding. Recommend the smallest coherent fix at the correct ownership boundary. A local workaround is acceptable only when the systemic correction is disproportionate; the plan should say why.
 
-FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result, or the part the ASK requires or the owner limit / Non-Goal it breaks; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
 
 PROJECT CONTEXT:
 {CLAUDE.md summary}
@@ -1296,7 +1299,7 @@ REVIEW CRITERIA:
 - Does every logical unit have a commit point?
 - Are interfaces clearly defined? (function signatures, types, data flow)
 - Is the task ordering logical? (dependencies respected, builds incrementally)
-- Does the plan cover every part the SCOPE requires? Missing = required by the SCOPE and absent; anything more is a scope proposal, not a finding.
+- Does the plan cover every part the SCOPE requires? Missing = required by the SCOPE and absent. A task that breaks an OWNER LIMIT or a NON-GOAL is a finding; any other extra is a scope proposal.
 - Is the codebase map accurate? (do referenced patterns actually exist?)
 
 OUTPUT FORMAT:
@@ -1337,7 +1340,7 @@ PLAN REVIEW MODE. Review this implementation plan for feasibility and proportion
 REMEDY QUALITY:
 For every finding, distinguish the observed symptom from its root cause, and hold the plan's own remedies to the same standard: a step that patches a symptom where it surfaces, rather than at the component that canonically owns the behavior, is itself a finding. Recommend the smallest coherent fix at the correct ownership boundary. A local workaround is acceptable only when the systemic correction is disproportionate; the plan should say why.
 
-FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result, or the part the ASK requires or the owner limit / Non-Goal it breaks; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
 
 PROJECT CONTEXT:
 {CLAUDE.md summary}
@@ -1397,7 +1400,7 @@ PLAN REVIEW MODE. Review this implementation plan from your domain expertise.
 REMEDY QUALITY:
 For every finding, distinguish the observed symptom from its root cause, and hold the plan's own remedies to the same standard: a step that patches a symptom where it surfaces, rather than at the component that canonically owns the behavior, is itself a finding. Recommend the smallest coherent fix at the correct ownership boundary. A local workaround is acceptable only when the systemic correction is disproportionate; the plan should say why.
 
-FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
+FINDING BAR: A finding names a concrete failing case - the input or state and the wrong result, or the part the ASK requires or the owner limit / Non-Goal it breaks; without one it is not a finding. Add `If we skip it:` - the consequence. When the change alters a signature, a return value or a behavior, grep every caller and report each one it breaks.
 
 PROJECT CONTEXT:
 {CLAUDE.md summary}
@@ -1409,7 +1412,7 @@ PLAN:
 
 REVIEW CRITERIA:
 - Are the plan's assumptions correct in your domain?
-- Are there risks or gaps the plan misses from your perspective, within the SCOPE? Beyond it -> a scope proposal.
+- Are there risks or gaps the plan misses from your perspective? One the plan itself causes is a finding wherever it lands; work nobody asked for is a scope proposal.
 - Are the proposed solutions following best practices in your area?
 - Are there simpler alternatives for tasks in your domain?
 - Grep the codebase to verify plan claims about existing code.
