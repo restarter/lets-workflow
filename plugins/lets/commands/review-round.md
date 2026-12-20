@@ -253,6 +253,8 @@ Resume note: on {task-id}
 └──────────────────────────────────┘
 ```
 
+Without `--fix` (and with no live review-loop grant), once every item is decided the round stops at Step 6 item 2 with no edit: print the final-pass list, then one line `Final pass ready: /lets:review-round <src> --fix` (the source the round used).
+
 After the final pass, `apply-fixes` renders the output and its box. After Step 7: one prose line - what was posted, what failed, what stays with the user.
 
 With `--watch`, the watch line (`## Watch` **Arm**) ends the turn - only an open question goes after it (`## Watch` **Questions while armed**).
