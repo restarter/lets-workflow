@@ -211,6 +211,7 @@ func TestRecurringReduceBehaviour(t *testing.T) {
 		{"smallDiff": false, "pool": []any{f("plain", "BLOCKER", "a", "", "", false), f("marked", "NIT", "a", "r1", "", false), f("mid", "SUGGESTION", "a", "", "", false)}},            // 5
 		{"smallDiff": false, "pool": []any{f("s-plain", "BLOCKER", "a", "", "", true), f("s-marked", "NIT", "a", "r1", "", true), f("s-blank", "BLOCKER", "a", "  ", "", true)}},        // 6
 		{"smallDiff": false, "pool": []any{f("solo", "SUGGESTION", "a", "r1", "restructure once", false)}},                                                                              // 7
+		{"smallDiff": false, "pool": []any{same("BLOCKER", "a", "", "P"), same("SUGGESTION", "b", "r1", "first fix"), same("NIT", "c", "r2", "second fix")}},                            // 8
 	}
 	in, err := json.Marshal(cases)
 	if err != nil {
@@ -272,6 +273,13 @@ func TestRecurringReduceBehaviour(t *testing.T) {
 	}
 	if sg := str(res[7].Deduped[0], "suggestion"); sg != "restructure once" {
 		t.Errorf("case 7: a marked copy whose remedy is its own suggestion must not get a Structural fix suffix, got %q", sg)
+	}
+	if len(res[8].Deduped) != 1 {
+		t.Fatalf("case 8: want one merged finding, got %d", len(res[8].Deduped))
+	}
+	sg8 := str(res[8].Deduped[0], "suggestion")
+	if !strings.Contains(sg8, "Structural fix (recurring cause): first fix") || strings.Contains(sg8, "second fix") {
+		t.Errorf("case 8: the FIRST marked copy's fix must be the structural fix, got %q", sg8)
 	}
 	eq("case 5: a recurring cause sorts first, then by tier", res[5].Sorted, []string{"marked", "plain", "mid"})
 	eq("case 6: a marked systemic finding sorts first; blank is unmarked", res[6].Systemic, []string{"s-marked", "s-plain", "s-blank"})
