@@ -268,7 +268,7 @@ func TestApplyFixes(t *testing.T) {
 		{"recurring cause un-skips a refuted row", "skill", "short of `REFUTED`", "short of nothing", "a refuted recurring-cause row must stay skipped"},
 		{"skill loses apply=member", "skill", "**`apply=member`**", "apply=member", "apply=member branch"},
 		{"Apply mandatory on every path", "skill", "for `/lets:review-round` it is the typed `--fix`, or a live review-loop grant (review-round `## Review-loop grant`) on a round of the task's own PR; the final-pass list is shown either way", "for `/lets:review-round` it is the owner's Apply", "the typed --fix or a live review-loop grant"},
-		{"Apply dropped at standard", "skill", "the typed `--fix`, or ", "", "the typed --fix or a live review-loop grant"},
+		{"minimal returns as a no-flag trigger", "skill", "it is the typed `--fix`, or a live review-loop grant", "it is the typed `--fix`, or at `minimal` with no flag, or a live review-loop grant", "the typed --fix or a live review-loop grant"},
 		{"a dirty Scope file is sent anyway", "skill", "A pre-existing change to a Scope path blocks the send - the member would stop on it: no brief goes out", "A pre-existing change to a Scope path is sent along", "a dirty Scope file blocks the send"},
 		{"unrelated dirt is reverted", "skill", "Changes only outside the Scope are kept as they are", "Changes only outside the Scope are reverted", "unrelated pre-existing dirt is kept"},
 		{"ACCEPT ignores the recorded changes", "skill", "every recorded pre-existing change unchanged (same path, same content hash, same staged state); ", "", "unrelated dirt kept unchanged is accepted"},

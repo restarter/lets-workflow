@@ -527,6 +527,13 @@ func delegatedContractProblems(f map[string]string) []string {
 			}
 		}
 	}
+	// lets-o2ahi: inline execute has no Fallback block and names plan mode only to say it is not used
+	if strings.Contains(f["execute"], "**Fallback:**") {
+		add(`execute still asserts "**Fallback:**" - the inline path has no plan-mode fallback`)
+	}
+	if rest := strings.ReplaceAll(strings.ToLower(f["execute"]), "no plan mode", ""); strings.Contains(rest, "plan mode") {
+		add(`execute still asserts "plan mode" - unscoped, it contradicts the typed-command approval`)
+	}
 	return p
 }
 
@@ -628,6 +635,7 @@ func TestMemberRun(t *testing.T) {
 		{"isolated row loses --fixup", "agent", "a correction is a `git commit --fixup=<that sha>`", "a correction is a new commit", "isolated with --fixup", 1},
 		{"amendment loses its message", "execute", "carries the fix's COMMIT MESSAGE", "carries nothing", "corrected by an ordinary commit", 1},
 		{"isolated pipelined commits at once", "execute", "4. **Only then the lead's commit**", "0. **Committed by the lead at once**", "before the lead's commit", 1},
+		{"execute regains the plan-mode Fallback", "execute", "## Step 5: Run inline\n\n", "## Step 5: Run inline\n\n**Fallback:** If `EnterPlanMode` is unavailable, ask.\n\n", "still asserts", 1},
 		{"execute re-enters plan mode", "execute", "## Step 5: Run inline\n\n", "## Step 5: Run inline\n\nCall `EnterPlanMode`.\n\n", "still asserts", 1},
 		{"unscoped gate sentence returns", "rules", "`/lets:execute` (delegated: its Start gate)", "`/lets:execute` (after its plan-mode approval)", "still asserts", 1},
 		{"a replacement keeps the old report path", "execute", "a replacement never writes an earlier generation's report", "keep the copied lines", "new generation's round-0 REPORT_FILE", 1},

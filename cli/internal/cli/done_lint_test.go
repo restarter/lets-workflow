@@ -579,6 +579,84 @@ func TestDoneWatchLint(t *testing.T) {
 	}
 }
 
+// lets-o2ahi: "Next task" is not an option of the four PR-open Next-step cards;
+// the two not-in-worktree variants print `Next task: /lets:start` in the same
+// turn, directly before the card. The closed-task cards keep the option.
+const (
+	doneNextLine   = "Next task: `/lets:start`"
+	doneNextOption = `label: "Next task"`
+)
+
+func doneNextTaskProblems(done string) []string {
+	const f = "commands/done.md: "
+	var bad []string
+	ghN, ghW := "### After PR ($LETS_PR_FLOW == github), NOT in worktree:", "### After PR ($LETS_PR_FLOW == github), IN worktree:"
+	bbN, bbW := "### After PR ($LETS_PR_FLOW == bitbucket), NOT in worktree:", "### After PR ($LETS_PR_FLOW == bitbucket), IN worktree:"
+	lmN, lmW := "### After local merge ($LETS_PR_FLOW == local / fallback), NOT in worktree:", "### After local merge ($LETS_PR_FLOW == local / fallback), IN worktree:"
+	trunk := "### After trunk-mode finish (HEAD == `$LETS_MERGE_BRANCH`):"
+	for _, c := range []struct {
+		name, from, to string
+		line           bool
+	}{
+		{"github, not in worktree", ghN, ghW, true},
+		{"github, in worktree", ghW, bbN, false},
+		{"bitbucket, not in worktree", bbN, bbW, true},
+		{"bitbucket, in worktree", bbW, lmN, false},
+	} {
+		sec := region(done, c.from, c.to)
+		if sec == "" {
+			bad = append(bad, f+"Next task: no section "+c.name)
+			continue
+		}
+		if strings.Contains(sec, doneNextOption) {
+			bad = append(bad, f+"Next task: the PR-open card ("+c.name+") must not carry a Next task option")
+		}
+		if c.line {
+			i, j := strings.Index(sec, doneNextLine), strings.Index(sec, "AskUserQuestion(")
+			if i < 0 || j < 0 || i > j {
+				bad = append(bad, f+"Next task: the PR-open card ("+c.name+") must print the Next task line before the card")
+			}
+		}
+	}
+	for _, c := range []struct{ name, from, to string }{
+		{"trunk-mode finish", trunk, "### Ping offer"},
+		{"local merge, not in worktree", lmN, lmW},
+	} {
+		if !strings.Contains(region(done, c.from, c.to), doneNextOption) {
+			bad = append(bad, f+"Next task: the closed-task card ("+c.name+") must keep its Next task option")
+		}
+	}
+	return bad
+}
+
+func TestDoneNextTaskLint(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "lets", "commands", "done.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := string(b)
+	for _, p := range doneNextTaskProblems(done) {
+		t.Error(p)
+	}
+	for _, m := range []struct{ name, old, repl, want string }{
+		{"a PR-open card regains the Next task option", "      { label: \"Stay on branch\", description: \"Stay on the feature branch; nothing is watched\" },\n      { label: \"End session\", description: \"Switch to {LETS_MERGE_BRANCH}, run /lets:end\" }", "      { label: \"Stay on branch\", description: \"Stay on the feature branch; nothing is watched\" },\n      { label: \"Next task\", description: \"x\" },\n      { label: \"End session\", description: \"Switch to {LETS_MERGE_BRANCH}, run /lets:end\" }", "must not carry a Next task option"},
+		{"a closed-task card loses Next task", "      { label: \"Next task\", description: \"Pick and claim another task via take-task skill\" },\n", "", "must keep its Next task option"},
+		{"the line under a PR-open card is removed", "Next task: `/lets:start` (after the branch switch to {LETS_MERGE_BRANCH}) - printed in the same turn, directly before the card - not an option.\n\n", "", "must print the Next task line"},
+	} {
+		t.Run(m.name, func(t *testing.T) {
+			if !strings.Contains(done, m.old) {
+				t.Fatalf("mutant cannot apply: %q is not in done.md - update the mutant with the text it guards", m.old)
+			}
+			for _, p := range doneNextTaskProblems(strings.Replace(done, m.old, m.repl, 1)) {
+				if strings.Contains(p, m.want) {
+					return
+				}
+			}
+			t.Errorf("mutant %q was not caught (want a Next task problem naming %q)", m.name, m.want)
+		})
+	}
+}
+
 // lets-wu2xl (Codex round 1): a `gh pr merge` can queue a PR, arm auto-merge or
 // fail. Every merge in Step 8 / Step 9 must be followed by the MERGED
 // state check before the task is closed.

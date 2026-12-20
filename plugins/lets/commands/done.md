@@ -844,6 +844,8 @@ Status: {in_review if the advance ran, else open} (close after PR merge)
 
 **If user chose "PR only, keep open" in Step 3**, skip "Merge & close" - task has remaining work. Ask: input - use the same AskUserQuestion below but WITHOUT the "Merge & close" option.
 
+Next task: `/lets:start` (after the branch switch to {LETS_MERGE_BRANCH}) - printed in the same turn, directly before the card - not an option.
+
 **Normal flow** - Ask: input - use **AskUserQuestion**:
 
 Ask: input
@@ -862,8 +864,6 @@ AskUserQuestion(
   }]
 )
 ```
-
-Next task: `/lets:start` (after the branch switch to {LETS_MERGE_BRANCH}) - a line under the card, not an option.
 
 **Handle response:**
 - **Merge & close**:
@@ -931,6 +931,8 @@ Status: {in_review if the advance ran, else open} (the reviewer merges on Bitbuc
 
 No "Merge & close" - a Bitbucket PR is merged on the platform by the reviewer, not by `/lets:done`; that is the whole point (don't bypass team review).
 
+Next task: `/lets:start` (after the branch switch to {LETS_MERGE_BRANCH}) - printed in the same turn, directly before the card - not an option.
+
 Ask: input
 ```
 AskUserQuestion(
@@ -946,8 +948,6 @@ AskUserQuestion(
   }]
 )
 ```
-
-Next task: `/lets:start` (after the branch switch to {LETS_MERGE_BRANCH}) - a line under the card, not an option.
 
 **Handle response:**
 - **Stay + watch PR #{number}** -> stay on current branch, no checkout. Then the **PR watch** (Step 9).
