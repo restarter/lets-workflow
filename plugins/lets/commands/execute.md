@@ -1,11 +1,11 @@
 ---
-description: Execute implementation plan from /lets:plan - inline in native plan mode, or delegated to named implementer subagents you review and correct
+description: Execute implementation plan from /lets:plan - inline, or delegated to named implementer subagents you review and correct
 argument-hint: "[task-id|plan-path] [--status] [--step|--straight|--auto|--implementers] [--parallel] [--pipelined] [--gate per-commit|high-only|at-end] [--solo]"
 ---
 
 # Execute Plan
 
-Load an implementation plan and execute it - inline, in Claude Code's native plan mode, or delegated: each commit-point chunk goes to a named implementer subagent, its diff is reviewed - by you or, under the gate policy you approve at Start, by the team's check - and corrections go back to that same agent. The plan provides the roadmap; the gates are plan mode (inline) or Step 5-D's Start, review and run-review gates (delegated).
+Load an implementation plan and execute it - inline, or delegated: each commit-point chunk goes to a named implementer subagent, its diff is reviewed - by you or, under the gate policy you approve at Start, by the team's check - and corrections go back to that same agent. The plan provides the roadmap; the gates are the typed command (inline) or Step 5-D's Start, review and run-review gates (delegated).
 
 **Plan is a roadmap, not a script.** Read real files before every change. Adapt cosmetically (a renamed variable, a line that moved). A change of the plan's APPROACH the team cannot settle is a **deviation** - see the Deviation gate in Step 5 - and STOPS the run; a silently adapted approach is a new, unapproved plan. Your own failures, moved anchors and an unplanned test file a Verify needs are not a stop: fix them, write a `**Deviation:**` note, continue (the core rules' deviation stop, at every level).
 
@@ -168,7 +168,7 @@ Exit after showing status.
 
 ## Step 4: Plan Validation
 
-Quick check before entering plan mode:
+Quick check before running:
 
 1. Read the plan file
 2. Extract file paths from `Create:` and `Modify:` sections
@@ -213,7 +213,7 @@ Every check runs in its check mode; a target that rewrites files (a formatter in
 
 ## Step 4.5: Choose Execution Mode
 
-How the approved plan runs is ONE up-front choice. **A mode flag pre-answers it - skip the picker entirely when any is present:** `--auto` (Here · auto), `--implementers` (Implementers) - `--team` is a deprecated alias of `--implementers`, removed next release: it works, with one line `--team is deprecated: use --implementers`, `--step` / `--step-by-step` (Here · step-by-step), `--straight` / `--straight-through` (Here · straight-through). `--auto` keeps all its AUTO MODE semantics (Step 1 refuses on `$LETS_MERGE_BRANCH`; hard-stops preserved). Default locus is **Here** (this session, native plan mode) - in a team worktree **Implementers** (the team paragraph below); **Implementers** is the only locus switch. **`--auto` together with `--implementers` / `--team` is REFUSED** with one line - a delegated run is interactive by design (its gates wait for you, and an unattended run has nobody to review it): drop `--auto`, or run inline. **`--gate <per-commit|high-only|at-end>`** sets a delegated run's gate policy over the level's default (`per-commit` at `strict`, `at-end` at `standard` / `minimal`; Step 4.7 proposes it, 5-D.5 dispatches on it); under `--auto` any value other than `per-commit` is REFUSED with one line - `--auto` runs keep today's gates. **`--parallel`** fixes the parallel shape (Step 4.6, 4.7); it needs `--implementers` / `--team` - alone it is REFUSED with one line - and under `--auto` it is REFUSED like every delegated run. **`--pipelined`** fixes the commit policy `pipelined` (implementers commit locally and move on; 5-D.5 "Pipelined run"), solo or with `--parallel`; it too needs `--implementers` / `--team`, and under `--auto` it is REFUSED. **`--solo`** passes `solo` to every route of the run (`protocol/agents.md` `## Team mode`): the checkers and the allowlist architect run run-scoped; the Implementers default in a team worktree is unchanged.
+How the approved plan runs is ONE up-front choice. **A mode flag pre-answers it - skip the picker entirely when any is present:** `--auto` (Here · auto), `--implementers` (Implementers) - `--team` is a deprecated alias of `--implementers`, removed next release: it works, with one line `--team is deprecated: use --implementers`, `--step` / `--step-by-step` (Here · step-by-step), `--straight` / `--straight-through` (Here · straight-through). `--auto` keeps all its AUTO MODE semantics (Step 1 refuses on `$LETS_MERGE_BRANCH`; hard-stops preserved). Default locus is **Here** (this session) - in a team worktree **Implementers** (the team paragraph below); **Implementers** is the only locus switch. **`--auto` together with `--implementers` / `--team` is REFUSED** with one line - a delegated run is interactive by design (its gates wait for you, and an unattended run has nobody to review it): drop `--auto`, or run inline. **`--gate <per-commit|high-only|at-end>`** sets a delegated run's gate policy over the level's default (`per-commit` at `strict`, `at-end` at `standard` / `minimal`; Step 4.7 proposes it, 5-D.5 dispatches on it); under `--auto` any value other than `per-commit` is REFUSED with one line - `--auto` runs keep today's gates. **`--parallel`** fixes the parallel shape (Step 4.6, 4.7); it needs `--implementers` / `--team` - alone it is REFUSED with one line - and under `--auto` it is REFUSED like every delegated run. **`--pipelined`** fixes the commit policy `pipelined` (implementers commit locally and move on; 5-D.5 "Pipelined run"), solo or with `--parallel`; it too needs `--implementers` / `--team`, and under `--auto` it is REFUSED. **`--solo`** passes `solo` to every route of the run (`protocol/agents.md` `## Team mode`): the checkers and the allowlist architect run run-scoped; the Implementers default in a team worktree is unchanged.
 
 **Team worktree - Implementers by default (lets-sn4li).** Bare `/lets:execute` in a team worktree (`lets worktree info --json` -> the top-level `team` field set) asks no run-mode question: the run is **Implementers** (Step 4.6, Step 4.7, then Step 5-D), announced in one line - `team worktree - the team's implementer writes the code; /lets:execute --straight or --step runs it here`. Who edits is `protocol/roles.md` `## Team flow`; a mode flag still pre-answers as above, and the Start gate's **Run inline instead** runs the plan here.
 
@@ -239,10 +239,10 @@ AskUserQuestion(
 **Commit cadence is DERIVED from the mode - never a separate question:** step-by-step -> confirm each commit at `strict` (otherwise commit at each plan point and report; `approved=plan-files`, no grant); straight-through -> auto-commit at each plan commit point (`approved=run`, the `run` grant); auto -> auto-commit (`approved=run`); implementers -> one commit per chunk, after the Accept its gate policy names (5-D.5).
 
 **Handle response (sets the mode that Step 5 obeys):**
-- **Straight-through** -> Step 5 (native plan mode); after the plan-mode approval, implement all tasks with NO per-task pause and commit at each plan commit point through `Skill(skill: "lets:commit", args: "approved=run")` without re-asking.
-- **Step-by-step** -> Step 5 (native plan mode); after the plan-mode approval, implement one task, pause for user review before the next, and commit through `Skill(skill: "lets:commit", args: "approved=plan-files")`, confirming each commit as its level says.
+- **Straight-through** -> Step 5; implement all tasks with NO per-task pause and commit at each plan commit point through `Skill(skill: "lets:commit", args: "approved=run")` without re-asking.
+- **Step-by-step** -> Step 5; implement one task, pause for user review before the next, and commit through `Skill(skill: "lets:commit", args: "approved=plan-files")`, confirming each commit as its level says.
 - **Auto** -> proceed exactly as `--auto` (Step 5's `--auto` behavior + pipeline-state marker + execute-blocked notify). **Guard:** if on `$LETS_MERGE_BRANCH`, REFUSE Auto here too (same rule as Step 1's `--auto` refuse - AUTO MODE never edits the merge-branch); tell the user to pick step-by-step / straight-through or take a feature branch.
-- **Implementers** -> do NOT enter native plan mode: Step 4.6, Step 4.7, then Step 5-D. `/lets:team` manages a standing team; parallel implementation of a plan runs here, in the parallel shape.
+- **Implementers** -> Step 4.6, Step 4.7, then Step 5-D. `/lets:team` manages a standing team; parallel implementation of a plan runs here, in the parallel shape.
 
 (A remembered default / `LETS_EXECUTE_MODE` to skip the picker on every run is a deferred follow-up - this ships the picker + flag shortcuts only.)
 
@@ -353,9 +353,9 @@ Progress: {id} {done <sha> | accepted <sha> | round <n> sent | final check <cmd>
 
 **Times.** `date +%s` at the execute start (Step 4.5's pick, or a mode flag), at each task / chunk start and end, and around Step 5-F. The `{anchor}` is the task's start, the first that exists: the branch's creation (its oldest reflog entry) -> `branch created`; else the task's oldest plan file (`.lets/plans/{date}-{HHMM}-{task-id}-plan*.md`) -> `plan start`; else the execute start -> `execute start`. The line always names its anchor; a value no longer in context is left out, never guessed. A branch checked out from a remote stamps the checkout, not the task start; no reflog (`core.logAllRefUpdates=false`, older than 90 days) falls through to the next anchor; on the merge branch (trunk mode) the reflog is skipped - its oldest entry is the clone, not the task. Never a session's start time (task-state session fields) - that is not the task's start.
 
-## Step 5: Enter Native Plan Mode
+## Step 5: Run inline
 
-Present the plan summary to the user, then enter plan mode.
+The typed `/lets:execute` with its run mode (a mode flag, the Step 4.5 pick, or **Run inline instead**) is the code-write approval: no plan mode, no second plan document, no further question. Present the plan summary, then start.
 
 ```
 ## Ready to Execute
@@ -364,23 +364,13 @@ Present the plan summary to the user, then enter plan mode.
 **Tasks:** {N} implementation tasks
 **Key files:** {top 3-5 files from plan}
 **Final checks:** {FINAL CHECKS | none found}
+**Mode:** {step-by-step | straight-through | auto}
 **Started:** {time} ({anchor})
-
-Entering plan mode to create an execution strategy.
 ```
 
-Call `EnterPlanMode`.
+Implement per the **Step 4.5 mode**: *step-by-step* implements one task, pauses for review before the next, and commits through `Skill(skill: "lets:commit", args: "approved=plan-files")`, confirming each commit at `strict` (otherwise committing at the plan point and reporting); *straight-through* runs all tasks and commits at each plan commit point through `Skill(skill: "lets:commit", args: "approved=run")` without re-asking; *auto* is the `--auto` behavior below. Read the plan from `.lets/plans/` and the current state of the files it references (to detect drift) before the first edit. Commit only at the plan's commit points.
 
-**In plan mode**, Claude:
-1. Reads the existing plan from `.lets/plans/`
-2. Reads the current state of files referenced in the plan (to detect drift)
-3. Creates an execution strategy - adapting the plan's tasks to the actual codebase state (restructuring HERE is legitimate because `ExitPlanMode` puts it in front of the user; after approval, any approach change is a deviation - gate below)
-4. Writes the execution strategy to the plan file (the file specified by plan mode)
-5. Calls `ExitPlanMode` when ready for user approval
-
-Ask: input - **After user approves**, Claude implements per the **Step 4.5 mode**: *step-by-step* implements one task, pauses for review before the next, and commits through `Skill(skill: "lets:commit", args: "approved=plan-files")`, confirming each commit at `strict` (otherwise committing at the plan point and reporting); *straight-through* runs all tasks and commits at each plan commit point through `Skill(skill: "lets:commit", args: "approved=run")` without re-asking; *auto* is the `--auto` behavior below. Commit only at the plan's commit points.
-
-**Under `--auto` (inline runs only - Step 4.5 refuses `--auto` for Implementers):** write the `executing` pipeline-state marker, then — the plan-mode approval IS the gate — implement straight through without a per-step "review before moving on" pause, and commit at each plan commit point through `Skill(skill: "lets:commit", args: "approved=run")` WITHOUT re-asking (one approval covers the run - the `run` grant). `approved=run` lets a new file the plan names in a `Create:` line of the committed tasks through without the commit skill's new-file question; any other new file nobody named still asks - nobody can answer unattended, so that commit is a halt: write the `blocked` marker, fire the execute-blocked notify (body = the new paths) and stop, uncommitted. Hard-stops still halt (push/PR/close/external gated; 3×-fail; fabrication; `$LETS_MERGE_BRANCH` refused per Step 1) — on any halt, write the `blocked` marker + fire the execute-blocked notify.
+**Under `--auto` (inline runs only - Step 4.5 refuses `--auto` for Implementers):** write the `executing` pipeline-state marker, then — the typed command IS the gate — implement straight through without a per-step "review before moving on" pause, and commit at each plan commit point through `Skill(skill: "lets:commit", args: "approved=run")` WITHOUT re-asking (one approval covers the run - the `run` grant). `approved=run` lets a new file the plan names in a `Create:` line of the committed tasks through without the commit skill's new-file question; any other new file nobody named still asks - nobody can answer unattended, so that commit is a halt: write the `blocked` marker, fire the execute-blocked notify (body = the new paths) and stop, uncommitted. Hard-stops still halt (push/PR/close/external gated; 3×-fail; fabrication; `$LETS_MERGE_BRANCH` refused per Step 1) — on any halt, write the `blocked` marker + fire the execute-blocked notify.
 
 **Progress tracking:** After completing each plan task, append `[DONE]` to its `### Task N:` heading in the plan file. This makes resume self-documenting - on re-entry, skip tasks already marked `[DONE]`. After each task print the progress line (`## Progress and time`). A commit point's Verify commands that share a runner run as ONE batched run, unless the plan asks for a red run first.
 
@@ -411,15 +401,7 @@ AskUserQuestion(
 - **Ask orchestrator** -> execution stays stopped; `Skill(skill: "lets:orc", args: "verb=ask footer=none text=Task {N}: expected {X}, actual {Y}. Which way?")`. After the reply is relayed, show this Deviation gate again without that option. A peer's answer never adapts the plan by itself - the user picks.
 - **Under `--auto`** (unattended - cannot ask): a deviation is a HARD-STOP. Write the `blocked` marker, fire the execute-blocked notify (`--title 'Execute blocked — plan deviation'`, body = the one-line expected vs actual), and halt. Never adapt silently.
 
-**Fallback:** If `EnterPlanMode` tool is not available or returns an error, skip plan mode tools entirely. Instead:
-1. Present the plan summary (its Started line included), then Ask: input - ask in words "Start implementing?" and WAIT - no edit before an explicit yes (this replaces the plan-mode approval as the one code-write approval)
-2. Present each plan task one by one with files to change and expected outcome
-3. Implement the task; pause for the user's review before the next one only in the step-by-step mode the owner picked in Step 4.5 - straight-through and `--auto` go on without a pause
-4. Commit at the commit points the plan indicates, by the Step 4.5 mode: straight-through or auto -> `Skill(skill: "lets:commit", args: "approved=run")` (the `run` grant: no commit question at any level, `strict` included); step-by-step -> `Skill(skill: "lets:commit", args: "approved=plan-files")` (no grant: it confirms each commit at `strict`)
-5. Track completed tasks by appending `[DONE]` markers in the plan file
-6. After the last task -> Step 5-F, compose `{RUN_TIMES}` / `{FINAL_RESULTS}` as above, then Step 6.
-
-The plan file provides the roadmap; the plan-mode approval (or the Start gate) and `## Gates` provide the gates.
+The plan file provides the roadmap; the typed command (or the Start gate) and `## Gates` provide the gates.
 
 ## Step 5-F: Final checks (both paths)
 
@@ -470,7 +452,7 @@ Print a progress line per check (`## Progress and time`). Delegated: write the r
 
 ## Step 5-D: Delegated run (Implementers)
 
-Native plan mode is NOT entered: it gates this session's own edits, and in a delegated run this session writes no code. The code-write approval is the **Start** gate below; nothing is spawned before it. Delegated runs are interactive only (Step 4.5 refuses `--auto`).
+This session writes no code in a delegated run. The code-write approval is the **Start** gate below; nothing is spawned before it. Delegated runs are interactive only (Step 4.5 refuses `--auto`).
 
 `{TASK_ID}` is the Step 1 task. `{RUN}` is the first 6 characters of `$CLAUDE_CODE_SESSION_ID` at Start - fixed for the run, stored in the run record, never regenerated on recovery.
 
@@ -494,7 +476,7 @@ AskUserQuestion(
     header: "Dirty tree",
     options: [
       { label: "Commit them first (Recommended)", description: "Run /lets:commit for the existing changes, then check again" },
-      { label: "Run inline instead", description: "Execute this plan here in native plan mode (Step 5)" },
+      { label: "Run inline instead", description: "Execute this plan here (Step 5)" },
       { label: "Cancel", description: "Stop; nothing is spawned" }
     ],
     multiSelect: false
@@ -515,7 +497,7 @@ AskUserQuestion(
     options: [
       { label: "Start (Recommended)", description: "Pick the model, then spawn; commits follow the gate policy shown", preview: "{the Step 4.7 launch plan, then the Step 4.6 split table and its warnings}" },
       { label: "Change the launch plan", description: "Change implementers, isolation, pipelining or the gate policy; this gate returns" },
-      { label: "Run inline instead", description: "Execute this plan here in native plan mode (Step 5)" },
+      { label: "Run inline instead", description: "Execute this plan here (Step 5)" },
       { label: "Cancel", description: "Stop; nothing is spawned and nothing is edited" }
     ],
     multiSelect: false
@@ -1037,7 +1019,7 @@ comment-add task=<task-id> body-file=.lets/cache/exec-complete-<task-id>.md
 - **Don't work on `$LETS_MERGE_BRANCH` without explicit opt-in** - Step 1 soft-gates with a prompt; user must pick "Continue here" to enable trunk-mode (plan lookup uses task-id)
 - **Adapt cosmetically, never structurally** - plan intent matters more than plan text, but an approach change is a deviation, not an adaptation
 - **Stop on deviation** - a change of approach the team cannot settle; the Deviation gate (Step 5) runs before every edit; no answer = no edit; under `--auto` it is a hard-stop. Own failures, moved anchors and a test file a Verify needs are fixed, noted as `**Deviation:**` and the run continues, at every level
-- **NEVER edit before the code-write approval** - inline: `ExitPlanMode` approved by the user (the fallback path with no plan mode asks "Start implementing?" in words first); delegated: the Step 5-D Start gate, before which nothing is spawned
+- **NEVER edit before the code-write approval** - inline: the typed `/lets:execute` with its run mode (a mode flag, the Step 4.5 pick, or **Run inline instead**); delegated: the Step 5-D Start gate, before which nothing is spawned
 - **Delegated: the code-write approval is Step 5-D's Start gate** - or the owner's typed `--implementers` / `--team`, which turns Start into a printed statement (5-D.2) - nothing is spawned before it, and every commit waits for the Accept its gate policy names (5-D.5): the owner's, or the team check's under the `high-only` / `at-end` policy the owner picked at Start. The one exception is `--pipelined`: Start approves the implementer's local commits (the lead's integration commits for an isolated group), and Accept then records `accepted_sha` instead of committing
 - **Delegated: one writer per tree** - a run starts only on a clean tree, this session writes no code while an implementer is running, and a stop is confirmed before anything else writes
 - **Delegated: implementers never push or touch the tracker, and commit only in their own isolated worktree or, under `--pipelined`, locally in the task worktree** - otherwise the task branch gets its commits from this session, after review; a correction is a new commit - nothing rewrites history

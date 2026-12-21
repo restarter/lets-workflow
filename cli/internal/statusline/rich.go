@@ -502,7 +502,7 @@ var tips = []string{
 	"Curious about context use? Run /context — don't guess.",
 	"Rename your session: /rename <slug> keeps the statusline meaningful.",
 	"/lets:plan --fast skips one-shot subagents for a quick plan (in a team worktree the team's members still take part).",
-	"Plan ready? /lets:execute runs it step by step in plan mode.",
+	"Plan ready? /lets:execute runs it - straight-through, step by step or with implementers.",
 	"Mention a task with its title, not just the id.",
 	"/lets:opinion shows a cost note before it launches the agents.",
 	"Read the codebase first — match the patterns already there.",

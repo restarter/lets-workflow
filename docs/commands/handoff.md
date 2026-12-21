@@ -76,7 +76,7 @@ The report comes back per agent:
 
 ## Handing over execution: `--execute`
 
-Plan with Claude Code, then let the agent already open in this worktree implement it: `/lets:handoff --execute --send [<tab>]` (the newest plan of this task, or `--plan <path>`). `/lets:execute` itself cannot be handed over - its approval is Claude Code's plan mode and its Deviation gate runs before every edit - so the brief carries those rules in plain words.
+Plan with Claude Code, then let the agent already open in this worktree implement it: `/lets:handoff --execute --send [<tab>]` (the newest plan of this task, or `--plan <path>`). `/lets:execute` itself cannot be handed over - its approval is the typed command and its Deviation gate runs before every edit - so the brief carries those rules in plain words.
 
 - **The brief starts with the plan.** The plan file is prepended verbatim, minus its STOP banner and closing reminder: they address Claude Code sessions, and an agent reading "never implement this plan directly" would rightly refuse. Tasks already marked `[DONE]` stay in, and the agent skips them.
 - **Then the contract.** Where the code is; implement task by task, run each Verify, commit at the plan's commit points in this repo's convention; change only the files the plan names; its own failures, an anchor its edit moved and a test file a Verify needs it fixes and notes as a deviation; it stops and says so in the report only on a change of approach - a file the plan does not name, a tool behaving differently, a Verify that still fails after those fixes; never push, open a PR, merge or touch the tracker; finish with the report file.

@@ -75,20 +75,18 @@ func fixContractProblems(f map[string]string) []string {
 	if strings.Contains(step2, "-> inline, announced") || strings.Count(step2, "args: \"op=next ")+strings.Count(step2, "args: \"op=spawn ") != 2 {
 		add("apply-fixes apply=member: exactly one initial dispatch (op=next for a member route, op=spawn for a spawn route) and no inline fallback")
 	}
-	// lets-x2z9a: review-round's final pass has three authorization paths -
-	// the owner's Apply at strict / standard with no grant, the displayed list at
-	// minimal with no grant, and the displayed list under a live review-loop grant.
+	// lets-o2ahi: review-round's final pass is authorized by the typed --fix or a
+	// live review-loop grant; the list is shown either way.
 	auth := sectionSpan(skill, "## Authorization")
 	for _, path := range []struct{ name, needle string }{
-		{"standard / strict with no grant asks for Apply", "it is the owner's **Apply** on that command's final-pass list at `strict` / `standard`"},
-		{"minimal with no grant / a live review-loop grant", "- or, at `minimal` or under a live review-loop grant (review-round `## Review-loop grant`), review-round's displayed final-pass list itself, authorized by that level or grant; the list is shown either way"},
+		{"the typed --fix or a live review-loop grant", "for `/lets:review-round` it is the typed `--fix`, or a live review-loop grant (review-round `## Review-loop grant`) on a round of the task's own PR; the final-pass list is shown either way"},
 	} {
 		if !strings.Contains(auth, path.needle) {
 			add("apply-fixes ## Authorization: the review-round path '" + path.name + "' is missing")
 		}
 	}
-	if !strings.Contains(sectionSpan(skill, "## Input"), "as the owner approved it (**Apply**) - or, at `minimal` or under a live review-loop grant, as review-round displayed it") {
-		add("apply-fixes Files scope: review-round's list must be the approved one, or the displayed one at minimal / under a live grant")
+	if !strings.Contains(sectionSpan(skill, "## Input"), "as review-round displayed it") {
+		add("apply-fixes Files scope: review-round's list must be the one it displayed")
 	}
 	if !strings.Contains(sectionSpan(skill, "## Gate 1: verified"), "`UNCLEAR`") {
 		add("apply-fixes must keep Gate 1 with the UNCLEAR stop")
@@ -124,13 +122,16 @@ func fixContractProblems(f map[string]string) []string {
 		add("apply-fixes Step 2 must never revert an applied edit")
 	}
 
-	// lets-x5zqv: /lets:review-round's final pass runs through this skill, with no --fix flag of its own
+	// lets-o2ahi: /lets:review-round's final pass runs through this skill, behind its own --fix flag
 	rr := f["review-round"]
 	if n := strings.Count(rr, `Skill(skill: "lets:apply-fixes", args: "source=review-round mode=files`); n != 1 {
 		add(fmt.Sprintf("review-round.md must run its final pass through apply-fixes exactly once (source=review-round mode=files), found %d", n))
 	}
-	if strings.Contains(rr, "[--fix]") {
-		add("review-round.md must not offer a --fix flag - its final pass is the command's own code gate")
+	if !strings.Contains(rr, "[--fix]") {
+		add("review-round.md must offer a --fix flag - the typed flag authorizes its final pass")
+	}
+	if strings.Contains(rr, `header: "Final pass"`) {
+		add("review-round.md must not ask a final-pass card - the typed --fix is the authorization")
 	}
 	if !strings.Contains(sectionSpan(skill, "## Input"), "`source=review-round`") {
 		add("apply-fixes ## Input must map review-round's triage onto the verdicts (`source=review-round`)")
@@ -260,13 +261,14 @@ func TestApplyFixes(t *testing.T) {
 		{"open items stop nothing", "skill", "**Open items**", "Open items", "open item"},
 		{"handoff ignores a moved HEAD", "handoff", "--fix skipped - HEAD moved while the agent worked", "x", "HEAD moved"},
 		{"review-round edits outside apply-fixes", "review-round", `Skill(skill: "lets:apply-fixes", args: "source=review-round mode=files`, `Skill(skill: "lets:other", args: "source=review-round mode=files`, "exactly once"},
-		{"review-round grows a --fix flag", "review-round", `argument-hint: "`, `argument-hint: "[--fix] `, "must not offer a --fix flag"},
+		{"review-round loses --fix", "review-round", "[--fix] ", "", "must offer a --fix flag"},
+		{"review-round grows its card back", "review-round", "## Step 6: Final edit pass - ONE batch, at the very end\n", "## Step 6: Final edit pass - ONE batch, at the very end\nheader: \"Final pass\"\n", "must not ask a final-pass card"},
 		{"skill loses the review-round verdicts", "skill", "`source=review-round`", "`source=other`", "source=review-round"},
 		{"recurring cause stops nothing", "skill", "`recurring cause`", "recurring cause", "recurring-cause row an Open item"},
 		{"recurring cause un-skips a refuted row", "skill", "short of `REFUTED`", "short of nothing", "a refuted recurring-cause row must stay skipped"},
 		{"skill loses apply=member", "skill", "**`apply=member`**", "apply=member", "apply=member branch"},
-		{"Apply mandatory on every path", "skill", " - or, at `minimal` or under a live review-loop grant (review-round `## Review-loop grant`), review-round's displayed final-pass list itself, authorized by that level or grant; the list is shown either way", " on every path", "minimal with no grant / a live review-loop grant"},
-		{"Apply dropped at standard", "skill", "it is the owner's **Apply** on that command's final-pass list at `strict` / `standard`", "it is the displayed final-pass list at `strict` / `standard`", "standard / strict with no grant asks for Apply"},
+		{"Apply mandatory on every path", "skill", "for `/lets:review-round` it is the typed `--fix`, or a live review-loop grant (review-round `## Review-loop grant`) on a round of the task's own PR; the final-pass list is shown either way", "for `/lets:review-round` it is the owner's Apply", "the typed --fix or a live review-loop grant"},
+		{"minimal returns as a no-flag trigger", "skill", "it is the typed `--fix`, or a live review-loop grant", "it is the typed `--fix`, or at `minimal` with no flag, or a live review-loop grant", "the typed --fix or a live review-loop grant"},
 		{"a dirty Scope file is sent anyway", "skill", "A pre-existing change to a Scope path blocks the send - the member would stop on it: no brief goes out", "A pre-existing change to a Scope path is sent along", "a dirty Scope file blocks the send"},
 		{"unrelated dirt is reverted", "skill", "Changes only outside the Scope are kept as they are", "Changes only outside the Scope are reverted", "unrelated pre-existing dirt is kept"},
 		{"ACCEPT ignores the recorded changes", "skill", "every recorded pre-existing change unchanged (same path, same content hash, same staged state); ", "", "unrelated dirt kept unchanged is accepted"},
@@ -290,7 +292,7 @@ func TestApplyFixes(t *testing.T) {
 		{"a failed report retried inline", "skill", "nothing is reverted, never an inline retry", "then inline", "no inline retry"},
 		{"check --fix edits inline only", "check", `Skill(skill: "lets:member-run", args: "op=route command=check roles=implementer fallback=inline")`, "", "check.md --fix must route"},
 		{"handoff --fix edits inline only", "handoff", `Skill(skill: "lets:member-run", args: "op=route command=handoff roles=implementer fallback=inline")`, "", "handoff.md --fix must route"},
-		{"Files scope ignores the grant", "skill", "as the owner approved it (**Apply**) - or, at `minimal` or under a live review-loop grant, as review-round displayed it", "as the owner approved it", "Files scope"},
+		{"Files scope ignores the display", "skill", "as review-round displayed it", "as the owner approved it", "Files scope"},
 	}
 	// lets-huhsd: every TEAM on branch of apply=member, every caller stop, every caller's
 	// route call and route result - each dropped (everywhere in its file) must be caught.

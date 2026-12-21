@@ -65,10 +65,7 @@ func executeChecksProblems(exec string) []string {
 	if !strings.Contains(final, "the paths the fix names, chosen by the lead") {
 		add("a final-check fix chunk's allowlist must be the paths the fix names")
 	}
-	if !strings.Contains(between(exec, "**Fallback:**", "The plan file provides the roadmap"), "Step 5-F") {
-		add("the Fallback list must go to Step 5-F after the last task")
-	}
-	if !strings.Contains(between(exec, "## Step 5: Enter Native Plan Mode", "## Step 5-F"), "\nAfter the last task -> Step 5-F.") {
+	if !strings.Contains(between(exec, "## Step 5: Run inline", "## Step 5-F"), "\nAfter the last task -> Step 5-F.") {
 		add("inline Step 5 must go to Step 5-F after the last task")
 	}
 	if !strings.Contains(between(exec, "### 5-D.4 Dispatch", "### 5-D.5"), "under every gate policy -> Step 5-F.") {
@@ -264,7 +261,7 @@ func TestExecuteChecks_Mutants(t *testing.T) {
 		{"concurrent runs share a worktree", "baseline-{TASK_ID}-{RUN}", "baseline", "by task and run"},
 		{"the allowlist is the failing paths", "the paths the fix names, chosen by the lead", "the paths the failure names", "allowlist must be"},
 		{"the baseline returns to HEAD", "and never `HEAD`: a resumed", "or `HEAD`: a resumed", "never from HEAD"},
-		{"the Fallback list drops Step 5-F", "6. After the last task -> Step 5-F,", "6. After the last task,", "Fallback list must go to Step 5-F"},
+		{"inline Step 5 drops Step 5-F", "\nAfter the last task -> Step 5-F.", "\nAfter the last task.", "inline Step 5 must go to Step 5-F"},
 		{"5-D.9 drops Step 5-F settled", "Step 5-F settled (every check passes or is pre-existing), ", "", "5-D.9 must require Step 5-F"},
 		{"the record drops dispatched_at", `"dispatched_at": null, `, "", "started_at and dispatched_at"},
 		{"Step 6 drops Wall time", "\nWall time: ", "\nElapsed: ", "Wall time:"},
