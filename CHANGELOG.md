@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-21
+
 ### Added
 - **Every agent judges against the task's scope (lets-0bwje).** One internal skill, `scope-block`, builds a SCOPE block once per run - the ask (the plan's Goal when a plan exists, else the task description, plus any newer comment that changes it), the plan's Non-Goals, the limits you stated (`[scope-limit]` / `[mode]` tracker comments, or the plan's `Owner limits (hard)` / `Working mode` bullets), the working mode - and a detail file `.lets/cache/scope-<task>.md` with the full description and comments. `/lets:review`, `/lets:check`, `/lets:plan` and `plan-workflow`, `/lets:opinion` and `/lets:ask`, plan reviews, `/lets:review-round`, `/lets:execute` chunk briefs, `/lets:handoff` briefs and the team's member briefs carry it through a `{scope_block: <audience>}` slot; the skeptic gets a narrower `verify` audience, because its only lever is real / not real. **The inline ask is a summary:** agents read the detail file most of the time, not always, so a scope finding made without it is still judged on the summary alone. The block text, the sanitize rule and the audience lines live only in the skill, and `TestScopeBlockLint` (a soft lint for plugin authors) fails a dispatch that carries neither a slot nor a `SCOPE-EXEMPT: <reason>` line - backlog and research carry an exemption.
 - **Progress line and wall time in `/lets:execute` (lets-3umpq).** One line after each task, chunk, correction round and final check: what is done, what is next, what remains, the item's time and the time since the task started - the branch's creation (git reflog), else the plan's, else the execute start, always named. The run record keeps the times; the completion comment on the task carries `Wall time:` and `Final checks:`.
@@ -799,7 +801,8 @@ Initial release with expert agents team.
 - SessionStart hook injecting workflow rules
 - Plugin structure: commands, agents, hooks
 
-[Unreleased]: https://github.com/restarter/lets-workflow/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/restarter/lets-workflow/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/restarter/lets-workflow/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/restarter/lets-workflow/compare/v0.11.3...v0.12.0
 [0.11.3]: https://github.com/restarter/lets-workflow/compare/v0.11.2...v0.11.3
 [0.11.2]: https://github.com/restarter/lets-workflow/compare/v0.11.1...v0.11.2
