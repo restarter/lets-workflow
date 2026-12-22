@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **The statusline's window tokens follow a configured context window (lets-66lke).** When a session's context window is set below the model's maximum, Claude Code measures `used_percentage` against that window but still reports the model maximum as `context_window_size`, so a 1M model on a 490k window showed `window 61% (610k/1000k)`. Both renderers now show the real input tokens against the window the percentage is measured against - `(296k/490k)` - and keep the model size when the two agree.
+
 ## [0.13.0] - 2026-12-21
 
 ### Added

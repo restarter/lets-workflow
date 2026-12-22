@@ -56,12 +56,7 @@ func renderLines(w io.Writer, in Input, branch, folder string, u usage) error {
 
 	if pct := in.ContextWindow.UsedPercentage; pct > 0 {
 		fmt.Fprintf(w, "%swindow %d%%%s", ansiTan, int(pct+0.5), ansiReset)
-		used := in.ContextWindow.CurrentUsage.CacheReadInputTokens +
-			in.ContextWindow.CurrentUsage.CacheCreationInputTokens +
-			in.ContextWindow.CurrentUsage.InputTokens +
-			in.ContextWindow.CurrentUsage.OutputTokens
-		total := in.ContextWindow.ContextWindowSize
-		if used > 0 && total > 0 {
+		if used, total, ok := windowTokens(in); ok && used > 0 {
 			fmt.Fprintf(w, " %s(%dk/%dk)%s", ansiTanDim, used/1000, total/1000, ansiReset)
 		}
 		if u.fiveHourOK || u.sevenDayOK {
