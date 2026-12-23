@@ -152,7 +152,7 @@ function computeVerdict(findings) {
 // Trailing \n\n (not \n): the next block's header would otherwise render as the last line of this
 // paragraph, while every other prompt section is blank-line separated. Single consumer (reviewPrompt).
 const systemicBlock = systemicCheck
-  ? `SYSTEMIC PATTERN CHECK:\nFor each finding, grep the codebase to check if the same pattern exists elsewhere. If it appears in 2+ other files, set systemic=true and systemic_count, frame it as project-wide tech debt, and downgrade the tier by one level.\n\n`
+  ? `SYSTEMIC PATTERN CHECK:\nFor each finding, grep the codebase to check if the same pattern exists elsewhere. If it appears in 2+ other files, set systemic=true and systemic_count, frame it as project-wide tech debt, and report the finding at its true tier (the script lowers it by one level).\n\n`
   : ''
 
 // KEEP IN SYNC with review.md Step 5 (REMEDY QUALITY). UNCONDITIONAL by design: unlike the systemic
@@ -265,7 +265,7 @@ ${changedFiles}
 CODE:
 ${code}
 
-Return {real, confidence, reason}. real=true only if the issue genuinely holds against the code; real=false if it is already handled, unreachable, pre-existing (not caused by this diff - a caller it breaks or a required part it lacks IS caused by it), or misread. Be a fair skeptic - do not refute a genuine issue. Calibrate confidence to your evidence.`
+Return {real, confidence, reason}. real=false only for a concrete reason: already handled, unreachable, pre-existing (not caused by this diff - a caller it breaks or a required part it lacks IS caused by it), or misread; could not settle it -> real=true, confidence=low, naming the missing evidence. Be a fair skeptic - do not refute a genuine issue. Calibrate confidence to your evidence.`
 }
 
 // ── ORCHESTRATION (multi-stage off-context chain) ──
@@ -276,9 +276,9 @@ const raw = await parallel((agents || []).map(a => () =>
 ))
 
 // Reduce: split systemic FIRST (own section, reported regardless of tier), THEN NIT-filter the regular
-// findings (a recurring cause always stays), THEN dedupe. Systemic MUST come out before the NIT filter - the systemic instruction tells
-// agents to downgrade tier-by-one, so a SUGGESTION-systemic arrives as NIT and the filter would drop it
-// before the split could capture it. KEEP IN SYNC with review.md Step 6 (systemic -> own section, any tier).
+// findings (a recurring cause always stays), THEN dedupe. Agents report the true tier; the script lowers a
+// systemic finding by one level (keeping original_tier), so no agent-side rule can drop it before the split.
+// KEEP IN SYNC with review.md Step 6 (systemic -> own section, any tier).
 const all = raw.filter(Boolean).flat()
 // Scope proposals are split FIRST (before systemic and the tier filters, so neither eats them) and never
 // reach verify or decide(): scope belongs to the owner, no agent filters which proposal reaches them.
@@ -302,7 +302,8 @@ const requiredCount = proposalList.filter(f => f.class === 'required').length
 // the merge and both sorts, so a blank value never outranks a real round reference.
 const rec = s => String(s || '').trim()
 const isRecurring = f => rec(f.recurring) !== ''
-const systemic = pool.filter(f => f.systemic).sort((x, y) => isRecurring(y) - isRecurring(x))
+const lowerTier = t => (t === 'BLOCKER' ? 'SUGGESTION' : t === 'SUGGESTION' ? 'NIT' : t)
+const systemic = pool.filter(f => f.systemic).map(f => ({ ...f, original_tier: f.tier, tier: lowerTier(f.tier) })).sort((x, y) => isRecurring(y) - isRecurring(x))
 const regular = pool.filter(f => !f.systemic && (f.tier !== 'NIT' || smallDiff || isRecurring(f)))
 // Dedupe by file::title, keep highest tier, and MERGE the attributions of every agent who raised it
 // (agents[]) so the summary reflects convergence, not just the single survivor's agent.

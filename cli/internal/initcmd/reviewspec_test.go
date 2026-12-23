@@ -186,7 +186,7 @@ func TestRecurringCauseBoundary(t *testing.T) {
 		t.Error("review.md Step 6: the NIT filter drops a recurring cause again")
 	}
 	checkMD := readPlugin(t, filepath.Join("commands", "check.md"))
-	if !strings.Contains(region(t, checkMD, "check.md issue cap", "Max 5 issues**", "\n"), "recurring cause") {
+	if !strings.Contains(region(t, checkMD, "check.md issue cap", "at most 5 [SUGGESTION]s", "\n"), "recurring cause") {
 		t.Error("check.md: the 5-issue cap drops a recurring cause again")
 	}
 	if strings.Contains(funcBody(t, js, "function skepticPrompt"), "recurring") {

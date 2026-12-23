@@ -16,7 +16,7 @@ The inverse of `/lets:review` (which GENERATES findings): this CONSUMES a receiv
 ## When to use
 - A reviewer (team lead, Principal, external, another agent) returns your spec, doc or PR with several comments.
 - A multi-item round where decisions interact or cascade - including the items `--fix` left as needing a decision.
-- NOT for: a single comment (just fix it); generating a review (`/lets:review`).
+- NOT for: a single comment outside a watch (just fix it); generating a review (`/lets:review`).
 
 ## Usage
 ```

@@ -164,7 +164,7 @@ Every audience except `verify` gets CORE first.
 | SCOPE PROPOSAL - REQUIRED | a named consequence and its evidence (the solution inside the current scope breaks, is unsafe, fails a named case, or costs more than the change) + the smallest scope change | stops the loop; the owner decides (keep the scope / change it as proposed); the answer becomes a plan Key Decision (before a plan: a `[scope-limit]` comment). The lead downgrades one with no named consequence to RECOMMENDED |
 | SCOPE PROPOSAL - RECOMMENDED | one line with its size; the removal of other unrequested work included | never applied by `--fix`, never stops the run; listed once at the end for the owner |
 
-READY = no DEFECT left and no open REQUIRED proposal - whatever word a reviewer uses.
+READY = no DEFECT left and no open REQUIRED proposal - whatever word a reviewer uses. READY is the scope verdict; review's APPROVED is a separate scale and can stand with up to two open [SUGGESTION] defects.
 
 VERDICT (review, plan review, check) = over the defects only. An open REQUIRED proposal never changes it: it appends ` - owner decision: N required scope proposal(s)` to the rendered line, never to a JSON `verdict` value.
 
