@@ -17,6 +17,15 @@ The `lets` binary does the filesystem, git and process work behind the `/lets:*`
 
 Every `--json` subcommand prints one JSON object, valid even on failure, with a typed `error.kind` - see [JSON envelope conventions](../cli/README.md#json-envelope-conventions).
 
+## Scripted use
+
+`lets worktree create <name> --print-cd` prints only the new worktree's path, so a script can change into it, for example when composing a tmux window:
+
+```bash
+WT=$(lets worktree create my-feature --print-cd) || exit 1
+cd "$WT" && claude
+```
+
 ## See also
 
 - **[installation.md](installation.md)** — installing and updating the binary

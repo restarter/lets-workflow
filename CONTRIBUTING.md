@@ -294,6 +294,12 @@ Every command response ends with exactly ONE footer of the right type - the runt
 - **Verify drop rule** - review.md Step 6.6 is implemented in JS by `decide()` (the Verify stage); a change to one MUST be mirrored in the other. The team branch is standard-mode only; the workflow script does not run it.
 - **Verdict table** - review.md's verdict thresholds are implemented by `computeVerdict()` in the script (the proposal split and the `verdict_note` suffix); a change to the thresholds MUST be mirrored, and vice versa, or the two paths return different verdicts for the same diff. No unit test pins this (the workflow runtime blocks clean testing); this note and a live smoke test are the guards.
 
+### Keeping the worktree and launcher commands in sync with the Go code
+
+- **Orca create** - `commands/worktree.md` Step C0's three calls mirror `orcacmd.Open` (`cli/internal/orcacmd/open.go`, `--no-agent`), `worktreecmd.Adopt` and `orcacmd.OpenTerminal`.
+- **cmux / tmux** - the launched / fallback contract in Step C3.5 mirrors `cmuxcmd.Open` (`cli/internal/cmuxcmd/open.go`) and `tmuxcmd.Open` (`cli/internal/tmuxcmd/open.go`); the slug rule is sourced from `/lets:start` Step 7 by pointer, never copied.
+- **Team lead launch** - `--name '<lead_name>'` is the session name `lets worktree info` (`team_lead`) and `/lets:team` read; `team-init` derives it or takes `--lead-name`; `lets orca terminal` mirrors `orcacmd.OpenTerminal` (`cli/internal/orcacmd/terminal.go`) and `lets orca team-create` mirrors `orcacmd.TeamCreate` (`teamcreate.go`).
+
 ### Adding a new config key
 
 Single source of truth for canonical metadata: `cli/internal/letsconfig/keys.go::Keys`. Single source of truth for Prefs↔Key wiring: `cli/internal/initcmd/render.go::Prefs.AsValues()`.

@@ -116,7 +116,7 @@ AskUserQuestion(
 | absent, or `agent-teams` | legacy - **stale**: the harness that ran it is gone |
 
 - A live record that lists a selected task id -> STOP, naming the record path and the task: that task already has a worker.
-- A stale record never blocks. List each one (path, created, tasks). `{LETS_GATES}` is `strict` -> offer to close it (below); otherwise (missing reads as `standard`) -> print `Marking {N} stale legacy record(s) stopped` and do **Mark stopped**:
+- A stale record never blocks. List each one (path, created, tasks). `{LETS_GATES}` is `strict` -> offer to close it (below); otherwise -> print `Marking {N} stale legacy record(s) stopped` and do **Mark stopped**:
 
 Ask: gate confirm
 ```
@@ -151,7 +151,7 @@ Ask: input - Present as multiSelect AskUserQuestion - user picks tasks.
 
 **2. Manual (`--tasks A,B,C`):** Parse comma-separated task IDs from argument.
 
-**Confirmation gate:** If more than 10 selected: `{LETS_GATES}` is `strict` -> the question below; otherwise (missing reads as `standard`) -> print `Launching {N} worker sessions` and launch all.
+**Confirmation gate:** If more than 10 selected: `{LETS_GATES}` is `strict` -> the question below; otherwise -> print `Launching {N} worker sessions` and launch all.
 
 Ask: gate confirm
 ```
@@ -219,9 +219,9 @@ Launch: {mode} ({source})
 Command: {agent_command}
 ```
 
-`Gates` is this session's level from LETS Config (missing reads as `standard`); the workers read their own at session start. `Launch` and `Command` are Step R4.5's: `{mode}` = the resolved mode (from the team file: its class, `bypass` shown as `all-in (bypass)`), `{source}` = where it came from, `{agent_command}` verbatim - so the existing yes approves the launch mode too. The warning lines of R4.5 print right under the plan.
+`Gates` is this session's level from LETS Config; the workers read their own at session start. `Launch` and `Command` are Step R4.5's: `{mode}` = the resolved mode (from the team file: its class, `bypass` shown as `all-in (bypass)`), `{source}` = where it came from, `{agent_command}` verbatim - so the existing yes approves the launch mode too. The warning lines of R4.5 print right under the plan.
 
-The card is a `choice`: `{LETS_GATES}` is `strict` or `standard` (or missing) -> the card below; `minimal` -> no card: **Launch**, named in one line - except a launch mode of `all-in (bypass)`, which keeps the card at every level (its yes is the launch mode's approval).
+The card is a `choice`: `{LETS_GATES}` is `strict` or `standard` -> the card below; `minimal` -> no card: **Launch**, named in one line - except a launch mode of `all-in (bypass)`, which keeps the card at every level (its yes is the launch mode's approval).
 
 The card declares both branches: the routine launch is a `choice`; an `all-in (bypass)` launch mode is `input` (its yes approves the launch mode - it asks at every level).
 
@@ -381,7 +381,7 @@ show task=<id>   # title + description for the worker spec
 
 Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text is in your current context (members only through member-run).
 
-Spawn, Roster and Dismiss manage a standing team: the `lets:*` agents its lead session runs, defined by the team file's roster. Continuity is files only - the harness restores no member after a lead restart, so a member is respawned from the team file, never resumed from memory; each spawn records `Member: <name> = <agentId> lets:<role> (lead <session6>)` in `## 7` (the forms of templates/team.md); a member is addressed by that id; a new lead session holds no `Member:` line of its own, so each roster role is respawned when a command first needs it (`protocol/roles.md` `## Team flow`); `/lets:team spawn --roster` restores all at once on the owner's word. Every spawn and dismiss goes through the member-run skill; this command never calls an agent tool itself. Every member writes its report to a REPORT_FILE the lead names through the `agent-report` skill and reads in full (Step M5). With `link: peer` (lead restarted) members do not message each other; a gone member is respawned when a command first needs it (`protocol/roles.md` `## Team flow`), and `/lets:team spawn --roster` restores all at once on the owner's word (D2, owner 2026-09-26).
+Spawn, Roster and Dismiss manage a standing team: the `lets:*` agents its lead session runs, defined by the team file's roster. Continuity is files only - the harness restores no member after a lead restart, so a member is respawned from the team file, never resumed from memory; each spawn records `Member: <name> = <agentId> lets:<role> (lead <session6>)` in `## 7` (the forms of templates/team.md); a member is addressed by that id; a new lead session holds no `Member:` line of its own, so each roster role is respawned when a command first needs it (`protocol/roles.md` `## Team flow`). Every spawn and dismiss goes through the member-run skill; this command never calls an agent tool itself. Every member writes its report to a REPORT_FILE the lead names through the `agent-report` skill and reads in full (Step M5). With `link: peer` (lead restarted) members do not message each other; a gone member is respawned when a command first needs it (`protocol/roles.md` `## Team flow`), and `/lets:team spawn --roster` restores all at once on the owner's word (D2, owner 2026-09-26).
 
 ### Step M0: Team
 
@@ -425,7 +425,15 @@ AskUserQuestion(
 
    **Fresh name** -> append `Dismissed: <name> (lead <session6>)` to the team file's `## 7. Current task`, then continue with `<name>-2`. A member: the survivor is recorded dismissed and never messaged again - an idle member cannot be closed (`TaskStop` answers "not running"). A peer pane: it keeps running until someone closes that pane by hand.
 5. **Report file.** Each `Reports:` line in the team file's `## 7. Current task` reads `Reports: <dir> (lead <session6>)`, `<session6>` = the first 6 characters of the lead session that opened it. Take the line whose `<session6>` is this session's (`$CLAUDE_CODE_SESSION_ID`); `<Reports dir>` below is its dir. None - no line, or only lines of an earlier lead session (a new lead session for the same task opens a NEW directory and APPENDS a second `Reports:` line, never reusing the old one) -> `Skill(skill: "lets:agent-report", args: "op=open command=team task={task-id} names=member-{name}-n0")`, then append `Reports: <REPORT_DIR> (lead <session6>)` to `## 7. Current task`. Present -> `Skill(skill: "lets:agent-report", args: "op=add dir=<dir> names=member-{name}-n0")`; a later round of the same member -> `op=add names=member-{name}-n{k}` (k = the next round). `TAKEN` (this lead session already gave that report name a file) -> the next `member-{name}-n{k}` that op=add does not answer `TAKEN`. The echoed `REPORT_FILE member-{name}-n{k}=<path>` is this round's report file; the member's prompt carries it as its own line `REPORT_FILE: <path>`.
-6. **Brief.** Write `.lets/cache/member-<c>-<name>.md` with the Write tool: "Read .lets/teams/<c>.md and the Resume artefacts listed in its section 7. You are <name> (lets:<role>) of team <c>. Your FIRST message to the lead, before any work, announces you: `STATUS: <c>-<name> online - <role> (lets:<role>)`, then `RESULT: the routes you answer and the task you read in section 7 (or no current task)`. Continue from those files; do not redo finished work. Answer in the team file's message format. Message another teammate directly when you need its input - its area, an answer only it has. A teammate's address is its agent id - the latest `Member: <name> = <agentId> lets:<role> (lead <session6>)` line in the team file's `## 7`. Re-read `## 7` right before you send - teammates spawned after you are not in what you read at spawn, and a teammate may have been dismissed since: send only when the name's latest line holds an id and no `Dismissed: <name>` line exists for that lead session; otherwise route the input through the lead with a `FOR <role>:` line. Approvals, task state, and anything outside your boundaries still go through the lead. A decision you reach with another teammate goes into your REPORT_FILE. With `link: peer` (the lead was restarted) send no member-to-member messages - a gone teammate is respawned when a command first needs it." (**Joining mid-task.** The team file's `## 7` names a task whose plan (`.lets/plans/*-<task-id>-plan*.md`, newest, not `-idea`) exists and is not executed (no `.lets/cache/delegated-run-<task-id>.json`, no task heading ending in `[DONE]`) -> the brief adds: `Your first round is a PLAN-mode review of <plan path> as <role>: after the STATUS line, write your findings to REPORT_FILE.` - no question, no second send. The spawn round's report is read through Step M5 as for any spawn, and the lead shows its findings. No such plan -> the brief is unchanged. Nothing follows the spawn as a separate message (a send would answer `member_busy` while the spawn round runs).), then its own last line `REPORT_FILE: <path>` (Step 5's path) - an implementer reads its REPORT_FILE from the brief.
+6. **Brief.** Write `.lets/cache/member-<c>-<name>.md` with the Write tool, from this template - the quoted text, the optional line and the `REPORT_FILE` line last are the whole brief:
+
+```
+"Read .lets/teams/<c>.md and the Resume artefacts listed in its section 7. You are <name> (lets:<role>) of team <c>. Your FIRST message to the lead, before any work, announces you: `STATUS: <c>-<name> online - <role> (lets:<role>)`, then `RESULT: the routes you answer and the task you read in section 7 (or no current task)`. Continue from those files; do not redo finished work. Answer in the team file's message format. Message another teammate directly when you need its input - its area, an answer only it has. A teammate's address is its agent id - the latest `Member: <name> = <agentId> lets:<role> (lead <session6>)` line in the team file's `## 7`. Re-read `## 7` right before you send - teammates spawned after you are not in what you read at spawn, and a teammate may have been dismissed since: send only when the name's latest line holds an id and no `Dismissed: <name>` line exists for that lead session; otherwise route the input through the lead with a `FOR <role>:` line. Approvals, task state, and anything outside your boundaries still go through the lead. A decision you reach with another teammate goes into your REPORT_FILE. With `link: peer` (the lead was restarted) send no member-to-member messages - a gone teammate is respawned when a command first needs it."
+{only when joining mid-task: the PLAN-mode line named below}
+REPORT_FILE: <path>
+```
+
+   Lead's notes (not part of the brief): the brief is the quoted text (**Joining mid-task.** The team file's `## 7` names a task whose plan (`.lets/plans/*-<task-id>-plan*.md`, newest, not `-idea`) exists and is not executed (no `.lets/cache/delegated-run-<task-id>.json`, no task heading ending in `[DONE]`) -> the brief adds: `Your first round is a PLAN-mode review of <plan path> as <role>: after the STATUS line, write your findings to REPORT_FILE.` - no question, no second send. The spawn round's report is read through Step M5 as for any spawn, and the lead shows its findings. No such plan -> the brief is unchanged. Nothing follows the spawn as a separate message (a send would answer `member_busy` while the spawn round runs).), then its own last line `REPORT_FILE: <path>` (Step 5's path) - an implementer reads its REPORT_FILE from the brief.
 7. **Spawn.**
 
 ```
@@ -442,7 +450,7 @@ SCOPE-EXEMPT: the spawn brief points at the team file; every item the member lat
 
 1. Every roster row except `lead` that is not reachable (Step M0) and has no `Dismissed: <name>` line by this lead session is a candidate - a surviving peer pane (`lets peers who`) stays a candidate, for item 2's re-use check. No candidate -> spawn nothing and ask nothing: called directly, one line `Nothing to respawn - every roster member of {c} is reachable or dismissed`.
 2. A **surviving pane**: a candidate whose `<c>-<name>` session still runs (Step M0's `lets peers who` test). It may be re-used only when exactly one live session carries that name.
-3. One confirm, naming the count and each `name (model)`. `{LETS_GATES}` is not `strict` (missing reads as `standard`) and Step 2 found no re-usable pane -> no question: print `Respawning {N} members of {c}: {name (model), ...}` and do **Respawn all**. Otherwise (`strict`, or a re-usable pane - a real choice) -> ask. The card declares both branches: the routine respawn at `strict` is `gate confirm` (asks only at `strict`); a re-usable surviving pane is `input` (whether to keep its old context only the owner knows - it asks at every level).
+3. One confirm, naming the count and each `name (model)`. `{LETS_GATES}` is not `strict` and Step 2 found no re-usable pane -> no question: print `Respawning {N} members of {c}: {name (model), ...}` and do **Respawn all**. Otherwise (`strict`, or a re-usable pane - a real choice) -> ask. The card declares both branches: the routine respawn at `strict` is `gate confirm` (asks only at `strict`); a re-usable surviving pane is `input` (whether to keep its old context only the owner knows - it asks at every level).
 
 Ask: gate confirm / Ask: input
 ```
@@ -596,7 +604,7 @@ Same as Status S1. No active run -> "No team run to stop. To end the standing te
 
 ### Step T2: Confirm
 
-`{LETS_GATES}` is not `strict` (missing reads as `standard`) -> no question: the typed `/lets:team stop` is the approval; print `Asking {N} workers to commit and end` and go to Step T3. `strict` -> ask:
+`{LETS_GATES}` is not `strict` -> no question: the typed `/lets:team stop` is the approval; print `Asking {N} workers to commit and end` and go to Step T3. `strict` -> ask:
 
 Ask: gate confirm
 ```
@@ -761,6 +769,7 @@ The read fails (`not_a_linked_worktree`, `not_in_repo`, no `lets` binary) -> sto
 
 - **`unknown`** (no record - a worktree from before LETS recorded creators, or one someone else made) -> ask, at every `LETS_GATES` level - a wrong route could lose work:
 
+  Ask: input
   ```
   AskUserQuestion: question "Who created {path}?"
     - label: "Go (lets worktree create)"
