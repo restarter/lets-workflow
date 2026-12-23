@@ -109,7 +109,7 @@ func launchModeProblems(f map[string]string) []string {
 	if !strings.Contains(f["init"], `{ label: "Default (Recommended)"`) || !strings.Contains(f["init"], "--launch-mode={LAUNCH_MODE}") {
 		p = append(p, "init.md must recommend the default launch mode and pass --launch-mode")
 	}
-	if !strings.Contains(f["init"], "binds `$LAUNCH_MODE` to that CURRENT value - empty when unset, never `default`") || strings.Contains(f["init"], "`default` when unset") {
+	if !strings.Contains(f["init"], "binds `{LAUNCH_MODE}` to that CURRENT value - empty when unset, never `default`") || strings.Contains(f["init"], "`default` when unset") {
 		p = append(p, "init.md Keep current must keep an unset LETS_LAUNCH_MODE unset - bind the current value, empty when unset, never default")
 	}
 	if !strings.Contains(f["start"], "LETS_LAUNCH_MODE is unset") {
@@ -157,7 +157,7 @@ func TestLaunchModeContract(t *testing.T) {
 		{"orca refusal names no way out", "team", "run `/lets:team run --backend sessions` to launch", "use another launcher to launch", "naming --backend sessions"},
 		{"Guard 3 refuses --backend sessions", "team", "- `--backend sessions` -> the sessions backend without the Orca addon", "- `--backend legacy` -> refused", "accept --backend sessions"},
 		{"team create drops the launch-mode flags", "team", "Pass any `--orca` / `--cmux` / `--tmux` override and any `--launch-mode <m>` / `--auto` / `--all-in` through", "Pass any `--orca` / `--cmux` / `--tmux` override through", "Create must pass the launch-mode flags"},
-		{"keep current materializes default", "init", "\"(unset = default)\" when it is absent, and binds `$LAUNCH_MODE` to that CURRENT value - empty when unset, never `default` (`--launch-mode=` keeps the key unset)", "`default` when unset", "Keep current must keep an unset"},
+		{"keep current materializes default", "init", "\"(unset = default)\" when it is absent, and binds `{LAUNCH_MODE}` to that CURRENT value - empty when unset, never `default` (`--launch-mode=` keeps the key unset)", "`default` when unset", "Keep current must keep an unset"},
 		{"start stops naming an unset key", "start", "LETS_LAUNCH_MODE is unset", "launch mode", "LETS_LAUNCH_MODE is unset"},
 	}
 	for _, m := range mutants {

@@ -10,6 +10,8 @@ Per-project LETS setup. Bridges to `lets init --json` (Go binary) for all filesy
 
 > **MANDATORY:** Execute every Step's bash block **literally as written**. Do not substitute output from earlier `ls`/`cat`/`bd show` in this conversation — `.env` and other dotfiles are invisible to plain `ls`. The `test -f` / `test -d` checks below ARE the contract for branching first-time-vs-re-run paths; shortcutting them produces wrong branches.
 
+> Substitute every `{...}` value (a binding from the steps below) with its literal before running a command - a `$VAR` would be expanded by bash, and `$LANG` is the POSIX locale.
+
 ## Step 1: Pre-checks
 
 ```bash
@@ -69,18 +71,18 @@ fi
 echo "SCOPE=${SCOPE:-unknown}"
 ```
 
-Branch on `$SCOPE`. When the plugin is found (`project` / `user` / `local`) **lead** with the **auto-update recommendation** - this is the single biggest update-UX win, so present it prominently (not as a footnote):
+Branch on `$SCOPE`. When the plugin is found (`project` / `user` / `local`) and the project is new (`ENV_ABSENT`), **lead** with the **auto-update recommendation** - this is the single biggest update-UX win, so present it prominently (not as a footnote); on a re-run (`ENV_EXISTS`) skip it:
   > ✅ **Do this once - it removes the manual plugin update forever:** `/plugin` → **Marketplaces** → `lets-workflow` → **Enable auto-update**. The plugin then tracks every LETS release on its own, so ongoing updates collapse to a single `/lets:update` loop (run it, do the one thing it says, re-run until `✓ Everything on vX.Y.Z`) - no `/plugin marketplace update` step to remember. (Claude Code has no setting the `lets` binary can flip - this is a one-time UI action only you can do.)
 
 Additionally:
-- `project` → just the auto-update recommendation. Best case.
-- `user` → the auto-update recommendation **plus** the global-rules check:
+- `project` → nothing more. Best case.
+- `user` → the global-rules check:
 
   ```bash
   test -f "$HOME/.claude/rules/lets-rules.md" && echo "GLOBAL_RULES_PRESENT" || echo "GLOBAL_RULES_ABSENT"
   ```
 
-  - `GLOBAL_RULES_PRESENT` → one line: "ℹ️ User-scope install detected — global rules active (`~/.claude/rules/lets-rules.md`); `/lets:update` keeps them current." Continue.
+  - `GLOBAL_RULES_PRESENT` → one line: "ℹ️ User-scope install detected — global rules active (`~/.claude/rules/lets-rules.md`); the session hook keeps them current." Continue.
   - `GLOBAL_RULES_ABSENT` → Ask: input - offer the install (AskUserQuestion, header `User scope`):
     - "Install global rules (Recommended)" - description: "Writes ~/.claude/rules + ~/.lets/.env defaults; every project gets LETS rules without per-project init"
     - "Project-only" - description: "Skip global install; this project gets its own rules copy below"
@@ -91,9 +93,9 @@ Additionally:
     lets init --user --json --plugin-root="${CLAUDE_PLUGIN_ROOT}" --language="{LANGUAGE}"
     ```
 
-    (`{LANGUAGE}` is an orchestrator placeholder — substitute the English language name BEFORE running. If no language is bound yet (Step 2a hasn't run), ask Step 2a's language question first. NEVER leave a bash variable here: `$LANG` is the POSIX locale env var (`en_US.UTF-8`) and bash would expand it, silently poisoning `~/.lets/.env` in every future session. Add `--launcher={LAUNCHER}` only if the user customized the launcher this session.)
+    (`{LANGUAGE}` is the English language name; if no language is bound yet (Step 2a hasn't run), ask Step 2a's language question first. Add `--launcher={LAUNCHER}` only if the user customized the launcher this session.)
   - One-line note stays for teams: "For team adoption, project scope is still preferable (`/plugin install` → 'all collaborators')."
-- `local` → just the auto-update recommendation. User picked the scope deliberately, so no scope-change notice.
+- `local` → nothing more. User picked the scope deliberately, so no scope-change notice.
 - `unknown` (empty / file missing / dev `--plugin-dir` mode) → no notice at all.
 
 These are informational, not blockers. Continue with Step 2/3 regardless.
@@ -118,7 +120,7 @@ AskUserQuestion( /* Ask: input */
   }]
 )
 
-Bind selected label to `$LANG`. "Other" free-text (auto-added by tool) → use the **ENGLISH name** of the language (Polish, German, French, Russian, Japanese, Portuguese, ...). If the user types a native-script name (`Русский`, `Українська`, `日本語`, `中文`, `Deutsch`, ...), **normalise it to the English name** before binding to `$LANG` — every value in `.lets/.env` is in English so the model honours it via the rules' language priority.
+Bind selected label to `{LANGUAGE}`. "Other" free-text (auto-added by tool) → use the **ENGLISH name** of the language (Polish, German, French, Russian, Japanese, Portuguese, ...). If the user types a native-script name (`Русский`, `Українська`, `日本語`, `中文`, `Deutsch`, ...), **normalise it to the English name** before binding to `{LANGUAGE}` — every value in `.lets/.env` is in English so the model honours it via the rules' language priority.
 
 ### 2b. Detect PR flow
 
@@ -129,7 +131,7 @@ git remote -v 2>/dev/null | head -1 | grep -q . && echo "HAS_REMOTE" || echo "NO
 
 Pick the GitHub option's `description` from the four cases below — branch on (`GH_AUTH` / `GH_NONE`) × (`HAS_REMOTE` / `NO_REMOTE`):
 
-- `GH_AUTH` + `HAS_REMOTE` → `"PR workflow via gh CLI (lets:done will push the branch and open a PR)"` (the safe-default case; per the label rule of lets-rules `## AskUserQuestion Conventions` the `(Recommended)` marker stays in the label, not here. Future-tense "will push" + the `lets:done` mention as a parenthetical noun phrase keeps Rule 7 from auto-firing on PR-flow setup — the user is configuring, not invoking)
+- `GH_AUTH` + `HAS_REMOTE` → `"PR workflow via gh CLI (lets:done will push the branch and open a PR)"` (the safe-default case)
 - `GH_AUTH` + `NO_REMOTE` → `"⚠ gh authenticated but this repo has no git remote — add one (git remote add origin ...) before /lets:done, or it fails at push"`
 - `GH_NONE` + `HAS_REMOTE` → `"Needs gh auth (gh auth login) first"`
 - `GH_NONE` + `NO_REMOTE` → `"Needs gh auth (gh auth login) AND a git remote"`
@@ -149,18 +151,20 @@ AskUserQuestion( /* Ask: input */
   }]
 )
 
-Bind label (lowercased) to `$FLOW`: "GitHub"→"github", "Bitbucket"→"bitbucket", "Local"→"local".
+Bind label (lowercased) to `{FLOW}`: "GitHub"→"github", "Bitbucket"→"bitbucket", "Local"→"local".
 
 **If the user picks `GitHub` while `NO_REMOTE`:** accept it (write `LETS_PR_FLOW=github` to `.env`) but explicitly warn after the question — `/lets:done` will fail at the push step until they run `git remote add origin <url>`. Don't try to add the remote here; that's the user's call.
 
 ### 2c. Merge branch
+
+Read the default branch from `origin/HEAD` (stripped of `origin/`; `main` when it is unset) as `{DEFAULT_BRANCH}`, list it first, and drop `main` / `dev` / `master` from the rest when one equals it.
 
 AskUserQuestion( /* Ask: input */
   questions=[{
     question: "Target branch for merges and PRs?",
     header: "Merge branch",
     options: [
-      { label: "main", description: "Default modern Git convention" },
+      { label: "{DEFAULT_BRANCH} (Recommended)", description: "The repository's default branch (origin/HEAD)" },
       { label: "dev", description: "Develop branch as default merge target" },
       { label: "master", description: "Legacy default" }
     ],
@@ -168,7 +172,7 @@ AskUserQuestion( /* Ask: input */
   }]
 )
 
-Bind to `$BRANCH`. "Other" free-text → use as-is.
+Bind to `{BRANCH}`. "Other" free-text → use as-is.
 
 ### 2c-ter. Worktree launcher
 
@@ -196,7 +200,7 @@ AskUserQuestion( /* Ask: input */
   }]
 )
 
-Bind label (lowercased, first word, drop a trailing ` (detected)`) to `$LAUNCHER`: "Terminal"→"terminal", "cmux"→"cmux", "tmux"→"tmux", "Orca"→"orca". No launcher needs extra setup — each degrades to the terminal flow when its binary (or platform) is absent (the `lets cmux` / `lets tmux` / `lets orca` launcher handles the fallback; Orca falls back to cmux, then terminal). On **Orca**, tell the user in one line: `lets init` writes `orca.yaml` (its setup hook runs `lets worktree adopt`, its archive hook `lets worktree release`) - commit it, and approve it once in Orca when Orca asks to trust the file.
+Bind label (lowercased, first word, drop a trailing ` (detected)`) to `{LAUNCHER}`: "Terminal"→"terminal", "cmux"→"cmux", "tmux"→"tmux", "Orca"→"orca". No launcher needs extra setup — each degrades to the terminal flow when its binary (or platform) is absent (the `lets cmux` / `lets tmux` / `lets orca` launcher handles the fallback; Orca falls back to cmux, then terminal). On **Orca**, tell the user in one line: `lets init` writes `orca.yaml` (its setup hook runs `lets worktree adopt`, its archive hook `lets worktree release`) - commit it, and approve it once in Orca when Orca asks to trust the file.
 
 ### 2c-ter-b. Launch mode
 
@@ -215,7 +219,7 @@ AskUserQuestion( /* Ask: input */
   }]
 )
 
-Bind the label to `$LAUNCH_MODE`: "Default"→"default", "Auto"→"auto", "All-in"→"all-in". `all-in` is only ever this explicit pick - never a fallback. `crossSessionInbound` is never written.
+Bind the label to `{LAUNCH_MODE}`: "Default"→"default", "Auto"→"auto", "All-in"→"all-in". `all-in` is only ever this explicit pick - never a fallback. `crossSessionInbound` is never written.
 
 ### 2c-ter-c. Gate level
 
@@ -232,7 +236,7 @@ AskUserQuestion( /* Ask: input */
   }]
 )
 
-Bind the label's first word, lowercased, to `$GATES`: "Standard"→"standard", "Strict"→"strict", "Minimal"→"minimal". The level lands in `.lets/.env` as `LETS_GATES` and applies from the next session. What each level asks, per action: the core rules' `## Gates` table - never restate its cells here.
+Bind the label's first word, lowercased, to `{GATES}`: "Standard"→"standard", "Strict"→"strict", "Minimal"→"minimal". The level lands in `.lets/.env` as `LETS_GATES` and applies from the next session. What each level asks, per action: the core rules' `## Gates` table - never restate its cells here.
 
 ### 2c-quater. Task tracker adapter
 
@@ -248,7 +252,7 @@ AskUserQuestion( /* Ask: input */
   }]
 )
 
-Bind the label's first word to `$TRACKER`: "beads"→"beads", "none"→"none". This applies to a FRESH init only (the binary reads the resolved value from `.env`; a re-init preserves the existing `LETS_TRACKER`). To change an existing project's tracker, edit `LETS_TRACKER` in `.lets/.env` then run `/lets:update`. **If `$TRACKER` != `beads`, set `$SKIP_BEADS_FLAG="--skip-beads"` and SKIP the Beads prompt (2c-bis) — beads is not the active tracker.**
+Bind the label's first word to `{TRACKER}`: "beads"→"beads", "none"→"none". This applies to a FRESH init only (the binary reads the resolved value from `.env`; a re-init preserves the existing `LETS_TRACKER`). To change an existing project's tracker, edit `LETS_TRACKER` in `.lets/.env` then run `/lets:update`. **If `{TRACKER}` != `beads`, set `{SKIP_BEADS_FLAG}` to `--skip-beads` and SKIP the Beads prompt (2c-bis) — beads is not the active tracker.**
 
 ### 2c-bis. Beads init prompt (only if BEADS_ABSENT from Step 1)
 
@@ -266,14 +270,14 @@ AskUserQuestion( /* Ask: choice */
   }]
 )
 
-If "Init beads" → set `$SKIP_BEADS_FLAG=""`.
-If "Skip beads" → set `$SKIP_BEADS_FLAG="--skip-beads"`.
+If "Init beads" → set `{SKIP_BEADS_FLAG}` = empty.
+If "Skip beads" → set `{SKIP_BEADS_FLAG}` = `--skip-beads`.
 
-If `BEADS_EXISTS` (re-init scenario where someone removed .lets/ but kept .beads/) → set `$SKIP_BEADS_FLAG=""` (binary will report StepSkip "already initialized" — no harm).
+If `BEADS_EXISTS` (re-init scenario where someone removed .lets/ but kept .beads/) → set `{SKIP_BEADS_FLAG}` = empty (binary will report StepSkip "already initialized" — no harm).
 
 ### 2d. Exec
 
-**Global-rules check (decides `$RULES_SCOPE_FLAG`):**
+**Global-rules check (decides `{RULES_SCOPE_FLAG}`):**
 
 ```bash
 LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
@@ -283,14 +287,13 @@ PROJECT="ABSENT"; test -f "$LETS_PROJECT_ROOT/.claude/rules/lets-rules.md" && PR
 echo "SCOPE=${SCOPE:-unset} GLOBAL=$GLOBAL PROJECT=$PROJECT"
 ```
 
-- `SCOPE` already `project`/`user` → no question, `$RULES_SCOPE_FLAG=""` (the persisted value rules; the binary reads it from `.env`).
+- `SCOPE` already `project`/`user` → no question, `{RULES_SCOPE_FLAG}` = empty (the persisted value rules; the binary reads it from `.env`).
 - `SCOPE=unset` AND `GLOBAL=PRESENT` AND `PROJECT=ABSENT` → Ask: input - ask (AskUserQuestion, header `Rules scope`):
-  - "Rely on global (Recommended)" - description: "Persisted choice - your ~/.claude/rules copy covers this project; /lets:update won't re-create a project copy" → set `$RULES_SCOPE_FLAG="--rules-scope=user"`.
-  - "Copy to project" - description: "Git-trackable team copy; right call for shared repos" → set `$RULES_SCOPE_FLAG="--rules-scope=project"`.
-- Any other combination → no question, `$RULES_SCOPE_FLAG=""` (project copy present syncs as usual; no global rules = nothing to rely on).
+  - "Rely on global (Recommended)" - description: "Persisted choice - your ~/.claude/rules copy covers this project; /lets:update won't re-create a project copy" → set `{RULES_SCOPE_FLAG}` = `--rules-scope=user`.
+  - "Copy to project" - description: "Git-trackable team copy; right call for shared repos" → set `{RULES_SCOPE_FLAG}` = `--rules-scope=project`.
+- Any other combination → no question, `{RULES_SCOPE_FLAG}` = empty (project copy present syncs as usual; no global rules = nothing to rely on).
 
 ```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
 lets init --json \
   --plugin-root="${CLAUDE_PLUGIN_ROOT}" \
   --language="{LANGUAGE}" \
@@ -303,7 +306,7 @@ lets init --json \
   {SKIP_BEADS_FLAG} {RULES_SCOPE_FLAG}
 ```
 
-The `{...}` values are orchestrator bindings from Steps 2a-2c-quater ({LANGUAGE} = the English language name bound in 2a; {BRANCH}/{FLOW}/{LAUNCHER}/{LAUNCH_MODE}/{GATES}/{TRACKER}; and the two flag fragments {SKIP_BEADS_FLAG}/{RULES_SCOPE_FLAG}, each either empty or its flag) — substitute each literal BEFORE running. NEVER leave a `$`-var: `$LANG` is the POSIX locale env var (`en_US.UTF-8`) and bash would expand it, poisoning `LETS_LANGUAGE` in `.lets/.env`.
+The `{...}` values are the bindings from Steps 2a-2c-quater ({LANGUAGE} = the English language name bound in 2a; the two flag fragments {SKIP_BEADS_FLAG}/{RULES_SCOPE_FLAG} are each either empty or their flag).
 
 Capture stdout (JSON object).
 
@@ -355,7 +358,7 @@ AskUserQuestion( /* Ask: input */
     header: "Re-init",
     options: [
       { label: "Refresh", description: "Self-heal (rules drift, statusline, etc.). Keep current config." },
-      { label: "Change config", description: "Update language / merge branch / PR flow. Backs up current .env." },
+      { label: "Change config", description: "Update language, merge branch, PR flow, launcher, launch mode, gate level or rules scope. Backs up current .env." },
       { label: "Cancel", description: "Stop, no changes." }
     ],
     multiSelect: false
@@ -369,13 +372,12 @@ Branch:
 
 ### 3c. Refresh exec
 
-Run the **Global-rules check** from Step 2d first (same bash block, same question rule — prompt fires only when `SCOPE=unset` AND `GLOBAL=PRESENT` AND `PROJECT=ABSENT`; on a typical re-run the scope is persisted or the project copy exists, so no question, no flag).
+Run the **Global-rules check** from Step 2d first (same bash block, same question rule — prompt fires only when `SCOPE=unset` AND `GLOBAL=PRESENT` AND `PROJECT=ABSENT`; on a typical re-run the scope is persisted or the project copy exists, so no question, `{RULES_SCOPE_FLAG}` stays empty).
 
 ```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
 lets init --json \
   --plugin-root="${CLAUDE_PLUGIN_ROOT}" \
-  $RULES_SCOPE_FLAG
+  {RULES_SCOPE_FLAG}
 ```
 
 No prefs flags passed. The binary reads existing values from `.env` and:
@@ -404,20 +406,20 @@ AskUserQuestion( /* Ask: input */
   }]
 )
 
-If "Keep current" picked, substitute `$LANG = $CURRENT_LANG`. Else use selected label. "Other" free-text (auto-added by tool) → use the **ENGLISH name** of the language (Chinese, Polish, German, Russian, Japanese, ...). If the user types a native-script name (`Русский`, `Українська`, `日本語`, `中文`, `Deutsch`, ...), **normalise it to the English name** before binding — same rule as Step 2a; every value in `.lets/.env` is in English.
+If "Keep current" picked, substitute `{LANGUAGE}` = the current language. Else use selected label. "Other" free-text (auto-added by tool) → use the **ENGLISH name** of the language (Chinese, Polish, German, Russian, Japanese, ...). If the user types a native-script name (`Русский`, `Українська`, `日本語`, `中文`, `Deutsch`, ...), **normalise it to the English name** before binding — same rule as Step 2a; every value in `.lets/.env` is in English.
 
-Repeat for MergeBranch (`$BRANCH`), PRFlow (`$FLOW`), and Launcher (`$LAUNCHER` — "Keep current" shows `$LETS_LAUNCHER` from LETS Config, plus options terminal / cmux / tmux / orca — apply the same detection-aware filtering as 2c-ter: omit cmux off macOS, mark a launcher `(detected)` when its binary is on PATH (Orca: when `lets orca status --json` reports `status.bin`); picking orca gets the same `orca.yaml` line), and LaunchMode (`$LAUNCH_MODE` — "Keep current" shows `$LETS_LAUNCH_MODE` from LETS Config, "(unset = default)" when it is absent, and binds `$LAUNCH_MODE` to that CURRENT value - empty when unset, never `default` (`--launch-mode=` keeps the key unset); plus the three options of 2c-ter-b; never a recommended `all-in`).
+Repeat for MergeBranch (`{BRANCH}`), PRFlow (`{FLOW}`), and Launcher (`{LAUNCHER}` — "Keep current" shows `$LETS_LAUNCHER` from LETS Config, plus options terminal / cmux / tmux / orca — apply the same detection-aware filtering as 2c-ter: omit cmux off macOS, mark a launcher `(detected)` when its binary is on PATH (Orca: when `lets orca status --json` reports `status.bin`); picking orca gets the same `orca.yaml` line), and LaunchMode (`{LAUNCH_MODE}` — "Keep current" shows `$LETS_LAUNCH_MODE` from LETS Config, "(unset = default)" when it is absent, and binds `{LAUNCH_MODE}` to that CURRENT value - empty when unset, never `default` (`--launch-mode=` keeps the key unset); plus the three options of 2c-ter-b; never a recommended `all-in`).
 
-**Gate level** — the 2c-ter-c question with a first option `{ label: "Keep current", description: "Currently: {LETS_GATES}" }` (the effective level from LETS Config). "Keep current" → `$GATES_FLAG=""` (the file keeps its value, an empty one stays implicit `standard`); any other pick → `$GATES_FLAG="--gates=<level>"`.
+**Gate level** — the 2c-ter-c question with a first option `{ label: "Keep current", description: "Currently: {LETS_GATES}" }` (the effective level from LETS Config). "Keep current" → `{GATES_FLAG}` = empty (the file keeps its value, an empty one stays implicit `standard`); any other pick → `{GATES_FLAG}` = `--gates=<level>`.
 
-**Rules scope** — first run the **Global-rules check** from Step 2d (it computes `SCOPE`/`GLOBAL`/`PROJECT`; the change-config path does not otherwise set them). Then only ask when `GLOBAL=PRESENT` (otherwise there's nothing to rely on; bind `$RULES_SCOPE_FLAG=""`):
+**Rules scope** — first run the **Global-rules check** from Step 2d (it computes `SCOPE`/`GLOBAL`/`PROJECT`; the change-config path does not otherwise set them). Then only ask when `GLOBAL=PRESENT` (otherwise there's nothing to rely on; bind `{RULES_SCOPE_FLAG}` = empty):
 
 AskUserQuestion( /* Ask: input */
   questions=[{
     question: "Where should this project's rules come from?",
     header: "Rules scope",
     options: [
-      { label: "Keep current", description: "Currently: $CURRENT_RULES_SCOPE" },
+      { label: "Keep current", description: "Currently: {CURRENT_RULES_SCOPE}" },
       { label: "Rely on global", description: "No project copy; rules from ~/.claude/rules (/lets:update won't re-create one)" },
       { label: "Copy to project", description: "Git-trackable team copy" }
     ],
@@ -425,10 +427,9 @@ AskUserQuestion( /* Ask: input */
   }]
 )
 
-Bind: "Keep current" → `$RULES_SCOPE_FLAG="--rules-scope=$CURRENT_RULES_SCOPE"`; "Rely on global" → `--rules-scope=user`; "Copy to project" → `--rules-scope=project`.
+Bind `{RULES_SCOPE_FLAG}`: "Keep current" → `--rules-scope={CURRENT_RULES_SCOPE}`; "Rely on global" → `--rules-scope=user`; "Copy to project" → `--rules-scope=project`.
 
 ```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
 lets init --json \
   --plugin-root="${CLAUDE_PLUGIN_ROOT}" \
   --language="{LANGUAGE}" \
@@ -438,8 +439,6 @@ lets init --json \
   --launch-mode={LAUNCH_MODE} \
   {GATES_FLAG} {RULES_SCOPE_FLAG}
 ```
-
-Same placeholder-substitution rule as Step 2d: substitute {LANGUAGE}/{BRANCH}/{FLOW}/{LAUNCHER}/{LAUNCH_MODE}/{GATES_FLAG}/{RULES_SCOPE_FLAG} literals BEFORE running; never leave a `$`-var (`$LANG` = POSIX locale, would poison `.lets/.env`).
 
 Passing the prefs flags triggers `env_action.kind=regenerated` (binary detects values differ from existing .env, regenerates while preserving foreign keys + user-customized `LETS_TRACKER`).
 
@@ -459,6 +458,5 @@ If `ok: false` or user picked Cancel: NO LETS box. Plain-text status only.
 
 ## Rules
 
-- Respond in user's language ($LETS_LANGUAGE)
 - Idempotent: re-running on the same project is safe
 - Binary backs up .env automatically when regenerating (single .env.bak, overwriting any previous)

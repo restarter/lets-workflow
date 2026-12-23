@@ -185,3 +185,37 @@ func TestPromptAuditPRRulesFromRef(t *testing.T) {
 		t.Error("mutant: the old docs.md REVIEW sentence was not caught")
 	}
 }
+
+// Task 4: /lets:init names every binding as a {...} placeholder - a $VAR in a bash fence is
+// expanded by the shell of a fresh Bash call, where it is empty (or, for $LANG, the locale).
+var initShellBinding = regexp.MustCompile(`\$(RULES_SCOPE_FLAG|SKIP_BEADS_FLAG|GATES_FLAG|LANG|BRANCH|FLOW|LAUNCHER|GATES|TRACKER|LAUNCH_MODE)\b`)
+
+func initBindingProblems(src string) []string {
+	var bad []string
+	in := false
+	for i, line := range strings.Split(src, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "```") {
+			in = !in
+			continue
+		}
+		if in && initShellBinding.MatchString(line) {
+			bad = append(bad, "commands/init.md:"+strconv.Itoa(i+1)+": a $-binding inside a bash fence - write it {PLACEHOLDER}")
+		}
+	}
+	return bad
+}
+
+func TestPromptAuditInitBindings(t *testing.T) {
+	src := readPlugin(t, "commands/init.md")
+	for _, p := range initBindingProblems(src) {
+		t.Error(p)
+	}
+	// mutant: the old Step 3c block
+	old := "```bash\nlets init --json \\\n  --plugin-root=\"${CLAUDE_PLUGIN_ROOT}\" \\\n  $RULES_SCOPE_FLAG\n```\n"
+	if len(initBindingProblems(old)) == 0 {
+		t.Error("mutant: the old Step 3c block (`$RULES_SCOPE_FLAG`) was not caught")
+	}
+	if len(initBindingProblems(src+"\n```bash\nlets init --language=\"$LANG\"\n```\n")) == 0 {
+		t.Error("mutant: `$LANG` in a bash fence was not caught")
+	}
+}
