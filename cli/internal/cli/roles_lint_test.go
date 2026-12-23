@@ -13,9 +13,9 @@ import (
 
 // lets-me9qt: the division of labour lives in ONE file, protocol/roles.md. The
 // core carries a one-line pointer; /lets:start loads the file on both entry
-// paths; member-run hands every member of every caller a copy at spawn and
-// /lets:handoff pastes it whole into the brief, because none of those agents
-// runs /lets:start.
+// paths; member-run hands every member of every caller a copy at spawn,
+// because none of those agents runs /lets:start. A /lets:handoff brief does not
+// carry it: the external agent cannot use the routes (lets-xmhby).
 // rolesProblems reads only its arguments, so the test feeds it mutants.
 
 const rolesFile = "protocol/roles.md"
@@ -30,8 +30,6 @@ var (
 		{"commands/start.md", "\n## Step 8: Task Size Assessment", "\n## "},
 		{"commands/start.md", "\n### Step M2: Set the stance", "\n### "},
 		{"skills/member-run/SKILL.md", "\n## Step 2: Spawn", "\n## "},
-		{"commands/handoff.md", "\n### 7.1 Save the brief", "\n### "},
-		{"commands/handoff.md", "\n## Step 6: Deliver", "\n## "}, // print-only: a pointer, no file to insert into
 	}
 	// memberRoutes is the copy member-run makes at spawn; its Step 2 names it twice:
 	// the copy and the Agent prompt.
@@ -151,8 +149,6 @@ func TestRolesLint(t *testing.T) {
 		"start Step 8 no longer loads the routes":   mutate("commands/start.md", "\n## Step 8: Task Size Assessment", rolesLoad, x),
 		"start Step M2 no longer loads the routes":  mutate("commands/start.md", "\n### Step M2: Set the stance", rolesLoad, x),
 		"member-run no longer delivers the routes":  mutate("skills/member-run/SKILL.md", "\n## Step 2: Spawn", rolesLoad, x),
-		"handoff no longer delivers the routes":     mutate("commands/handoff.md", "\n### 7.1 Save the brief", rolesLoad, x),
-		"print-only handoff lost its pointer":       mutate("commands/handoff.md", "\n## Step 6: Deliver", rolesLoad, x),
 		"skeptic CLAIM mode gone":                   mutate("agents/skeptic.md", "", "### CLAIM (", "### CLAIMS-GONE ("),
 		"member prompt no longer names the routes":  mutate("skills/member-run/SKILL.md", "\n## Step 2: Spawn", "then read "+memberRoutes+" - ", ""),
 	} {
@@ -174,7 +170,6 @@ func TestRolesDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	law := string(lawBytes)
-	head := strings.SplitN(law, "\n", 2)[0]
 	snippet := func(rel string) string {
 		b, err := os.ReadFile(filepath.Join(pluginDir, rel))
 		if err != nil {
@@ -207,43 +202,11 @@ func TestRolesDelivery(t *testing.T) {
 	}
 	failRoots := map[string]string{"missing law": missing, "empty law": emptyLaw}
 
-	// /lets:handoff: the brief is a fresh file; the routes go before its last marker.
-	const handoffRel, placeholder, marker = "commands/handoff.md", "<ARTIFACT_FILE>", "## When you finish"
-	code := snippet(handoffRel)
-	for name, c := range map[string]struct{ in, want string }{
-		"inserted before the last marker": {
-			in:   "# Brief\n\n" + marker + "\nquoted\n\n" + marker + "\nlast\n",
-			want: "# Brief\n\n" + marker + "\nquoted\n\n" + law + "\n" + marker + "\nlast\n",
-		},
-		"appended without a marker": {
-			in:   "# Brief\nbody\n",
-			want: "# Brief\nbody\n\n" + law,
-		},
-		"a quoted heading is still delivered": {
-			in:   "# Brief\n\n```\n" + head + "\n```\n\n" + marker + "\nlast\n",
-			want: "# Brief\n\n```\n" + head + "\n```\n\n" + law + "\n" + marker + "\nlast\n",
-		},
-	} {
-		f := filepath.Join(t.TempDir(), "brief.md")
-		if err := os.WriteFile(f, []byte(c.in), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if tok, diag := run(strings.ReplaceAll(code, placeholder, f), pluginDir); tok != "ROLES_OK" {
-			t.Fatalf("%s %s: %q (stderr %q)", handoffRel, name, tok, diag)
-		}
-		if b, _ := os.ReadFile(f); string(b) != c.want {
-			t.Errorf("%s %s: got\n%q\nwant\n%q", handoffRel, name, b, c.want)
-		}
-	}
-	for name, root := range failRoots {
-		f := filepath.Join(t.TempDir(), "brief.md")
-		_ = os.WriteFile(f, []byte("# Brief\n"), 0o600)
-		if tok, diag := run(strings.ReplaceAll(code, placeholder, f), root); tok != "ROLES_FAILED" {
-			t.Errorf("%s %s: %q (stderr %q), want ROLES_FAILED", handoffRel, name, tok, diag)
-		}
-		if b, _ := os.ReadFile(f); string(b) != "# Brief\n" {
-			t.Errorf("%s %s changed the brief: %q", handoffRel, name, b)
-		}
+	// /lets:handoff no longer inserts the routes: no ROLES_FAILED snippet, no roles.md in the brief.
+	if hb, err := os.ReadFile(filepath.Join(pluginDir, "commands", "handoff.md")); err != nil {
+		t.Fatal(err)
+	} else if strings.Contains(string(hb), "ROLES_FAILED") || strings.Contains(string(hb), "holds the text of `${CLAUDE_PLUGIN_ROOT}/protocol/roles.md` whole") {
+		t.Error("commands/handoff.md delivers protocol/roles.md again - an external agent cannot use it")
 	}
 
 	// member-run: the routes are copied to a file of their own; the brief is never touched.

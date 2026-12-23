@@ -94,15 +94,11 @@ ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"-{task-id}-idea"*.md 2>/dev/null | head
 If no task found, warn:
 > "No active task detected. Every session needs a task. Create one (the `create-task` skill) or pick from the tracker's `ready` view."
 
-Do not block - continue if user acknowledges.
+Continue without waiting; the warning is the whole gate.
 
 ## Step 3: Clarifying Questions
 
-**Ask questions BEFORE exploration.** Scope must be clear before launching expensive agents.
-
-Based on (goal + task description), identify unknowns that would change the architecture.
-
-Present ALL questions at once - max 5, min 2.
+Settle the scope before launching agents. From the goal, the task description and its comments, find what only the owner can answer and what would change the plan. Ask those questions in one message, five at most. What the code can answer is left to Step 4. Nothing to ask -> state the scope you assume in one or two lines and go on.
 
 Categories to draw from:
 - **Scope**: What's explicitly OUT of scope?
@@ -121,7 +117,7 @@ Before exploring the codebase, I need to clarify scope:
 Answer all at once.
 ```
 
-Wait for user answers before proceeding.
+When you asked, wait for the answers before proceeding.
 
 An answer that is a limit or a working mode for this task (e.g. the "What's explicitly OUT of scope?" answer, "fast, no ceremony", "I'll test it myself") -> record it at once, append-only (tracker protocol loaded in Step 1's block; load it here unless its text is in your current context):
 
@@ -180,10 +176,7 @@ Based on the **feature goal**, **user clarifications**, **project size**, and **
 
 **Guidelines for choosing focus areas:**
 - Each explorer should have a clear, non-overlapping focus
-- Small isolated feature -> 1-2 explorers (e.g., "map existing auth code", "map test patterns")
-- Cross-cutting feature -> 3-5 explorers (e.g., one per module/layer it touches)
-- Large-scale refactor or unclear scope -> 5-10 explorers (one per area of concern)
-- Subagents have a separate rate limit - prefer more exploration when uncertain
+- One explorer per area that can be mapped on its own; a small isolated feature usually needs one
 
 **Confirmation gate:** If planning to launch more than 10 explorers: `{LETS_GATES}` is `strict` -> the question below; otherwise (missing reads as `standard`) -> print `Launching {N} explorers` and launch all.
 
@@ -217,7 +210,6 @@ Explorers: {N}
 2. {focus area 2} - {what this explorer will map}
 ...
 
-> Subagents have a separate rate limit - no cost to your conversation.
 
 Launching...
 ```
@@ -230,7 +222,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text
 
 Open the run: `Skill(skill: "lets:agent-report", args: "op=open command=plan task={task-id} names=explorer-1,...,explorer-N")` (task omitted when none). Each explorer prompt starts with its `REPORT_FILE:` line.
 
-**CRITICAL: Launch ALL explorer agents in a SINGLE message with multiple Task tool calls.**
+Launch ALL explorer agents in a SINGLE message with multiple Task tool calls.
 
 For each focus area, launch one explorer:
 
@@ -431,7 +423,7 @@ OUTPUT:
 )
 ```
 
-**CRITICAL: Launch ALL architect agents in a SINGLE message with multiple Task tool calls.**
+Launch ALL architect agents in a SINGLE message with multiple Task tool calls.
 
 **If any architect fails:** Note which approach failed. If 2+ remain, continue. If only 1 remains, present it and ask user if they want to re-run the failed one or proceed.
 
@@ -569,7 +561,7 @@ AskUserQuestion(
 
 Name the experts' report files first: `Skill(skill: "lets:agent-report", args: "op=add dir={REPORT_DIR} names={comma-separated agent short names}")` when this run already has a `REPORT_DIR`, else `op=open command=plan task={task-id} names=...`. Each prompt carries its `REPORT_FILE:` line right after `ultrathink`.
 
-**CRITICAL: Launch ALL selected agents in a SINGLE message.**
+Launch ALL selected agents in a SINGLE message.
 
 For each expert:
 
@@ -616,7 +608,7 @@ After all experts respond, present findings:
 {consolidated; none -> "none"}
 ```
 
-Then (add the "Ask orchestrator" option per the Orchestrator offer protocol - Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer):
+Then: `{LETS_GATES}` is `strict`, or the evaluation left an open defect or a REQUIRED scope proposal -> the card below. Otherwise the evaluation is clean: print `Evaluation clean - generating the plan` and proceed as **Generate plan**. The card (add the "Ask orchestrator" option per the Orchestrator offer protocol - Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer):
 
 Ask: input
 ```
@@ -648,49 +640,9 @@ Deep-dive discussion to stress-test the architecture before committing to a plan
 
 **This step is opt-in** - user chooses "Discuss" after evaluation. For simple tasks users skip straight to plan generation.
 
-### How It Works
+### How it works
 
-This is a **conversation, not a checklist**. One question or insight at a time, building on user's responses.
-
-### Start with Insights
-
-Open with 2-3 insights derived from exploration + evaluation. Format:
-
-```
-## Let's explore this deeper
-
-**Insight:** {non-obvious implication from the architecture or expert feedback}
-
-**Insight:** {connection the user might not have considered - "X already almost exists because Y"}
-
-**Question:** {probing question that challenges an assumption or surfaces a trade-off}
-```
-
-### Conversation Loop
-
-After each user response:
-
-1. **Acknowledge** - brief, no fluff ("Good point." / "That changes things.")
-2. **Build** - add an insight or connection based on their answer
-3. **Probe** - ask the next question that goes deeper or shifts angle
-
-### Question Types to Draw From
-
-- **Assumption challenges:** "You're assuming X - what if Y instead?"
-- **Edge case probes:** "What happens when Z?"
-- **Trade-off surfacing:** "This gives you A but costs B - is that worth it?"
-- **Scope questions:** "Do you actually need X, or is Y enough for now?"
-- **Integration risks:** "How does this interact with {existing thing from exploration}?"
-- **Future-proofing:** "If requirements change to include X, does this design bend or break?"
-- **User perspective:** "From the end user's view, what changes?"
-
-### What Makes Good Insights
-
-- Connect dots between exploration findings and user's goals
-- Surface things that "almost exist" in the codebase
-- Flag where the architecture diverges from existing patterns (and whether that's intentional)
-- Note when expert feedback contradicts each other
-- Highlight decisions that are easy to change now but expensive later
+Discuss the design with the user. Bring up what they may not have seen: parts that almost exist in the codebase, places where the design departs from existing patterns, contradictions between experts, and decisions that are cheap now and expensive later. Ask only when the answer would change the plan. When the open points are settled, move on.
 
 ### Exit Condition
 
@@ -802,7 +754,7 @@ Expected: {what output looks like}
 
 **Commit:**
 git add {specific files}
-git commit -m "{type}: {message}"
+git commit -m "{subject in the project's commit convention, default `{type}({task-id}): {message}`}" -m "Task: {task-id}"
 
 ---
 
@@ -914,7 +866,7 @@ Want a clean context before executing? Run `/clear` then `/lets:execute` - the t
 
 - **THE PLAN IS THE END OF THIS COMMAND.** After the Plan Ready output, STOP. The next user message - "ok", "approved", "+", a question, an edit request - is about the document, never a go for code. Edit the plan if asked; answer questions; otherwise reply "Plan accepted - run `/lets:execute` when ready." Applies identically to `--fast`.
 - **NEVER write code** outside the plan document in `.lets/plans/`
-- **NEVER skip clarifying questions** (Step 3) - vague input produces vague plans, in fast mode too
+- Step 3 applies in fast mode too: ask what only the owner can answer, or state the assumed scope
 - A phase transition that chooses between options asks; a pure Proceed? asks only at `strict`
 - **NEVER hardcode approach names** like "Minimal/Maximal/Pragmatic" - derive from exploration context
 - **ALL parallel agents in a SINGLE message** - never sequential when parallel is possible

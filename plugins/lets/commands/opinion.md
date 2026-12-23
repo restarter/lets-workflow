@@ -34,29 +34,9 @@ Analyze technical decisions by launching expert agents in parallel. Each agent p
 
 If `--workflow` is present, run the expert fan-out + challenge + synthesis inside a Dynamic Workflow instead of launching agents via the Task tool (Step 4 / 4.6 / 5 happen off-context; only the aggregate returns).
 
-### Choosing the execution path (interactive)
+### Execution path
 
-When `--workflow` was NOT explicitly passed:
-
-- If the `Workflow` tool is **not** available this session -> silently use the standard Task-based path. Do NOT show the option.
-- If the `Workflow` tool **is** available -> Ask: choice - ask via `AskUserQuestion`:
-
-Ask: choice
-```
-AskUserQuestion(
-  questions=[{
-    question: "How should I run this analysis?",
-    header: "Run mode",
-    options: [
-      { label: "Standard (Recommended)", description: "Experts via Task tool - full per-agent opinions visible inline" },
-      { label: "Workflow", description: "Dynamic Workflow - off-context fan-out + challenge, only the recommendation returns" }
-    ],
-    multiSelect: false
-  }]
-)
-```
-
-**Handle response:** Standard -> standard path; Workflow -> treat as if `--workflow` was set (go to `## Workflow Mode` after expert selection); Other -> honor a named path else default to Standard. An explicit `--workflow` flag always wins over this prompt.
+The standard Task-based path runs unless `--workflow` was passed - Dynamic Workflow is opt-in by flag, and no question is asked.
 
 ## Step 2: Select Experts
 
@@ -120,7 +100,6 @@ Selected {N} experts:
 3. {domain agent} - {reason}
 ...
 
-> Subagents have a separate rate limit - no cost to your conversation.
 
 Analyzing...
 ```
@@ -137,7 +116,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text
 
 Open the run: `Skill(skill: "lets:agent-report", args: "op=open command=opinion task={task-id} names={comma-separated agent short names}")` (task omitted when none). Each prompt carries its agent's `REPORT_FILE:` line.
 
-**CRITICAL:** Launch ALL selected agents in a SINGLE message with multiple Task tool calls.
+Launch ALL selected agents in a SINGLE message with multiple Task tool calls.
 
 For each selected agent:
 
@@ -201,7 +180,7 @@ After all agents respond, synthesize:
 
 ```
 **Recommendation:** Option X
-**One-liner:** {why in 10 words or less}
+**One-liner:** {why, in one sentence}
 {if any GAP} Coverage: {ok}/{expected} reports - {name}: no report ({state}), ...
 ```
 
@@ -252,7 +231,7 @@ No route (`protocol/agents.md` `## Team mode` item 7): in a team worktree print 
 
 If the `Workflow` tool is NOT available this session, STOP and tell the user:
 
-> `--workflow` needs Claude Code >= 2.1.154 on a paid plan (Dynamic Workflows is a research preview). Re-run without `--workflow` to use the standard expert flow.
+> `--workflow` needs the Workflow tool, which this session does not have. Re-run without `--workflow` to use the standard expert flow.
 
 Do NOT silently fall back.
 
@@ -307,29 +286,9 @@ If active task found:
 comment-add task=<task-id> body="Decision: {topic}. Chose: {recommended option}. Reason: {1-sentence why}"
 ```
 
-## Rules
-
-- Respond in user's language
-
-## Anti-patterns
-
-- "Both options are valid, you decide"
-- "It depends on your preferences"
-- Over-explaining without concluding
-- Ignoring security implications
-- Perfectionism over pragmatism
-
-## Decision Principles
-
-1. **Simple > Clever** - easier to debug at 3 AM
-2. **Industry standard > Custom** - less maintenance
-3. **Explicit > Implicit** - fewer surprises
-4. **Reversible > Perfect** - can change later
-5. **Working > Elegant** - ship first, refactor later
-
 ## Step 7: Discuss (opt-in)
 
-After presenting the recommendation, offer to explore it deeper. When there is no clear answer (workflow `outcome` is `no_clear_winner` or `challenge_failed`, or the standard panel has no majority), add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer):
+After presenting the recommendation, end on it plus one line: "Want to dig into it? Just ask." - no card. Only when there is no clear answer (workflow `outcome` is `no_clear_winner` or `challenge_failed`, or the standard panel has no majority) show the card below, with the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer):
 
 Ask: input
 ```
@@ -355,18 +314,7 @@ AskUserQuestion(
 
 ### Exploration Loop
 
-Interactive discussion about the recommendation. One question/insight at a time.
-
-After each user response:
-1. **Acknowledge** - brief, no fluff
-2. **Build** - add an insight or connection based on their answer
-3. **Probe** - ask the next question that goes deeper
-
-Question types:
-- Challenge the recommendation: "The agents recommended X, but what about Y?"
-- Probe edge cases: "This works for the common case, but what happens when Z?"
-- Surface hidden trade-offs: "Option A is faster, but does it lock you into W?"
-- Connect to project context: "Given {existing pattern}, does this recommendation still hold?"
+Discuss the recommendation with the user. Challenge it where it is weak, probe edge cases and hidden trade-offs, and connect it to the project's existing patterns. Ask only when the answer would change the recommendation.
 
 When user is satisfied, proceed to Output.
 
@@ -375,6 +323,10 @@ If active task exists, record the discussion outcome:
 ```lets-tracker
 comment-add task=<task-id> body="Decision discussion: {topic}. Explored: {what was discussed}. Conclusion: {final stance}"
 ```
+
+## Rules
+
+- Respond in user's language
 
 ## Output
 

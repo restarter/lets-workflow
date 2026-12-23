@@ -48,7 +48,7 @@ Selectors match `/lets:review`, with two deliberate differences: `--commits` / `
 
 - Delivery modifiers first: `--codex`, `--send [<tab>]` (`<tab>` = the next token when it does not start with `--`: a `term_` handle, an agent name such as `codex` / `antigravity`, or a fragment of the tab title), `--open [<agent>]` (`<agent>` = the next token when it does not start with `--`; default `codex`), the launch mode `--launch-mode <m>`, `--auto` (= `auto`) and `--all-in` (= `all-in`), the brief kind `--execute`, and the relay modifier `--fix`. Strip them, then apply the target rules to the rest.
 - PR URL/number, or `--pr <id-or-url>` -> **PR mode**. `--local` / `--staged` / `--last-commit` / `--branch` / `--commits N` / `--range a..b` -> **local mode**. `--plan [path]` -> **plan mode**. `--file <path>` -> **file mode**.
-- **Host resolution.** A `github.com` URL -> `gh`; a `bitbucket.org` URL -> `bbb`, whose PR number sits in the `/pull-requests/<n>` segment, not github's `/pull/<n>`; a bare number -> `{LETS_PR_FLOW}`. **When `{LETS_PR_FLOW}` is empty** - the normal state outside a LETS project, where the hook emits only four keys - fall through to the forge named by the `origin` URL Step 2 prints. Only when neither names a github or bitbucket host: stop and say a PR hand-off needs one.
+- **Host resolution.** A `github.com` URL -> `gh`; a `bitbucket.org` URL -> `bbb`, whose PR number sits in the `/pull-requests/<n>` segment, not github's `/pull/<n>`; a bare number -> `{LETS_PR_FLOW}`. **When `{LETS_PR_FLOW}` is empty** - the normal state outside a LETS project, where the hook emits no `LETS_PR_FLOW` - fall through to the forge named by the `origin` URL Step 2 prints. Only when neither names a github or bitbucket host: stop and say a PR hand-off needs one.
 - **No argument -> infer, do not ask by default.** Take the target from the user's sentence next to the command ("цих правок" -> the just-committed fixes; "цієї гілки" -> `--branch`; "план" -> `--plan`; "коміта" -> `--last-commit`) and from what just happened in the session. Only when genuinely ambiguous, Ask: input - ask **one** `AskUserQuestion` (header `Target`, `multiSelect: false`) offering Local changes / Branch / Plan / Last commit. Otherwise decide, and name the choice in the closing line.
 - The flag-only targets (`--staged`, `--commits`, `--range`, `--file`) are not in the interactive menu.
 - **Launch mode** (with --open, --codex, or --send - its picker can open a new Codex tab), resolved once: a flag the user typed in this turn beats LETS_LAUNCH_MODE as `lets worktree info --json` reports it (`launch_mode`: `value`, `source`, `valid`); neither, or the call fails (no LETS here) -> `default`. `valid=false` -> `default` and one line "LETS_LAUNCH_MODE=<value> is not default | auto | all-in; launching in default" (with a typed flag the flag applies and the value is only named). Source: the flag, `LETS_LAUNCH_MODE in .lets/.env` (project), `LETS_LAUNCH_MODE in ~/.lets/.env` (user), or `LETS_LAUNCH_MODE unset`. Pass the resolved mode as `--launch-mode <m>` on every Codex launch (the headless and new-tab launches of Step 7) - Go starts what was announced and gated. all-in only by name - never inferred, never a fallback.
@@ -70,7 +70,7 @@ echo "root=$ROOT branch=$(git branch --show-current)"
 echo "head=$(git rev-parse HEAD) $(git log -1 --format=%s)"
 git remote -v | head -2
 case "$GIT_DIR" in *worktrees/*) echo "worktree=yes main_repo=$(git rev-parse --path-format=absolute --git-common-dir | sed 's#/.git$##')";; *) echo "worktree=no";; esac
-git status --short | head -20; echo "dirty_files=$(git status --short | wc -l | tr -d ' ')"
+git status --short; echo "dirty_files=$(git status --short | wc -l | tr -d ' ')"
 # The hook resolves this per-repo, correctly, including in a repo with no LETS. Do NOT add a
 # fallback resolver here: it would mask a config-layer defect for every other consumer of the key.
 MB="{LETS_MERGE_BRANCH}"
@@ -125,7 +125,7 @@ With a typed plan path, compare the plan's `**Task:**` line with the id resolved
 
 ## Scope (hard - from the owner and the plan)
 {scope_block: external}
-<the `## Finding classes and READY` table of `skills/scope-block/SKILL.md`, copied once - the external agent cannot read the skill>
+<the two-column table of the `external` audience in `skills/scope-block/SKILL.md`, copied once - the external agent cannot read the skill>
 
 ## What to review
 <mode-specific: the plan path / the commit list with shas and one-line intent each / the diff range / the PR + fix mapping>
@@ -169,7 +169,7 @@ An execution brief is the plan, cleaned, followed by the contract the agent work
 Implement the plan above, task by task, in order. Skip a task whose heading ends in [DONE] - it is done. After each task run its Verify and compare the output with its Expected. Commit at the plan's commit points and nowhere else.
 
 ## Commit convention
-Subject: <the commit convention this project's instructions declare (CLAUDE.md, .claude/rules/*.md, or a doc they point to), its commit-message rules (subject shape, scope, types, length, one example) copied verbatim by the session that builds this brief - not the rest of that doc; when none is declared: `<type>(<task-id>): <subject>` - type one of feat, fix, refactor, docs, chore, test; imperative; under 50 characters>. Optional body: why, not what. Last line `Task: <task-id>` - always, whatever the subject convention. With no task from Step 4, drop BOTH the task scope and the `Task:` line - never a literal placeholder (the same rule as the commit skill). Stage the files the commit point names, plus a test file a Verify needs that you noted under **Deviation:** - never `git add -A` or `git add .`.
+This convention wins over any commit command written in the plan: take the plan's message as the subject text and fit it to the rules here. Subject: <the commit convention this project's instructions declare (CLAUDE.md, .claude/rules/*.md, or a doc they point to), its commit-message rules (subject shape, scope, types, length, one example) copied verbatim by the session that builds this brief - not the rest of that doc; when none is declared: `<type>(<task-id>): <subject>` - type one of feat, fix, refactor, docs, chore, test; imperative; under 50 characters>. Optional body: why, not what. Last line `Task: <task-id>` - always, whatever the subject convention. With no task from Step 4, drop BOTH the task scope and the `Task:` line - never a literal placeholder (the same rule as the commit skill). Stage the files the commit point names, plus a test file a Verify needs that you noted under **Deviation:** - never `git add -A` or `git add .`.
 
 ## Scope
 Create, change or delete only these files, as the plan says: <the Step 3 scope>. Everything else is out of scope, .lets/ included. The one exception: a test file a Verify needs, noted under **Deviation:**.
@@ -237,7 +237,7 @@ Any `missing` -> append `## Environment` to the contract file ("not found on PAT
 
 ## Step 6: Deliver
 
-Print the brief inside ONE fenced block so it copies cleanly, ending with a `## Division of labour` section that holds the text of `${CLAUDE_PLUGIN_ROOT}/protocol/roles.md` whole - Read it now; the agent the brief is pasted into may not be able to open a file outside the project.
+Print the brief inside ONE fenced block so it copies cleanly, ending with a `## Division of labour` section of these two sentences: "Work alone and report every finding directly; the session that sent this brief verifies each one. Put a question for the owner under 'Needs a decision'." The LETS routes file is not part of the brief - the agent cannot use it.
 
 Then one line naming what was inferred as the target, so the user can correct it. With a delivery flag, skip this step - 7.1 prints the brief.
 
@@ -268,23 +268,7 @@ Write your complete final report to <base>-agent-report.md, then create the empt
 
 Write the brief - the text, not the fence - to `ARTIFACT_FILE` verbatim.
 
-Every brief - review and `--execute` alike - then carries the LETS routes, because the receiving agent never runs `/lets:start`, which loads them. Insert them before the brief's last `## When you finish`, or append them when there is none (`--codex`):
-
-```bash
-F='<ARTIFACT_FILE>'; R="${CLAUDE_PLUGIN_ROOT}/protocol/roles.md"; T="$F.roles.tmp"
-if [ -s "$R" ] && awk -v r="$R" '
-  BEGIN { z = 0 }
-  { l[NR] = $z } /^## When you finish$/ { w = NR }
-  END {
-    for (i = 1; i <= NR; i++) {
-      if (i == w) { while ((getline x < r) > 0) print x; print "" }
-      print l[i]
-    }
-    if (!w) { print ""; while ((getline x < r) > 0) print x }
-  }' "$F" > "$T" && mv -f "$T" "$F"; then echo ROLES_OK; else rm -f "$T"; echo ROLES_FAILED; fi
-```
-
-`ROLES_FAILED` -> stop before printing or sending: name the missing or empty `protocol/roles.md` and `/lets:update`; the brief is not delivered.
+Every brief - review and `--execute` alike - already ends with the two-sentence `## Division of labour` section of Step 6; nothing else is inserted.
 
 Print it in one fenced block as Step 6 would, then one line naming where it goes: `-> <agent> tab <title>` for an open tab, or for a Codex session this command starts the line of Step 1's mode (`<source>` as Step 1 names it):
 
@@ -325,7 +309,7 @@ lets handoff targets --match '<tab>' --json
 - `targets.available=false` -> one line with `targets.reason`, stop.
 - A later round of the same review in this session (the same target, a new brief) goes to the tab the previous round was delivered to - its `send.handle` from that round's result - when `lets handoff targets` still lists it; ask only when it is gone or the user names another tab.
 - A `<tab>` matched exactly one terminal -> take it, ask nothing.
-- A `<tab>` matched no terminal -> one line `no agent tab matched '<tab>'`, then list every tab (`lets handoff targets --json`, no `--match`) and ask below; none at all -> offer only the new Codex tab.
+- A `<tab>` matched no terminal -> one line `no agent tab matched '<tab>'`, then list every tab (`lets handoff targets --json`, no `--match`) and ask below; none at all -> Ask: input - ask in the chat whether to open a new Codex tab (one option is too few for `AskUserQuestion`).
 - With `--execute`, the picker offers the new Codex tab only when Step 1 resolved all-in; otherwise terminals only, and with no terminal at all one line `no agent tab in this worktree - open one, then run the command again`, stop (at all-in with no terminal: the new Codex tab is the one option).
 - Otherwise ask - the first three terminals (newest output first) plus a new Codex tab:
 
