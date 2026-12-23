@@ -2,6 +2,7 @@
 name: research-workflow
 description: Dynamic Workflow asset for /lets:research --workflow. Not auto-triggered - a workflow script invoked via scriptPath by /lets:research. Holds the off-context per-sub-question web research -> per-claim skeptic cross-check -> synthesize chain.
 user-invocable: false
+disable-model-invocation: true
 ---
 
 # research-workflow (Dynamic Workflow asset)

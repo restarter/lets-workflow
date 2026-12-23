@@ -315,8 +315,8 @@ func delegatedContractProblems(f map[string]string) []string {
 	if !strings.Contains(sectionSpan(exec, "### 5-D.9 Completion"), "A group whose `team` is set is never dismissed here") || !strings.Contains(teamImpl, "Execute never dismisses a team group's member") {
 		add("execute never dismisses a team group's member - 5-D.9 and 5-D.4 say so (lets-huhsd)")
 	}
-	if strings.Contains(sectionSpan(exec, "## Step 4.5: Choose Execution Mode"), "--team") {
-		add("Step 4.5: the --team alias is removed (lets-xmhby) - a flag rule names --implementers only")
+	if strings.Contains(sectionSpan(exec, "## Step 4.5: Choose Execution Mode"), "deprecated alias") {
+		add("Step 4.5: the --team alias is removed (lets-xmhby) - an old --team is an unknown flag, named and ignored")
 	}
 	if strings.Contains(exec, "members_scope") {
 		add("the run record must carry no members_scope - no registry scope exists (lets-gbfpd)")
@@ -594,7 +594,7 @@ func TestMemberRun(t *testing.T) {
 		{"5-D.4 dismisses the team member", "execute", "Execute never dismisses a team group's member", "Execute dismisses a team group's member at the end", "never dismisses a team group's member", 1},
 		{"the group drops team", "execute", `"dismissed": false, "team": null, "agent_branch"`, `"dismissed": false, "agent_branch"`, "must carry team", 1},
 		{"completion dismisses the team member", "execute", "A group whose `team` is set is never dismissed here", "A group whose `team` is set is dismissed here", "never dismisses a team group's member", 1},
-		{"--team alias returns", "execute", "`--implementers` (Implementers),", "`--implementers` (Implementers) - `--team` is an alias,", "the --team alias is removed", 1},
+		{"--team alias returns", "execute", "`--implementers` (Implementers),", "`--implementers` (Implementers) - `--team` is a deprecated alias,", "the --team alias is removed", 1},
 		{"solo becomes a default allocation", "execute", "the shape the 4.7 proposal usually picks", "by default one implementer", "usually picks", 1},
 		{"Start gate loses Change the launch plan", "execute", `{ label: "Change the launch plan", `, `{ label: "Adjust", `, "Change the launch plan", 1},
 		{"record drops dismissed", "execute", `"dismissed": false, `, "", "dismissed", 1},

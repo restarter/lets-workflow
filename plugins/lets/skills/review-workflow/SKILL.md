@@ -2,6 +2,7 @@
 name: review-workflow
 description: Internal Dynamic Workflow asset for /lets:review --workflow. Not auto-triggered - it is a workflow script invoked via scriptPath, not a conversational skill. Holds the fan-out -> dedupe -> adversarial-verify -> aggregate chain that runs off-context.
 user-invocable: false
+disable-model-invocation: true
 ---
 
 # review-workflow (Dynamic Workflow asset)

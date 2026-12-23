@@ -2,6 +2,7 @@
 name: opinion-workflow
 description: Internal Dynamic Workflow asset for /lets:opinion --workflow. Not auto-triggered - it is a workflow script invoked via scriptPath, not a conversational skill. Holds the fan-out -> tally -> conditional-challenge -> synthesize chain that runs off-context.
 user-invocable: false
+disable-model-invocation: true
 ---
 
 # opinion-workflow (Dynamic Workflow asset)

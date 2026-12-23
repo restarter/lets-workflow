@@ -2,6 +2,7 @@
 name: backlog-workflow
 description: Dynamic Workflow asset for /lets:backlog review --workflow. Not auto-triggered - a workflow script invoked via scriptPath by /lets:backlog. Holds the off-context ideate -> cluster fan-out over the backlog.
 user-invocable: false
+disable-model-invocation: true
 ---
 
 # backlog-workflow (Dynamic Workflow asset)

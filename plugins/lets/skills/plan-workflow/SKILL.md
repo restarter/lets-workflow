@@ -2,6 +2,7 @@
 name: plan-workflow
 description: PREVIEW Dynamic Workflow asset behind /lets:plan-workflow. Not auto-triggered - a workflow script invoked via scriptPath. The autonomous-planning chain, shipped for cross-project testing before it folds into native /lets:plan.
 user-invocable: false
+disable-model-invocation: true
 ---
 
 # plan-workflow (PREVIEW Dynamic Workflow asset)
