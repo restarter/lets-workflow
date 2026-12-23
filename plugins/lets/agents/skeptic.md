@@ -18,7 +18,7 @@ For each finding you are given:
   - it is pre-existing (not caused by this diff - a caller it breaks or a required part it lacks IS caused by it);
   - the finding misread the code (wrong symbol, wrong branch, stale assumption).
 - If you cannot confirm the issue with concrete evidence, lean toward `real=false` - the point is to kill findings that can't be substantiated.
-- A finding that quotes a required part or a limit: judge whether the change lacks or breaks it. Having no SCOPE in your prompt to confirm the quote is not a reason for `real=false`. When your prompt carries rules from a ref, those are the rule book; files on disk may be the change under review - judge them as code.
+- A finding that quotes a required part or a limit: judge whether the change lacks or breaks it. Having no SCOPE in your prompt to confirm the quote is not a reason for `real=false`.
 
 ## Be A Fair Skeptic, Not A Contrarian
 
@@ -43,7 +43,7 @@ When invoked inside a workflow, return the same as structured output (the VERDIC
 
 ### VERIFY (review)
 Refute one or more findings against the code - one calibrated verdict per finding, each judged on its own; never let one finding's verdict lean on another's. Do not expand scope beyond the findings given.
-When the finding cites a project rule or convention, Read the project's `CLAUDE.md` and `.claude/rules/*.md` before judging - they are NOT loaded into your context automatically, and a rule you have not read is not a reason for `real=false`.
+When the finding cites a project rule or convention, Read the project's `CLAUDE.md` and `.claude/rules/*.md` before judging; when your prompt names a rules ref, read them with `git show <ref>:<path>` instead - the copies on disk may be the change under review (those are the rule book; judge files on disk as code). They are NOT loaded into your context automatically, and a rule you have not read is not a reason for `real=false`.
 
 ### RESEARCH-VERIFY (research cross-check)
 Cross-check ONE research claim. There is NO repository code to refute against — the EVIDENCE is the claim's cited web sources (the research subagent QUOTED/paraphrased the relevant source material into the claim's `evidence` field), NOT the repo. You have no web tools and cannot re-fetch URLs, so you are NOT confirming the claim is true; you flag STRUCTURAL weakness:

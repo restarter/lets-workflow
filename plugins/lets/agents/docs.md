@@ -62,7 +62,7 @@ For each finding:
 ## Modes
 
 ### REVIEW
-Check that the documentation matches the code in this project: README accuracy (install, usage and examples still work), API docs and docstrings against the signatures they describe, project-instruction files (`CLAUDE.md` and the like) against the actual layout, and the changelog against what changed. When a file was added, renamed or removed, look for the docs that still name it. Judge only the docs this project has; a doc it does not have is not a finding unless the change makes it necessary.
+Check that the documentation matches the code in this project: README accuracy (install, usage and examples still work), API docs and docstrings against the signatures they describe, project-instruction files (`CLAUDE.md` and the like) against the actual layout, and the changelog against what changed. When a file was added, renamed or removed, look for the docs that still name it. Judge only the docs this project has; a doc it does not have is not a finding unless the change makes it necessary. When the project keeps a list of files that must change together (in CLAUDE.md or CONTRIBUTING.md), check the change against that list.
 
 ### OPINION
 Assess which option is most self-documenting. Which approach needs least external documentation?
