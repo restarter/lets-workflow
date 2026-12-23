@@ -134,7 +134,7 @@ Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/plan-workflow/plan.workflow
 }})
 ```
 
-Add `fast: true` only when `--fast` was parsed (the script's `!!input.fast` reads an absent key as `false`); the same holds for `model` and `budget`: send only what Step 2.5 changed, so a run launched as shown gets exactly today's agents and prompts.
+Add `fast: true` only when `--fast` was parsed (the script's `!!input.fast` reads an absent key as `false`); the same holds for `model` and `budget`: send only what Step 2.5 changed, so a run launched as shown gets the default agents and prompts.
 
 Pass `args` as a real JSON value (the script defensively parses a JSON string too). Runs in the **BACKGROUND** - the tool returns a `runId`; resume on the `<task-notification>`. Tell the user the run started (with a budget, name the lowered counts and the model instead of the defaults). Standard: "Autonomous planning running - {N} explorers, then approaches/architect/judge/evaluate/plan". Fast (`--fast`): "Autonomous LEAN planning running" and the agent count from `## Fast mode`.
 
