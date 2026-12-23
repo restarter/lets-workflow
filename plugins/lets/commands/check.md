@@ -361,6 +361,7 @@ Without `--fix`, skip. Inline: check spawns no subagent (fact 1 in What This Is 
 ### Issues
 {Only if found; numbered across tiers; a `recurring cause` first, marked - `skills/scope-block/SKILL.md` `## Finding classes and READY`}
 1. [{TIER}][Tag] **file:line** {issue} - {fix suggestion}
+{N more [SUGGESTION]s left out}   (only when N > 0)
 
 ### Scope proposals
 {Only if any; numbers continue; REQUIRED first (`REQUIRED (lead-checked, not verified)`, with its consequence), RECOMMENDED one line with its size}
@@ -387,6 +388,7 @@ If `--json` was provided, emit a structured object instead of the console report
   "mode": "check-local",
   "verdict": "REVIEW",
   "findings_count": 2,
+  "suggestions_omitted": 0,
   "findings": [
     {
       "id": 1,

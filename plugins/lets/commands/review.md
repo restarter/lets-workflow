@@ -131,9 +131,9 @@ gh pr diff <PR>
 
 ### PR context: the description AND the discussion (PR mode, ALWAYS)
 
-Three different things, and the scope is only one of them: the scope says what was **supposed** to be built, the PR body says what the author **claims** they built, the discussion records what people have **already said** about it. A reviewer wants all three - not least to see where they disagree. Until now the body reached the agents only as a fallback when the spec failed to resolve, and the discussion never reached them at all.
+Three different things, and the scope is only one of them: the scope says what was **supposed** to be built, the PR body says what the author **claims** they built, the discussion records what people have **already said** about it. A reviewer wants all three - not least to see where they disagree.
 
-The discussion is what stops a fresh review re-reporting a finding that was raised, fixed and verified weeks ago. On this repo's PR #2 the three inline comments on `commands/done.md:236` are one thread: the finding, then "Fixed in 4c0192b", then "Verified fixed".
+The discussion is what stops a fresh review re-reporting a finding that was raised, fixed and verified weeks ago.
 
 **Gather all of it.** On GitHub that is three sources, and the obvious call returns barely half:
 
@@ -143,7 +143,7 @@ The discussion is what stops a fresh review re-reporting a finding that was rais
 
 Paginate all three - the default page is 30, so a busy PR truncates in silence. Use the host's own CLI: `gh` here. **On Bitbucket** it is simpler: a single `bbb pr comments` call returns general AND inline comments together (inline carry path, line and reply threading, so threads rebuild in order), and Bitbucket has no separate review-envelope object - so it is ONE source, not three, and the "skip empty review bodies" trap above is github-only. That call fetches one page (up to 100); for a busier PR, page through `bbb raw /pullrequests/<n>/comments` following `.next`.
 
-Measured on PR #2: `5 + 1 + 3 = 9` texts, where `gh pr view --json comments` alone returns 5. The failure is silent in both directions - the naive call looks like it worked, and counting the empty review envelopes inflates the total instead.
+The failure is silent in both directions - the naive call looks like it worked, and counting the empty review envelopes inflates the total instead.
 
 **If the discussion is large** - more than ~40 items or ~12000 chars - ask before spending the context on it. **Never when `--json` is set:** a programmatic caller cannot answer, and `/lets:github-pr` invokes this command that way, so the question would hang the run. Under `--json` take **inline + review bodies** silently - the anchored parts, the ones that stop a finding being re-reported - and say in the output that the rest was omitted. This is the same exemption Step 2.5's gate carries; **every** question this command can raise needs one.
 
@@ -258,7 +258,7 @@ PLAN=""
 [ -n "$PLAN" ] && echo "PLAN CANDIDATE: $PLAN"
 ```
 
-**A plan file can be a superseded revision, or another task's.** Take the newest whose `**Task:**` line names this task (the scope-block skill's `## Inputs` rule) and **say which one you took** - `lets-yobxe` had two, and its rev 1 proposed a design that was explicitly rejected. Naming the file is what lets the user notice.
+**A plan file can be a superseded revision, or another task's.** Take the newest whose `**Task:**` line names this task (the scope-block skill's `## Inputs` rule) and **say which one you took** - naming the file is what lets the user notice.
 
 Build the options from what was actually found, in this order, and drop any whose candidate is missing:
 
@@ -755,7 +755,7 @@ Construct the `args` object:
 ```
 {
   agents: [ { name: "compliance" }, { name: "security" }, ... ],  // selected agent short-names (no "lets:" prefix)
-  mode: "PR-42" | "local-review" | "branch-review" | "file",
+  mode: "PR-42" | "local-review" | "branch-review" | "file",   // "file" is reported as `local-review` in the JSON output
   projectRoot: "{LETS_PROJECT_ROOT from LETS Config}",
   claudeMd: "{CLAUDE.md content gathered in Step 3}",
   changedFiles: "{changed-file list with stats, or single path for --file}",
@@ -884,8 +884,6 @@ a genuine issue. Calibrate confidence to your evidence.
 The `{omit-when: not pr-mode OR no rules ref}` directives above the rules-source lines omit that line outside PR mode and when no rules ref resolved (`NO RULES REF`), because it would point at rules that are not there.
 
 The `omit-when` directive inside the fence governs it, and now governs ONE slot - `{scope_block: verify}` renders the block and its verify line together, so neither can be left behind pointing at a SCOPE that is not there. The PR half is why: there the scope is the PR author's own task or their own plan file, so it is their account of their own work either way.
-
-The directive is written as a token rather than a sentence on purpose. Markdown has no identifiers, so a guard over this rule can only key on text - and a sentence-shaped rule breaks its guard on any reword, which is precisely the brittleness this file's tests were built to avoid. A short `{key: value}` marker is stable under rewording of everything around it.
 
 **The PR CONTEXT block NEVER goes to a skeptic** - not the description, not the discussion, under any flag. It is written entirely by the author of the code under judgement and by people commenting on it, and a skeptic's only output is `real`, which the drop rule consumes deterministically. One "we agreed to ignore this" in a thread would delete the finding with no human in the loop. Reviewers get it because they can weigh it and still report; a verifier cannot. Same reasoning as the spec rule above, and for the same reason there is no flag: PR mode is derived, not remembered.
 
