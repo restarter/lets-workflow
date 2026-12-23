@@ -123,6 +123,9 @@ func fixContractProblems(f map[string]string) []string {
 	}
 
 	// lets-wc4oy: the fix design by cause, owned once here.
+	if !strings.Contains(f["rules"], "fix per cause at the owning boundary, designed before the first edit") {
+		add("lets-rules.md must carry the core rule: review feedback is fixed per cause, designed before the first edit")
+	}
 	if !strings.Contains(f["check"], "no architect offer") {
 		add("check.md must say its --fix design stays inline with no architect offer")
 	}
@@ -343,6 +346,7 @@ func TestApplyFixes(t *testing.T) {
 		{"a failed report retried inline", "skill", "nothing is reverted, never an inline retry", "then inline", "no inline retry"},
 		{"check --fix edits inline only", "check", `Skill(skill: "lets:member-run", args: "op=route command=check roles=implementer fallback=inline")`, "", "check.md --fix must route"},
 		{"handoff --fix edits inline only", "handoff", `Skill(skill: "lets:member-run", args: "op=route command=handoff roles=implementer fallback=inline")`, "", "handoff.md --fix must route"},
+		{"rules drop the per-cause line", "rules", "fix per cause at the owning boundary, designed before the first edit", "x", "core rule"},
 		{"check offers the architect too", "check", "no architect offer", "an architect offer", "no architect offer"},
 		{"architect routed without apply=member", "skill", "with `apply=member` (the caller's route answered `TEAM on`)", "In a team worktree", "with `apply=member` (the caller's route answered `TEAM on`)"},
 		{"architect route call dropped", "skill", "op=route command=<source> roles=architect fallback=one-shot", "x", "op=route command=<source> roles=architect fallback=one-shot"},
