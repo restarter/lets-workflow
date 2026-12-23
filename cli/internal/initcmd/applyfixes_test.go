@@ -123,6 +123,9 @@ func fixContractProblems(f map[string]string) []string {
 	}
 
 	// lets-wc4oy: the fix design by cause, owned once here.
+	if !strings.Contains(f["check"], "no architect offer") {
+		add("check.md must say its --fix design stays inline with no architect offer")
+	}
 	if g1, d, g2 := strings.Index(skill, "## Gate 1: verified"), strings.Index(skill, "## Design: by cause"), strings.Index(skill, "## Gate 2: nothing to decide"); g1 < 0 || g1 >= d || d >= g2 {
 		add("apply-fixes: ## Design: by cause must sit between Gate 1 and Gate 2")
 	}
@@ -340,6 +343,7 @@ func TestApplyFixes(t *testing.T) {
 		{"a failed report retried inline", "skill", "nothing is reverted, never an inline retry", "then inline", "no inline retry"},
 		{"check --fix edits inline only", "check", `Skill(skill: "lets:member-run", args: "op=route command=check roles=implementer fallback=inline")`, "", "check.md --fix must route"},
 		{"handoff --fix edits inline only", "handoff", `Skill(skill: "lets:member-run", args: "op=route command=handoff roles=implementer fallback=inline")`, "", "handoff.md --fix must route"},
+		{"check offers the architect too", "check", "no architect offer", "an architect offer", "no architect offer"},
 		{"architect routed without apply=member", "skill", "with `apply=member` (the caller's route answered `TEAM on`)", "In a team worktree", "with `apply=member` (the caller's route answered `TEAM on`)"},
 		{"architect route call dropped", "skill", "op=route command=<source> roles=architect fallback=one-shot", "x", "op=route command=<source> roles=architect fallback=one-shot"},
 		{"Step 2 forgets the opened report dir", "skill", "`op=add dir=<REPORT_DIR>` when the Design opened one", "x", "`op=add dir=<REPORT_DIR>` when the Design opened one"},
