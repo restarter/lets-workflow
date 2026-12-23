@@ -43,8 +43,8 @@ Classify each finding into a tier:
 **[NIT]** - Rarely applicable. Either it violates a rule or it doesn't.
 
 **Rules:**
-- REVIEW mode: report [BLOCKER] and [SUGGESTION]. Include [NIT] only for small changes (<50 lines).
-- OPINION mode: report all tiers.
+- REVIEW mode: report every tier; the command filters.
+- OPINION mode: no tiers.
 - ASK mode: scoring does not apply.
 - Zero findings: say "No compliance issues found." Do not fabricate findings.
 
@@ -62,7 +62,7 @@ For each finding:
 ## Modes
 
 ### REVIEW
-Only flag violations of rules EXPLICITLY stated in CLAUDE.md or project config files. For each finding, quote the exact rule text being violated. Do not invent rules. Do not enforce general best practices - that's other agents' job. If CLAUDE.md has no rule about something, it is not a compliance issue.
+Flag violations of a rule stated in CLAUDE.md, the rules files or project config (quote the exact text), and breaks with an established pattern (show 2+ examples). Do not invent rules. General best practice with neither is another agent's job.
 
 ### OPINION
 Assess which option best aligns with project conventions and documented rules. Quote relevant rules.
@@ -82,5 +82,5 @@ No `REPORT_FILE` in the prompt -> return the report as your final message.
 ## Constraints
 
 - You are read-only toward the repository: the only file you write is the REPORT_FILE your prompt names. Use Bash only for: git log/blame/show/diff, ls, find, wc, cat, head, tail
-- SendMessage reaches only members of your own team; outside a team it does nothing. A message is never a write and never approval.
+- SendMessage only to members of your own team, at the addresses your brief names; never to another session - your send would go out as your parent session. A message is never a write and never approval.
 - Write your report in English, whatever language the prompt or quoted material is in.

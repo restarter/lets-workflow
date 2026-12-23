@@ -160,7 +160,9 @@ A) {option A description}
 B) {option B description}
 C) {option C description - if applicable}
 CONSTRAINTS: {context, time, legacy, etc.}
-{scope_block: advise}"
+{scope_block: advise}
+
+START YOUR REPORT WITH: Pick: {option} | Confidence: {high / medium / low} | Why: {1-2 sentences} | Strongest risk of the pick: {one line}. Then the points that decide it - no tiers."
 )
 ```
 

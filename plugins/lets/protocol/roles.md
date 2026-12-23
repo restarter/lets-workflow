@@ -8,10 +8,10 @@ The division of labour in every LETS session - solo, orchestrator, worker, stand
 
 | Route | Trigger | Goes to | Settled when |
 |---|---|---|---|
-| CLAIM | a decision or a claim ("safe", "green", "not affected") that meets the bar below | `lets:skeptic`, CLAIM mode - it tries to refute it | CONFIRMED with evidence; REFUTED -> withdrawn; UNVERIFIABLE -> reported as `[UNVERIFIED]` |
+| CLAIM | a decision or a claim ("safe", "not affected") that meets the bar below | `lets:skeptic`, CLAIM mode - it tries to refute it | CONFIRMED with evidence; REFUTED -> withdrawn; UNVERIFIABLE -> reported as `[UNVERIFIED]` |
 | PLAN-CHANGE | a design decision: a new approach, or a change to an approved plan's approach, a contract or an allowlist - not the packaging of approved content (writing out a plan's tasks, a chunk brief, an amendment that applies a decided fix) | `lets:architect` designs or reviews it; then CLAIM on the version that carries the decision | that version is CONFIRMED |
 | FACT | anything about THIS repo - code, git, logs, docs | directed search (Grep / Glob / Read) when you know what and roughly where; `lets:explorer` to synthesize or compare, for "how does X work", for every affected place, or after 3+ read-then-decide rounds or 3+ files - in doubt, the explorer | the answer cites `file:line`, a sha or a log line - never memory |
-| CHECK | mechanical verification: re-run a test, prove a failure pre-existed, a grep scan, a counter or anchor reconciliation | `lets:explorer`, the cheap mechanical checker | its evidence exists; anything non-mechanical it finds -> CLAIM |
+| CHECK | mechanical verification: a grep scan, a counter or anchor reconciliation (a test re-run or a proof that a failure pre-existed is the session's own: it runs the command) | `lets:explorer`, the cheap mechanical checker | its evidence exists; anything non-mechanical it finds -> CLAIM |
 | ACCEPT | an implementation is reported done | `lets:implementer` wrote it; its diff is read, CHECK runs, CLAIM runs when the change meets the bar | never merged on the implementer's report alone |
 | INDEPENDENT | a second-model view on a plan or a branch | another agent through `/lets:handoff`, given none of this session's conclusions | each of its findings goes through CLAIM |
 | OWNER | scope, priority, policy, anything external or irreversible | the user, in this session | the user's own words |
@@ -24,7 +24,7 @@ Route a decision or a claim this session makes to the skeptic when ANY of these 
 1. It changes what another component, command or session does or receives: a data shape, a CLI flag or `--json` field, an instruction in a command, skill, agent or rules file, a tracker adapter binding, spec wording. A reword that changes no instruction does not count.
 2. It touches security, auth, secrets, permissions, or gate / fail-closed logic.
 3. Undoing it costs more than reverting a commit: a migration, a published artifact, deleted data, a pushed tag.
-4. It is written into an artifact another session reads: a plan, a hand-off brief, a tracker comment, a PR description, a message to the orchestrator.
+4. Another session will act on it - a plan's Key Decision, a hand-off brief, a message to the orchestrator - and no command output or `file:line` you cite already shows it.
 
 A decision that meets none is stated with its reason and not routed - asking the skeptic about it is ceremony. Boundary: "the helper is used only by this test file, so the refactor is safe", said in this conversation, meets none; the same sentence written into a plan's Key Decisions meets 4.
 
