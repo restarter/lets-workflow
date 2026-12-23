@@ -84,7 +84,7 @@ AskUserQuestion(questions=[{ question: "These fixes span {N} causes - have an ar
 ```
 Your recommendation first with `(Recommended)`; at `minimal` it runs. Other -> honor a named path, else the recommendation.
 
-**Architect** - team worktree: `Skill(skill: "lets:member-run", args: "op=route command=<source> roles=architect fallback=one-shot")` first; a `member` / `spawn` line gets the brief below and is read with `op=receive` as `protocol/agents.md` `## Team mode` does (the architect is chosen here, mid-run, so this skill routes it - unlike the implementer, which the caller routes). Name the report: `Skill(skill: "lets:agent-report", args: "op=open command=<source> task={task-id} names=architect-fix")`. The architect brief - the one brief for an architect checking a fix design; `/lets:review-round` Step 3 sends this same prompt with its theme designs as DESIGN and the round's files as SCOPE LIST:
+**Architect** - with `apply=member` (the caller's route answered `TEAM on`): `Skill(skill: "lets:member-run", args: "op=route command=<source> roles=architect fallback=one-shot")` first; a `member` / `spawn` line gets the brief below and is read with `op=receive` as `protocol/agents.md` `## Team mode` does (the architect is chosen here, mid-run, so this skill routes it - unlike the implementer, which the caller routes). Without it (`TEAM off`, `--solo`): the one-shot below. Name the report: `Skill(skill: "lets:agent-report", args: "op=open command=<source> task={task-id} names=architect-fix")`. The architect brief - the one brief for an architect checking a fix design; `/lets:review-round` Step 3 sends this same prompt with its theme designs as DESIGN and the round's files as SCOPE LIST:
 
 ```
 Task(

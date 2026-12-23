@@ -217,6 +217,9 @@ var applyFixesDesignNeedles = []string{
 	"remedies still your own words",
 	"Collect exactly what was dispatched",
 	"`/lets:review-round` Step 3 sends this same prompt",
+	"with `apply=member` (the caller's route answered `TEAM on`)",
+	"op=route command=<source> roles=architect fallback=one-shot",
+	"Without it (`TEAM off`, `--solo`): the one-shot below",
 }
 
 // applyFixesDesignOutside are the design's hooks in the other sections.
@@ -224,6 +227,7 @@ var applyFixesDesignOutside = []struct{ section, needle string }{
 	{"## Step 1: Decide - before any edit", "Run Gate 1, then `## Design: by cause`, then Gate 2"},
 	{"## Step 3: Report", "`Cause | Owning fix | Findings`"},
 	{"## Step 3: Report", "one line per finding"},
+	{"## Step 2: Apply", "`op=add dir=<REPORT_DIR>` when the Design opened one"},
 	{"## Input", "`{task-id}` below is the task the caller resolved"},
 }
 
@@ -336,7 +340,9 @@ func TestApplyFixes(t *testing.T) {
 		{"a failed report retried inline", "skill", "nothing is reverted, never an inline retry", "then inline", "no inline retry"},
 		{"check --fix edits inline only", "check", `Skill(skill: "lets:member-run", args: "op=route command=check roles=implementer fallback=inline")`, "", "check.md --fix must route"},
 		{"handoff --fix edits inline only", "handoff", `Skill(skill: "lets:member-run", args: "op=route command=handoff roles=implementer fallback=inline")`, "", "handoff.md --fix must route"},
-		{"Design moves after Gate 2", "skill", "## Design: by cause", "## Design-moved", "between Gate 1 and Gate 2"},
+		{"architect routed without apply=member", "skill", "with `apply=member` (the caller's route answered `TEAM on`)", "In a team worktree", "with `apply=member` (the caller's route answered `TEAM on`)"},
+		{"architect route call dropped", "skill", "op=route command=<source> roles=architect fallback=one-shot", "x", "op=route command=<source> roles=architect fallback=one-shot"},
+		{"Step 2 forgets the opened report dir", "skill", "`op=add dir=<REPORT_DIR>` when the Design opened one", "x", "`op=add dir=<REPORT_DIR>` when the Design opened one"},
 		{"design loses the crutch test", "skill", "remove the cause, or only make this instance pass", "x", "remove the cause, or only make this instance pass"},
 		{"design allows a local patch", "skill", "never a local patch in its place", "x", "never a local patch in its place"},
 		{"a row is confirmed on any member", "skill", "`CONFIRMED` only when every member is", "`CONFIRMED` when any member is", "`CONFIRMED` only when every member is"},
@@ -381,6 +387,25 @@ func TestApplyFixes(t *testing.T) {
 		drop{"report drops the Design table", "skill", "`Cause | Owning fix | Findings`", "x", "`Cause | Owning fix | Findings`"},
 		drop{"apply=member sends twice", "skill", "Then read it with `op=receive`", "Then `Skill(skill: \"lets:member-run\", args: \"op=next scope=<team> name=<name>\")`. Then read it with `op=receive`", "exactly one initial dispatch"},
 	)
+	t.Run("Design moves after Gate 2", func(t *testing.T) {
+		sk := files["skill"]
+		a, b := strings.Index(sk, "## Design: by cause\n"), strings.Index(sk, "## Gate 2: nothing to decide\n")
+		c := strings.Index(sk, "## Step 1: Decide - before any edit")
+		if a < 0 || b < a || c < b {
+			t.Fatal("mutant cannot apply: section anchors not in order")
+		}
+		mutated := make(map[string]string, len(files))
+		for k, v := range files {
+			mutated[k] = v
+		}
+		mutated["skill"] = sk[:a] + sk[b:c] + sk[a:b] + sk[c:]
+		for _, problem := range fixContractProblems(mutated) {
+			if strings.Contains(problem, "between Gate 1 and Gate 2") {
+				return
+			}
+		}
+		t.Error("reordering Design after Gate 2 produced no ordering problem")
+	})
 	for _, m := range drops {
 		t.Run(m.name, func(t *testing.T) {
 			if !strings.Contains(files[m.key], m.old) {
