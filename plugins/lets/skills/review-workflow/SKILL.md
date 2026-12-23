@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # review-workflow (Dynamic Workflow asset)
 
-This folder is the **reference example** of the Dynamic Workflow asset standard (see `CLAUDE.md` -> "Dynamic Workflow assets"). It is NOT a conversational skill: `review.workflow.js` is executed by the `Workflow` tool, invoked from `/lets:review`'s Workflow Mode via:
+This folder is the **reference example** of the Dynamic Workflow asset standard (authoring standard: `CONTRIBUTING.md` "### Add a Dynamic Workflow asset" in the LETS source repository, github.com/restarter/lets-workflow). It is NOT a conversational skill: `review.workflow.js` is executed by the `Workflow` tool, invoked from `/lets:review`'s Workflow Mode via:
 
 ```
 Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/review-workflow/review.workflow.js", args })

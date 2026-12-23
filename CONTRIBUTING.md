@@ -248,7 +248,7 @@ Update these files:
 | Any `commands/*.md` or `skills/*/SKILL.md` that **offers the orchestrator** | Loads `Skill(skill: "lets:protocol-orchestrator-offer")` at the offer (see "## Rules layers") and follows its Act shape (an "Ask orchestrator" option + a `Skill(lets:orc, verb=ask footer=none)` handler + re-show the gate) or its Nav shape (a `- **Orchestrator offer (Nav)**` handle line; `/lets:orc ask` only in a LETS box or on a handle line) - never a restated rule, never a fifth option. `TestOrcLint` (`cli/internal/cli/orc_lint_test.go`) enforces it; a file that only REFERENCES `/lets:orc` goes into its `orcOfferExempt` list. |
 | Any `commands/*.md` or `skills/*/SKILL.md` that **runs a tracker verb or needs protocol detail** | Loads `Skill(skill: "lets:protocol-tracker")` before its first ```` ```lets-tracker ```` block, and Reads `${CLAUDE_PLUGIN_ROOT}/protocol/<topic>.md` at the step that needs worktree / peers / handoff / agent-dispatch detail - each "unless its text is in your current context" (see "## Rules layers"). `TestProtocolLint` (`cli/internal/cli/protocol_lint_test.go`) enforces it. |
 | Any `commands/*.md` or `skills/*/SKILL.md` that **writes a file under `.lets/plans`, `.lets/reviews`, `.lets/sessions` or `.lets/handoffs`** | Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=<kind> ext=<ext> [task=<id>]")` and write to the echoed `ARTIFACT_FILE` VERBATIM; register a new `<kind>` in `skills/artifact-path/SKILL.md`'s kinds table. Never `date`+`ls` a path by hand - `.lets/` is one symlinked dir shared by every worktree, and a hand-built name overwrote another session's file (lets-05c4s). Go-owned state files (`.task-*`, `peers/*.role`, `cache/released-*`) are exempt: they are not artifacts, and markdown writes them only through their owner's CLI. So are transient `.lets/cache/peer-msg/<msgid>.txt` handoffs (0700 directory) of a v0.10.0 caller: created by the deprecated `lets peers frame`, consumed by the deprecated `lets peers tell` (or `ask-ro --msgid`); nothing in the plugin writes them any more - `/lets:hub` passes its ask-ro question as a `.lets/cache/ask-ro-<session6>.txt` `--question-file`. |
-| Adding a **Dynamic Workflow asset** (a `Workflow`-tool script) | Follow `## Dynamic Workflow Assets (authoring standard)` in `CLAUDE.md`. Ship as `skills/<name>-workflow/` (`<name>.workflow.js` + `user-invocable: false` `SKILL.md`); invoke from the command via `Workflow({scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/<name>-workflow/<name>.workflow.js", args})`; obey the 6 conventions + runtime must-obey list; validate via a live smoke test (no committed unit test — runtime-blocked); degrade gracefully when an `agentType` can't resolve. `skills/review-workflow/` is the reference example. |
+| Adding a **Dynamic Workflow asset** (a `Workflow`-tool script) | Follow "### Add a Dynamic Workflow asset" below. Ship as `skills/<name>-workflow/` (`<name>.workflow.js` + `user-invocable: false` `SKILL.md`); invoke from the command via `Workflow({scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/<name>-workflow/<name>.workflow.js", args})`; obey the 6 conventions + runtime must-obey list; validate via a live smoke test (no committed unit test — runtime-blocked); degrade gracefully when an `agentType` can't resolve. `skills/review-workflow/` is the reference example. |
 
 ### Command output requirements
 
@@ -346,6 +346,44 @@ Command bodies invoke verbs via ` ```lets-tracker ` blocks (never inline `bd`); 
 ### Add a worktree launcher
 
 A launcher is a Go package plus a cobra subcommand, not a file on disk: `cli/internal/<name>cmd/` (copy `tmuxcmd`: JSON envelope, typed exit codes, never hard-fails, a `//go:build unix` implementation and a stub), registered in `cli/internal/cli/root.go`. Add the value to `letsconfig.ShippedLaunchers` AND to the reverse list in `TestShippedLaunchers_MatchSubcommands` (the test pins both directions), add a `case` to `notifycmd` so gate notifications reach it, and give `/lets:worktree create` its step (C3.5, or an earlier step when the launcher creates the worktree itself, like Orca's C0). An optional launcher stays opt-in: nothing looks for its binary unless `LETS_LAUNCHER` names it.
+
+### Add a Dynamic Workflow asset
+
+A LETS command that orchestrates many agents can run them inside a Claude Code **Dynamic Workflow** (the `Workflow` tool) instead of the Task tool, so per-agent output stays off-context and only the aggregate enters the conversation. `skills/review-workflow/` is the **reference example**. Consumers, all opt-in through `--workflow`:
+
+- `/lets:review --workflow` - the reference example.
+- `/lets:opinion --workflow` (the `opinion-workflow` skill) - a CONDITIONAL adversarial-challenge stage; reuses the selected `lets:*` experts as cross-critics.
+- `/lets:backlog review --workflow` (the `backlog-workflow` skill) - Review-mode Phase 3 fan-out + Phase 4 aggregate off-context, NO Web Research stage (backlog review grounds in the project's own profile, so omitting web keeps the `--workflow` path equivalent to the standard Task path).
+- `/lets:research --workflow` (the `research-workflow` skill) - in-context decompose, then off-context per-sub-question web research (DEFAULT web subagent, not a `lets:*` agent - they lack web tools) → per-claim `lets:skeptic` cross-check → synthesize; the citations ARE the output. Mirrors review's find→verify (per-claim skeptic, additive flag-never-drop); the skeptic pass compares each claim against its siblings to flag contradictions (no separate deterministic pass).
+
+`/lets:plan-workflow` ships the autonomous planning chain as a standalone **PREVIEW** command (dogfood across projects before folding into native `/lets:plan --workflow` - lets-jsw00). A `--fast` lever runs it lean (~7 agents vs ~15-25; collapse upstream panels + skip the heavy plan-review pass, quick plan-check kept), distinct from native `/lets:plan --fast` (orchestrator-only, no subagents). `/lets:plan`'s equivalent of the other `--workflow` paths is the standalone `/lets:plan-workflow` PREVIEW.
+
+**When a workflow is worth it.** A single fan-out that immediately hands back to a user gate is barely more than Task subagents - the workflow earns its keep only with a **multi-stage off-context chain** (fan-out -> reduce -> verify/judge -> aggregate) with NO user checkpoint between stages. Every checkpoint forces intermediate results back into context and breaks the off-context win. So: want to steer each step -> use Task subagents; want autonomous multi-stage off-context -> use a workflow.
+
+**Layout & naming.** A workflow ships as a skill folder: `plugins/lets/skills/<name>-workflow/` holding `<name>.workflow.js` (the `.workflow.js` suffix is the marker) + `SKILL.md` (`user-invocable: false`; documents the `args` contract and states "this is a workflow asset invoked via `scriptPath`, not auto-triggered"). It is NOT a conversational skill - it is never `Skill()`-invoked.
+
+**Invocation contract.** The command builds `args`, then `Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/<name>-workflow/<name>.workflow.js", args })`, then persists the returned aggregate. `${CLAUDE_PLUGIN_ROOT}` is substituted at command-load time (the markdown carries the literal path). Script = static logic; `args` = all per-run data. The workflow runs in the **background** (returns a `runId`; the command flow resumes on the completion `<task-notification>`).
+
+**The 6 file sections** (canonical order): META (`export const meta`, pure literal) · ARGS (defensive parse) · SCHEMAS · pure logic · prompts · orchestration -> `return`.
+
+**6 conventions** (every workflow file):
+1. Defensive `args` parse first line: `const input = typeof args === 'string' ? JSON.parse(args) : (args || {})` (the runtime may deliver `args` as a JSON string).
+2. `agentType: "lets:<name>"` to reuse plugin agents - never duplicate an agent's logic in the script.
+3. `schema` wherever structured output feeds aggregation (forces StructuredOutput even when the agent's own format is markdown).
+4. args = dynamic data, script = static logic.
+5. `meta.phases` titles match the `phase()` calls.
+6. Keep-in-sync comment vs the command's prose spec - logic that exists in BOTH a no-workflow path (prose) and the JS lives twice; mark it.
+
+**Runtime must-obey** (empirically verified - lets-odo4o):
+- No filesystem - the script returns data; the command persists files.
+- No sibling `import`/`require` - all logic stays inline (`await import('./x.js')` fails).
+- No `Date.now()` / `Math.random()` / `new Date()`.
+- Top-level `await`/`return` are used (the runtime wraps the body) - so the file is NOT Node-importable and has no clean unit test. Validate behavior with a live smoke test; verify pure-logic correctness by a deterministic check of a copy if needed.
+- `agent({agentType})` resolves against the agents loaded at **session start** - a newly-added plugin agent is unavailable until the next session/reload. Make the script degrade gracefully when an agent can't resolve (e.g. a failed verifier -> keep the finding, flag it; never crash, never silently treat as done).
+
+**Model + stage budget (plan-workflow only).** `/lets:plan-workflow` shows a Step 2.5 budget panel before launch and passes `model` (one model for every spawned agent, via `agentOpts`) and `budget` (per-stage caps, via `capStage`) in `args`; the script can only lower a stage, clamps each value to MIN/MAX, and reports `counts.budget.drops` on every return. `agent({model})` overriding an agent type's own pin (`lets:explorer` -> `sonnet`) is verified live. It stays local to plan-workflow because only `plan.workflow.js` hardcodes its stage counts - review/opinion/backlog/research already receive their agent lists in `args`, backlog launches without a gate by design, and review's verify pass must stay mode-independent. Extract a shared budget skill when a second command gets a concrete budget request; `planbudget_test.go` pins the wiring (every `agent(` in `agentOpts(`, every fan-out through `capStage(`, every return with `budget: budgetOut()`, a panel row per stage).
+
+**`scriptPath` confirmed** to load an arbitrary plugin-path file (not only session-dir scripts). Reusable runtime facts also live in `bd memories` (key `claude-code-workflow-runtime-constraints-*`).
 
 ### Exit-code ranges per package
 
