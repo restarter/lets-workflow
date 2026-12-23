@@ -63,7 +63,7 @@ AskUserQuestion(
 **Handle response:**
 - **Local changes** -> local mode with `git diff`
 - **Branch** -> local mode, diffing against the base the Step 2 guards resolve and print (run them first)
-- **Last commit** -> local mode with `git diff HEAD~1`
+- **Last commit** -> local mode with `git diff HEAD~1 HEAD`
 - **Plan** -> skip to Plan Review section
 - **Other** (free text) -> treat as PR number or URL, use PR mode (host resolved above)
 
@@ -203,13 +203,16 @@ git diff
 git diff --staged
 
 # Last commit
-git diff HEAD~1
+git diff HEAD~1 HEAD
+
+# New files `git diff` does not show: name them in the review
+git ls-files --others --exclude-standard
 
 # Full branch vs the resolved base (three-dot, merge-base diff) - $BASE is what the guards print
 git diff $BASE...HEAD
 ```
 
-For `--branch` mode, run these guards first. **If any guard prints output, STOP the entire command, surface that message to the user, and skip remaining steps** — bash `exit` only terminates the spawned shell, not the orchestrator's command flow.
+For `--branch` mode, run these guards first. **On success the block prints one `BASE:` line. If it prints anything else, stop the entire command, surface that message to the user, and skip remaining steps** — bash `exit` only terminates the spawned shell, not the orchestrator's command flow.
 
 ```bash
 [ -z "{LETS_MERGE_BRANCH}" ] && echo "LETS_MERGE_BRANCH is not configured. Edit .lets/.env or run /lets:init." && exit
@@ -217,18 +220,10 @@ CURRENT=$(git branch --show-current)
 [ "$CURRENT" = "{LETS_MERGE_BRANCH}" ] && echo "On {LETS_MERGE_BRANCH} - nothing to review against itself." && exit
 # Resolve the diff base and PRINT it - each Bash call is a fresh shell, so a variable set here is
 # gone by the next fence; every command below uses the printed BASE, not the branch name.
-# Prefer the remote-tracking ref. In a worktree setup the LOCAL merge-branch is stale by
-# construction: it is checked out in the main repo and only moves when someone pulls there, so
-# diffing against it silently widens the review with commits that are already merged. The fetch
-# deliberately has NO refspec - `git fetch origin X:X` REFUSES while X is checked out in another
-# worktree, which in a project that uses worktrees it always is.
-if git rev-parse -q --verify "origin/{LETS_MERGE_BRANCH}" >/dev/null 2>&1; then
-  git fetch --quiet origin "{LETS_MERGE_BRANCH}" 2>/dev/null
-  BASE="origin/{LETS_MERGE_BRANCH}"
-else
-  git rev-parse --verify "{LETS_MERGE_BRANCH}" >/dev/null 2>&1 || { echo "Neither '{LETS_MERGE_BRANCH}' nor 'origin/{LETS_MERGE_BRANCH}' exists - nothing to diff against. Run: git fetch origin {LETS_MERGE_BRANCH}"; exit; }
-  BASE="{LETS_MERGE_BRANCH}"
-fi
+# Go resolves it (fetch with its own deadline, the one base policy: the remote copy of the merge
+# branch, never the stale local one that a worktree setup leaves behind) and returns its sha.
+BASE=$(lets worktree base --json 2>/dev/null | sed -n 's/.*"sha": *"\([0-9a-f]*\)".*/\1/p' | head -1)
+[ -z "$BASE" ] && echo "Cannot resolve a base for {LETS_MERGE_BRANCH} - run: lets worktree base --json" && exit
 [ "$(git rev-list --count $BASE..HEAD)" = "0" ] && echo "Branch has no commits ahead of $BASE." && exit
 echo "BASE: $BASE"
 ```
@@ -525,7 +520,7 @@ The test-the-command-then-run-it shape is deliberate: `git show X | head` exits 
 cat CLAUDE.md 2>/dev/null | head -200
 
 # Get changed file list
-git diff --name-only  # (or --staged, HEAD~1, or $BASE...HEAD for --branch)
+git diff --name-only  # (or --staged, HEAD~1 HEAD, or $BASE...HEAD for --branch)
 ```
 
 For `--branch` mode, also surface the commit list and stat so the reviewing agents see branch scope:

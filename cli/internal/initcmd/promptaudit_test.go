@@ -253,3 +253,42 @@ func TestPromptAuditWorkerCommand(t *testing.T) {
 		t.Error("mutant: the old gh pr create line was not caught")
 	}
 }
+
+// Task 6: review and check diff the last COMMIT (HEAD~1 HEAD, not the working tree against its
+// parent), and the --branch guard says what a successful run prints.
+func lastCommitProblems(rel, src string) []string {
+	var bad []string
+	for i := strings.Index(src, "HEAD~1"); i >= 0; {
+		rest := src[i+len("HEAD~1"):]
+		if !strings.HasPrefix(rest, " HEAD") {
+			bad = append(bad, rel+": HEAD~1 without ` HEAD` - it would diff the working tree against the parent")
+		}
+		j := strings.Index(rest, "HEAD~1")
+		if j < 0 {
+			break
+		}
+		i += len("HEAD~1") + j
+	}
+	if strings.Contains(src, "If any guard prints output") {
+		bad = append(bad, rel+": the guard sentence says to stop on any output, and success prints a BASE: line")
+	}
+	if !strings.Contains(src, "prints one `BASE:` line") {
+		bad = append(bad, rel+": the guard sentence does not name the BASE: line")
+	}
+	return bad
+}
+
+func TestPromptAuditLastCommitAndGuard(t *testing.T) {
+	for _, rel := range []string{"commands/review.md", "commands/check.md"} {
+		src := readPlugin(t, rel)
+		for _, p := range lastCommitProblems(rel, src) {
+			t.Error(p)
+		}
+		if len(lastCommitProblems(rel, src+"\ngit diff HEAD~1\n")) == 0 {
+			t.Errorf("mutant: `git diff HEAD~1` in %s was not caught", rel)
+		}
+		if len(lastCommitProblems(rel, strings.Replace(src, "On success the block prints one `BASE:` line.", "If any guard prints output", 1))) == 0 {
+			t.Errorf("mutant: the old guard sentence in %s was not caught", rel)
+		}
+	}
+}

@@ -527,7 +527,7 @@ func TestBranchGuardsAreIdentical(t *testing.T) {
 			}
 			found = true
 			seen[file] = strings.TrimSpace(f)
-			for _, need := range []string{`BASE="origin/{LETS_MERGE_BRANCH}"`, `echo "BASE: $BASE"`} {
+			for _, need := range []string{"lets worktree base --json", `echo "BASE: $BASE"`} {
 				if !strings.Contains(f, need) {
 					t.Errorf("%s: --branch guards no longer resolve and print the diff base (%q) - a worktree's local merge-branch is stale by construction, so the diff would include already-merged work", file, need)
 				}
@@ -906,7 +906,8 @@ func TestReviewNeverCreatesWorktree(t *testing.T) {
 				continue
 			}
 			scanned++
-			if worktreeMention.MatchString(line) {
+			// `lets worktree base` only reads the base the branch guard diffs against; it creates nothing.
+			if worktreeMention.MatchString(strings.ReplaceAll(line, "lets worktree base --json", "")) {
 				t.Errorf("commands/review.md: bash line %d creates a worktree - review must never create one: %s", i+1, trimmed)
 			}
 		}
