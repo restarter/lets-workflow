@@ -292,3 +292,64 @@ func TestPromptAuditLastCommitAndGuard(t *testing.T) {
 		}
 	}
 }
+
+// Task 7: plan-workflow tells the planner the plan shape and the rules; the chunk brief names
+// the deferred Verify; opinion asks for a rationale, not "reasoning".
+func planShapeProblems(src string) []string {
+	var bad []string
+	i := strings.Index(src, "const PLAN_SHAPE")
+	if i < 0 {
+		return []string{"plan.workflow.js: PLAN_SHAPE is gone"}
+	}
+	shape := src[i:]
+	if j := strings.Index(shape, "\n\n"); j > 0 {
+		shape = shape[:j]
+	}
+	for _, need := range []string{"### Task N:", "**Files:**", "**Commit:**", "READ FIRST"} {
+		if !strings.Contains(shape, need) {
+			bad = append(bad, "plan.workflow.js: PLAN_SHAPE lost "+need)
+		}
+	}
+	for _, fn := range []string{"function planPrompt(", "function planReviewPrompt(", "function revisePrompt("} {
+		k := strings.Index(src, fn)
+		if k < 0 {
+			bad = append(bad, "plan.workflow.js: "+fn+" not found")
+			continue
+		}
+		body := src[k:]
+		if e := strings.Index(body, "\n}\n"); e > 0 {
+			body = body[:e]
+		}
+		if !strings.Contains(body, "${PLAN_SHAPE}") {
+			bad = append(bad, "plan.workflow.js: "+fn+" does not carry ${PLAN_SHAPE}")
+		}
+	}
+	if strings.Contains(src, "claudeMd") {
+		bad = append(bad, "plan.workflow.js: claudeMd is back - nothing uses it")
+	}
+	return bad
+}
+
+func TestPromptAuditPlanWorkflow(t *testing.T) {
+	js := readPlugin(t, "skills/plan-workflow/plan.workflow.js")
+	for _, p := range planShapeProblems(js) {
+		t.Error(p)
+	}
+	exec := readPlugin(t, "commands/execute.md")
+	if !strings.Contains(exec, "\nDEFERRED VERIFY:") {
+		t.Error("commands/execute.md: the chunk brief lost the DEFERRED VERIFY: line")
+	}
+	if strings.Contains(readPlugin(t, "skills/opinion-workflow/opinion.workflow.js"), "reasoning") {
+		t.Error("opinion.workflow.js: the schema asks for `reasoning` again - use `rationale`")
+	}
+	// mutants: a planPrompt without ${PLAN_SHAPE}
+	k := strings.Index(js, "function planPrompt(")
+	e := k + strings.Index(js[k:], "\n}\n")
+	mut := js[:k] + strings.Replace(js[k:e], "${PLAN_SHAPE}", "", 1) + js[e:]
+	if len(planShapeProblems(mut)) == 0 {
+		t.Error("mutant: a planPrompt without ${PLAN_SHAPE} was not caught")
+	}
+	if strings.Contains(strings.ReplaceAll(exec, "\nDEFERRED VERIFY:", "\nX:"), "\nDEFERRED VERIFY:") {
+		t.Error("mutant: a brief without the DEFERRED VERIFY: line still passes")
+	}
+}

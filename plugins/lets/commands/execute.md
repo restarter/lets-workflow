@@ -572,6 +572,7 @@ TASKS:
 {the chunk's ### Task sections verbatim, each **Commit:** block removed - its message is COMMIT MESSAGE where the agent commits; in `solo` this session commits after review}
 CHUNK CHECKS: run them from the repository root before your report, once - the chunk's Verify tests as ONE batched run where the runner allows (one test invocation, one container start), not red/green per task unless the plan's Verify asks for a red run; a failing one is never `complete`:
 {the Step 4 CHUNK CHECKS, one per line}
+DEFERRED VERIFY: {the Verify commands of these tasks that Step 4 deferred to Step 5-F, one per line, or none} - the lead runs these after the last chunk. Do not run them; they do not count against `complete`.
 Never run a FINAL CHECKS command - the lead runs those once on the final head; whatever Step 4 put in CHUNK CHECKS (a project rule may put a gate there) runs.
 PROJECT RULES: read the repository's CLAUDE.md before editing.
 In an execute run, send nothing to other agents; your report file is your only output channel.

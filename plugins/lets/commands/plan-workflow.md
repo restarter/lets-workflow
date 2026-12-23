@@ -1,6 +1,6 @@
 ---
 description: PREVIEW (experimental) - autonomous /lets:plan via a Dynamic Workflow. Shipped standalone to dogfood across projects and gather edits before folding the chain into native /lets:plan.
-argument-hint: "[goal] [--fast]"
+argument-hint: "[task-id] [goal] [--fast]"
 ---
 
 # Autonomous Plan (PREVIEW workflow)
@@ -13,7 +13,7 @@ Autonomous whole-command planning: you give a GOAL + a RUBRIC up front; the work
 
 ## Step 0: Resolve & claim (spawn entry)
 
-If the argument is an explicit **task id** - a single token matching the ACTIVE tracker's id shape per the **detect-task** convention (beads: `<prefix>-<alphanum>[.N]`; a numeric-id tracker: a pure-numeric id; do NOT hardcode the beads regex on a non-beads project) - rather than a free-text goal - as the autonomous pipeline launches it (`/lets:plan-workflow <id>` into a fresh worktree) - resolve-and-claim per the **detect-task** convention: treat the id as authoritative and, if the tracker's `show` reports `<id>` not `in_progress`, `Skill(skill: "lets:take-task", args: "<id>")` to claim it (the spawn-time entry claim is AUTO-MODE-exempt - see `detect-task/SKILL.md`). Then derive the GOAL for Step 1 from the task title + description + the comments that change what is asked (read them all; the rule of scope-block `## Inputs` item 5, the newer one wins). A free-text goal argument skips this step (no claim). `--orc` is stripped per the detect-task convention before the task-id test.
+Strip a `--fast` token anywhere in the argument first (lean mode for this run, see `## Fast mode`): the strip happens before the task-id match, so `<task-id> --fast` still resolve-and-claims, and only the remainder is tested against the id shape. If that remainder is an explicit **task id** - a single token matching the ACTIVE tracker's id shape per the **detect-task** convention (beads: `<prefix>-<alphanum>[.N]`; a numeric-id tracker: a pure-numeric id; do NOT hardcode the beads regex on a non-beads project) - rather than a free-text goal - as the autonomous pipeline launches it (`/lets:plan-workflow <id>` into a fresh worktree) - resolve-and-claim per the **detect-task** convention: treat the id as authoritative and, if the tracker's `show` reports `<id>` not `in_progress`, `Skill(skill: "lets:take-task", args: "<id>")` to claim it (the spawn-time entry claim is AUTO-MODE-exempt - see `detect-task/SKILL.md`). Then derive the GOAL for Step 1 from the task title + description + the comments that change what is asked (read them all; the rule of scope-block `## Inputs` item 5, the newer one wins). A free-text goal argument skips this step (no claim). `--orc` is stripped per the detect-task convention before the task-id test.
 
 ## Pipeline-state marker (spawn-claimed runs only)
 
@@ -42,7 +42,7 @@ fi
 
 ## Step 1: Goal + Rubric
 
-Parse the goal from the argument (or, for a spawn-claimed task, from its title + description + the comments that change what is asked (read them all; the rule of scope-block `## Inputs` item 5, the newer one wins); else ask "What are we planning?"). Strip a `--fast` token anywhere in the argument if present (sets lean/fast mode for this run); the remainder is the goal OR the task id. The strip happens at INITIAL argument parsing - BEFORE Step 0's task-id pattern match - so `/lets:plan-workflow <task-id> --fast` (the natural autonomous-pipeline invocation) still resolve-and-claims: only the flag-stripped remainder is tested against the active tracker's id shape (Step 0). Mirror how native `/lets:plan` strips `--fast` - but note the two flags mean DIFFERENT things (see `## Fast mode` below).
+Parse the goal from the argument (or, for a spawn-claimed task, from its title + description + the comments that change what is asked (read them all; the rule of scope-block `## Inputs` item 5, the newer one wins); else ask "What are we planning?"). The goal OR the task id is the argument remainder after Step 0's `--fast` strip.
 
 Gather the **RUBRIC** - the steering criteria that REPLACE the interactive picks of native `/lets:plan`. Ask the user (free text, or a short list):
 - What does "good" look like here? (priority order: simplicity / performance / consistency / minimal-blast-radius / ...)
@@ -60,7 +60,7 @@ Gather the **RUBRIC** - the steering criteria that REPLACE the interactive picks
 
 ```bash
 LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
-cat "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null | head -150
+head -c 8000 "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null
 ```
 
 Detect the active task (`detect-task` skill) for context. From goal + rubric + CLAUDE.md derive:
@@ -130,14 +130,13 @@ Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/plan-workflow/plan.workflow
   model: "opus",         // ONLY when Step 2.5 changed the model - omit for the session model
   budget: { judges: 1 }, // ONLY the stages Step 2.5 lowered - omit the key when nothing changed
   scopeBlock: "{the rendered build+judge SCOPE block, or empty}",
-  projectRoot: "{LETS_PROJECT_ROOT}",
-  claudeMd: "{CLAUDE.md content from Step 2}"
+  projectRoot: "{LETS_PROJECT_ROOT}"
 }})
 ```
 
-When `--fast` was parsed in Step 1, add `fast: true` to `args`; omit the key entirely on default runs (the script's `!!input.fast` reads an absent key as `false`). The same holds for `model` and `budget`: send only what Step 2.5 changed, so a run launched as shown gets exactly today's agents and prompts.
+Add `fast: true` only when `--fast` was parsed (the script's `!!input.fast` reads an absent key as `false`); the same holds for `model` and `budget`: send only what Step 2.5 changed, so a run launched as shown gets exactly today's agents and prompts.
 
-Pass `args` as a real JSON value (the script defensively parses a JSON string too). Runs in the **BACKGROUND** - the tool returns a `runId`; resume on the `<task-notification>`. Tell the user the run started (with a budget, name the lowered counts and the model instead of the defaults). Standard: "Autonomous planning running - {N} explorers, then approaches/architect/judge/evaluate/plan". Fast (`--fast`): "Autonomous LEAN planning running - 1 explorer over a merged area, 1 architect to propose approaches, 1 architect for the top-ranked approach, 1 judge, 1 evaluator, 1 planner, then a quick plan-check (heavy review pass skipped) - ~7 agents vs ~15-25."
+Pass `args` as a real JSON value (the script defensively parses a JSON string too). Runs in the **BACKGROUND** - the tool returns a `runId`; resume on the `<task-notification>`. Tell the user the run started (with a budget, name the lowered counts and the model instead of the defaults). Standard: "Autonomous planning running - {N} explorers, then approaches/architect/judge/evaluate/plan". Fast (`--fast`): "Autonomous LEAN planning running" and the agent count from `## Fast mode`.
 
 ## Step 4: On completion
 
@@ -145,9 +144,9 @@ Aggregate: `{ plan_markdown, delivered_approach, diverged_from_winner, divergenc
 
 - **Anti-silent-fail:** if `error` is set, or `plan_markdown` is null, or `counts.explorers === 0` -> surface the failure plainly, do NOT fabricate a plan; offer a re-run (optionally with an adjusted rubric).
 - **Judge<->plan divergence:** if `diverged_from_winner` is true, say so PROMINENTLY - the judged `winner` was overridden by the Plan stage after the Evaluate findings (`divergence_reason`); the plan implements `delivered_approach`, not `winner`. Do not present `winner` as the delivered design.
-- **Fast-mode cost + caveat:** if `counts.mode === 'fast'` (the `mode` field lives inside `counts` on every return - error and success alike), state the agent-count delta (~7 vs ~15-25 standard) AND surface two trade-offs prominently: (1) the plan got the LIGHT check only - Plan Check ran (report its `check_verdict`), but the heavy Plan Review pass was skipped (`refinement_log.review_skipped === true`); weigh your approval accordingly. (2) Only the FIRST (rubric-best-ranked) approach was architected and judged - the others in `approaches[]` were proposed but NOT evaluated; do not present them as considered-and-rejected. If `decision_log.forced === 'single-candidate'`, note the judge errored and the lone candidate was taken by fallback.
+- **Fast-mode cost + caveat:** if `counts.mode === 'fast'` (the `mode` field lives inside `counts` on every return - error and success alike), state the lean agent count (`## Fast mode`) AND surface two trade-offs prominently: (1) the plan got the LIGHT check only - Plan Check ran (report its `check_verdict`), but the heavy Plan Review pass was skipped (`refinement_log.review_skipped === true`); weigh your approval accordingly. (2) Only the FIRST (rubric-best-ranked) approach was architected and judged - the others in `approaches[]` were proposed but NOT evaluated; do not present them as considered-and-rejected. If `decision_log.forced === 'single-candidate'`, note the judge errored and the lone candidate was taken by fallback.
 - **Budget:** when `counts.budget.drops` is non-empty, print it verbatim under the decision log (every clamp and every dropped explorer, approach, judge, evaluator or reviewer). A dropped approach was proposed but never architected or judged - do not present it as considered-and-rejected. When `refinement_log.review_skip_reason` or `refinement_log.check_skip_reason` is `budget`, say that pass was skipped by the budget and weigh approval as for a fast run. When `counts.budget.model` is set, name the model the run used.
-- Save `plan_markdown` wrapped in the STOP banner. The workflow's planner/refine agents return the bare plan; the banner is applied HERE, at save time, so a refine pass can never drop it. **Keep in sync:** the two banner lines are byte-identical to `plan.md` Step 9 Plan Format - change both or neither. Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=plan ext=md task={id}")` (same naming contract as `/lets:plan` - task-scoped, `-vN` on collision) and Write to the echoed `ARTIFACT_FILE` VERBATIM. Content = banner header line, blank line, plan_markdown, blank line, `---`, blank line, banner footer line:
+- Save `plan_markdown` wrapped in the STOP banner. The workflow's planner/refine agents return the bare plan; the banner is applied HERE, at save time, so a refine pass can never drop it. **Keep in sync:** the two banner lines are byte-identical to `plan.md` Step 9 Plan Format - change both or neither. When a task id is known, add a `**Task:** <id>` line to the plan's title block first (the planner is not given the id; `/lets:execute`'s ownership check reads that line). Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=plan ext=md task={id}")` (same naming contract as `/lets:plan` - task-scoped, `-vN` on collision) and Write to the echoed `ARTIFACT_FILE` VERBATIM. Content = banner header line, blank line, plan_markdown, blank line, `---`, blank line, banner footer line:
   ```
   > **STOP - THIS PLAN IS NOT A GO.** Execute it ONLY through `/lets:execute` (the typed command - or a delegated run's Start gate - is the only code-write approval). NEVER implement this plan directly. "ok" / "approved" / a review verdict on this document is NOT a request to write code.
   > **REMINDER: do not start writing code from this plan. The user runs `/lets:execute` when ready - nothing happens before that.**
