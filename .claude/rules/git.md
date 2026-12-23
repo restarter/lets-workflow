@@ -14,13 +14,7 @@ Claude: [only now commits]
 
 ## Commit Process
 
-```bash
-git status          # Review changes (before staging)
-git add <files>     # Prefer specific files over `-A` to avoid secrets/cruft
-git status          # Verify staging
-git commit -m "..."
-git status          # Confirm clean state
-```
+Use `/lets:commit` (see the end of this file); it reviews `git status` before staging, stages specific files (never `-A`, which sweeps in secrets and cruft) and commits.
 
 ## Commit Message Format
 
@@ -55,8 +49,7 @@ Task: lets-sds
 ```
 refactor(lets-q9bx7): emit Local Config explainer in hook output
 
-Values and their semantics now travel together; eliminates drift risk
-between rules-channel and hook-channel.
+Values and their semantics now travel together; eliminates drift risk between rules-channel and hook-channel.
 
 Task: lets-q9bx7
 ```
