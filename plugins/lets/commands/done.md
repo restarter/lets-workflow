@@ -86,7 +86,7 @@ A PR **holds HEAD** when its head is HEAD (an abbreviated hash: a prefix of HEAD
 | Forge CLI | Then |
 |---|---|
 | `gh` / `bbb` not installed, or `gh` not logged in | No lookup - continue. Nothing can open a PR without it; Step 8's own check offers local merge or cancel. |
-| A lookup that ran and failed, came back incomplete or unreadable, or cannot tell a PR's source repository - or origin's push URL does not parse into owner/name, or origin has more than one push URL | **STOP before any push:** "Could not get every PR of this branch from {GitHub / Bitbucket} - nothing pushed. Fix the lookup and re-run `/lets:done`." A failed lookup never reads as "no PR" - the lookup never answers "no PR" by failing. |
+| A lookup that ran and failed, came back incomplete or unreadable, or cannot tell a PR's source repository - or origin's push URL does not parse into owner/name, or origin has more than one push URL | **STOP before any push:** "Could not get every PR of this branch from {GitHub / Bitbucket} - nothing pushed. Fix the lookup and re-run `/lets:done`." A failed lookup never reads as "no PR". |
 | Answered, complete | The decision table below. |
 
 Decision over the PRs the lookup kept - first matching row wins, so an open PR always wins. Carry the outcome, the PR number and its URL to Steps 5, 6, 8 and 9:
@@ -642,12 +642,10 @@ Runs only after the owner answered Step 6's Merge question with **Finish** (or t
 Use `$LETS_MERGE_BRANCH` from LETS Config for target branch.
 
 ```bash
-git checkout {LETS_MERGE_BRANCH}
-git merge <branch>
-git branch -d <branch>
+git checkout {LETS_MERGE_BRANCH} && git merge <branch> && git branch -d <branch>
 ```
 
-The merge fails (conflicts) -> stop here with git's message: do not delete the branch and do not close the task.
+The merge fails (conflicts) -> stop here with git's message: the merge is left in progress on {LETS_MERGE_BRANCH} - name `git merge --abort` (or resolve it) to the user; do not delete the branch and do not close the task.
 
 After merge - when Step 3 chose **PR only, keep open**, skip the `close` and say the task stays open (the merge was the user's pick; only the close is skipped):
 ```lets-tracker

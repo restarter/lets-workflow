@@ -528,7 +528,7 @@ AskUserQuestion(
 )
 ```
 
-On `error.kind=unpushed_commits` (exit 21) ask separately — these are commits, not just dirty files:
+On `error.kind=unpushed_commits` (exit 21) ask separately — these are commits, not just dirty files (on a detached HEAD the Force remove description says no branch keeps the commits):
 
 Ask: gate destroy
 ```
@@ -545,7 +545,7 @@ AskUserQuestion(
 )
 ```
 
-On either **Force remove**, retry with `--force`. It skips both checks, so after a dirty approval name in one line any commits that are only local (`git -C <path> log @{u}.. --oneline`; no upstream: `git -C <path> log HEAD --not --remotes --oneline`) before the retry. On a detached HEAD no branch keeps the commits: say so in the question. On `error.kind=worktree_not_found`, exit cleanly. On `error.kind=worktree_external`, the worktree lives outside `.worktrees/` (an Orca workspace): tell the user to archive it in Orca (which runs `lets worktree release`) or run `lets worktree release` inside it, and stop.
+On either **Force remove**, retry with `--force`. It skips both checks, so after a dirty approval name in one line any commits that are only local (`git -C <path> log @{u}.. --oneline`; no upstream: `git -C <path> log HEAD --not --remotes --oneline`) before the retry. On `error.kind=worktree_not_found`, exit cleanly. On `error.kind=worktree_external`, the worktree lives outside `.worktrees/` (an Orca workspace): tell the user to archive it in Orca (which runs `lets worktree release`) or run `lets worktree release` inside it, and stop.
 
 Removal is routed by the worktree's creator record (`lets worktree creator`), checked before the nets and before `--force`:
 
