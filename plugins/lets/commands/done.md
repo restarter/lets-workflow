@@ -9,9 +9,7 @@ Complete the current task. Document work, create PR or merge locally, close in t
 
 **This is NOT session end.** Use `/lets:end` to end a session. `/lets:done` finishes a TASK. **`--end`** (its only argument) finishes the task, then runs `/lets:end` in place of Step 9's Next step question (Step 9 **`--end`**); every gate before that asks as written. When this run stops - before Step 9 (Cancel, Fix first, Keep working, a STOP, a HARD-FAIL), or at a Step 9 **Merge & close** whose merge does not reach `MERGED` (queued, failed) - `/lets:end` does not run, and the run's last line is `--end skipped: done stopped at <where>`.
 
-> **Convention used in this file (per CLAUDE.md "Naming Convention: LETS_*"):**
-> - `{LETS_FOO}` placeholder inside ` ```bash ` snippets AND AskUserQuestion strings - the orchestrator substitutes the literal value before running / before the tool call. Required because Bash tool calls are fresh shells (`$LETS_FOO` unset) and AskUserQuestion renders strings literally.
-> - `$LETS_FOO` in prose and section headings only - read-only reference to the LETS Config inject. Do NOT use `$LETS_FOO` in bash blocks or AskUserQuestion strings - it silently produces wrong commands or a literal `$LETS_FOO` in the rendered question.
+> **Convention:** `{LETS_FOO}` inside ```bash snippets AND AskUserQuestion strings is substituted by the orchestrator before the call (a Bash call is a fresh shell, so `$LETS_FOO` is unset there); `$LETS_FOO` only in prose and headings.
 
 > **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
 
@@ -362,11 +360,7 @@ Next steps: Step 9 (cards at `strict`, a Nav box otherwise).
 
 ## Step 7: Document in the Tracker
 
-Add completion comment to the task. **MANDATORY:** the `Claude session: $CLAUDE_CODE_SESSION_ID` line MUST appear in the comment between `## Completed` and `### Commits` — don't drop it. `$CLAUDE_CODE_SESSION_ID` is the Bash subprocess env var Claude Code injects (see CLAUDE.md → "Claude Code session identity"); bash expands it inside the heredoc at runtime (the body is written to a temp file, submitted via the `comment-add` verb's `body-file=`), so the tracker receives the literal session UUID. No pre-assignment / template substitution needed.
-
-**Self-contained bash** — computes `RANGE` locally so the comment body is correct regardless of whether Step 4's `START` is still in scope (each Bash tool call is a fresh shell — no cross-Step env). Range from the task's `start:` boundary (uniform, with the same ancestry guard as Step 4); falls back to `$LETS_MERGE_BRANCH..HEAD` on a feature/worktree branch when no `start:` is recorded (on trunk Step 4 already aborted if it was empty). Git operations use bash `$(...)` substitution; only the narrative fields stay as orchestrator-filled `{...}` templates.
-
-The bash block computes the body to a temp file; the `comment-add` verb then submits it via `body-file=` (`lets:protocol-tracker` "Bodies" - no multi-line value crosses into the block; the orchestrator fills the `{...}` narrative fields before running):
+Add completion comment to the task. The block below computes the comment body into a temp file, and the `comment-add` verb submits it via `body-file=` (`lets:protocol-tracker` "Bodies"; the orchestrator writes the narrative parts through a quoted heredoc). `RANGE` is recomputed here because each Bash call is a fresh shell; it runs from the task's `start:` boundary and falls back to `$LETS_MERGE_BRANCH..HEAD` when none is recorded.
 
 ```bash
 LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
@@ -380,23 +374,21 @@ else
   RANGE="{LETS_MERGE_BRANCH}..HEAD"
 fi
 mkdir -p "$LETS_PROJECT_ROOT/.lets/cache"
-cat > "$LETS_PROJECT_ROOT/.lets/cache/comment-<task-id>.md" <<EOF
-## Completed $(date +%Y-%m-%d)
-
-Claude session: $CLAUDE_CODE_SESSION_ID
-
-### Commits
-$(git log $RANGE --oneline)
-
-### Summary
+BODY="$LETS_PROJECT_ROOT/.lets/cache/comment-<task-id>.md"
+{
+  printf '## Completed %s\n\nClaude session: %s\n\n### Commits\n' "$(date +%Y-%m-%d)" "$CLAUDE_CODE_SESSION_ID"
+  git log $RANGE --oneline
+  printf '\n### Summary\n'
+} > "$BODY"
+cat >> "$BODY" <<'EOF'
 {1-2 sentence overview of what was done}
 
 ### Key decisions
 - {any important choices made during this task}
 
 ### Files changed
-$(git diff --stat $RANGE)
 EOF
+git diff --stat $RANGE >> "$BODY"
 ```
 
 ```lets-tracker

@@ -132,15 +132,13 @@ Write the session-level snapshot that bootstraps the next `/lets:start`, via the
 
 ### 3b. Progress comment (only when "Post progress" was picked)
 
-**If "Post progress" was picked in Step 2** (3a passed `pointer=off`): write the `## Session progress` comment. **MANDATORY:** the `Claude session: $CLAUDE_CODE_SESSION_ID` line MUST appear between `## Session progress` and `### Range` (bash expands the env var at runtime in the heredoc, so the tracker gets the literal UUID). The commit LIST is intentionally dropped (git owns it); keep a range pointer. End the comment with a `### Snapshot` line pointing at 3a's file - this IS the task-side pointer, so do NOT also write a standalone one. The bash block writes the body to a temp file; the `comment-add` verb submits it via `body-file=` (`lets:protocol-tracker` "Bodies" - the orchestrator fills the `{...}` narrative fields first):
+**If "Post progress" was picked in Step 2** (3a passed `pointer=off`): write the `## Session progress` comment, with the `Claude session: $CLAUDE_CODE_SESSION_ID` line between `## Session progress` and `### Range`. The commit LIST is intentionally dropped (git owns it); keep a range pointer. End the comment with a `### Snapshot` line pointing at 3a's file - this IS the task-side pointer, so do NOT also write a standalone one. The bash block writes the body to a temp file; the `comment-add` verb submits it via `body-file=` (`lets:protocol-tracker` "Bodies"); the orchestrator fills the `{...}` narrative fields in the quoted heredoc first:
 
 ```bash
 LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel); mkdir -p "$LETS_PROJECT_ROOT/.lets/cache"
-cat > "$LETS_PROJECT_ROOT/.lets/cache/progress-<task-id>.md" <<EOF
-## Session progress $(date +%Y-%m-%d)
-
-Claude session: $CLAUDE_CODE_SESSION_ID
-
+BODY="$LETS_PROJECT_ROOT/.lets/cache/progress-<task-id>.md"
+printf '## Session progress %s\n\nClaude session: %s\n\n' "$(date +%Y-%m-%d)" "$CLAUDE_CODE_SESSION_ID" > "$BODY"
+cat >> "$BODY" <<'EOF'
 ### Range
 {RANGE_DESC}
 
