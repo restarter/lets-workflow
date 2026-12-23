@@ -1,6 +1,6 @@
 ---
 description: Talk to a named LETS peer session (alias of /lets:orc with a target)
-argument-hint: "<name> <ask|ping|read|tell|who> [text]"
+argument-hint: "<name> <ask|ping|read|tell> [text]"
 ---
 
 # Peer

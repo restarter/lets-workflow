@@ -29,9 +29,9 @@ Use `/lets:note` when you want to add extra context that doesn't fit those flows
 
 **If `--session` (aliases `--snapshot`, `--pre-compact`, `--compact`) is passed** -> run **Session Snapshot Mode** (below) INSTEAD of Steps 3-4: no type prompt, produce ONE recovery-grade snapshot. Do NOT run Step 1's interactive task prompt - the `session-snapshot` skill owns task detection (file-primary: ambiguity -> file only, no prompt), keeping this byte-identical to `/lets:end --session`. Then show the output below, NOT the generic Output box (no separate verify - the skill returns the path + task id, and `/lets:end` likewise just delegates and stops).
 
-**If `--team` is passed** -> run **Team Note Mode** (below) INSTEAD of Steps 1-6: no task is needed and none is prompted for, no tracker verb runs. Then show its output, NOT the generic Output box.
+**If `--team` is passed** -> run **Team Note Mode** (below) INSTEAD of Steps 1-5: no task is needed and none is prompted for, no tracker verb runs. Then show its output, NOT the generic Output box.
 
-**Otherwise** -> normal flow (Steps 1-6).
+**Otherwise** -> normal flow (Steps 1-5).
 
 ## When to Use
 
@@ -146,12 +146,6 @@ If the task scope or understanding changed significantly, record it as a comment
 comment-add task=<task-id> body="[scope-change] <what changed and why>"
 ```
 
-## Step 6: Verify
-
-```lets-tracker
-show task=<task-id>
-```
-
 ## Team Note Mode (`--team`)
 
 The manual twin of `/lets:done`'s promote step for a standing team's notebook: a fact or a decision that comes up mid-task goes into the team file now, so a later task of the team reads it, and the promote step at task close skips it.
@@ -170,7 +164,7 @@ Noted to {team} §{8|9}: {the entry, one line}
 
 ## Session Snapshot Mode (`--session`)
 
-One path, four spellings - `--session`, `--snapshot`, `--pre-compact`, `--compact` all write the same recovery-grade `## RESUME` snapshot. There is no separate pre-compaction variant on purpose: the file is permanent and `/lets:start` reads it back, so it records what HAPPENED (a snapshot written mid-session) rather than what the caller intended next, which is true whether or not a `/compact` follows.
+One path, four spellings - `--session`, `--snapshot`, `--pre-compact`, `--compact` all write the same recovery-grade `## RESUME` snapshot. There is no separate pre-compaction variant.
 
 **Skip Step 3** (no type prompt) - delegate to the internal **session-snapshot** skill, which ALWAYS writes the snapshot to a `.lets/sessions/` file and adds a one-line pointer to the active task only when one is unambiguously active. Single source of truth, shared with `/lets:end --session` (byte-identical), so the template never drifts:
 
@@ -204,8 +198,5 @@ Note added to **{task title}** ({task-id})
 
 ## Rules
 
-- **Be specific** - "Fixed bug" is useless, "Fixed null check in PaymentService.process()" is useful
-- **Record decisions** - future you will thank you
-- **Use markdown** - comments support formatting
 - **`--team` writes only the team file**, only in a team worktree - never the task, never the tracker, never memory.
 - Respond in user's language

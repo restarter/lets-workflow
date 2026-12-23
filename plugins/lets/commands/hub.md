@@ -74,7 +74,7 @@ lets orca wake --repo-index <n> --session '<session>' --pid <pid> --title '<name
 
 ## Rules
 
-- Scheduled digests are not offered: an Orca automation cannot run in plan permission mode (spike 6.0), and a digest with default permissions in another project is refused rather than widened.
+- Scheduled digests are not offered: an Orca automation cannot run in plan permission mode.
 - The hub never resolves another project's tracker verbs, never widens headless permissions, and never starts a second process on a live orchestrator.
 - Cross-project reads happen only on an explicit `/lets:hub` request; nothing is written into another project.
 - Every message goes through the orc skill with `footer=none`.
