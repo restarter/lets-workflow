@@ -474,12 +474,14 @@ if [ -n "$RULES_REF" ]; then
   # Skip plugin-owned copies (lets-*.md, tracker-*.md); cap each file by bytes, not lines.
   git ls-tree --name-only "$RULES_REF" .claude/rules/ 2>/dev/null | grep '\.md$' | grep -v -e '/lets-' -e '/tracker-' | while read -r f; do
     echo "--- $f"; git show "$RULES_REF:$f" | head -c 16000
+    if [ "$(git cat-file -s "$RULES_REF:$f")" -gt 16000 ]; then echo "[$f truncated at 16000 bytes]"; fi
   done
   # Per-directory rules, same ref, same cap - a PR can add CLAUDE.md to many directories, and the
-  # root read's head -200 does not bound them. `while read` (not `xargs -I@ sh -c`) so a path never
+  # root read's 16000-byte cap does not bound them. `while read` (not `xargs -I@ sh -c`) so a path never
   # re-enters a shell: git receives $d as one quoted argument.
   gh pr diff <PR> --name-only | xargs -n1 dirname | sort -u | grep -vx '\.' | while read -r d; do
     git show "$RULES_REF:$d/CLAUDE.md" 2>/dev/null | head -c 16000
+    if [ "$(git cat-file -s "$RULES_REF:$d/CLAUDE.md" 2>/dev/null || echo 0)" -gt 16000 ]; then echo "[$d/CLAUDE.md truncated at 16000 bytes]"; fi
   done
 else
   echo "NO RULES REF - neither {LETS_MERGE_BRANCH} nor origin/{LETS_MERGE_BRANCH} resolves"
