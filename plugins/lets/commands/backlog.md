@@ -352,7 +352,7 @@ Review the project's BACKLOG of tasks from your area of expertise. Surface gaps 
 You are NOT reviewing code, counting duplications, finding stale files, or hunting bugs in source. The PROJECT STATE PROFILE below is your primary source. Task details are in the BACKLOG STATE block below - that is your source; you have no tracker access of your own. Code reads are allowed only as evidence for a backlog observation ("this critical area has no tasks tracking it"), never as primary investigation.
 
 PROJECT RULES (from CLAUDE.md):
-{CLAUDE.md content, first 100 lines - architecture decisions and structure}
+{Read `CLAUDE.md` and `.claude/rules/*.md` first when a backlog observation depends on a project rule - they are not loaded into your context.}
 
 PROJECT STATE PROFILE:
 {explorer output from Phase 1}
@@ -584,7 +584,7 @@ Use the agents SELECTED in Phase 2 (do not re-select). **Exclude `lets:actor`** 
   backlogState: "{the capped BACKLOG STATE block from Phase 1}",
   agents: [ { name: "pragmatist" }, { name: "architect" }, ... ],   // short names, no "lets:" prefix
   projectRoot: "{LETS_PROJECT_ROOT from LETS Config}",
-  claudeMd: "{CLAUDE.md content, first 100 lines}"
+  claudeMd: "{the Read line of the PROJECT RULES slot}"
 }
 ```
 

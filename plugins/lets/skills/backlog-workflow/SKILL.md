@@ -32,7 +32,7 @@ Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/backlog-workflow/backlog.wo
 | `backlogState` | string | the orchestrator's capped BACKLOG STATE block (Phase 1) - the agents' only task data; they have no tracker access of their own |
 | `agents` | `[{name}]` | selected agent short-names (no `lets:` prefix; exclude `actor`) |
 | `projectRoot` | string | absolute project root (agents must not read outside it) |
-| `claudeMd` | string | CLAUDE.md context (first ~100 lines) |
+| `claudeMd` | string | a Read line pointing at `CLAUDE.md` and `.claude/rules/*.md` (never pasted content) |
 
 ## Returns
 

@@ -84,10 +84,7 @@ If passed as argument - use it. Otherwise ask the user.
 
 Before launching the agent, gather relevant context:
 
-```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
-cat "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null | head -100
-```
+The project's `CLAUDE.md` is already in your context: summarize it (stack, conventions, the rules that bear on this question) as `{CLAUDE.md summary}` for the agent - it does not load that file.
 
 Also check if the question references specific files - if so, note the file paths for the agent.
 

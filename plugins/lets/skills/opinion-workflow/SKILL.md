@@ -34,7 +34,7 @@ A multi-stage chain so per-agent opinions never enter the conversation - only th
 | `constraints` | string | time / compat / legacy / budget context |
 | `scopeBlock` | string | the rendered SCOPE block (`advise`) from the `scope-block` skill, or empty; interpolated as `scopeText` after CONSTRAINTS in the opinion and challenge prompts |
 | `projectRoot` | string | absolute project root (agents must not read outside it) |
-| `claudeMd` | string | CLAUDE.md context |
+| `claudeMd` | string | a summary of the project's `CLAUDE.md` (stack, conventions, relevant rules) |
 
 ## Returns
 

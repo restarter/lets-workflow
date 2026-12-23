@@ -31,7 +31,7 @@ A multi-stage chain so per-agent reports never enter the conversation - only the
 | `agents` | `[{name}]` | selected review agents (short names, no `lets:` prefix; exclude `actor`) |
 | `mode` | string | `PR-{n}` \| `local-review` \| `branch-review` \| `file` |
 | `projectRoot` | string | absolute project root (agents must not read outside it) |
-| `claudeMd` | string | CLAUDE.md context |
+| `claudeMd` | string | PR mode: the rules read from the merge-branch ref; local modes: a Read line pointing at `CLAUDE.md` and `.claude/rules/*.md` |
 | `changedFiles` | string | changed-file list with stats (or single path for `--file`) |
 | `code` | string | the diff (or full file content for `--file`) |
 | `smallDiff` | bool | `true` keeps NIT findings (diff < 50 lines) |

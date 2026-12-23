@@ -206,10 +206,7 @@ Read the entire file (respect Read-tool pagination for large files - don't blast
 
 ## Step 2: Gather Context
 
-```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
-cat "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null | head -100
-```
+The project's `CLAUDE.md` is already in your context - no read here.
 
 Mode-specific extras:
 - **Local:** `git diff --stat` (or `--staged` / `HEAD~1 HEAD`)

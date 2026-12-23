@@ -468,7 +468,8 @@ done
 
 if [ -n "$RULES_REF" ]; then
   echo "RULES FROM: $RULES_REF"
-  git show "$RULES_REF:CLAUDE.md" | head -200
+  git show "$RULES_REF:CLAUDE.md" | head -c 16000
+  [ "$(git cat-file -s "$RULES_REF:CLAUDE.md")" -gt 16000 ] && echo "[CLAUDE.md truncated at 16000 bytes]"
   # Project rule files from the same ref - the agents read rules from this slot, not from disk.
   # Skip plugin-owned copies (lets-*.md, tracker-*.md); cap each file by bytes, not lines.
   git ls-tree --name-only "$RULES_REF" .claude/rules/ 2>/dev/null | grep '\.md$' | grep -v -e '/lets-' -e '/tracker-' | while read -r f; do
@@ -478,7 +479,7 @@ if [ -n "$RULES_REF" ]; then
   # root read's head -200 does not bound them. `while read` (not `xargs -I@ sh -c`) so a path never
   # re-enters a shell: git receives $d as one quoted argument.
   gh pr diff <PR> --name-only | xargs -n1 dirname | sort -u | grep -vx '\.' | while read -r d; do
-    git show "$RULES_REF:$d/CLAUDE.md" 2>/dev/null | head -200
+    git show "$RULES_REF:$d/CLAUDE.md" 2>/dev/null | head -c 16000
   done
 else
   echo "NO RULES REF - neither {LETS_MERGE_BRANCH} nor origin/{LETS_MERGE_BRANCH} resolves"
@@ -493,10 +494,9 @@ The test-the-command-then-run-it shape is deliberate: `git show X | head` exits 
 
 ### For Local Changes:
 
-```bash
-# Get CLAUDE.md
-cat CLAUDE.md 2>/dev/null | head -200
+Local modes paste no CLAUDE.md into a prompt: `{claude_md_content}` is the Read line `Read `CLAUDE.md` and `.claude/rules/*.md` under the project root first when a finding or question cites a project rule - they are not loaded into your context.`, and the slot is omitted for `compliance` and `docs` (they Read the files themselves).
 
+```bash
 # Get changed file list
 git diff --name-only  # (or --staged, HEAD~1 HEAD, or $BASE...HEAD for --branch)
 ```
@@ -757,7 +757,7 @@ Construct the `args` object:
   agents: [ { name: "compliance" }, { name: "security" }, ... ],  // selected agent short-names (no "lets:" prefix)
   mode: "PR-42" | "local-review" | "branch-review" | "file",   // "file" is reported as `local-review` in the JSON output
   projectRoot: "{LETS_PROJECT_ROOT from LETS Config}",
-  claudeMd: "{CLAUDE.md content gathered in Step 3}",
+  claudeMd: "{PR mode: the rules read from the ref in Step 3; local modes: the Read line of Step 3}",
   changedFiles: "{changed-file list with stats, or single path for --file}",
   code: "{full diff, or full file content for --file}",
   smallDiff: true | false,        // true when diff < 50 lines -> NIT findings are kept
@@ -1184,10 +1184,7 @@ Read the plan file and show title + task ID to user. When it is an idea document
 
 ### P2: Gather Context
 
-```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
-cat "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null | head -200
-```
+The project's `CLAUDE.md` is already in your context; summarize it as `{CLAUDE.md summary}` for the agents.
 
 Read the codebase files referenced in the plan's "Files" sections (Create/Modify targets) to verify paths exist and understand current state.
 

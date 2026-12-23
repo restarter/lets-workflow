@@ -131,12 +131,7 @@ comment-add task=<task-id> body="[scope-limit] <owner's words>"   # a limit; use
 
 ## Step 4: Codebase Exploration
 
-Gather project context:
-
-```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
-cat "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null | head -200
-```
+Project context: the project's `CLAUDE.md` is already in your context. Where an agent prompt below has `{CLAUDE.md summary}`, write the stack, the conventions and the rules that bear on this feature - the agents do not load that file.
 
 ### --fast: exploration without one-shot agents
 

@@ -81,10 +81,7 @@ AskUserQuestion(
 
 ## Step 3: Gather Context
 
-```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
-cat "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null | head -100
-```
+The project's `CLAUDE.md` is already in your context: summarize it (stack, conventions, the rules that bear on this question) as `{CLAUDE.md summary}` for the agents - they do not load that file.
 
 ## Step 3.5: Show Expert Panel
 
@@ -247,7 +244,7 @@ Use the experts SELECTED in Step 2 (do not re-select). **Exclude `lets:actor`** 
   constraints: "{time, compat, legacy, budget}",
   scopeBlock: "{the rendered advise block from the Step 4 scope block, or empty}",
   projectRoot: "{LETS_PROJECT_ROOT from LETS Config}",
-  claudeMd: "{CLAUDE.md content gathered in Step 3}"
+  claudeMd: "{the CLAUDE.md summary from Step 3}"
 }
 ```
 

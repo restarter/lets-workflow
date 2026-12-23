@@ -33,7 +33,7 @@ Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/research-workflow/research.
 | `projectEnabled` | boolean | `--project` was passed - ground findings against this repo |
 | `projectContext` | string (only if `projectEnabled`) | the in-context Step 2.5 repo grounding block |
 | `projectRoot` | string | absolute project root (the read boundary; fetched content never widens it) |
-| `claudeMd` | string (only if `projectEnabled`) | CLAUDE.md context |
+| `claudeMd` | string (only if `projectEnabled`) | a summary of the project's `CLAUDE.md` |
 | `asOf` | string `YYYY-MM-DD` | REQUIRED - the as-of date; the workflow can't compute the date (no `Date.now`) |
 
 ## Returns
