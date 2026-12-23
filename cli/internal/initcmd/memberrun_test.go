@@ -637,7 +637,7 @@ func TestMemberRun(t *testing.T) {
 		{"isolated pipelined commits at once", "execute", "4. **Only then the lead's commit**", "0. **Committed by the lead at once**", "before the lead's commit", 1},
 		{"execute regains the plan-mode Fallback", "execute", "## Step 5: Run inline\n\n", "## Step 5: Run inline\n\n**Fallback:** If `EnterPlanMode` is unavailable, ask.\n\n", "still asserts", 1},
 		{"execute re-enters plan mode", "execute", "## Step 5: Run inline\n\n", "## Step 5: Run inline\n\nCall `EnterPlanMode`.\n\n", "still asserts", 1},
-		{"unscoped gate sentence returns", "rules", "`/lets:execute` (delegated: its Start gate)", "`/lets:execute` (after its plan-mode approval)", "still asserts", 1},
+		{"unscoped gate sentence returns", "rules", "`/lets:execute` (delegated: its Start pick, or a typed `--implementers`)", "`/lets:execute` (after its plan-mode approval)", "still asserts", 1},
 		{"a replacement keeps the old report path", "execute", "a replacement never writes an earlier generation's report", "keep the copied lines", "new generation's round-0 REPORT_FILE", 1},
 		{"the final text gates the report again", "execute", "EMPTY ones included", "non-empty ones", "EMPTY ones included", 1},
 		{"interim notifications conclude a gap", "execute", "op=peek", "op=collect", "EMPTY ones included", -1},

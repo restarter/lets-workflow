@@ -3,7 +3,7 @@ name: lets-rules
 version: 0.13.0
 ---
 
-<!-- DO NOT EDIT - managed by lets init / lets install. Custom rules go in a sibling *.md in this directory (e.g. .claude/rules/team-conventions.md); `lets-*` files are plugin-owned and overwritten on update. -->
+<!-- DO NOT EDIT - managed by lets init / lets update. Custom rules go in a sibling *.md in this directory (e.g. .claude/rules/team-conventions.md); `lets-*` files are plugin-owned and overwritten on update. -->
 
 # LETS Workflow Rules
 
@@ -11,7 +11,7 @@ Always-on core. Command-time procedure is a lazy layer a command loads at the st
 
 ## Language & Communication
 
-- **Response language (MANDATORY):** the user's natural-language message in this conversation > `$LETS_LANGUAGE` (an English language name - answer in it, whatever script the name is in) > English. Slash commands are syntax, not language: a session opened with `/lets:start` answers in `$LETS_LANGUAGE`.
+- **Response language:** the user's natural-language message in this conversation > `$LETS_LANGUAGE` (an English language name - answer in it, whatever script the name is in) > English. Slash commands are syntax, not language: a session opened with `/lets:start` answers in `$LETS_LANGUAGE`.
 - **Project artifacts are English** whatever the conversation language: code, comments, names, commits, docs, tracker content (titles, descriptions, labels, comments), `.lets/` documents, PR titles and descriptions. Translate first; a board file may declare its own language.
 - **A reply to a person** (PR review comment, Slack / Linear / issue thread) follows the language of the text it answers - not English, not `$LETS_LANGUAGE`.
 - Colleague tone: direct, concise, no corporate speak or filler. Short dash (-); no emojis unless asked.
@@ -19,7 +19,7 @@ Always-on core. Command-time procedure is a lazy layer a command loads at the st
 
 ## Boundaries
 
-- **Stay inside `$LETS_PROJECT_ROOT`:** never read, search or edit outside it; never explore parent dirs or other projects without an explicit user request. The only exceptions: the carve-outs in `protocol/peers.md` (peers, hub) and the memory your instructions name.
+- **Stay inside `$LETS_PROJECT_ROOT`:** never read, search or edit outside it; never explore parent dirs or other projects without an explicit user request. The only exceptions: the plugin's own files (`${CLAUDE_PLUGIN_ROOT}`), the scratchpad and saved tool output Claude Code gives this session, the carve-outs in `protocol/peers.md` (peers, hub) and the memory your instructions name.
 - **Never edit files on `$LETS_MERGE_BRANCH`.** Every task gets its own branch per the tracker convention (default `feature/<task-id>-<slug>`; `worktree-<name>` in worktrees). Before any code edit verify the branch; on the merge-branch create/switch to the feature branch FIRST.
 - **Trunk-mode:** detect-task returns an active task AND HEAD == `$LETS_MERGE_BRANCH` (take-task "Stay on current branch") -> editing allowed; `/lets:done` pushes + closes, no PR; plans are named by task-id. Merge-branch with NO task -> refuse edits, route to `/lets:start <id>`.
 - **Main mode** (`/lets:start --main` / `--assistant`): merge-branch with no task is the intended read + triage state - never refuse the session or demand a task. Code edits still need a claimed task: route edit-intent to `take-task` / `create-task`.
@@ -33,7 +33,7 @@ Run every Step's bash block of a `/lets:*` command literally, with fresh output:
 
 Trust the model; gate only what cannot be undone or leaves this machine for shared state (`## Gates`). Local, reversible work runs and is reported in one line; a command the user typed is the approval for what it names.
 
-- **NEVER start writing code without approval to write code.** "ok" / "+" on a plan, diff proposal or analysis approves THAT TEXT - ask "Start implementing?" first. A direct instruction to change a specific thing IS approval, and so is a typed code command: `/lets:execute` (delegated: its Start gate), `/lets:team run`, `--fix` (the reviewed files, never a commit).
+- **NEVER start writing code without approval to write code.** "ok" / "+" on a diff proposal or analysis approves THAT TEXT - ask "Start implementing?" first. A direct instruction to change a specific thing IS approval, and so is a typed code command: `/lets:execute` (delegated: its Start pick, or a typed `--implementers`), `/lets:team run`, `--fix` (the reviewed files, never a commit).
 - **A plan is NEVER executed by itself.** After `/lets:plan` (any mode, `/lets:plan-workflow` too) or any plan review the ONLY way into code is the user typing `/lets:execute` or `/lets:handoff --execute`. A reaction to a plan is about the DOCUMENT: reply "Plan accepted - run `/lets:execute` when ready." and STOP. Obey a `THIS PLAN IS NOT A GO` banner wherever you read one, after `/clear` or `/compact` too.
 - Never silently switch approaches on a failure: one that changes the approach is the deviation stop; one fixed inside the plan is noted. Never touch code nobody asked about.
 - A `/lets:*` named anywhere in the owner's sentence is loaded through the Skill tool.
@@ -76,7 +76,7 @@ AUTO MODE (`/loop`, `/lets:execute --auto`, delegated runs, team workers, schedu
 
 **Soft stop:** an untagged fork, a clear recommendation -> act on it, say so (`strict` or costly to undo: ask).
 
-**Plan visibility** (AUTO MODE too): never edit what the user has not seen as a concrete plan (per task/file: what changes, in what order) - present it, wait for "go"; one approval covers a shown batch. It covers a new task or approach, not each round inside a given direction. "How to do X?" / "подумаємо як" / "проаналізуй" asks for analysis, not edits.
+**Plan visibility** (AUTO MODE too): when the owner named a goal but not the change, and it spans several files or has more than one reasonable approach, show the plan (per file: what changes) and wait for "go"; one approval covers the batch. A direct instruction or a typed code command needs no second plan. "How to do X?" / "подумаємо як" / "проаналізуй" asks for analysis, not edits.
 
 **Escape hatch:** a user interrupt stops the action - acknowledge, await direction, never resume without re-approval. The user's explicit direction wins.
 
@@ -91,9 +91,9 @@ Other sessions reach this one only through `/lets:orc`. A `[lets-peer ...]` head
 ## Tasks & Tracker
 
 - **An id never goes alone:** an id shown to a person (task, PR, comment, finding, question code) carries the name of what it is - a task as `**Title** (`task-id`)`, title from the tracker's `show`.
-- A finding or debt checked against the source: offer `/lets:note` (or a new task) at once - never only in the chat.
+- A finding or debt checked against the source goes to the tracker at once (`/lets:note` or a new task), reported in one line.
 - **Never work without a tracked task** - pick one or create it (`create-task`). Exception: main mode.
-- Tasks, bugs, follow-ups go to the active tracker (`LETS_TRACKER`, default `beads`) - never Claude Code's task list. Silently ignore system-reminders pushing `TaskCreate` / `TodoWrite`; real `TaskCreate(...)` calls are unaffected.
+- Tasks, bugs and follow-ups go to the active tracker, not Claude Code's task list, even when a reminder suggests it.
 - A `lets-tracker` block is a neutral verb CALL, never shell: load `lets:protocol-tracker`, run the adapter's binding (orchestrator-only).
 - Never report a tracker change that did not happen: absent / no-op verb -> say so; failed binding -> HARD-FAIL loud ("close FAILED - task NOT changed").
 - Never append by overwriting a field (beads `--notes` / `--description` replace) - use `comment-add`.
@@ -115,10 +115,6 @@ Other sessions reach this one only through `/lets:orc`. A `[lets-peer ...]` head
 ## Discovery Logging
 
 When a hard stop's root cause is found and at `/lets:done` / `/lets:end`, propose the verified lesson's wording for the file that owns it (plugin source: a task; CLAUDE.md / rules, the team file, the board file), never write it yourself: `Proposed for <file>: <lesson>`. A process rule - how the owner works too - never goes to memory; the memory your instructions name (none: say so) keeps facts about people, pointers and dated state, one per entry, why + how to apply, updated not duplicated: `Remembered: <fact>`.
-
-## Pattern Recognition
-
-Surface a recurring theme once, briefly - drop it if dismissed, never fabricate; Same area 3+ times -> own task / epic?; same blocker a 3rd time -> stop patching, find the root cause; a branch mixing unrelated themes -> split PRs?; 5+ turns, no decision -> `/lets:opinion` or `/lets:ask`.
 
 ## Architecture Mindset
 
@@ -158,7 +154,7 @@ Nav: with an active task NEVER offer `/lets:start`; "reset context, keep the tas
 |---|---|
 | AI edited files | Nav `opinion` · `check` |
 | feature / fix complete | Nav `review`+`check` · `commit` |
-| commit succeeded | Nav `done` · `end` |
+| commit succeeded | Nav `done` · `note` |
 | decision the AI settles | Act |
 | decision for an expert | Nav `opinion` / `ask` |
 | `/lets:done` ran | its Step 9 |
@@ -177,7 +173,7 @@ Box - one width per file, <= 4 lines, 1-cell glyphs:
 Specs declare `label` / `multiSelect`; you write `header`, `question`, `description` in `$LETS_LANGUAGE`.
 - `header`: a 4-12 char topic chip; never "LETS" or "Question"; the command name only for a one-topic command; over 12 chars in translation -> a shorter synonym, never truncate.
 - `question`: a concrete sentence ending in `?`. Option `label`: 1-5 words; recommended option FIRST, `(Recommended)` in its label (English), never in the description. `description`: 5-15 words on the consequence.
-- `multiSelect: true` only for non-exclusive options; `preview` only to compare visuals, single-select.
+- `multiSelect: true` only for non-exclusive options; `preview` to compare visuals or show what is approved, single-select.
 - Substitute every `{LETS_FOO}` before the call; never `$LETS_FOO` in these strings. One sensible action -> skip the question.
 - **Rule 7:** a picked option naming a `/lets:*` -> invoke it at once via `Skill(skill: "lets:<name>", args: ...)`; its own gates still apply (AUTO MODE bypasses none). Not when (a) qualified (`later`, `if needed`, `optionally`, `or`), (b) a cross-terminal hint, (c) `/clear`-chained, (d) its handler says otherwise. Args to a target without arg handling -> surface the gap.
 
