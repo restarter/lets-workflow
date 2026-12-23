@@ -65,11 +65,12 @@ var reviewRoundGrant = []struct{ section, name, needle string }{
 // reviewRoundDesign pins review-round's pointer into apply-fixes' fix design (lets-wc4oy).
 var reviewRoundDesign = []struct{ section, name, needle string }{
 	{"## Step 2: Cluster into themes + surface REFRAMES first", "Step 2 designs each theme by the apply-fixes section", "by `skills/apply-fixes/SKILL.md` `## Design: by cause`"},
-	{"## Step 2: Cluster into themes + surface REFRAMES first", "a live grant takes the recommendation", "under a live review-loop grant the recommendation runs"},
+	{"## Step 2: Cluster into themes + surface REFRAMES first", "a live grant takes the recommendation", "under a live review-loop grant no architect is offered - the round designs inline"},
 	{"## Step 3: Verify falsifiable claims against code", "Step 3 sends the one architect brief", "the architect brief of apply-fixes"},
 	{"## Step 3: Verify falsifiable claims against code", "the architect prompt carries the build scope block", "{scope_block: build}"},
 	{"## Step 5: Record resolutions on their tasks (artifact stays FROZEN)", "the decision log records the design", "- design: {cause} -> {owning fix}"},
 	{"## Step 6: Final edit pass - ONE batch, at the very end", "Step 6 composes by the row contract", "by the row contract of `apply-fixes` `## Design: by cause`"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "unthemed rows and every edited file are on the list", "Rows with no theme follow the themes as `<file> -> <change>`; every file any row edits is on the list."},
 	{"## Step 6: Final edit pass - ONE batch, at the very end", "the final-pass list shows cause and owning fix", "`<theme>: <cause> -> <owning fix> (file) -> items <refs>`"},
 }
 
@@ -155,7 +156,7 @@ func TestReviewRound(t *testing.T) {
 			if !strings.Contains(rr, m.old) {
 				t.Fatalf("mutant cannot apply: %q is not in review-round.md - update the mutant with the text it guards", m.old)
 			}
-			for _, problem := range reviewRoundProblems(strings.ReplaceAll(rr, m.old, m.repl)) {
+			for _, problem := range reviewRoundProblems(strings.Replace(rr, m.old, m.repl, 1)) {
 				if strings.Contains(problem, m.want) {
 					return
 				}
