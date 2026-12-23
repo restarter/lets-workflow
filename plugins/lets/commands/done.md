@@ -11,7 +11,7 @@ Complete the current task. Document work, create PR or merge locally, close in t
 
 > **Convention:** `{LETS_FOO}` inside ```bash snippets AND AskUserQuestion strings is substituted by the orchestrator before the call (a Bash call is a fresh shell, so `$LETS_FOO` is unset there); `$LETS_FOO` only in prose and headings.
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## Step 1: Active Task Detection
 

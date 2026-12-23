@@ -283,7 +283,7 @@ Every command response ends with exactly ONE footer of the right type - the runt
 - [ ] Follows session flow (start -> work -> commit -> done -> end)
 - [ ] Description is clear and actionable
 - [ ] **Dispatches agents?** Use the `agent-report` protocol (`REPORT_FILE` per agent, `op=collect`, READ EVERY REPORT IN FULL) and register the dispatch -> consumer pair in `reportPhases` - `TestAgentReport` fails on an unregistered `subagent_type=`
-- [ ] **If file invokes any deferred tool** (`AskUserQuestion`, `WebFetch`, etc.), include the `> **IMPORTANT:**` deferred-tool callout right after the file's brief description, before the first `## Step` (or first major section). Wording: see existing commands/skills for the standard block (search for `IMPORTANT:** If the spec below`)
+- [ ] **If file invokes any deferred tool** (`AskUserQuestion`, `WebFetch`, etc.), include the one-sentence callout right after the file's brief description, before the first `## Step` (or first major section): `> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.` (search for `When a step says ask` to copy it; a file whose steps never ask carries none)
 - [ ] **If file invokes `AskUserQuestion`**, follow `## AskUserQuestion Conventions` in `plugins/lets/rules/lets-rules.md` — header chip 4-12 chars descriptive (never `"LETS"`; command name is OK when it names the topic), `(Recommended)` in label not description, follow-through via `Skill` tool (Rule 7) when an option names a `/lets:*` command, **substitute `{LETS_FOO}` placeholders before tool call** — never use `$LETS_FOO` inside `label`/`description`/`question` strings
 
 ### Adding a new config key

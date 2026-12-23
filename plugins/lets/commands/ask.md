@@ -7,7 +7,7 @@ argument-hint: "[expert] [question] [--solo]"
 
 Quick consultation with a single expert agent. Like pinging a colleague on Slack.
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## Usage
 

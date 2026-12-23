@@ -7,7 +7,7 @@ description: This skill should be used when the user wants to talk to another LE
 
 Talk to the repo's orchestrator or a named peer session: `ask` / `ping` / `read` / `tell` / `who`, and from an orchestrator `standing on|off`. The ONLY place in LETS that sends a peer message, always through the harness's `SendMessage`. Go (`lets peers`) resolves, lists and reads; the harness delivers; this skill composes and decides nothing on a peer's behalf.
 
-> **IMPORTANT:** If the spec below invokes any deferred tool (e.g. `AskUserQuestion`, `SendMessage`, `ListAgents`), you MUST load and call it as specified. Never skip the call, never substitute a default answer of your own — the tool invocation is part of the contract. This is critical.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`; `SendMessage` and `ListAgents` likewise, where a step calls them); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## Args
 
