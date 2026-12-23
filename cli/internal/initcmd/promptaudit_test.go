@@ -13,8 +13,8 @@ import (
 // a mutant that re-applies the old text, so the test fails on the old text.
 
 var (
-	heredocOpen = regexp.MustCompile(`<<-?([A-Za-z_][A-Za-z0-9_]*)\s*$`) // unquoted delimiter only
-	proseHolder = regexp.MustCompile(`(^|[^$])\{[^{}\n$]* [^{}\n]*\}`)   // {a placeholder with a space}, not ${X:-a b}
+	heredocOpen = regexp.MustCompile(`<<-?([A-Za-z_][A-Za-z0-9_]*)(\W|$)`) // unquoted delimiter, anywhere on the line
+	proseHolder = regexp.MustCompile(`(^|[^$])\{[^{}\n$]* [^{}\n]*\}`)     // {a placeholder with a space}, not ${X:-a b}
 )
 
 // unquotedProseHeredocs returns one problem per unquoted heredoc whose body
@@ -56,6 +56,11 @@ func TestPromptAuditQuotedHeredocs(t *testing.T) {
 	old := "cat > \"$LETS_PROJECT_ROOT/.lets/cache/note-<task-id>.md\" <<EOF\n## {Note type} $(date +%Y-%m-%d)\n\n{content based on type}\nEOF\n"
 	if len(unquotedProseHeredocs("mutant", old)) == 0 {
 		t.Error("mutant: an unquoted heredoc around {content based on type} was not caught")
+	}
+	// mutant: the delimiter is not at the end of the line
+	mid := "cat <<EOF > \"$BODY\"\n{prose with spaces}\nEOF\n"
+	if len(unquotedProseHeredocs("mutant", mid)) == 0 {
+		t.Error("mutant: a mid-line unquoted heredoc was not caught")
 	}
 	// the execute.md Step 6 shape must stay legal: ${VAR:-a default} is a shell expansion, not prose
 	if p := unquotedProseHeredocs("legal", "cat <<EOF\nFrom: ${TFROM:-execute start}\nEOF\n"); len(p) != 0 {

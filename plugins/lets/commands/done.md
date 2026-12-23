@@ -360,7 +360,7 @@ Next steps: Step 9 (cards at `strict`, a Nav box otherwise).
 
 ## Step 7: Document in the Tracker
 
-Add completion comment to the task. The block below computes the comment body into a temp file, and the `comment-add` verb submits it via `body-file=` (`lets:protocol-tracker` "Bodies"; the orchestrator writes the narrative parts through a quoted heredoc). `RANGE` is recomputed here because each Bash call is a fresh shell; it runs from the task's `start:` boundary and falls back to `$LETS_MERGE_BRANCH..HEAD` when none is recorded.
+Add the completion comment to the task: the block below computes the comment body into a temp file and the `comment-add` verb submits it via `body-file=` (`lets:protocol-tracker` "Bodies"; the orchestrator writes the narrative parts through a quoted heredoc). `RANGE` is recomputed here because each Bash call is a fresh shell; it runs from the task's `start:` boundary and falls back to `$LETS_MERGE_BRANCH..HEAD` when none is recorded.
 
 ```bash
 LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)

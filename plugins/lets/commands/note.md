@@ -85,9 +85,9 @@ The orchestrator composes the note body into a temp file, then submits it via `b
 
 ```bash
 LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel); mkdir -p "$LETS_PROJECT_ROOT/.lets/cache"
-BODY="$LETS_PROJECT_ROOT/.lets/cache/note-<task-id>.md"
-printf '## {Note type} %s\n\n' "$(date +%Y-%m-%d)" > "$BODY"
-cat >> "$BODY" <<'EOF'
+NOTE_FILE="$LETS_PROJECT_ROOT/.lets/cache/note-<task-id>.md"
+printf '## %s %s\n\n' '{Note type}' "$(date +%Y-%m-%d)" > "$NOTE_FILE"
+cat >> "$NOTE_FILE" <<'EOF'
 {content based on type}
 EOF
 ```
