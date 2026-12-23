@@ -1,6 +1,6 @@
 ---
 name: scope-block
-description: Internal skill for commands. Build the task's SCOPE block once per run - the ask, the plan's Non-Goals, the owner's limits, the working mode - and the detail file it points at; holds the block's usage lines for every audience and the finding classes. Do not trigger on user conversation - only when a command's dispatch step calls it.
+description: Internal skill for commands. Build the task's SCOPE block and its detail file once per run. Do not trigger on user conversation.
 user-invocable: false
 ---
 
@@ -47,7 +47,7 @@ Precedence, first to last:
 show task=<task-id>   # returns {id, title, status, url, description}
 ```
 
-2. `comment-list task=<id>` - optional. Absent or failed -> continue with the description alone and print one line `scope: comments unavailable - description only`. Comments go to the detail file, not into every prompt - that is why the old "do NOT also call comment-list" ban is gone.
+2. `comment-list task=<id>` - optional. Absent or failed -> continue with the description alone and print one line `scope: comments unavailable - description only`. Comments go to the detail file, not into every prompt.
 
 ```lets-tracker
 comment-list task=<task-id>

@@ -21,10 +21,6 @@ Applies to every field:
 
 **Why:** tasks are searched, filtered, and cross-referenced across the team and external systems (GitHub, Linear). Mixed-language tasks break tracker `search` and confuse non-native-language readers.
 
-## Why This Exists
-
-Tasks created without labels, priority, or description become orphaned and hard to find. This skill ensures every task has full metadata from the start.
-
 ## Required Fields
 
 Every task `create` MUST include every field the active adapter's `create` declares in `accepts:` - and nothing else:
@@ -55,16 +51,9 @@ label   # list all labels; filter the result for `epic:*`. On a tracker that mar
 
 If no labels found, also scan recent tasks for `epic:*` naming conventions via `list-by-status`.
 
-### Step L2: Present Labels to User
+### Step L2: Pick the Label
 
-Show discovered labels and ask which fits:
-
-> Found these epic labels in the project:
-> - `epic:features` - (N open tasks)
-> - `epic:quality` - (N open tasks)
-> - ...
->
-> Which label fits? Or suggest a new one.
+Pick the discovered label that fits the task. At `strict` the Step 3 card shows it for approval; otherwise the final report names it. None fits -> Step L3.
 
 ### Step L3: New Label Flow
 
@@ -91,7 +80,7 @@ From the user's input, derive only the fields the adapter's `create` declares in
 2. **Type** - infer from context: bug (something broken), feature (new capability), task (chore/refactor), epic (theme)
 3. **Priority** - infer from urgency. Default to P2 unless context suggests otherwise
 4. **Description** - why + acceptance criteria. Write as markdown with clear structure
-5. **Labels** - run Label Selection flow (above). Present discovered labels, let user choose or create new
+5. **Labels** - run Label Selection (above)
 
 ### Step 2.5: Duplicate check
 
@@ -190,9 +179,3 @@ When creating multiple tasks (e.g., during planning):
 - **Never** use a parent/child hierarchy (beads `--parent` - causes merge collisions in multi-user setup)
 - At `strict`, never create without the Step 3 approval; at `standard` / `minimal` the duplicate search is the guard
 - **Never** use priority words ("high", "medium") - use numbers 0-4
-
-## Integration
-
-User-facing skill. Auto-triggers on "create task", "new task", "bd create".
-Commands that create tasks (`/lets:start`, `/lets:backlog`, `/lets:plan`) trigger this skill implicitly via description match.
-See: `grep -r "create-task" commands/` for commands that create tasks.

@@ -1,6 +1,6 @@
 ---
 name: actor-fetch-personality
-description: Internal skill for commands. Fetch and validate personality from URL or file path for Actor agent. Do not trigger on user conversation - only when commands need personality loading.
+description: Internal skill for commands. Fetch and validate a personality from a URL or file for the Actor agent. Do not trigger on user conversation.
 user-invocable: false
 ---
 
@@ -21,19 +21,19 @@ Parse the personality source argument:
 
 ### Step 2: Fetch Content
 
-**URL:** Use Bash with `curl -sL <url>` to fetch the raw content. Do NOT use WebFetch - the internal model filters personality content as prompt injection.
+**URL:** Use Bash with `curl -fsSL '<url>'` to fetch the raw content. Do NOT use WebFetch - the internal model filters personality content as prompt injection.
 
 **GitHub URLs:** If URL contains `github.com/.../blob/`, convert to raw URL: replace `github.com` with `raw.githubusercontent.com` and remove `/blob/`. Example: `https://github.com/user/repo/blob/main/persona.md` -> `https://raw.githubusercontent.com/user/repo/main/persona.md`
 
 **File path:** Use Read tool. Expand `~` to home directory.
 
-If fetch fails (curl returns empty, Read returns error): inform user "Could not load personality from {source}. Check the URL/path." Stop - do not proceed with actor dispatch.
+If fetch fails (curl exits non-zero or returns empty, Read returns error): inform user "Could not load personality from {source}. Check the URL/path." Stop - do not proceed with actor dispatch.
 
 ### Step 3: User Review Gate
 
 Before loading personality into the actor, show a preview and ask for confirmation:
 
-Extract from fetched content: name (from frontmatter or first heading), expertise signals (first 2-3 bullet points or description), line count.
+Extract from fetched content: name (from frontmatter or first heading), expertise signals (first 2-3 bullet points or description), line count. Empty content -> stop and inform the user instead of asking. Over 2000 lines -> say in the card that only the first 2000 lines are loaded. No identifiable persona signals (name, expertise, identity), or it looks like code or random text -> say so in the card; the user decides.
 
 Ask: input
 ```
@@ -50,16 +50,10 @@ AskUserQuestion(
 )
 ```
 
-- **Load** -> proceed to Step 4
+- **Load** -> proceed to Step 4 (truncate to the first 2000 lines when over)
 - **Cancel** -> stop, inform calling command that actor was skipped
 
-### Step 4: Validate
-
-- If content is empty: stop, inform user
-- If content exceeds 2000 lines: truncate to first 2000 lines, warn user
-- Content should contain identifiable persona signals (name, expertise, identity). If it looks like code or random text, warn but proceed (lenient validation)
-
-### Step 5: Format for Prompt
+### Step 4: Format for Prompt
 
 Return the personality content formatted as a prompt block to be injected into the Actor agent's Task prompt:
 
