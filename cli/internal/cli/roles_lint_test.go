@@ -202,11 +202,26 @@ func TestRolesDelivery(t *testing.T) {
 	}
 	failRoots := map[string]string{"missing law": missing, "empty law": emptyLaw}
 
-	// /lets:handoff no longer inserts the routes: no ROLES_FAILED snippet, no roles.md in the brief.
-	if hb, err := os.ReadFile(filepath.Join(pluginDir, "commands", "handoff.md")); err != nil {
+	// /lets:handoff no longer delivers the routes: no ROLES_FAILED snippet, and the file names
+	// protocol/roles.md only through the two section pointers (Items handed over, Team flow).
+	handoffNoRoles := func(body string) bool {
+		pointers := strings.NewReplacer("`protocol/roles.md` `## Items handed over`", "", "`protocol/roles.md` `## Team flow`", "")
+		return !strings.Contains(body, "ROLES_FAILED") && !strings.Contains(pointers.Replace(body), rolesFile)
+	}
+	hb, err := os.ReadFile(filepath.Join(pluginDir, "commands", "handoff.md"))
+	if err != nil {
 		t.Fatal(err)
-	} else if strings.Contains(string(hb), "ROLES_FAILED") || strings.Contains(string(hb), "holds the text of `${CLAUDE_PLUGIN_ROOT}/protocol/roles.md` whole") {
+	}
+	if !handoffNoRoles(string(hb)) {
 		t.Error("commands/handoff.md delivers protocol/roles.md again - an external agent cannot use it")
+	}
+	for name, mut := range map[string]string{
+		"a ROLES_FAILED snippet returns": string(hb) + "\necho ROLES_FAILED\n",
+		"a paste in other words returns": string(hb) + "\nAppend the text of protocol/roles.md to the brief.\n",
+	} {
+		if handoffNoRoles(mut) {
+			t.Errorf("mutant %q was not caught", name)
+		}
 	}
 
 	// member-run: the routes are copied to a file of their own; the brief is never touched.

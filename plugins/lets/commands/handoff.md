@@ -146,6 +146,9 @@ With a typed plan path, compare the plan's `**Task:**` line with the id resolved
 
 ## Do NOT
 - push, commit, or modify files (with --send / --open: except the two report files named under "When you finish"); touch zones: <list>; re-open decisions above
+
+## Division of labour
+Work alone and report every finding directly; the session that sent this brief verifies each one. Put a question for the owner under 'Needs a decision'.
 ```
 
 The `REMEDY QUALITY` line is **standing text, not a per-run judgement call** - every brief, every mode; the hand-off is the only moment this command gets to set the external reviewer's contract. The `ITEM FIELDS` line is standing text too: it is `protocol/roles.md` `## Items handed over` asked of the reviewer. The FIX FORMAT line helps the agent, it is not the gate: `apply-fixes` judges each finding on its own. `How to verify locally` carries commands that **demonstrably exercise the change**, not plausible-looking ones. Name a test by its actual function name rather than a guessed `-run` filter - a filter that matches nothing exits 0, so the reviewer is handed a green run that never touched the thing under review. Carry any caveat the repo documents for those commands (this repo: `-count=1` on Go tests that read `plugins/`, or the cache serves a stale PASS).
@@ -179,6 +182,9 @@ Your own failures, an anchor your edit moved, and an unplanned test file a Verif
 
 ## Never
 Never push, open or update a pull request, merge, rebase, or touch the task tracker. <For each step of the plan that runs a /lets:* command: one line naming the plain action instead. Omit when there is none.>
+
+## Division of labour
+Work alone and report every finding directly; the session that sent this brief verifies each one. Put a question for the owner under 'Needs a decision'.
 
 ## When you finish
 Write your complete final report to <base>-agent-report.md, then create the empty file <base>-agent-report.done - the only files you may write outside the scope above. If you cannot write these two files, print the report as your final message instead. Report each task as done, skipped or stopped, with its commit sha and its Verify result; every deviation; anything left uncommitted.
@@ -237,7 +243,7 @@ Any `missing` -> append `## Environment` to the contract file ("not found on PAT
 
 ## Step 6: Deliver
 
-Print the brief inside ONE fenced block so it copies cleanly, ending with a `## Division of labour` section of these two sentences: "Work alone and report every finding directly; the session that sent this brief verifies each one. Put a question for the owner under 'Needs a decision'." The LETS routes file is not part of the brief - the agent cannot use it.
+Print the brief inside ONE fenced block so it copies cleanly, whose `## Division of labour` section (the template's two sentences) is already part of it; the LETS routes file is not part of the brief - the agent cannot use it.
 
 Then one line naming what was inferred as the target, so the user can correct it. With a delivery flag, skip this step - 7.1 prints the brief.
 
@@ -257,7 +263,7 @@ Delivery writes files, all under `.lets/handoffs/`: the brief (7.1), and sibling
 
 ### 7.1 Save the brief
 
-With `--execute`, 5b already resolved `ARTIFACT_FILE` and assembled the brief: skip this subsection's path call and Write, run the routes step below, and print as its last paragraph says.
+With `--execute`, 5b already resolved `ARTIFACT_FILE` and assembled the brief: skip this subsection's path call and Write, and print as its last paragraph says.
 
 `Skill(skill: "lets:artifact-path", args: "kind=handoff ext=md task=<id from Step 4>")` (omit `task=` when Step 4 found none). With `--send` or `--open`, end a review brief with this section (`<base>` = `ARTIFACT_FILE` without `.md`):
 
@@ -268,7 +274,7 @@ Write your complete final report to <base>-agent-report.md, then create the empt
 
 Write the brief - the text, not the fence - to `ARTIFACT_FILE` verbatim.
 
-Every brief - review and `--execute` alike - already ends with the two-sentence `## Division of labour` section of Step 6; nothing else is inserted.
+Every brief - review and `--execute` alike - already carries the two-sentence `## Division of labour` section of its template, before `## When you finish`; nothing else is inserted.
 
 Print it in one fenced block as Step 6 would, then one line naming where it goes: `-> <agent> tab <title>` for an open tab, or for a Codex session this command starts the line of Step 1's mode (`<source>` as Step 1 names it):
 

@@ -288,7 +288,7 @@ comment-add task=<task-id> body="Decision: {topic}. Chose: {recommended option}.
 
 ## Step 7: Discuss (opt-in)
 
-After presenting the recommendation, end on it plus one line: "Want to dig into it? Just ask." - no card. Only when there is no clear answer (workflow `outcome` is `no_clear_winner` or `challenge_failed`, or the standard panel has no majority) show the card below, with the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer):
+After presenting the recommendation, end on it plus one line: "Want to dig into it? Just ask." - no card, except: `{LETS_GATES}` is `strict`, or there is no clear answer (workflow `outcome` is `no_clear_winner` or `challenge_failed`, or the standard panel has no majority) -> the card below, with the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer):
 
 Ask: input
 ```
