@@ -415,7 +415,7 @@ Two things here are restatements of `/lets:review`, not independent decisions: t
 
 ## Rules
 
-- The brief is the deliverable - review nothing yourself, never edit the repository except through `--fix` (7.4). Without a delivery flag write no file (not `.lets/`, not the tracker); with one, files only under `.lets/handoffs/` (7.1; Go writes the rest), plus `.lets/cache/scope-*` (the scope-block detail file), and the two 5b scratch files under `.lets/cache/` with `--execute`
+- The brief is the deliverable - review nothing yourself, never edit the repository except through `--fix` (7.4). Without a delivery flag write no file (not `.lets/`, not the tracker); with one, files only under `.lets/handoffs/` (7.1; Go writes the rest), plus `.lets/cache/scope-*` (the scope-block detail file), and the two 5b scratch files under `.lets/cache/` with `--execute`, and the `--fix` report files `apply-fixes` names
 - `--execute` authorizes the receiving agent, not this session: what it commits stays UNVERIFIED until `/lets:review --branch`. That review compensates for the Deviation gate `/lets:execute` runs before every edit, which cannot cross into another agent - it is not an equivalent of it
 - The handoff lane is not the peer lane: a brief never goes through `/lets:orc`, `lets peers`, `SendMessage` or `ListAgents` (`${CLAUDE_PLUGIN_ROOT}/protocol/handoff-lane.md`); `lets handoff` is its only sender
 - Conversation in the user's language; the brief's English is stated at Compose

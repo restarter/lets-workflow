@@ -122,6 +122,22 @@ func fixContractProblems(f map[string]string) []string {
 		add("apply-fixes Step 2 must never revert an applied edit")
 	}
 
+	// lets-wc4oy: the fix design by cause, owned once here.
+	if g1, d, g2 := strings.Index(skill, "## Gate 1: verified"), strings.Index(skill, "## Design: by cause"), strings.Index(skill, "## Gate 2: nothing to decide"); g1 < 0 || g1 >= d || d >= g2 {
+		add("apply-fixes: ## Design: by cause must sit between Gate 1 and Gate 2")
+	}
+	design := sectionSpan(skill, "## Design: by cause")
+	for _, need := range applyFixesDesignNeedles {
+		if !strings.Contains(design, need) {
+			add("apply-fixes ## Design: by cause must contain: " + need)
+		}
+	}
+	for _, c := range applyFixesDesignOutside {
+		if !strings.Contains(sectionSpan(skill, c.section), c.needle) {
+			add("apply-fixes " + c.section + " must contain: " + c.needle)
+		}
+	}
+
 	// lets-o2ahi: /lets:review-round's final pass runs through this skill, behind its own --fix flag
 	rr := f["review-round"]
 	if n := strings.Count(rr, `Skill(skill: "lets:apply-fixes", args: "source=review-round mode=files`); n != 1 {
@@ -181,6 +197,34 @@ func fixContractProblems(f map[string]string) []string {
 		}
 	}
 	return p
+}
+
+// applyFixesDesignNeedles are the clauses of the one fix design (lets-wc4oy).
+var applyFixesDesignNeedles = []string{
+	"The ONE definition of how review feedback is designed into fixes",
+	"remove the cause, or only make this instance pass",
+	"never a local patch in its place",
+	"A patch the owner explicitly chose",
+	"**Row contract** - one row per owning fix",
+	"`#` keeps every member number",
+	"A consistency-sweep hit that depends on a fix joins its row",
+	"two causes whose fixes touch the same lines become one ordered edit",
+	"`CONFIRMED` only when every member is",
+	"Nothing is re-designed or re-decided here",
+	"`source=check` never offers",
+	"Ask: choice",
+	"(Gate 2 condition 1, 2 or 4)",
+	"remedies still your own words",
+	"Collect exactly what was dispatched",
+	"`/lets:review-round` Step 3 sends this same prompt",
+}
+
+// applyFixesDesignOutside are the design's hooks in the other sections.
+var applyFixesDesignOutside = []struct{ section, needle string }{
+	{"## Step 1: Decide - before any edit", "Run Gate 1, then `## Design: by cause`, then Gate 2"},
+	{"## Step 3: Report", "`Cause | Owning fix | Findings`"},
+	{"## Step 3: Report", "one line per finding"},
+	{"## Input", "`{task-id}` below is the task the caller resolved"},
 }
 
 // applyRouteArg is the apply=member route result every --fix caller passes (lets-huhsd).
@@ -292,6 +336,26 @@ func TestApplyFixes(t *testing.T) {
 		{"a failed report retried inline", "skill", "nothing is reverted, never an inline retry", "then inline", "no inline retry"},
 		{"check --fix edits inline only", "check", `Skill(skill: "lets:member-run", args: "op=route command=check roles=implementer fallback=inline")`, "", "check.md --fix must route"},
 		{"handoff --fix edits inline only", "handoff", `Skill(skill: "lets:member-run", args: "op=route command=handoff roles=implementer fallback=inline")`, "", "handoff.md --fix must route"},
+		{"Design moves after Gate 2", "skill", "## Design: by cause", "## Design-moved", "between Gate 1 and Gate 2"},
+		{"design loses the crutch test", "skill", "remove the cause, or only make this instance pass", "x", "remove the cause, or only make this instance pass"},
+		{"design allows a local patch", "skill", "never a local patch in its place", "x", "never a local patch in its place"},
+		{"a row is confirmed on any member", "skill", "`CONFIRMED` only when every member is", "`CONFIRMED` when any member is", "`CONFIRMED` only when every member is"},
+		{"rows lose member numbers", "skill", "`#` keeps every member number", "x", "`#` keeps every member number"},
+		{"review-round is re-designed here", "skill", "Nothing is re-designed or re-decided here", "x", "Nothing is re-designed or re-decided here"},
+		{"check offers the architect", "skill", "`source=check` never offers", "x", "`source=check` never offers"},
+		{"offer loses its ask tag", "skill", "Ask: choice", "x", "Ask: choice"},
+		{"design adds a new stop", "skill", "(Gate 2 condition 1, 2 or 4)", "(a new stop)", "(Gate 2 condition 1, 2 or 4)"},
+		{"remedies copied from the architect", "skill", "remedies still your own words", "x", "remedies still your own words"},
+		{"architect collect is fixed again", "skill", "Collect exactly what was dispatched", "Collect with names=architect-fix", "Collect exactly what was dispatched"},
+		{"design loses its owner line", "skill", "The ONE definition of how review feedback is designed into fixes", "x", "The ONE definition of how review feedback is designed into fixes"},
+		{"row contract lost", "skill", "**Row contract** - one row per owning fix", "x", "**Row contract** - one row per owning fix"},
+		{"sweep hits stop joining", "skill", "A consistency-sweep hit that depends on a fix joins its row", "x", "A consistency-sweep hit that depends on a fix joins its row"},
+		{"same-line causes stay two edits", "skill", "two causes whose fixes touch the same lines become one ordered edit", "x", "two causes whose fixes touch the same lines become one ordered edit"},
+		{"owner's patch is re-tested", "skill", "A patch the owner explicitly chose", "x", "A patch the owner explicitly chose"},
+		{"architect brief diverges", "skill", "`/lets:review-round` Step 3 sends this same prompt", "x", "`/lets:review-round` Step 3 sends this same prompt"},
+		{"Step 1 runs both gates only", "skill", "Run Gate 1, then `## Design: by cause`, then Gate 2", "Run both gates", "Run Gate 1, then `## Design: by cause`, then Gate 2"},
+		{"report merges findings", "skill", "one line per finding", "x", "one line per finding"},
+		{"task-id has no source", "skill", "`{task-id}` below is the task the caller resolved", "x", "`{task-id}` below is the task the caller resolved"},
 		{"Files scope ignores the display", "skill", "as review-round displayed it", "as the owner approved it", "Files scope"},
 	}
 	// lets-huhsd: every TEAM on branch of apply=member, every caller stop, every caller's
@@ -314,6 +378,7 @@ func TestApplyFixes(t *testing.T) {
 		drop{"review-round loses its route", "review-round", `Skill(skill: "lets:member-run", args: "op=route command=review-round roles=implementer fallback=inline")`, "", "review-round.md --fix must route"},
 		drop{"Input loses route=", "skill", "[apply=member " + applyRouteArg + "]`", "[apply=member team=<c> member=<name> id=<agentId>]`", "take route="},
 		drop{"apply=member falls back inline again", "skill", "`member_busy` on the send -> stop, nothing is edited", "`member_busy` on the send -> inline, announced", "no inline fallback"},
+		drop{"report drops the Design table", "skill", "`Cause | Owning fix | Findings`", "x", "`Cause | Owning fix | Findings`"},
 		drop{"apply=member sends twice", "skill", "Then read it with `op=receive`", "Then `Skill(skill: \"lets:member-run\", args: \"op=next scope=<team> name=<name>\")`. Then read it with `op=receive`", "exactly one initial dispatch"},
 	)
 	for _, m := range drops {
