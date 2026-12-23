@@ -205,11 +205,11 @@ git diff --staged
 # Last commit
 git diff HEAD~1 HEAD
 
-# New files `git diff` does not show: name them in the review
-git ls-files --others --exclude-standard
-
-# Full branch vs the resolved base (three-dot, merge-base diff) - $BASE is what the guards print
+# Full branch vs the resolved base (three-dot, merge-base diff) - $BASE is what the guard prints
 git diff $BASE...HEAD
+
+# New files `git diff` does not show - uncommitted modes only (--local / --staged); name them in the review
+git ls-files --others --exclude-standard
 ```
 
 For `--branch` mode, run these guards first. **On success the block prints one `BASE:` line. If it prints anything else, stop the entire command, surface that message to the user, and skip remaining steps** — bash `exit` only terminates the spawned shell, not the orchestrator's command flow.
@@ -222,8 +222,12 @@ CURRENT=$(git branch --show-current)
 # gone by the next fence; every command below uses the printed BASE, not the branch name.
 # Go resolves it (fetch with its own deadline, the one base policy: the remote copy of the merge
 # branch, never the stale local one that a worktree setup leaves behind) and returns its sha.
-BASE=$(lets worktree base --json 2>/dev/null | sed -n 's/.*"sha": *"\([0-9a-f]*\)".*/\1/p' | head -1)
-[ -z "$BASE" ] && echo "Cannot resolve a base for {LETS_MERGE_BRANCH} - run: lets worktree base --json" && exit
+BASE_JSON=$(lets worktree base --json 2>/dev/null)
+BASE=$(printf '%s' "$BASE_JSON" | sed -n 's/.*"sha": *"\([0-9a-f]*\)".*/\1/p' | head -1)
+if [ -z "$BASE" ]; then
+  WHY=$(printf '%s' "$BASE_JSON" | sed -n 's/.*"message": *"\([^"]*\)".*/\1/p' | head -1)
+  echo "Cannot resolve a base for {LETS_MERGE_BRANCH} - ${WHY:-run: lets worktree base --json}"; exit
+fi
 [ "$(git rev-list --count $BASE..HEAD)" = "0" ] && echo "Branch has no commits ahead of $BASE." && exit
 echo "BASE: $BASE"
 ```

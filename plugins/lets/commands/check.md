@@ -48,7 +48,7 @@ Parse the argument(s):
 | `--local` / *no argument* | Local (default) | `git diff` (uncommitted) |
 | `--staged` | Local | `git diff --staged` |
 | `--last-commit` | Local | `git diff HEAD~1 HEAD` |
-| `--branch` | Local | three-dot merge-base diff against the base the Step 1 guard resolves (`origin/{LETS_MERGE_BRANCH}` when it exists) |
+| `--branch` | Local | three-dot merge-base diff against the base the Step 1 guard resolves and prints (Go's `lets worktree base`: the merge branch's remote copy, as a sha) |
 
 `--json` is a modifier that can accompany any code mode (not plan mode): emit structured JSON instead of the console report (see Step 4.5). Skip the LETS box and the tracker comment when `--json` is set - the caller handles output.
 
@@ -152,7 +152,7 @@ git diff                                    # default / --local: uncommitted
 git diff --staged                           # --staged
 git diff HEAD~1 HEAD                        # --last-commit
 git diff $BASE...HEAD                       # --branch: $BASE is what the guard printed
-git ls-files --others --exclude-standard     # new files git diff does not show: name them
+git ls-files --others --exclude-standard     # --local / --staged only: new files git diff does not show - name them
 ```
 
 For `--branch` mode, run these guards first. **On success the block prints one `BASE:` line. If it prints anything else, stop the entire command, surface that message to the user, and skip remaining steps** — bash `exit` only terminates the spawned shell, not the orchestrator's command flow.
@@ -165,8 +165,12 @@ CURRENT=$(git branch --show-current)
 # gone by the next fence; every command below uses the printed BASE, not the branch name.
 # Go resolves it (fetch with its own deadline, the one base policy: the remote copy of the merge
 # branch, never the stale local one that a worktree setup leaves behind) and returns its sha.
-BASE=$(lets worktree base --json 2>/dev/null | sed -n 's/.*"sha": *"\([0-9a-f]*\)".*/\1/p' | head -1)
-[ -z "$BASE" ] && echo "Cannot resolve a base for {LETS_MERGE_BRANCH} - run: lets worktree base --json" && exit
+BASE_JSON=$(lets worktree base --json 2>/dev/null)
+BASE=$(printf '%s' "$BASE_JSON" | sed -n 's/.*"sha": *"\([0-9a-f]*\)".*/\1/p' | head -1)
+if [ -z "$BASE" ]; then
+  WHY=$(printf '%s' "$BASE_JSON" | sed -n 's/.*"message": *"\([^"]*\)".*/\1/p' | head -1)
+  echo "Cannot resolve a base for {LETS_MERGE_BRANCH} - ${WHY:-run: lets worktree base --json}"; exit
+fi
 [ "$(git rev-list --count $BASE..HEAD)" = "0" ] && echo "Branch has no commits ahead of $BASE." && exit
 echo "BASE: $BASE"
 ```
@@ -209,7 +213,7 @@ cat "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null | head -100
 
 Mode-specific extras:
 - **Local:** `git diff --stat` (or `--staged` / `HEAD~1 HEAD`)
-- **Branch:** `git log $BASE..HEAD --oneline` (commit list — two-dot: commits unique to HEAD) + `git diff $BASE...HEAD --stat` (three-dot: merge-base diff, PR-equivalent), where `$BASE` is the ref the Step 1 guard printed
+- **Branch:** `git log $BASE..HEAD --oneline` (commit list — two-dot: commits unique to HEAD) + `git diff $BASE...HEAD --stat` (three-dot: merge-base diff, PR-equivalent), where `$BASE` is the base the Step 1 guard printed
 - **PR:** the title/body for context and the changed-file list - github via `gh pr view --json title,body` + `gh pr diff --name-only`, bitbucket via `bbb` (the PR object + diffstat)
 - **File:** `cat "$LETS_PROJECT_ROOT/$(dirname {path})/CLAUDE.md" 2>/dev/null` for any directory-local rules
 
