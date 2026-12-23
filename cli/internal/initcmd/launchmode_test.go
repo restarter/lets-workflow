@@ -46,7 +46,7 @@ func launchModeProblems(f map[string]string) []string {
 			p = append(p, "worktree.md Launch mode must state: "+need)
 		}
 	}
-	if first, by := strings.Index(wt, launchAnnounce), strings.Index(wt, `--command "claude --permission-mode bypassPermissions`); first < 0 || by < first {
+	if first, by := strings.Index(wt, launchAnnounce), strings.Index(wt, "CMD=$(cat <<'EOF'\n{worker_cmd}\nEOF"); first < 0 || by < first {
 		p = append(p, "worktree.md must state the announce line before any bypassPermissions launch command")
 	}
 	t5 := sectionSpan(wt, "### Step T5: Launch the lead")

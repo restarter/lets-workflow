@@ -219,3 +219,37 @@ func TestPromptAuditInitBindings(t *testing.T) {
 		t.Error("mutant: `$LANG` in a bash fence was not caught")
 	}
 }
+
+// Task 5: one assembled worker command per launch, passed through a quoted heredoc; a task
+// title or an orchestrator name never sits inside a double-quoted shell argument.
+func workerCmdProblems(wt, done string) []string {
+	var bad []string
+	for _, banned := range []string{`--description "{task-id} · {task-title}"`, `--command "claude`, "## Migration recipe"} {
+		if strings.Contains(wt, banned) {
+			bad = append(bad, "commands/worktree.md: still carries "+banned)
+		}
+	}
+	if n := strings.Count(wt, "`{worker_cmd}` = "); n != 1 {
+		bad = append(bad, "commands/worktree.md: "+strconv.Itoa(n)+" definitions of {worker_cmd}, want 1")
+	}
+	if strings.Contains(done, `--title "<type>: <task title>"`) {
+		bad = append(bad, "commands/done.md: gh pr create --title is double-quoted")
+	}
+	return bad
+}
+
+func TestPromptAuditWorkerCommand(t *testing.T) {
+	wt, done := readPlugin(t, "commands/worktree.md"), readPlugin(t, "commands/done.md")
+	for _, p := range workerCmdProblems(wt, done) {
+		t.Error(p)
+	}
+	// mutants: the old cmux line and the old gh line
+	oldCmux := `lets cmux open "{worktree.path}" --name "{slug}" --description "{task-id} · {task-title}" --command "claude '/lets:start {task-id}'" --json`
+	if len(workerCmdProblems(wt+"\n"+oldCmux, done)) == 0 {
+		t.Error("mutant: the old cmux line was not caught")
+	}
+	oldGh := `gh pr create --base "{LETS_MERGE_BRANCH}" --title "<type>: <task title>" --body`
+	if len(workerCmdProblems(wt, done+"\n"+oldGh)) == 0 {
+		t.Error("mutant: the old gh pr create line was not caught")
+	}
+}

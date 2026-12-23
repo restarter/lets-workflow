@@ -544,7 +544,8 @@ AskUserQuestion(
 git push -u origin <branch>
 
 # Create PR
-gh pr create --base "{LETS_MERGE_BRANCH}" --title "<type>: <task title>" --body "$(cat <<'EOF'
+# Title in single quotes, a ' inside written '\'' - tracker text is never expanded by the shell
+gh pr create --base "{LETS_MERGE_BRANCH}" --title '<type>: <task title>' --body "$(cat <<'EOF'
 ## Summary
 {task description from the tracker}
 

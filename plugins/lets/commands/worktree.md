@@ -57,13 +57,15 @@ Optional launcher override on the argument: `--orca` / `--no-orca` / `--cmux` / 
 
 Resolve it once: a flag the user typed in this turn - `--launch-mode <m>`, `--auto` (= `auto`) or `--all-in` (= `all-in`) - beats `LETS_LAUNCH_MODE`, read through Go: `lets worktree info --json` -> `launch_mode` (`value`, `source` = `project` | `user` | `unset`, `valid`); neither set -> `default`. With no launch-mode flag typed in this turn, `launch_mode.valid=false` (a hand-edited value outside default | auto | all-in) -> `default`, plus one line "LETS_LAUNCH_MODE=<value> is not default | auto | all-in; launching in default"; with a typed flag the flag's mode applies and the invalid value is only named: "LETS_LAUNCH_MODE=<value> is not default | auto | all-in; ignored for the typed flag". The mode's **source** is the flag (`--all-in flag`, `--auto flag`, `--launch-mode flag`) or the file: `LETS_LAUNCH_MODE in .lets/.env` (`source=project`), `LETS_LAUNCH_MODE in ~/.lets/.env` (`source=user`). `all-in` is explicit only: such a flag, or `LETS_LAUNCH_MODE=all-in` the owner set - never inferred, never a fallback, never the default. Before EVERY `all-in` launch, print one line, then launch: "launching <name> with all-in (bypassPermissions; source: <source>): no harness permission prompts in that session; LETS gates (push, PR, merge, close, peer sends) still ask" (`<name>` = the session, slug or worktree being opened; `<source>` = the mode's source, or, for a team's lead on Reopen, the key T5 launches: `team file orca_agent` on the orca launcher, `team file agent_command` otherwise). The LETS gates are prompt discipline and are unchanged; `crossSessionInbound` is never written. The harness holds a cross-session message only when exactly ONE side runs in the bypass class (`default` and `auto` are one class, `all-in` the other), and a session cannot read its own class (a Bash call's env and its registry row carry no permission mode), so the rule is: set `LETS_LAUNCH_MODE` to the class your orchestrator runs in. Applies to the launcher paths in Step C3.5 / C4 and to a team's lead (Step T3).
 
-Optional `--flow plan|plan-workflow`: which `/lets:*` command the spawned session lands in. `--flow` ONLY swaps the launch `--command` string — all other steering stays in the tracker task (the launch stays uniform/reproducible). Default (no `--flow`) → `/lets:start <id>` (today's behavior). `--flow plan` → `/lets:plan <id>` (interactive planning in the worktree; the human drives). `--flow plan-workflow` → `/lets:plan-workflow <id>` (autonomous planning). Because only the command string changes, `--flow` is **launcher-agnostic** — the cmux (C3.5) and terminal (C4) paths both inherit it (so does the future tmux launcher). Composes orthogonally with `--auto`. Requires a known task id; on a **taskless** worktree, ignore `--flow` with a one-line note (and `taskless + --flow + --auto` collapses to the existing taskless `--auto` path, `claude --permission-mode auto`). **plan-workflow is PREVIEW** (needs Claude Code ≥ 2.1.154 / paid / Dynamic Workflows) — the launch string can't probe that, so the launched `/lets:plan-workflow` is responsible: if the Workflow tool is unavailable it prints the standard PREVIEW-unavailable message and the operator re-runs `--flow plan`.
+Optional `--flow plan|plan-workflow`: which `/lets:*` command the spawned session lands in. `--flow` ONLY swaps the slash command in `{worker_cmd}` - all other steering stays in the tracker task. Default (no `--flow`) -> `/lets:start <id>`; `--flow plan` -> `/lets:plan <id>` (interactive planning, the human drives); `--flow plan-workflow` -> `/lets:plan-workflow <id>` (autonomous planning). It is launcher-agnostic - the cmux, tmux (C3.5) and terminal (C4) paths all inherit it - and composes orthogonally with `--auto`. Requires a known task id; on a **taskless** worktree, ignore `--flow` with a one-line note (and `taskless + --flow + --auto` collapses to the taskless `--auto` path). **plan-workflow is PREVIEW** (needs Claude Code >= 2.1.154 / paid / Dynamic Workflows) - the launch string can't probe that, so the launched `/lets:plan-workflow` is responsible: if the Workflow tool is unavailable it prints the standard PREVIEW-unavailable message and the operator re-runs `--flow plan`.
 
-**Orchestrator binding.** When this session is an orchestrator, every worker it spawns is bound to it and named so it can be addressed. Before building a launch command (C0's terminal `--command`, C3.5's cmux / tmux `--command`, C4's printed terminal command), run `lets peers orchestrator --session "$CLAUDE_CODE_SESSION_ID" --json` and `lets peers who --json`. When the orchestrator envelope carries a non-null `self_record` (this session's own recorded name - not `source`, which answers whom this session's messages go to):
+**Orchestrator binding.** When this session is an orchestrator, every worker it spawns is bound to it and named so it can be addressed. Before building a launch command (`{worker_cmd}`, below), run `lets peers orchestrator --session "$CLAUDE_CODE_SESSION_ID" --json` and `lets peers who --json`. When the orchestrator envelope carries a non-null `self_record` (this session's own recorded name - not `source`, which answers whom this session's messages go to):
 - **Binding.** Append ` --orc="<self_record.name>"` to the slash command of the first line - `/lets:start <id> --orc="<name>"`, and the `--flow` forms `/lets:plan <id> --orc="<name>"` / `/lets:plan-workflow <id> --orc="<name>"` (the spawned command strips it before its task-id test). The name comes from the registry through Go, so it already passed the name grammar; inside the single-quoted launch string it stays double-quoted.
-- **Worker name.** The launched `claude` also gets `--name '<repo_slug>-<task-id>'` (`repo_slug` from the `who` envelope), the address the orchestrator sends to - e.g. `claude --name 'lets-workflow-lets-abc' --permission-mode auto '/lets:plan-workflow lets-abc --orc="MAIN PWA"'`. It goes into the C0 Call 3 terminal command, the C3.5 cmux / tmux `--command` and the C4 printed command. A name that fails the peer-name grammar (words of letters, digits, `.`, `_`, `-`, single spaces, at most 64) -> no `--name`, one line naming it.
+- **Worker name.** The launched `claude` also gets `--name '<repo_slug>-<task-id>'` (`repo_slug` from the `who` envelope), the address the orchestrator sends to - e.g. `claude --name 'lets-workflow-lets-abc' --permission-mode auto '/lets:plan-workflow lets-abc --orc="MAIN PWA"'`. It is part of `{worker_cmd}` (below). A name that fails the peer-name grammar (words of letters, digits, `.`, `_`, `-`, single spaces, at most 64) -> no `--name`, one line naming it.
 
 A null `self_record`, a taskless worktree, or no binary -> the launch command is unchanged.
+
+**Worker command.** `{worker_cmd}` = `{launch_cmd}` + the optional ` --name '<repo_slug>-<task-id>'` + ` '<slash command>'`, the slash command being `/lets:start <id>` (default), `/lets:plan <id>` or `/lets:plan-workflow <id>` (`--flow`), each with the optional ` --orc="<name>"` binding; a taskless worktree gets `'/lets:start'`. Every launcher that takes a command string passes it through a quoted heredoc - `CMD=$(cat <<'EOF'` / `{worker_cmd}` / `EOF` / `)` - and `--command "$CMD"`, so a name or a task id is never parsed by the shell inside a double-quoted argument. The terminal path prints `cd {worktree.path} && {worker_cmd}`. Nothing below adds to it per launcher.
 
 ### Step C1: Get Name
 
@@ -129,13 +131,13 @@ Taskless: no `--task`. Print each `warn` step's `message` as one line (store lin
 
 ```bash
 CMD=$(cat <<'EOF'
-{launch_cmd} '<slash command>'
+{worker_cmd}
 EOF
 )
 lets orca terminal --worktree "{launch.path}" --title '<task-id>' --command "$CMD" --json
 ```
 
-The launch mode applies through `{launch_cmd}` (an `all-in` launch prints the announce line first). An orchestrator's spawn adds the worker name and the binding (Orchestrator binding above) - e.g. `{launch_cmd} --name '<repo_slug>-<task-id>' '/lets:start <task-id> --orc="<name>"'`. Taskless: `--title '<name>'`. `terminal.launched=true` -> Step C4 "orca" block. Done - no C2, C3 or C3.5. `launched=false` -> print its `fallback_command` for the user, prefixed with one line naming `reason` - never a second worktree.
+The launch mode applies through `{launch_cmd}` inside `{worker_cmd}` (an `all-in` launch prints the announce line first). Taskless: `--title '<name>'`. `terminal.launched=true` -> Step C4 "orca" block. Done - no C2, C3 or C3.5. `launched=false` -> print its `fallback_command` for the user, prefixed with one line naming `reason` - never a second worktree.
 
 `--no-orca` (the `fallback_command` Call 1 returns) skips this step and uses the same cmux-else-terminal chain.
 
@@ -173,7 +175,7 @@ AskUserQuestion(
 ```
 
 **Stay on current branch:** open the worktree elsewhere via the launcher (Step C3.5).
-**Switch to worktree:** Stay in worktree dir, then suggest `/lets:start`.
+**Switch to worktree:** `cd {worktree.path}`, then suggest `/lets:start`.
 
 ### Step C3.5: Launcher (Stay-on-current-branch only)
 
@@ -186,17 +188,17 @@ Decide how to open the worktree. Resolve in this order:
 
 **terminal** (default / `--no-cmux` / `--no-tmux`): print the new-terminal command (Step C4 "terminal" block) — unchanged behavior.
 
-**cmux** (`$LETS_LAUNCHER=cmux` or `--cmux`): derive the workspace **slug** from the task title **per the `/rename` slug rule in `/lets:start` Step 7** — that spec is the single source of truth; don't re-paraphrase it here (e.g. **Integrate cmux as parallel-worktree launcher** → `cmux-launcher`). Also stamp the workspace **description** with `{task-id} · {task-title}` (the FULL task title — the description/tooltip has no width budget like the `--name` slug does), so each running session self-identifies which task it belongs to. Then:
+**cmux** (`$LETS_LAUNCHER=cmux` or `--cmux`): derive the workspace **slug** from the task title **per the `/rename` slug rule in `/lets:start` Step 7** — that spec is the single source of truth; don't re-paraphrase it here (e.g. **Integrate cmux as parallel-worktree launcher** → `cmux-launcher`). Also stamp the workspace **description** with `{task-id} · ` and the FULL task title (the description/tooltip has no width budget like the `--name` slug does), read from the C1 title file - the title is untrusted text, never typed into a shell - so each running session self-identifies which task it belongs to. Then:
 
 ```bash
-lets cmux open "{worktree.path}" --name "{slug}" --description "{task-id} · {task-title}" --command "claude '/lets:start {task-id}'" --json
+CMD=$(cat <<'EOF'
+{worker_cmd}
+EOF
+)
+lets cmux open "{worktree.path}" --name "{slug}" --description "{task-id} · $(cat '<title-file from C1>')" --command "$CMD" --json
 ```
 
-**Launch mode:** the launched `claude` is `{launch_cmd}` — e.g. `auto` -> `--command "claude --permission-mode auto '/lets:start {task-id}'"`, `all-in` -> `--command "claude --permission-mode bypassPermissions '/lets:start {task-id}'"`, after the all-in announce line. `default` leaves the command as shown.
-
-**`--flow`:** when a `--flow` override was passed, the `/lets:start {task-id}` inside the `--command` is replaced by the flow's command — `--flow plan` → `'/lets:plan {task-id}'`, `--flow plan-workflow` → `'/lets:plan-workflow {task-id}'` — composing with the launch mode (e.g. `--command "claude --permission-mode auto '/lets:plan-workflow {task-id}'"`). Only the command string changes; the `lets cmux open` flags are otherwise identical. Requires a task id (a taskless worktree has no `{task-id}` to plan — ignore `--flow` and keep the taskless `--command "{launch_cmd} '/lets:start'"`).
-
-**Taskless worktree** (custom name, no tracker task): the launch lands in a bare `/lets:start` — use `--command "{launch_cmd} '/lets:start'"` and derive `{slug}` from the worktree name; **also drop `--description`** (no task id to stamp — the `--name` slug is identity enough). Only emit `/lets:start {task-id}` and `--description` when a task id is actually known.
+The launch mode, `--flow`, the worker name and the binding are all in `{worker_cmd}` (an `all-in` launch prints the announce line first); only the line inside the heredoc changes, the `lets cmux open` flags stay. **Taskless worktree** (custom name, no tracker task): `{worker_cmd}` ends in `'/lets:start'`, `{slug}` comes from the worktree name, and `--description` is dropped (no task id to stamp - the `--name` slug is identity enough).
 
 Parse the `launch` block:
 - `launched=true` → "Opened cmux workspace **{workspace_name}**" (Step C4 "cmux" block).
@@ -208,14 +210,18 @@ Parse the `launch` block:
 **tmux** (`$LETS_LAUNCHER=tmux` or `--tmux`): derive the **slug** from the task title **per the `/rename` slug rule in `/lets:start` Step 7** (single source of truth). Then:
 
 ```bash
-lets tmux open "{worktree.path}" --name "{slug}" --description "{task-id} · {task-title}" --command "claude '/lets:start {task-id}'" --json
+CMD=$(cat <<'EOF'
+{worker_cmd}
+EOF
+)
+lets tmux open "{worktree.path}" --name "{slug}" --description "{task-id} · $(cat '<title-file from C1>')" --command "$CMD" --json
 ```
 
-The launch mode and `--flow` compose exactly as in the cmux branch — they only change the `--command` string; an `all-in` launch prints the announce line first.
+The launch mode and `--flow` compose exactly as in the cmux branch (they are in `{worker_cmd}`); an `all-in` launch prints the announce line first.
 
 **`--description` is stored, not displayed** (unlike cmux, where it shows in `workspace list --json`). tmux has no tooltip and its window name IS the status line, so the description is stamped into the `@lets_task` window option; the window name stays the short slug. Don't promise the user a visible label for it.
 
-**Taskless worktree:** `--command "{launch_cmd} '/lets:start'"`, slug from the worktree name, and drop `--description`.
+**Taskless worktree:** slug from the worktree name, and drop `--description`.
 
 Parse the `launch` block:
 - `launched=true`, `in_existing_session=true` (called from inside tmux) → "Opened tmux window **{target}**" — no attach needed.
@@ -241,7 +247,7 @@ Symlinks: lets={worktree.lets_symlinked} store={worktree.store_linked} ({store_l
 Open a new terminal for the worktree:
 
 ```bash
-cd {worktree.path} && claude
+cd {worktree.path} && {worker_cmd}
 ```
 
 ┌─ LETS ──────────────────────────┐
@@ -250,7 +256,7 @@ cd {worktree.path} && claude
 └─────────────────────────────────┘
 ```
 
-(The printed command is `cd {worktree.path} && {launch_cmd}` - `claude` in the `default` mode; an `all-in` one is preceded by the announce line. When `--flow` was passed, the launched command carries the flow's slash command — e.g. `cd {worktree.path} && claude --permission-mode auto '/lets:plan-workflow {task-id}'` — same string the cmux path uses, since `--flow` only swaps the command. An orchestrator's spawn adds the worker name and the binding (the Orchestrator binding above) - e.g. `cd {worktree.path} && {launch_cmd} --name '<repo_slug>-{task-id}' '/lets:start {task-id} --orc="<name>"'`. Taskless: `cd {worktree.path} && {launch_cmd} '/lets:start'`.)
+(An `all-in` launch is preceded by the announce line.)
 
 **If staying on current branch (cmux launcher, `launched=true`):**
 
@@ -259,7 +265,7 @@ Worktree created: {worktree.path}
 Branch: {worktree.branch} ({worktree.branch_mode})
 Symlinks: lets={worktree.lets_symlinked} store={worktree.store_linked} ({store_links[].path})
 
-Opened cmux workspace {launch.workspace_name} → it's running `claude '/lets:start {task-id}'`.
+Opened cmux workspace {launch.workspace_name} → it's running `{worker_cmd}`.
 
 ┌─ LETS ──────────────────────────┐
 │  List?  /lets:worktree list     │
@@ -275,7 +281,7 @@ Worktree created: {worktree.path}
 Branch: {worktree.branch} ({worktree.branch_mode})
 Symlinks: lets={worktree.lets_symlinked} store={worktree.store_linked} ({store_links[].path})
 
-Opened tmux session {launch.workspace_name} ({launch.target}) → running `claude '/lets:start {task-id}'`.
+Opened tmux session {launch.workspace_name} ({launch.target}) → running `{worker_cmd}`.
 Attach from a terminal:  {launch.attach_command}
 (Launched from inside tmux? It's a new window {launch.target} in your current session — no attach needed.)
 
@@ -677,22 +683,6 @@ Path: {main_root}
 ```
 
 On `error.kind=not_in_repo` (exit 10), surface "not inside a git repository" plainly — no LETS box.
-
----
-
-## Migration recipe (from legacy bd-worktree state)
-
-If a worktree was created with `bd worktree create` (pre-lets-rqep4), it has `.beads/redirect` instead of `.beads/.env` symlink. Two-step migration:
-
-```bash
-# 1. Remove the legacy worktree (force because random .beads/ files).
-lets worktree remove <name> --force
-
-# 2. Recreate with current mechanism.
-lets worktree create <name>
-```
-
-The new worktree gets the LETS-managed `.lets/` symlink and (if the main has `.beads/.env`) a targeted `.beads/.env` symlink with chmod 0o600 / parent 0o700.
 
 ---
 
