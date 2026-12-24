@@ -89,8 +89,8 @@ func teamModeReviewProblems(f map[string]string) []string {
 	if n := strings.Count(check, "op=route"); n == 0 || n != strings.Count(team, "op=route") || !strings.Contains(team, checkRoute) {
 		add("check.md must route only inside its Team mode branch, with spawn=no and fallback=inline")
 	}
-	if strings.Count(check, checkNoSpawnScope) < 3 || !strings.Contains(check, "may spawn it on first need and ask its model") {
-		add("check.md's no-spawn promise must be narrowed to finding and verifying, naming the --fix implementer spawn")
+	if strings.Count(check, checkNoSpawnScope) != 1 || !strings.Contains(sectionSpan(check, "## Step 0: Determine Mode"), checkNoSpawnScope) || !strings.Contains(check, "may spawn it on first need and ask its model") {
+		add("check.md must state its no-spawn rule narrowed to finding and verifying, once, in Step 0")
 	}
 	// lets-wtwgh (audit 5-F12): review --fix points at apply-fixes ## Who edits and routes nothing itself.
 	if fix := sectionSpan(review, "### Fix flag"); !strings.Contains(fix, "`apply-fixes` `## Who edits`") || strings.Contains(fix, reviewFixRoute) {
@@ -177,6 +177,7 @@ func TestTeamModeReview_Mutants(t *testing.T) {
 		{"the member report enters the drop rule", "review", memberReportRoute, "the drop rule below runs over the reports read", "never to the drop rule"},
 		{"--json routes to members", "review", reviewJSONSolo, "- In a team worktree `--json` routes like any run", "pass solo to every route"},
 		{"review Fix flag routes the implementer again", "review", "### Fix flag\n", "### Fix flag\n" + reviewFixRoute + "\n", "Fix flag"},
+		{"a second statement", "check", "\n## Rules\n", "\n"+checkNoSpawnScope+"\n\n## Rules\n", "once, in Step 0"},
 		{"check promises no spawn at all", "check", checkNoSpawnScope, "check spawns no subagent", "narrowed to finding and verifying"},
 		{"review lenses without the roster", "review", reviewLensUnion, "roles=<the selected catalog roles, bare> fallback=one-shot", "selected lenses plus the roster's domain roles"},
 		{"plan review without the roster", "review", reviewPlanUnion, "roles=pragmatist,<domain roles, bare> fallback=one-shot", "selected lenses plus the roster's domain roles"},

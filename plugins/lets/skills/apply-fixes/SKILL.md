@@ -91,7 +91,7 @@ The ONE definition of how review feedback is designed into fixes. This skill run
 
 `source=review-round`: the procedure already ran in the caller's Step 2 and its Step 6 composed the rows by the row contract (its decision log records the design) - each row is only checked against that design; a row that departs needs a decision (Gate 2 condition 4). Nothing is re-designed or re-decided here, and no architect is offered.
 
-**Who designs.** This session, inline - the default. An architect is worth offering when a second design mind pays for itself: causes that interact or share a boundary, an owning boundary you are not sure of, a remedy that changes what another component, command or session receives, a design spanning several modules. A single local cause never is; nor is a run that will apply nothing (a row already needs a decision). `source=check` never offers - check asks nothing (check.md fact 2): a design that would earn the offer adds one line to Step 3, `Design: heavy - /lets:review sees these edits with its architect lens`.
+**Who designs.** This session, inline - the default. An architect is worth offering when a second design mind pays for itself: causes that interact or share a boundary, an owning boundary you are not sure of, a remedy that changes what another component, command or session receives, a design spanning several modules. A single local cause never is; nor is a run that will apply nothing (a row already needs a decision). `source=check` never offers - check asks nothing: a design that would earn the offer adds one line to Step 3, `Design: heavy - /lets:review sees these edits with its architect lens`.
 
 Ask: choice
 ```

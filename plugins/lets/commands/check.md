@@ -5,7 +5,7 @@ argument-hint: "[PR-url-or-number|--local|--staged|--last-commit|--branch|--plan
 
 # Quick Local Code Check
 
-Fast inline sanity check from 6 perspectives. Same target selection as `/lets:review` - the difference is depth: `/lets:check` asks no AskUserQuestion gate and spawns no subagent to find or verify (with `--fix` in a team worktree its edits go to the team's implementer) - one reviewer verifies its own findings, inline or, in a team worktree, the team's live skeptic member (a message to an existing agent, never a spawn); `/lets:review` dispatches expert agents.
+Fast inline sanity check from 6 perspectives. Same target selection as `/lets:review` - the difference is depth: `/lets:check` asks no AskUserQuestion gate and one reviewer verifies its own findings (Step 0); `/lets:review` dispatches expert agents.
 
 ## Usage
 
@@ -58,7 +58,7 @@ Parse the argument(s):
 
 `--solo` keeps the pass inline in a team worktree (**Team mode** below).
 
-**In every mode check spawns no subagent to find or verify: one reviewer verifies its own findings - inline, or in a team worktree the team's live skeptic member (a message to an existing agent, never a spawn); with `--fix` in a team worktree the edits go to the team's implementer through `apply-fixes` / member-run, which may spawn it on first need and ask its model (member-run Step 1)** - **Team mode** below. PR and file modes just change what gets fed to Step 3's 6 lenses.
+**In every mode check spawns no subagent to find or verify: one reviewer verifies its own findings - inline, or in a team worktree the team's live skeptic member (a message to an existing agent, never a spawn), which has read-only git tools and no PR fetch, so a PR check stays inline; with `--fix` in a team worktree the edits go to the team's implementer through `apply-fixes` (`## Who edits`), which may spawn it on first need and ask its model (member-run Step 1)** - **Team mode** below. PR and file modes just change what gets fed to Step 3's 6 lenses.
 
 ### Team mode (team worktree)
 
@@ -337,7 +337,7 @@ Classify each finding:
 
 ## Step 3.5: Verify Findings (--fix only)
 
-Without `--fix`, skip. Inline: check spawns no subagent (fact 1 in What This Is NOT) - one reviewer verifies its own findings; in a team worktree the skeptic member runs this pass inside its brief (Step 0 **Team mode**). So verify inline: for each reported issue Read the cited `file:line` and what it depends on again - never from memory of Step 3 - and mark `CONFIRMED` / `REFUTED` / `UNCLEAR` with the `file:line` read. Scope proposals are never verified or fixed here (an open REQUIRED stops the run in Step 5.5). This is self-verification: it catches a misread line, not a blind spot - `/lets:review --fix` is the stronger path for a risky change.
+Without `--fix`, skip. One reviewer verifies its own findings (Step 0); in a team worktree the skeptic member runs this pass inside its brief (Step 0 **Team mode**). So verify inline: for each reported issue Read the cited `file:line` and what it depends on again - never from memory of Step 3 - and mark `CONFIRMED` / `REFUTED` / `UNCLEAR` with the `file:line` read. Scope proposals are never verified or fixed here (an open REQUIRED stops the run in Step 5.5). This is self-verification: it catches a misread line, not a blind spot - `/lets:review --fix` is the stronger path for a risky change.
 
 ## Step 4: Present Results
 
@@ -475,16 +475,8 @@ Skip the box entirely when `--json` was set. With `--fix`, `apply-fixes` renders
 
 ## What This Is NOT
 
-**The rule these two commands are kept consistent by.** Every difference between `/lets:check` and `/lets:review` must be derivable from one of exactly TWO facts:
+`--fix` is one surface with `/lets:review`, defined in `skills/apply-fixes`; check's one reviewer verifies its own findings (Step 3.5) and asks nothing, so its fix design stays inline: no architect offer - a heavy design is flagged (`apply-fixes` `## Design: by cause`).
 
-1. **check spawns no subagent to find or verify: one reviewer verifies its own findings - inline, or in a team worktree the team's live skeptic member (a message to an existing agent, never a spawn), which has read-only git tools and no PR fetch, so a PR check stays inline** - hence no independent skeptic, no adversarial pass, and nothing to withhold a block from (with `--fix` in a team worktree the edits go to the team's implementer through `apply-fixes` / member-run, which may spawn it on first need and ask its model - member-run Step 1);
-2. **check is fired repeatedly while writing code** - so it never asks a question (flags instead) and never moves your HEAD.
-
-Anything else that differs is drift, not design. When adding to either file, name which of the two facts a new difference comes from - if neither fits, the other command needs the same change.
-
-`--fix` is one surface in both files, defined in `skills/apply-fixes`. Its one difference - check's one reviewer verifies its own findings (Step 3.5, inline or the team's skeptic member) where review sends independent skeptics - comes from fact 1; it asks nothing and moves no HEAD, per fact 2. So its fix design stays inline: no architect offer - a heavy design is flagged (`apply-fixes` `## Design: by cause`).
-
-- NOT multi-agent - in ANY mode check spawns no subagent to find or verify: one reviewer verifies its own findings - inline, or in a team worktree the team's live skeptic member (a message to an existing agent, never a spawn) (that's the one thing that never changes vs `/lets:review`); with `--fix` in a team worktree the edits go to the team's implementer through `apply-fixes` / member-run, which may spawn it on first need and ask its model (member-run Step 1)
 - NOT saved to file beyond the scope-block cache file - console only (`--json` emits to console too, for tooling)
 - NOT a substitute for `/lets:review` on large changes - same target surface, shallower analysis
 
@@ -501,7 +493,7 @@ Same flags as `/lets:review` (`--local`, `--staged`, `--last-commit`, `--branch`
 
 ## Notes
 
-- One reviewer, no subagent spawned - fast feedback
+- One reviewer (Step 0) - fast feedback
 - Focus on actionable issues only - this is a helper, not a blocker
 - Be direct, no hedging
 - Reference specific lines from the diff (or file, in `--file` mode)
