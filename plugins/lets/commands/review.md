@@ -463,13 +463,16 @@ Unconditional, not routed on `pr_tree`: in PR mode the reviewer's branch-local r
 # run ~10 agents with NO project rules and quietly disable the [Compliance] lens.
 RULES_REF=""
 for r in "{LETS_MERGE_BRANCH}" "origin/{LETS_MERGE_BRANCH}"; do
-  if git show "$r:CLAUDE.md" >/dev/null 2>&1; then RULES_REF="$r"; break; fi
+  # A ref counts when it holds a root CLAUDE.md or at least one .claude/rules/*.md - never the PR's own files.
+  if git rev-parse -q --verify "$r^{commit}" >/dev/null 2>&1 && { git cat-file -e "$r:CLAUDE.md" 2>/dev/null || git ls-tree --name-only "$r" .claude/rules/ 2>/dev/null | grep -q '\.md$'; }; then RULES_REF="$r"; break; fi
 done
 
 if [ -n "$RULES_REF" ]; then
   echo "RULES FROM: $RULES_REF"
-  git show "$RULES_REF:CLAUDE.md" | head -c 16000
-  [ "$(git cat-file -s "$RULES_REF:CLAUDE.md")" -gt 16000 ] && echo "[CLAUDE.md truncated at 16000 bytes]"
+  if git cat-file -e "$RULES_REF:CLAUDE.md" 2>/dev/null; then
+    git show "$RULES_REF:CLAUDE.md" | head -c 16000
+    if [ "$(git cat-file -s "$RULES_REF:CLAUDE.md")" -gt 16000 ]; then echo "[CLAUDE.md truncated at 16000 bytes]"; fi
+  fi
   # Project rule files from the same ref - the agents read rules from this slot, not from disk.
   # Skip plugin-owned copies (lets-*.md, tracker-*.md); cap each file by bytes, not lines.
   git ls-tree --name-only "$RULES_REF" .claude/rules/ 2>/dev/null | grep '\.md$' | grep -v -e '/lets-' -e '/tracker-' | while read -r f; do
@@ -760,6 +763,7 @@ Construct the `args` object:
   mode: "PR-42" | "local-review" | "branch-review" | "file",   // "file" is reported as `local-review` in the JSON output
   projectRoot: "{LETS_PROJECT_ROOT from LETS Config}",
   claudeMd: "{PR mode: the rules read from the ref in Step 3; local modes: the Read line of Step 3}",
+  rulesRef: "{PR mode: the RULES_REF Step 3 resolved, empty when none; empty outside PR mode}",
   changedFiles: "{changed-file list with stats, or single path for --file}",
   code: "{full diff, or full file content for --file}",
   smallDiff: true | false,        // true when diff < 50 lines -> NIT findings are kept

@@ -31,6 +31,7 @@ A multi-stage chain so per-agent reports never enter the conversation - only the
 | `agents` | `[{name}]` | selected review agents (short names, no `lets:` prefix; exclude `actor`) |
 | `mode` | string | `PR-{n}` \| `local-review` \| `branch-review` \| `file` |
 | `projectRoot` | string | absolute project root (agents must not read outside it) |
+| `rulesRef` | string | PR mode: the rules ref (`RULES_REF`) Step 3 resolved, named in the reviewer and skeptic prompts; empty when none resolved (the prompts then say no rules could be read from any ref) or outside PR mode |
 | `claudeMd` | string | PR mode: the rules read from the merge-branch ref; local modes: a Read line pointing at `CLAUDE.md` and `.claude/rules/*.md` |
 | `changedFiles` | string | changed-file list with stats (or single path for `--file`) |
 | `code` | string | the diff (or full file content for `--file`) |

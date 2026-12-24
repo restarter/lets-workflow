@@ -2,6 +2,7 @@ package initcmd
 
 import (
 	"io/fs"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -351,5 +352,112 @@ func TestPromptAuditPlanWorkflow(t *testing.T) {
 	}
 	if strings.Contains(strings.ReplaceAll(exec, "\nDEFERRED VERIFY:", "\nX:"), "\nDEFERRED VERIFY:") {
 		t.Error("mutant: a brief without the DEFERRED VERIFY: line still passes")
+	}
+}
+
+// Codex branch review (f2): the --workflow skeptics name the rules ref, the ref test accepts
+// .claude/rules/*.md without a root CLAUDE.md, and /lets:end stands down only on what
+// /lets:done left behind.
+func workflowRefProblems(src string) []string {
+	var bad []string
+	if !strings.Contains(src, "claudeMd, rulesRef,") {
+		bad = append(bad, "review.workflow.js: rulesRef is not read from the workflow input")
+	}
+	i := strings.Index(src, "const rulesOrigin =")
+	if i < 0 || !strings.Contains(src[i:min(i+400, len(src))], "${rulesRef}") || !strings.Contains(src[i:min(i+400, len(src))], "no merge-branch ref resolved") {
+		bad = append(bad, "review.workflow.js: rulesOrigin lost the ref interpolation or the no-ref wording")
+	}
+	j := strings.Index(src, "const rulesSkeptic =")
+	if j < 0 || !strings.Contains(src[j:min(j+400, len(src))], "rulesRef") {
+		bad = append(bad, "review.workflow.js: the skeptic's rules line does not name rulesRef")
+	}
+	return bad
+}
+
+// reviewRefProblems: W2 passes rulesRef, and the ref test accepts a ref that holds only .claude/rules/*.md.
+func reviewRefProblems(src string) []string {
+	var bad []string
+	if !strings.Contains(src, "rulesRef: \"") {
+		bad = append(bad, "review.md: W2 args do not pass rulesRef")
+	}
+	i := strings.Index(src, "RULES_REF=\"\"\nfor r in")
+	j := strings.Index(src, "if [ -n \"$RULES_REF\" ]")
+	if i < 0 || j < i {
+		return append(bad, "review.md: the rules ref loop was not found")
+	}
+	if !strings.Contains(src[i:j], "ls-tree --name-only \"$r\" .claude/rules/") {
+		bad = append(bad, "review.md: the rules ref test needs a root CLAUDE.md - a repo with rules only under .claude/rules/ gets none")
+	}
+	return bad
+}
+
+// endStandDownProblems: S2 / S3 stand down on what /lets:done left, never on the pick alone.
+func endStandDownProblems(src string) []string {
+	i := strings.Index(src, "**After `/lets:done`:**")
+	if i < 0 {
+		return []string{"end.md: the After /lets:done sentence is gone"}
+	}
+	line := src[i:]
+	if k := strings.Index(line, "\n"); k > 0 {
+		line = line[:k]
+	}
+	var bad []string
+	if strings.Contains(line, "or the owner picked **PR only, keep open**)") {
+		bad = append(bad, "end.md: S2 / S3 stand down on the PR only, keep open pick alone")
+	}
+	if !strings.Contains(line, "pick alone does not count") || !strings.Contains(line, "stopped before either") {
+		bad = append(bad, "end.md: the stand-down must say the pick alone does not count and that a stopped /lets:done leaves S2 / S3 eligible")
+	}
+	return bad
+}
+
+func TestPromptAuditCodexRefAndStandDown(t *testing.T) {
+	js := readPlugin(t, "skills/review-workflow/review.workflow.js")
+	review := readPlugin(t, "commands/review.md")
+	end := readPlugin(t, "commands/end.md")
+	for _, p := range append(append(workflowRefProblems(js), reviewRefProblems(review)...), endStandDownProblems(end)...) {
+		t.Error(p)
+	}
+	if !strings.Contains(readPlugin(t, "skills/review-workflow/SKILL.md"), "| `rulesRef` |") {
+		t.Error("review-workflow/SKILL.md: the args table lost rulesRef")
+	}
+	// mutants
+	if len(workflowRefProblems(strings.Replace(js, "${rulesRef}", "the merge branch", 1))) == 0 {
+		t.Error("mutant: a workflow prompt that no longer names the ref was not caught")
+	}
+	if len(workflowRefProblems(strings.Replace(js, "no merge-branch ref resolved", "x", 1))) == 0 {
+		t.Error("mutant: a workflow prompt without the no-ref wording was not caught")
+	}
+	if len(reviewRefProblems(strings.Replace(review, "ls-tree --name-only \"$r\" .claude/rules/", "ls-tree --name-only \"$r\" x/", 1))) == 0 {
+		t.Error("mutant: a ref test that needs a root CLAUDE.md was not caught")
+	}
+	if len(endStandDownProblems(strings.Replace(end, "The **PR only, keep open** pick alone does not count", "or the owner picked **PR only, keep open**)", 1))) == 0 {
+		t.Error("mutant: an end.md that stands down on the pick alone was not caught")
+	}
+	// executable: the ref loop of review.md against a fixture repo
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash not on PATH")
+	}
+	i := strings.Index(review, "RULES_REF=\"\"\nfor r in")
+	j := strings.Index(review[i:], "done\n")
+	snippet := strings.ReplaceAll(review[i:i+j+len("done\n")], "{LETS_MERGE_BRANCH}", "main")
+	run := func(setup string) string {
+		dir := t.TempDir()
+		script := "set -e; cd " + dir + "; git init -q -b main; git config user.email t@t; git config user.name t; " + setup + "\n" + snippet + "\necho \"REF=$RULES_REF\""
+		out, err := exec.Command(bash, "-c", script).CombinedOutput()
+		if err != nil {
+			t.Fatalf("fixture: %v\n%s", err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	if got := run("mkdir -p .claude/rules; echo r > .claude/rules/project.md; git add .; git commit -qm x"); !strings.HasSuffix(got, "REF=main") {
+		t.Errorf("a ref holding only .claude/rules/*.md must be accepted, got %q", got)
+	}
+	if got := run("echo c > CLAUDE.md; git add .; git commit -qm x"); !strings.HasSuffix(got, "REF=main") {
+		t.Errorf("a ref holding only CLAUDE.md must be accepted, got %q", got)
+	}
+	if got := run("echo n > notes.txt; git add .; git commit -qm x"); !strings.HasSuffix(got, "REF=") {
+		t.Errorf("a ref with neither must give no rules ref, got %q", got)
 	}
 }

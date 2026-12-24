@@ -66,7 +66,7 @@ GIT_DIR=$(git rev-parse --git-dir 2>/dev/null); echo "GIT_DIR=$GIT_DIR"
 
 **Actionable set:** S1 if DIRTY; S2 if the active task is `in_progress` AND `SESSION_COMMITS > 0`; S3 if the active task's status is `open` or `in_progress` AND this session touched it (`SESSION_COMMITS > 0` OR DIRTY OR `AHEAD > 0`); S5 if `AHEAD > 0` (or no-upstream + local commits exist). S4 always; S6 if `GIT_DIR` contains `worktrees/`.
 
-**After `/lets:done`:** when `/lets:done` already ran for this task in this session (it opened or updated the PR, or the owner picked **PR only, keep open**), S2 and S3 are not actionable, whatever the status: the completion comment is the task-side record, and the task is waiting on its PR.
+**After `/lets:done`:** when `/lets:done` already ran for this task in this session and left a PR it opened or updated, or its completion comment on the task, S2 and S3 are not actionable, whatever the status: the completion comment is the task-side record, and the task is waiting on its PR. The **PR only, keep open** pick alone does not count, and a `/lets:done` that stopped before either (**Keep working**, a STOP) leaves S2 and S3 eligible.
 
 **Boundary-trust rule.** `SESSION_TRUST` never gates an OFFER - it gates what may be CLAIMED. S2 is offered on any boundary; what changes is the wording, because `RANGE_DESC` carries the level with it into the chat, the snapshot's `### Range` block and the progress comment. That is the whole mechanism: a weak boundary degrades the sentence, it does not suppress the record. (`session-boundary` defines the levels - do not restate them here.)
 
