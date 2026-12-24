@@ -483,7 +483,7 @@ Skip the box entirely when `--json` was set. With `--fix`, `apply-fixes` renders
 
 Anything else that differs is drift, not design. When adding to either file, name which of the two facts a new difference comes from - if neither fits, the other command needs the same change.
 
-`--fix` is one surface in both files, defined in `skills/apply-fixes`. Its one difference - check's one reviewer verifies its own findings (Step 3.5, inline or the team's skeptic member) where review sends independent skeptics - comes from fact 1; it asks nothing and moves no HEAD, per fact 2.
+`--fix` is one surface in both files, defined in `skills/apply-fixes`. Its one difference - check's one reviewer verifies its own findings (Step 3.5, inline or the team's skeptic member) where review sends independent skeptics - comes from fact 1; it asks nothing and moves no HEAD, per fact 2. So its fix design stays inline: no architect offer - a heavy design is flagged (`apply-fixes` `## Design: by cause`).
 
 - NOT multi-agent - in ANY mode check spawns no subagent to find or verify: one reviewer verifies its own findings - inline, or in a team worktree the team's live skeptic member (a message to an existing agent, never a spawn) (that's the one thing that never changes vs `/lets:review`); with `--fix` in a team worktree the edits go to the team's implementer through `apply-fixes` / member-run, which may spawn it on first need and ask its model (member-run Step 1)
 - NOT saved to file beyond the scope-block cache file - console only (`--json` emits to console too, for tooling)
