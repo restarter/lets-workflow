@@ -7,7 +7,7 @@ version: 0.13.0
 
 # LETS Workflow Rules
 
-Always-on core. Command-time procedure is a lazy layer a command loads at the step that needs it: skills `lets:protocol-tracker`, `lets:protocol-orchestrator-offer`; plugin files `protocol/{worktrees,peers,handoff-lane,agents,roles}.md` - loaded "unless its text is in your current context" (after `/compact` or `/clear` it is not).
+Always-on core. Command-time procedure is a lazy layer a command loads at the step that needs it: skills `lets:protocol-tracker`, `lets:protocol-orchestrator-offer`; plugin files `protocol/{worktrees,peers,handoff-lane,agents,roles,pr-watch}.md` - loaded "unless its text is in your current context" (after `/compact` or `/clear` it is not).
 
 ## Language & Communication
 
