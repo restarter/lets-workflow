@@ -24,6 +24,7 @@
 
 ### Removed
 - **`--team` is gone from `/lets:execute` (lets-xmhby).** `--implementers` is the flag; an unknown flag, an old `--team` included, is named in one line and ignored.
+- **`--solo` is gone from `/lets:start` (lets-wtwgh).** Start spawns no members, so the flag had nothing to switch off; an unknown flag, an old `--solo` included, is named in one line and ignored. `--solo` on every other command still turns team mode off.
 - **The overdue v0.10.0 stubs and `/lets:install` (lets-xmhby).** `commands/install-deprecated.md`, `lets members`, `lets peers frame|tell|wait|role`, `lets worktree pushed` and `lets hook precompact` are removed; `ask-ro --msgid` and `tail --since-message` still read what an old caller left.
 - **Not done (follow-up).** The `CLAUDE.md` lines for the apply-fixes / review-round design and `check.md`'s author notes are left to lets-wtwgh (lets-wc4oy has merged); moving the fix-routing paragraph and the PR watch out of their commands (5-F12, 5-F13) is a follow-up task; `/lets:github-pr` is left to its deletion in lets-mq8fn.
 

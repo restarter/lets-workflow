@@ -19,14 +19,13 @@ Restore context and prepare for work. A task is selected before work starts (mai
 /lets:start --continue     # Resume last in_progress task with session context
 /lets:start --main         # Project-assistant / PM mode - no task, read + triage on merge-branch
 /lets:start --assistant    # Alias of --main
-/lets:start --solo         # Deprecated on start: start spawns no members; on other commands it turns team mode off
 ```
 
 ## Step 0: Argument Parsing
 
 ### Step 0a: Parse
 
-Parse the arguments only - a task id (it goes through the detect-task id gate before any use), `--continue`, `--main` / `--assistant`, `--scope "<text>"` (main mode: the part of the repo this orchestrator owns), `--solo` (deprecated on start: start spawns no members - accepted with one line `--solo: start spawns no members any more; on other commands it still turns team mode off`; dropped silently outside a team worktree). `--orc` is stripped per the detect-task explicit-argument convention before the task-id test and forwarded to take-task; with `--main` it is dropped with a one-line note (an orchestrator is never bound). No tracker verb runs here. Every path below runs **Step 0.5 first**, then its own steps.
+Parse the arguments only - a task id (it goes through the detect-task id gate before any use), `--continue`, `--main` / `--assistant`, `--scope "<text>"` (main mode: the part of the repo this orchestrator owns). `--orc` is stripped per the detect-task explicit-argument convention before the task-id test and forwarded to take-task; with `--main` it is dropped with a one-line note (an orchestrator is never bound). An unknown flag (an old `--solo` included) is named in one line and ignored. No tracker verb runs here. Every path below runs **Step 0.5 first**, then its own steps.
 
 **`--orc` without a task id** (not `--main` - e.g. the lead `/lets:team create` launched with `'/lets:start --orc="<name>"'`): after Step 0.5, record the binding on the current branch right away, single-quoting the name (`'\''` for a quote inside it) - the same call detect-task uses for an in-progress task:
 
