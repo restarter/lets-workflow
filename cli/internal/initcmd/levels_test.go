@@ -20,6 +20,8 @@ var levelsNeedles = []struct{ key, section, name, needle string }{
 	{"review", "### For PR Mode (github or bitbucket):", "the posting answer is the one approval", "That one answer is the approval - no second question."},
 	{"review", "### For PR Mode (github or bitbucket):", "a moved head asks again and never approves", "compare it with the reviewed sha (by prefix: Bitbucket may give a short hash). When it moved, say so with both short shas, ask the posting question again and post nothing on this answer; after a moved head no approve is ever posted"},
 	{"review", "### For PR Mode (github or bitbucket):", "inline lines are checked against the fetched diff", "Check against the PR diff fetched in Step 2"},
+	{"review", "### For PR Mode (github or bitbucket):", "a pure-deletion hunk gives no inline line", "a `+c,0` hunk covers nothing"},
+	{"review", "### For PR Mode (github or bitbucket):", "the re-answer after a moved head is not compared again", "is the approval for the rest and posts without a second compare"},
 	{"review", "## Step 8.5: JSON Output", "--json stops before the posting step", "Then STOP - skip Step 9 (Output) and Step 10 (Link to task)."},
 	{"team", "### Step M6: Roster question (`members`)", "minimal answers the recommended roster", "3. Ask. A `choice`: at `minimal` the `(Recommended)` option below is the answer"},
 }
