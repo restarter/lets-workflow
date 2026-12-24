@@ -32,39 +32,39 @@ func fixContractProblems(f map[string]string) []string {
 			add("apply-fixes apply=member: " + c.name)
 		}
 	}
-	if !strings.Contains(sectionSpan(skill, "## Input"), "passed by `/lets:review-round`'s final pass, `/lets:check --fix`, `/lets:review --fix` and `/lets:handoff --fix`") || !strings.Contains(sectionSpan(skill, "## Input"), "[apply=member "+applyRouteArg+"]") {
-		add("apply-fixes ## Input: apply=member must name check, review and handoff --fix as callers, not only review-round, and take route=")
+	if in := sectionSpan(skill, "## Input"); !strings.Contains(in, "[solo]") || strings.Contains(in, "[apply=member ") {
+		add("apply-fixes ## Input: callers no longer pass a route - the skill takes [solo] and routes itself (## Who edits)")
 	}
-	// lets-huhsd K4: every --fix caller routes to the implementer, passes the route result
-	// (member or spawn) and stops - never edits inline - when TEAM on finds no implementer.
-	for key, cmd := range map[string]string{"check": "check", "handoff": "handoff", "review": "review", "review-round": "review-round"} {
-		need := `Skill(skill: "lets:member-run", args: "op=route command=` + cmd + ` roles=implementer fallback=inline")`
-		if !strings.Contains(f[key], need) || !strings.Contains(f[key], "apply=member "+applyRouteArg) {
-			add(key + ".md --fix must route the edit to the team implementer (apply=member " + applyRouteArg + ")")
+	// lets-wtwgh (audit 5-F12): the --fix route is owned once, in apply-fixes ## Who edits.
+	who := sectionSpan(skill, "## Who edits")
+	if !strings.Contains(who, `Skill(skill: "lets:member-run", args: "op=route command=<source> roles=implementer fallback=inline")`) || !strings.Contains(who, "apply=member "+applyRouteArg) {
+		add("apply-fixes ## Who edits must route the implementer and name the route result (apply=member " + applyRouteArg + ")")
+	}
+	for _, stop := range fixCallerStops {
+		if !strings.Contains(who, stop) {
+			add("apply-fixes ## Who edits must contain: " + stop)
 		}
-		for _, stop := range fixCallerStops {
-			if !strings.Contains(f[key], stop) {
-				add(key + ".md --fix must stop, not edit inline, under TEAM on: " + stop)
-			}
+	}
+	if !strings.Contains(who, fixPlanSkip) {
+		add("apply-fixes ## Who edits must skip the route only for a plan under the project's .lets/")
+	}
+	if w, g := strings.Index(skill, "## Who edits\n"), strings.Index(skill, "## Gate 1: verified"); w < 0 || w > g {
+		add("apply-fixes: ## Who edits must sit before Gate 1")
+	}
+	for _, key := range []string{"check", "handoff", "review", "review-round"} {
+		if !strings.Contains(f[key], "`apply-fixes` `## Who edits`") {
+			add(key + ".md --fix must point at apply-fixes ## Who edits")
 		}
-		if !strings.Contains(f[key], "[apply=member "+applyRouteArg+"]\")`") {
-			add(key + ".md --fix must pass the route result to its apply-fixes call ([apply=member " + applyRouteArg + "])")
+		if strings.Contains(f[key], "roles=implementer") || strings.Contains(f[key], "apply=member team=") {
+			add(key + ".md: no caller routes the implementer or passes a route for --fix")
 		}
-		if key == "handoff" || key == "review-round" {
-			if !strings.Contains(f[key], fixPlanSkip) {
-				add(key + ".md --fix must skip the route for a plan fix (mode=plan): " + fixPlanSkip)
-			}
-		}
-		if key == "handoff" || key == "check" || key == "review" {
-			if !strings.Contains(f[key], handoffPlanScope) {
-				add(key + ".md --fix must skip the route only for a plan under the project's .lets/ - any other plan path goes through the implementer")
-			}
-		}
-		if key == "review" && !strings.Contains(f[key], "source=review mode=plan path=<plan path> [apply=member "+applyRouteArg+"]\")`") {
-			add("review.md --fix must pass the route result to its plan apply-fixes call (a plan outside .lets/)")
-		}
-		if strings.Contains(f[key], "or no member line -> ") {
-			add(key + ".md --fix must not edit inline when TEAM on has no member line")
+	}
+	for key, call := range map[string]string{
+		"check":  "path=<path> [solo]\")`",
+		"review": "source=review mode=plan path=<plan path> [solo]\")`",
+	} {
+		if !strings.Contains(f[key], call) {
+			add(key + ".md --fix must pass solo to its apply-fixes call: " + call)
 		}
 	}
 	for _, c := range applyFixesTeamCases {
@@ -227,7 +227,7 @@ var applyFixesDesignNeedles = []string{
 	"a hit no fix explains is a new cause, not a row",
 	"op=collect dir={REPORT_DIR} names=<the one-shot name>",
 	"`/lets:review-round` Step 3 sends this same prompt",
-	"with `apply=member` (the caller's route answered `TEAM on`)",
+	"with `apply=member` (`## Who edits` answered `TEAM on`)",
 	"op=route command=<source> roles=architect fallback=one-shot",
 	"Without it (`TEAM off`, `--solo`): the one-shot below",
 }
@@ -244,20 +244,16 @@ var applyFixesDesignOutside = []struct{ section, needle string }{
 // applyRouteArg is the apply=member route result every --fix caller passes (lets-huhsd).
 const applyRouteArg = "team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>"
 
-// fixPlanSkip is the plan exemption of the --fix callers whose route sits before a
-// plan-capable apply-fixes call: the plan is the lead's .lets/ artefact (lets-huhsd).
-const fixPlanSkip = "skips the route: the plan is the lead's `.lets/` artefact"
+// fixPlanSkip is apply-fixes' plan exemption: only a plan under the project's .lets/ skips the route.
+const fixPlanSkip = "`mode=plan` with a `path` under the project's `.lets/` -> no route: the plan is the lead's `.lets/` artefact; any other plan path goes through the route like a code target"
 
-// handoffPlanScope narrows handoff's plan exemption to a plan under the project's .lets/.
-const handoffPlanScope = "A `--plan` fix (`mode=plan`) whose resolved plan path lies under the project's `.lets/` skips the route: the plan is the lead's `.lets/` artefact; any other plan path goes through the implementer route like a code target."
-
-// fixCallerStops are the --fix caller's stops under TEAM on - never a silent lead edit.
+// fixCallerStops are the --fix route's stops under TEAM on - never a silent lead edit (apply-fixes ## Who edits).
 var fixCallerStops = []string{
-	"`TEAM on` with the implementer `busy` -> stop: `implementer busy - wait for its report, or the owner's word to edit inline`",
-	"`TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> stop before apply-fixes: `no implementer row in the team file's ## 3 - add it, or the owner's word to edit inline`",
-	"`dismissed` -> stop: `implementer dismissed - /lets:team spawn implementer, or the owner's word to edit inline`",
-	"`TEAM off` -> the lead edits, announced in one line",
-	"The caller never spawns for `--fix` itself.",
+	"`implementer busy - wait for its report, or the owner's word to edit inline`",
+	"`implementer dismissed - /lets:team spawn implementer, or the owner's word to edit inline`",
+	"`no implementer row in the team file's ## 3 - add it, or the owner's word to edit inline`",
+	"the lead edits, announced in one line `fix: inline - <reason>`",
+	"a caller never routes or spawns for `--fix` itself",
 }
 
 // applyFixesTeamCases are apply=member's TEAM on branches: one initial dispatch by route,
@@ -331,28 +327,20 @@ func TestApplyFixes(t *testing.T) {
 		{"unrelated dirt is reverted", "skill", "Changes only outside the Scope are kept as they are", "Changes only outside the Scope are reverted", "unrelated pre-existing dirt is kept"},
 		{"ACCEPT ignores the recorded changes", "skill", "every recorded pre-existing change unchanged (same path, same content hash, same staged state); ", "", "unrelated dirt kept unchanged is accepted"},
 		{"a moved pre-existing change passes", "skill", "a recorded pre-existing change that moved, a newly staged path", "a newly staged path", "unrelated dirt modified by the member stops the run"},
-		{"apply=member only for review-round", "skill", "passed by `/lets:review-round`'s final pass, `/lets:check --fix`, `/lets:review --fix` and `/lets:handoff --fix`", "passed only by `/lets:review-round`", "not only review-round"},
-		{"review --fix edits inline only", "review", `Skill(skill: "lets:member-run", args: "op=route command=review roles=implementer fallback=inline")`, "", "review.md --fix must route"},
-		{"check falls back inline on busy", "check", "`TEAM on` with the implementer `busy` -> stop:", "`TEAM on` with the implementer `busy` -> inline:", "check.md --fix must stop"},
-		{"handoff edits for a dismissed implementer", "handoff", "; `dismissed` -> stop: `implementer dismissed - /lets:team spawn implementer, or the owner's word to edit inline`", "", "handoff.md --fix must stop"},
-		{"handoff routes a plan fix", "handoff", handoffPlanScope, "", "handoff.md --fix must skip the route for a plan fix"},
-		{"check skips the route for any plan path", "check", "whose resolved plan path lies under the project's `.lets/` skips the route", "skips the route", "check.md --fix must skip the route only for a plan under the project's .lets/"},
-		{"check edits every plan inline", "check", handoffPlanScope, "`--plan` (a gitignored plan file) is edited by the lead - a `.lets/` artefact.", "check.md --fix must skip the route only"},
-		{"review skips the route for any plan path", "review", "whose resolved plan path lies under the project's `.lets/` skips the route", "skips the route", "review.md --fix must skip the route only for a plan under the project's .lets/"},
-		{"review plan call drops the route result", "review", "path=<plan path> [apply=member " + applyRouteArg + "]\")`", "path=<plan path>\")`", "review.md --fix must pass the route result to its plan apply-fixes call"},
-		{"handoff skips the route for any plan path", "handoff", "whose resolved plan path lies under the project's `.lets/` skips the route", "skips the route", "only for a plan under the project's .lets/"},
-		{"review-round routes a plan final pass", "review-round", fixPlanSkip, "goes through the route.", "review-round.md --fix must skip the route for a plan fix"},
-		{"review-round edits a lead-only roster inline", "review-round", "`TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> stop before apply-fixes", "`TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> edit inline", "review-round.md --fix must stop"},
-		{"handoff passes the old member= args", "handoff", "[apply=member " + applyRouteArg + "]", "[apply=member team=<c> member=<name> id=<agentId>]", "handoff.md --fix must pass the route result"},
+		{"Input takes a route again", "skill", "[solo]", "[apply=member x]", "callers no longer pass a route"},
+		{"plan skip for any path", "skill", fixPlanSkip, "`mode=plan` -> no route", "skip the route only for a plan under the project's .lets/"},
+		{"check drops solo", "check", "path=<path> [solo]\")`", "path=<path>\")`", "check.md --fix must pass solo"},
+		{"review plan call drops solo", "review", "source=review mode=plan path=<plan path> [solo]\")`", "source=review mode=plan path=<plan path>\")`", "review.md --fix must pass solo"},
+		{"review loses the Who edits pointer", "review", "`apply-fixes` `## Who edits`", "apply-fixes", "review.md --fix must point at apply-fixes ## Who edits"},
+		{"handoff loses the Who edits pointer", "handoff", "`apply-fixes` `## Who edits`", "apply-fixes", "handoff.md --fix must point at apply-fixes ## Who edits"},
+		{"review-round loses the Who edits pointer", "review-round", "`apply-fixes` `## Who edits`", "apply-fixes", "review-round.md --fix must point at apply-fixes ## Who edits"},
 		{"member_busy falls back inline", "skill", "`member_busy` on the send -> stop, nothing is edited", "`member_busy` on the send -> inline, announced", "member_busy edits nothing"},
 		{"a spawn route is sent as op=next", "skill", "`spawn <name>` -> `Skill(skill: \"lets:member-run\", args: \"op=spawn ", "`spawn <name>` -> `Skill(skill: \"lets:member-run\", args: \"op=next ", "a spawn route sends op=spawn"},
 		{"spawn brief without CONTEXT:", "skill", "its first line is the `CONTEXT:` line", "its first line is the task line", "CONTEXT:"},
 		{"a failed report retried inline", "skill", "nothing is reverted, never an inline retry", "then inline", "no inline retry"},
-		{"check --fix edits inline only", "check", `Skill(skill: "lets:member-run", args: "op=route command=check roles=implementer fallback=inline")`, "", "check.md --fix must route"},
-		{"handoff --fix edits inline only", "handoff", `Skill(skill: "lets:member-run", args: "op=route command=handoff roles=implementer fallback=inline")`, "", "handoff.md --fix must route"},
 		{"rules drop the per-cause line", "rules", "fix per cause at the owning boundary, designed before the first edit", "x", "core rule"},
 		{"check offers the architect too", "check", "no architect offer", "an architect offer", "no architect offer"},
-		{"architect routed without apply=member", "skill", "with `apply=member` (the caller's route answered `TEAM on`)", "In a team worktree", "with `apply=member` (the caller's route answered `TEAM on`)"},
+		{"architect routed without apply=member", "skill", "with `apply=member` (`## Who edits` answered `TEAM on`)", "In a team worktree", "with `apply=member` (`## Who edits` answered `TEAM on`)"},
 		{"architect route call dropped", "skill", "op=route command=<source> roles=architect fallback=one-shot", "x", "op=route command=<source> roles=architect fallback=one-shot"},
 		{"Step 2 forgets the opened report dir", "skill", "`op=add dir=<REPORT_DIR>` when the Design opened one", "x", "`op=add dir=<REPORT_DIR>` when the Design opened one"},
 		{"design loses the crutch test", "skill", "remove the cause, or only make this instance pass", "x", "remove the cause, or only make this instance pass"},
@@ -386,22 +374,36 @@ func TestApplyFixes(t *testing.T) {
 	for _, c := range applyFixesTeamCases {
 		drops = append(drops, drop{"apply=member loses: " + c.name, "skill", c.needle, "", "apply-fixes apply=member under TEAM on: " + c.name})
 	}
+	for _, stop := range fixCallerStops {
+		drops = append(drops, drop{"Who edits loses stop: " + stop, "skill", stop, "", "apply-fixes ## Who edits must contain: " + stop})
+	}
 	for _, key := range []string{"check", "review", "handoff", "review-round"} {
-		for _, stop := range fixCallerStops {
-			drops = append(drops, drop{key + " loses stop: " + stop, key, stop, "", key + ".md --fix must stop, not edit inline, under TEAM on: " + stop})
-		}
-		drops = append(drops,
-			drop{key + " loses the route result", key, "[apply=member " + applyRouteArg + "]\")`", "\")`", key + ".md --fix must pass the route result"},
-			drop{key + " edits inline on no member line", key, "The caller never spawns for `--fix` itself.", "The caller never spawns for `--fix` itself; or no member line -> the lead edits.", key + ".md --fix must not edit inline"},
-		)
+		drops = append(drops, drop{key + " routes the implementer again", key, "`apply-fixes` `## Who edits`", "`apply-fixes` `## Who edits` - `Skill(skill: \"lets:member-run\", args: \"op=route command=" + key + " roles=implementer fallback=inline\")`", key + ".md: no caller routes the implementer"})
 	}
 	drops = append(drops,
-		drop{"review-round loses its route", "review-round", `Skill(skill: "lets:member-run", args: "op=route command=review-round roles=implementer fallback=inline")`, "", "review-round.md --fix must route"},
-		drop{"Input loses route=", "skill", "[apply=member " + applyRouteArg + "]`", "[apply=member team=<c> member=<name> id=<agentId>]`", "take route="},
 		drop{"apply=member falls back inline again", "skill", "`member_busy` on the send -> stop, nothing is edited", "`member_busy` on the send -> inline, announced", "no inline fallback"},
 		drop{"report drops the Design table", "skill", "`Cause | Owning fix | Findings`", "x", "`Cause | Owning fix | Findings`"},
 		drop{"apply=member sends twice", "skill", "Then read it with `op=receive`", "Then `Skill(skill: \"lets:member-run\", args: \"op=next scope=<team> name=<name>\")`. Then read it with `op=receive`", "exactly one initial dispatch"},
 	)
+	t.Run("Who edits moves after Gate 1", func(t *testing.T) {
+		sk := files["skill"]
+		a, b := strings.Index(sk, "## Who edits\n"), strings.Index(sk, "## Gate 1: verified\n")
+		c := strings.Index(sk, "## Design: by cause\n")
+		if a < 0 || b < a || c < b {
+			t.Fatal("mutant cannot apply: section anchors not in order")
+		}
+		mutated := make(map[string]string, len(files))
+		for k, v := range files {
+			mutated[k] = v
+		}
+		mutated["skill"] = sk[:a] + sk[b:c] + sk[a:b] + sk[c:]
+		for _, problem := range fixContractProblems(mutated) {
+			if strings.Contains(problem, "must sit before Gate 1") {
+				return
+			}
+		}
+		t.Error("moving Who edits after Gate 1 produced no ordering problem")
+	})
 	t.Run("Design moves after Gate 2", func(t *testing.T) {
 		sk := files["skill"]
 		a, b := strings.Index(sk, "## Design: by cause\n"), strings.Index(sk, "## Gate 2: nothing to decide\n")

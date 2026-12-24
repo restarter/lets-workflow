@@ -14,7 +14,7 @@ The user typing `--fix` IS the write authorization for this run - the same stand
 
 ## Input
 
-Args: `source=<check|review|handoff|review-round> mode=<local|staged|last-commit|branch|commits|range|pr|file|plan|files> [head=<sha>] [base=<sha>] [range=<a>..<b>] [path=<path>] [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]` - `head` the commit the review saw (omitted -> the current `HEAD`), `base` for `branch`, `range` for `commits` / `range` (pinned shas, never a symbolic `HEAD`), `path` for `file` / `plan`; `apply=member`, passed by `/lets:review-round`'s final pass, `/lets:check --fix`, `/lets:review --fix` and `/lets:handoff --fix` when their team route (`op=route ... roles=implementer`) answered `TEAM on` with a `member` or `spawn` line for the implementer, sends Step 2's edits to that implementer; `route=` is that line's result. `{task-id}` below is the task the caller resolved; none -> omit `task=`.
+Args: `source=<check|review|handoff|review-round> mode=<local|staged|last-commit|branch|commits|range|pr|file|plan|files> [head=<sha>] [base=<sha>] [range=<a>..<b>] [path=<path>] [solo]` - `head` the commit the review saw (omitted -> the current `HEAD`), `base` for `branch`, `range` for `commits` / `range` (pinned shas, never a symbolic `HEAD`), `path` for `file` / `plan`; `solo` - the caller's `--solo`: no team route (Who edits, below). `{task-id}` below is the task the caller resolved; none -> omit `task=`.
 
 **Scope proposals:** a RECOMMENDED one never becomes a row; an open REQUIRED one is an Open item row (Verdict `UNCLEAR`), so the run stops - the stop line reads `REQUIRED (lead-checked, not verified)` and names the defect rows that wait on the owner's answer.
 
@@ -54,6 +54,24 @@ esac | sort -u
 
 `pr` and `files` run no command - the Scope list is the caller's list. Each mode lists exactly what the callers review for it (`--local` is `git diff` - unstaged only), never more: a wider list would let Gate 2 pass an edit to a file no reviewer read. An empty list -> `--fix: no scope - nothing applied`, stop.
 
+## Who edits
+
+Before Gate 1, decide who makes the edits. This is the one route for every `--fix` caller (`/lets:check`, `/lets:review`, `/lets:handoff`, `/lets:review-round`'s final pass): a caller never routes or spawns for `--fix` itself. The first that applies:
+
+1. `solo` passed (the caller's `--solo`), or the owner's explicit word in this session to edit inline -> no route; the lead edits, announced in one line `fix: inline - <reason>` (`fix: inline - the owner's word` for the latter).
+2. `mode=plan` with a `path` under the project's `.lets/` -> no route: the plan is the lead's `.lets/` artefact; any other plan path goes through the route like a code target.
+3. Otherwise `Skill(skill: "lets:member-run", args: "op=route command=<source> roles=implementer fallback=inline")` (no `spawn=no`: a missing implementer is spawned on first need, in Step 2), then by its implementer line:
+
+| Route answer | Then |
+|---|---|
+| `TEAM off` | the lead edits, announced in one line `fix: inline - <reason>` |
+| `member` or `spawn` | `apply=member` (below) |
+| `busy` | stop: `implementer busy - wait for its report, or the owner's word to edit inline` |
+| `dismissed` | stop: `implementer dismissed - /lets:team spawn implementer, or the owner's word to edit inline` |
+| `inline not-in-roster` (an older lead-only roster) | stop: `no implementer row in the team file's ## 3 - add it, or the owner's word to edit inline` (`protocol/roles.md` `## Team flow`) |
+
+A `member` / `spawn` line makes this run `apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>`: Step 2 sends the edits to that implementer. A stop here comes before any gate and edits nothing. Every row applies to all four callers. `mode=local` / `staged` under `apply=member`: the Scope files are the uncommitted changes, so Step 2's send stops on them. `mode=plan` reaches rule 2 from every caller (review-round: a plan-only final pass).
+
 ## Gate 1: verified
 
 | Verdict | Effect |
@@ -84,7 +102,7 @@ AskUserQuestion(questions=[{ question: "These fixes span {N} causes - have an ar
 ```
 Your recommendation first with `(Recommended)`; at `minimal` it runs. Other -> honor a named path, else the recommendation.
 
-**Architect** - with `apply=member` (the caller's route answered `TEAM on`): `Skill(skill: "lets:member-run", args: "op=route command=<source> roles=architect fallback=one-shot")` first; a `member` / `spawn` line gets the brief below and is read with `op=receive` as `protocol/agents.md` `## Team mode` does (the architect is chosen here, mid-run, so this skill routes it - unlike the implementer, which the caller routes). Without it (`TEAM off`, `--solo`): the one-shot below. Name the report: `Skill(skill: "lets:agent-report", args: "op=open command=<source> task={task-id} names=architect-fix")`. The architect brief - the one brief for an architect checking a fix design; `/lets:review-round` Step 3 sends this same prompt with its theme designs as DESIGN and the round's files as SCOPE LIST:
+**Architect** - with `apply=member` (`## Who edits` answered `TEAM on`): `Skill(skill: "lets:member-run", args: "op=route command=<source> roles=architect fallback=one-shot")` first; a `member` / `spawn` line gets the brief below and is read with `op=receive` as `protocol/agents.md` `## Team mode` does (the architect is chosen mid-run, so it is routed here, not in `## Who edits`). Without it (`TEAM off`, `--solo`): the one-shot below. Name the report: `Skill(skill: "lets:agent-report", args: "op=open command=<source> task={task-id} names=architect-fix")`. The architect brief - the one brief for an architect checking a fix design; `/lets:review-round` Step 3 sends this same prompt with its theme designs as DESIGN and the round's files as SCOPE LIST:
 
 ```
 Task(
