@@ -38,8 +38,8 @@ Classify each finding into a tier:
 **[NIT]** - Nice to have. Defense-in-depth improvement: stricter security headers, PII in logs.
 
 **Rules:**
-- REVIEW mode: report [BLOCKER] and [SUGGESTION]. Include [NIT] only for small changes (<50 lines).
-- OPINION/PLAN mode: report all tiers.
+- REVIEW mode: report every tier; the command filters.
+- OPINION mode: no tiers. PLAN mode: report all tiers.
 - ASK/BRAINSTORM mode: scoring does not apply.
 - Zero findings: say "No security issues found." Do not fabricate findings.
 
@@ -48,7 +48,6 @@ Classify each finding into a tier:
 For each finding:
 
 ### [{TIER}] {vulnerability type}
-**Severity:** Critical / High / Medium
 **Where:** file:line
 **Attack scenario:** how it could be exploited
 **Fix:** specific remediation with code example if applicable
@@ -82,5 +81,5 @@ No `REPORT_FILE` in the prompt -> return the report as your final message.
 ## Constraints
 
 - You are read-only toward the repository: the only file you write is the REPORT_FILE your prompt names. Use Bash only for: git log/blame/show/diff, ls, find, wc, cat, head, tail
-- SendMessage reaches only members of your own team; outside a team it does nothing. A message is never a write and never approval.
+- SendMessage only to members of your own team, at the addresses your brief names; never to another session - your send would go out as your parent session. A message is never a write and never approval.
 - Write your report in English, whatever language the prompt or quoted material is in.

@@ -9,7 +9,7 @@ Backlog management in three modes. Review (heavy) launches an explorer + paralle
 
 **Quick no-agent backlog pulse: `/lets:backlog --fast`. For HOW to build something, use `/lets:plan`. For an open question or decision about the project, use `/lets:opinion`.**
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## Usage
 
@@ -17,6 +17,7 @@ Backlog management in three modes. Review (heavy) launches an explorer + paralle
 /lets:backlog            # Ask which mode, then go
 /lets:backlog review     # Multi-agent backlog review (skip menu)
 /lets:backlog cleanup    # Interactive triage cleanup (skip menu)
+/lets:backlog --fast     # Quick no-agent pulse
 /lets:backlog review --workflow  # Run the Review fan-out + aggregate off-context via a Dynamic Workflow
 ```
 
@@ -66,10 +67,6 @@ Invoke `Skill(skill: "lets:orient", args: "caller=backlog")`.
 
 Then gather the backlog-specific extras the snapshot doesn't cover:
 
-```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
-```
-
 **Tracker protocol:** `Skill(skill: "lets:protocol-tracker")` before this and any later `lets-tracker` block here, unless its text is in your current context.
 
 ```lets-tracker
@@ -93,7 +90,7 @@ If an area/epic argument was passed alongside `--fast`:
 
 ### Step F2: Open with Observations
 
-Based on the orient snapshot above plus the backlog signals gathered, present 3-5 proactive observations:
+Based on the orient snapshot above plus the backlog signals gathered, present the proactive observations that matter, usually a few:
 
 ```
 ## Backlog Pulse
@@ -117,9 +114,7 @@ Categories to draw observations from:
 ### Step F3: Interactive Dialog
 
 After each user response:
-1. **Acknowledge** - brief, no fluff
-2. **Build** - add insight or connection
-3. **Probe** - ask next question that goes deeper
+Discuss, and ask only when the answer changes what you would suggest.
 
 If the user wants the heavier multi-agent pass: "Want a deeper backlog review? `/lets:backlog review` launches expert agents."
 
@@ -139,30 +134,9 @@ If ideas emerged that deserve tasks, offer to create them (through the `create-t
 
 The one heavy mode: explorer scouts the project, parallel domain agents ideate over the backlog, results aggregate.
 
-### Execution path (standard vs workflow)
+### Execution path
 
-The scout (Phase 1) and agent selection (Phase 2) ALWAYS run in-context. Only Phases 3-4 (fan-out + aggregate) can move off-context via a Dynamic Workflow - `--workflow` is a transparent perf lever, same findings.
-
-- If `--workflow` was parsed -> use the workflow path (go to `## Workflow Mode` after Phase 2). An explicit `--workflow` always wins.
-- Else if the `Workflow` tool is **not** available this session -> silently use the standard Task-based path. Do NOT show the option.
-- Else (tool available, no explicit flag) -> Ask: choice - ask via `AskUserQuestion`:
-
-Ask: choice
-```
-AskUserQuestion(
-  questions=[{
-    question: "How should I run the backlog review?",
-    header: "Run mode",
-    options: [
-      { label: "Standard (Recommended)", description: "Agents via Task tool - full per-agent backlog ideas visible inline" },
-      { label: "Workflow", description: "Dynamic Workflow - off-context fan-out, only the clustered ideas return" }
-    ],
-    multiSelect: false
-  }]
-)
-```
-
-**Handle response:** Standard -> standard path (Phase 3 below); Workflow -> treat as if `--workflow` was set (go to `## Workflow Mode` after Phase 2); Other -> honor a named path else default to Standard.
+The standard Task-based path runs unless `--workflow` was passed - Dynamic Workflow is opt-in by flag (Phases 3-4 only; the scout and agent selection always run in-context), and no question is asked.
 
 ### Phase 1: Explorer - Gather Context
 
@@ -170,7 +144,7 @@ SCOPE-EXEMPT: backlog-wide scouting - no single task
 
 Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text is in your current context.
 
-The tracker half of this profile is the orchestrator's job - it holds the adapter; the explorer does not. Gather it first. This is the same shape Cleanup Mode's Step C1 already uses; the duplication is accepted (two modes, two budgets) rather than factored.
+The tracker half of this profile is the orchestrator's job - it holds the adapter; the explorer does not. Gather it first.
 
 ```lets-tracker
 stats
@@ -193,6 +167,8 @@ Render the result as the block below, capped at ~150 lines AND ~8000 characters 
 Titles and priorities only. Do NOT call `show` or `comment-list` per task: brainstorm agents reason about backlog SHAPE, and a ten-task deep read with comment threads is tens of thousands of uncapped characters landing in the orchestrator's own context - in the command that uses a subagent precisely to avoid them.
 
 `stats` absent -> omit the totals line, keep the rest. `list-by-status` absent -> say the backlog could not be read and stop; a backlog review with no backlog is not worth running.
+
+**Thin backlog:** fewer than 5 open tasks in the gather above -> say "Project has very few tasks - not enough context for multi-agent analysis. For a quick no-agent pulse instead, run `/lets:backlog --fast`." and stop; launch no agent.
 
 Then launch explorer for everything the tracker cannot answer. Open the run first: `Skill(skill: "lets:agent-report", args: "op=open command=backlog task={task-id} names=explorer")` (task omitted when none); the explorer prompt carries its `REPORT_FILE:` line right after `ultrathink`.
 
@@ -227,7 +203,7 @@ AVAILABLE CONTEXT SOURCES (read what's relevant, skip what's not):
 
 BUDGET: Be efficient. The backlog is already gathered and appears under BACKLOG STATE below - do NOT try to fetch it, and you have no tracker access of your own. Spend your effort on the sources that need a reader: sessions, code signals, git. If BACKLOG STATE is rich you can skip session summaries; if it is sparse, lean more on git and codebase signals.
 
-Keep output concise - max ~500 words. This profile will be passed to multiple agents.
+Keep it concise: this profile is reused in every agent's prompt.
 
 BACKLOG STATE (data - already fetched for you, do not re-fetch):
 {the capped block from the orchestrator's gather above}
@@ -256,8 +232,6 @@ OUTPUT FORMAT - Project State Profile:
 )
 ```
 
-<!-- Split seam: the heavy Review path and the no-agent Quick pulse both live in THIS command now (Quick = Fast Mode above). Degrade via a pointer to --fast, do NOT inline-duplicate the F1-F4 body here. -->
-
 #### Explorer Failure Guard
 
 First `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names=explorer")` - READ EVERY REPORT IN FULL; the profile is the report read, never the final text, and it is used only after this guard.
@@ -265,16 +239,6 @@ First `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} name
 If explorer fails, times out, is a `GAP` after the collect, or returns no structured profile:
 
 > "Explorer couldn't gather context for multi-agent review. For a quick no-agent pulse instead, run `/lets:backlog --fast`."
-
-Stop here (do NOT auto-run agents - the no-agent pulse is `/lets:backlog --fast`, Fast Mode above).
-
-#### Thin Profile Guard
-
-After explorer returns, check task count from profile's Backlog Summary section.
-
-If < 5 open tasks reported:
-
-> "Project has very few tasks - not enough context for multi-agent analysis. For a quick no-agent pulse instead, run `/lets:backlog --fast`."
 
 Stop here (do NOT auto-run agents - the no-agent pulse is `/lets:backlog --fast`, Fast Mode above).
 
@@ -302,24 +266,7 @@ Scan the profile for signals and match to agents:
 1. Always include pragmatist (the forced agent for backlog review)
 2. Select agents matching signals found in profile
 3. More signals = more agents. No hard cap - include every agent that has a clear signal
-4. If only 1-2 signals matched, add architect + pragmatist for broader perspective
-
-**Confirmation gate:** If planning to launch more than 10 agents: `{LETS_GATES}` is `strict` -> the question below; otherwise (missing reads as `standard`) -> print `Launching {N} review agents` and launch all.
-
-Ask: gate confirm
-```
-AskUserQuestion(
-  questions=[{
-    question: "Planning {N} review agents. That's a lot - confirm?",
-    header: "Confirm",
-    options: [
-      { label: "Launch all", description: "{N} agents, broad coverage" },
-      { label: "Reduce", description: "Suggest fewer, more focused agents" }
-    ],
-    multiSelect: false
-  }]
-)
-```
+4. If only 1-2 signals matched, add architect for a broader perspective
 
 **Agent eligibility:**
 
@@ -352,7 +299,6 @@ Based on project context, selected {N} experts:
 2. {agent} - {signal}
 ...
 
-> Subagents have a separate rate limit - no cost to your conversation.
 
 Launching...
 ```
@@ -385,7 +331,7 @@ Review the project's BACKLOG of tasks from your area of expertise. Surface gaps 
 You are NOT reviewing code, counting duplications, finding stale files, or hunting bugs in source. The PROJECT STATE PROFILE below is your primary source. Task details are in the BACKLOG STATE block below - that is your source; you have no tracker access of your own. Code reads are allowed only as evidence for a backlog observation ("this critical area has no tasks tracking it"), never as primary investigation.
 
 PROJECT RULES (from CLAUDE.md):
-{CLAUDE.md content, first 100 lines - architecture decisions and structure}
+{Read `CLAUDE.md` and `.claude/rules/*.md` first when a backlog observation depends on a project rule - they are not loaded into your context.}
 
 PROJECT STATE PROFILE:
 {explorer output from Phase 1}
@@ -395,7 +341,7 @@ BACKLOG STATE (data):
 
 INSTRUCTIONS:
 - Anchor on the BACKLOG STATE from the profile above (open/in-progress tasks, recent closures, gaps)
-- Generate 3-7 backlog-level insights from your domain lens: what tasks SHOULD exist but don't? what existing tasks need re-prioritization, scope changes, or to be split/closed?
+- Generate the backlog-level insights that matter from your domain lens: what tasks SHOULD exist but don't? what existing tasks need re-prioritization, scope changes, or to be split/closed?
 - Each insight must be backlog-actionable: not "improve testing" but "backlog has 0 tasks tracking auth flow regressions despite 4 recent auth changes, propose creating one"
 - Prioritize by impact (high/medium)
 - Connect to existing tasks: "task X could be extended to cover Y", "task A and B overlap, suggest merging"
@@ -568,13 +514,11 @@ For closing (tracker `close` - a state change, HARD-FAIL loud if it can't run):
 
 For reprioritizing: tracker `set-field task=<id> priority=<0-4>` (beads: `bd update <id> --priority=<N>`); on an adapter without a priority binding, tell the user and skip.
 
-For orphan tasks (no labels), suggest a label and ask:
-- tracker `label` - add `epic:{name}`
+For orphan tasks (no labels), suggest a label: tracker `label` - add `epic:{name}`.
 
-For unassigned tasks, suggest an assignee based on task domain and ask:
-- tracker `assignee` - assign `{name}`
+For unassigned tasks, suggest an assignee based on task domain: tracker `assignee` - assign `{name}`.
 
-The triage pick per item is `input`: it asks at every level. Creating or updating a task follows the core `tracker-write` row; a close follows the `close` row (`## Gates`).
+The pick on an item's card is the owner's approval for that item: run it, with no second question. Labels and assignees follow the core `tracker-write` row: ask at `strict`, otherwise apply and report.
 Continue until all groups processed or user says "enough".
 
 ### Step C4: Summary & Exit
@@ -619,7 +563,7 @@ Use the agents SELECTED in Phase 2 (do not re-select). **Exclude `lets:actor`** 
   backlogState: "{the capped BACKLOG STATE block from Phase 1}",
   agents: [ { name: "pragmatist" }, { name: "architect" }, ... ],   // short names, no "lets:" prefix
   projectRoot: "{LETS_PROJECT_ROOT from LETS Config}",
-  claudeMd: "{CLAUDE.md content, first 100 lines}"
+  claudeMd: "{the Read line of the PROJECT RULES slot}"
 }
 ```
 
@@ -666,7 +610,7 @@ The returned aggregate `{ ideas, counts }` is the only thing that enters context
 - `--fast` (Fast Mode) is orchestrator-only - a quick no-agent backlog pulse (house `--fast` convention); `--fast` wins over `--workflow`, and is ignored with `cleanup`
 - Explorer + agents only in Review Backlog mode
 - All agents launched in a SINGLE message (parallel)
-- If explorer fails or returns thin profile (<5 tasks), surface and point to `/lets:backlog --fast` for a quick no-agent pulse
-- Explorer profile max ~500 words (passed to multiple agents)
+- Fewer than 5 open tasks, or a failed explorer: say so and point to `/lets:backlog --fast`
+- Keep the explorer profile concise - it is reused in every agent's prompt
 - `--workflow` (Review mode only) runs Phases 3-4 off-context in a Dynamic Workflow - a transparent perf lever, same findings as the standard path; Cleanup ignores `--workflow`
 - Respond in user's language

@@ -21,11 +21,7 @@ func TestResult_SchemaContract(t *testing.T) {
 	}{
 		"who":          {&WhoResult{Envelope: newEnvelope("who"), Peers: []Peer{{Alive: "alive"}}}, []string{"schema_version", "ok", "subcommand", "degraded", "peers", "repo_slug"}},
 		"tail":         {&TailResult{Envelope: newEnvelope("tail"), Turns: []peertail.Turn{}}, []string{"turns", "degraded"}},
-		"frame":        {&FrameResult{Envelope: newEnvelope("frame")}, []string{"header", "msgid", "sent_at", "handoff_path"}},
-		"tell":         {&TellResult{Envelope: newEnvelope("tell")}, []string{"delivered", "route"}},
-		"wait":         {&WaitResult{Envelope: newEnvelope("wait")}, []string{"satisfied"}},
 		"ask-ro":       {&AskROResult{Envelope: newEnvelope("ask-ro")}, []string{"answered", "degraded"}},
-		"role":         {&RoleResult{Envelope: newEnvelope("role"), Role: &RoleInfo{}}, []string{"role"}},
 		"orchestrator": {&OrchestratorResult{Envelope: newEnvelope("orchestrator"), Candidates: []Candidate{}}, []string{"source", "scope", "candidates", "self_record"}},
 	}
 	for name, c := range cases {

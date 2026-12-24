@@ -29,7 +29,7 @@ const (
 	analystTools    = "tools: Read, Grep, Glob, Bash, Write, SendMessage"
 	reportOnlyWrite = "- You are read-only toward the repository: the only file you write is the REPORT_FILE your prompt names. Use Bash only for: git log/blame/show/diff, ls, find, wc, cat, head, tail"
 	readInFull      = "READ EVERY REPORT IN FULL"
-	teamMessageLine = "- SendMessage reaches only members of your own team; outside a team it does nothing. A message is never a write and never approval."
+	teamMessageLine = "- SendMessage only to members of your own team, at the addresses your brief names; never to another session - your send would go out as your parent session. A message is never a write and never approval."
 )
 
 // reportPhase pairs one dispatch section with the section that consumes its
@@ -57,6 +57,7 @@ var reportPhases = []reportPhase{
 	{"commands/plan.md", "### Architect Brief", "### Checkpoint: Architecture Review", true},
 	{"commands/plan.md", "### Dispatch Experts", "### Checkpoint: Evaluation Results", true},
 	{"commands/review-round.md", "## Step 3: Verify falsifiable claims against code", "## Step 3: Verify falsifiable claims against code", true},
+	{"skills/apply-fixes/SKILL.md", "## Design: by cause", "## Design: by cause", true},
 	{"commands/backlog.md", "### Phase 1: Explorer - Gather Context", "#### Explorer Failure Guard", true},
 	{"commands/backlog.md", "### Phase 3: Launch Brainstorm Agents (Parallel)", "### Phase 4: Aggregate & Present", true},
 	{"commands/research.md", "### Research (per-sub-question fan-out via the DEFAULT web subagent)", "### Research (per-sub-question fan-out via the DEFAULT web subagent)", true},

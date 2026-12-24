@@ -90,7 +90,7 @@ Then, inside the Claude Code session:
 /lets:init
 ```
 
-`/lets:init` creates `.lets/` (config + statusline) and runs `bd init` if beads is installed. From there, start each work session with `/lets:start` — the full loop is in [Using LETS](#-using-lets) below.
+`/lets:init` creates `.lets/` (config + statusline) and offers `bd init` when beads is installed. From there, start each work session with `/lets:start` — the full loop is in [Using LETS](#-using-lets) below.
 
 ## 📖 Commands
 
@@ -138,7 +138,7 @@ Then, inside the Claude Code session:
 | `/lets:check` | Inline 6-perspective sanity check, no subagents |
 | `/lets:review` | Full code review with dynamic agent selection + verify pass |
 | `/lets:github-pr` | GitHub PR review lifecycle - analyze, discuss, post inline, follow-up, approve |
-| `/lets:review-round` | Work through a received review round - comments, review reports, PR threads; each decision on its own task, one final edit pass with `--fix` (through its gates), replies to the reviewer after one confirmation; `--watch` keeps watching your PR |
+| `/lets:review-round` | Work through a received review round - comments, review reports, PR threads; each decision on its own task, one final edit pass with `--fix` (through its gates), replies to the reviewer (asked first on the task's own PR at `strict` / `standard`, posted at `minimal`); `--watch` keeps watching your PR |
 | `/lets:opinion` | Technical decision analysis (dynamic expert agents in parallel) |
 | `/lets:ask` | Quick expert consultation (single agent) - `/lets:ask <expert> <question>` |
 | `/lets:research` | Web-sourced cited answer to an external/technical question - cross-check flags weak/contradicted claims (`--workflow` off-context, `--project` repo-grounded) |
@@ -230,7 +230,7 @@ A LETS session runs a loop: start, work, commit, finish.
 
 > **Think** → **Design** → **Build**
 
-**Backlog** (`/lets:backlog`) - manage the task backlog in three modes: *Review backlog* (agents analyze your task list, find patterns, suggest priorities), *`--fast`* (a quick no-agent pulse - fast context scan, then a direct conversation), and *Cleanup* (find stale tasks, broken dependencies, forgotten work). `/lets:backlog review`, `/lets:backlog --fast`, and `/lets:backlog cleanup` skip the menu. `/lets:backlog review --workflow` runs the Review fan-out off-context.
+**Backlog** (`/lets:backlog`) - manage the task backlog in three modes: *Review backlog* (agents analyze your task list, find patterns, suggest priorities), *`--fast`* (a quick no-agent pulse - fast context scan, then a direct conversation), and *Cleanup* (find stale tasks, duplicates, missing labels or priority, orphans and unassigned tasks). `/lets:backlog review`, `/lets:backlog --fast`, and `/lets:backlog cleanup` skip the menu. `/lets:backlog review --workflow` runs the Review fan-out off-context.
 
 **Plan** (`/lets:plan`) - codebase exploration with dynamically-scaled explorer agents, then architecture design with expert evaluation. Small project? One explorer. Large monorepo? Usually up to 10, each mapping a different area (more asks you to confirm). Want a quick talk-through instead? `/lets:plan --fast` skips the subagent phases and plans collaboratively in-session.
 
@@ -296,7 +296,7 @@ On Linux or macOS with [tmux](https://github.com/tmux/tmux) installed, set `LETS
 
 **Sessions that talk to each other.** Run a `/lets:start --main` orchestrator next to your worktree sessions and stop copying decisions between chats: a worker asks its orchestrator with `/lets:orc ask`, pings it about a PR, or reads what it said; `/lets:peer <name>` reaches any named session. Nothing is sent without your request in that chat, a peer's words arrive as data rather than instructions, and a message goes out through Claude's own session messaging, addressed by session name. At the default gate level your sessions talk without per-message confirmation once Go has verified who sent a message - a verified peer can get an unlisted action done inside the receiver's task, a listed one asks the receiver's owner once, and every hard gate still asks; at `strict` only a bound pair with a standing authorization talks that way. With Orca, `/lets:hub` looks across projects: it asks a stopped orchestrator a read-only question, or wakes it in a visible terminal when the work needs its gates.
 
-**Hand the work to another agent.** When you want a second reader with no stake in this chat - Codex, Antigravity, a fresh Claude session - `/lets:handoff --branch` (or `--last-commit`, `--plan`, a PR, ...) builds one self-contained brief. On its own it prints the brief to paste anywhere; `--codex` runs it through Codex headless in the launch mode (`LETS_LAUNCH_MODE`: a read-only sandbox by default, `--auto` / `--all-in` for more), and with Orca `--send` types it into an agent's tab. Either way the report comes back UNVERIFIED, and every finding is checked against the code before it counts. The printed brief writes nothing; with `--codex` / `--send` the brief and the agent's report are saved under `.lets/handoffs/`. With `--execute --send`, the same tab implements an approved plan instead of reviewing it: the brief is the plan plus the rules it works under, and its commits come back UNVERIFIED for `/lets:review --branch`.
+**Hand the work to another agent.** When you want a second reader with no stake in this chat - Codex, Antigravity, a fresh Claude session - `/lets:handoff --branch` (or `--last-commit`, `--plan`, a PR, ...) builds one self-contained brief. On its own it prints the brief to paste anywhere; `--codex` runs it through Codex headless in the launch mode (`LETS_LAUNCH_MODE`: a read-only sandbox by default, `--auto` / `--all-in` for more), and with Orca `--send` types it into an agent's tab. Either way the report comes back UNVERIFIED, and every finding is checked against the code before it counts. The printed brief writes nothing; with `--codex` / `--send` / `--open` the brief and the agent's report are saved under `.lets/handoffs/`. With `--execute --send`, the same tab implements an approved plan instead of reviewing it: the brief is the plan plus the rules it works under, and its commits come back UNVERIFIED for `/lets:review --branch`.
 
 All three lanes share one safety model: nothing goes out without your request, whatever comes back is data rather than instructions, nothing is sent twice or typed over someone's half-written line, and anything read from another session is redacted. The Orca side is in [docs/orca.md](docs/orca.md).
 
@@ -386,7 +386,7 @@ Add `--light` for light-background terminals (default palette is dark). Full det
 |------------|----------|---------|
 | [Claude Code](https://claude.com/claude-code) | Yes | AI coding agent (the thing LETS plugs into) |
 | [git](https://git-scm.com/) | Yes | Version control, branching, worktrees |
-| [beads](https://github.com/steveyegge/beads) | Yes | Task tracking and issue management (Claude Code plugin) |
+| [beads](https://github.com/steveyegge/beads) | Default tracker | Task tracking and issue management (Claude Code plugin); not needed with `LETS_TRACKER=none` |
 | [gh](https://cli.github.com/) | Optional | GitHub PR workflow (when `LETS_PR_FLOW=github`) |
 | [bb-bash](https://github.com/restarter/bb-bash) (`bbb`) | Optional | Bitbucket PR workflow (when `LETS_PR_FLOW=bitbucket`) |
 

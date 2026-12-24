@@ -2,11 +2,12 @@
 name: backlog-workflow
 description: Dynamic Workflow asset for /lets:backlog review --workflow. Not auto-triggered - a workflow script invoked via scriptPath by /lets:backlog. Holds the off-context ideate -> cluster fan-out over the backlog.
 user-invocable: false
+disable-model-invocation: true
 ---
 
 # backlog-workflow (Dynamic Workflow asset)
 
-A Dynamic Workflow asset (see `CLAUDE.md` -> "Dynamic Workflow Assets"; `review-workflow` is the reference example). `backlog.workflow.js` is executed by the `Workflow` tool, invoked from `/lets:backlog`'s Workflow Mode via:
+A Dynamic Workflow asset (authoring standard: `CONTRIBUTING.md` "### Add a Dynamic Workflow asset" in the LETS source repository, github.com/restarter/lets-workflow; `review-workflow` is the reference example). `backlog.workflow.js` is executed by the `Workflow` tool, invoked from `/lets:backlog`'s Workflow Mode via:
 
 ```
 Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/backlog-workflow/backlog.workflow.js", args })
@@ -31,7 +32,7 @@ Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/backlog-workflow/backlog.wo
 | `backlogState` | string | the orchestrator's capped BACKLOG STATE block (Phase 1) - the agents' only task data; they have no tracker access of their own |
 | `agents` | `[{name}]` | selected agent short-names (no `lets:` prefix; exclude `actor`) |
 | `projectRoot` | string | absolute project root (agents must not read outside it) |
-| `claudeMd` | string | CLAUDE.md context (first ~100 lines) |
+| `claudeMd` | string | a Read line pointing at `CLAUDE.md` and `.claude/rules/*.md` (never pasted content) |
 
 ## Returns
 

@@ -164,16 +164,8 @@ func TestSelfHeal_OnlyOnStartResumeClear(t *testing.T) {
 	t.Cleanup(func() { selfHealFn = old })
 
 	runSessionStart(t, wt, `{"source":"compact"}`)
-	t.Chdir(wt)
-	pre := NewRootCmd()
-	pre.SetArgs([]string{"hook", "precompact", "--rules=" + filepath.Join(t.TempDir(), "lets-rules.md")})
-	pre.SetIn(strings.NewReader(`{"source":"startup"}`))
-	pre.SetOut(&bytes.Buffer{})
-	if err := pre.Execute(); err != nil {
-		t.Fatal(err)
-	}
 	if calls != 0 {
-		t.Fatalf("compact / precompact must never self-heal, got %d calls", calls)
+		t.Fatalf("compact must never self-heal, got %d calls", calls)
 	}
 	for _, src := range []string{"startup", "resume", "clear"} {
 		runSessionStart(t, wt, `{"source":"`+src+`"}`)

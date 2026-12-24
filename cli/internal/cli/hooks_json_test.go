@@ -1,7 +1,6 @@
 package cli_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -9,33 +8,10 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/restarter/lets-workflow/cli/internal/cli"
 )
 
-// TestHookPreCompact_SilentNoOp pins the deprecated stub (lets-v59n8): an older
-// plugin's hooks.json still runs `lets hook precompact --rules=<path>`, and it
-// must exit 0 and print nothing - with the flag, without it, and with the
-// PreCompact payload on stdin.
-func TestHookPreCompact_SilentNoOp(t *testing.T) {
-	for _, args := range [][]string{
-		{"hook", "precompact", "--rules=/nonexistent/lets-rules.md"},
-		{"hook", "precompact"},
-	} {
-		root := cli.NewRootCmd()
-		root.SetArgs(args)
-		root.SetIn(strings.NewReader(`{"hook_event_name":"PreCompact","trigger":"manual","custom_instructions":null}`))
-		var out, errOut bytes.Buffer
-		root.SetOut(&out)
-		root.SetErr(&errOut)
-		if err := root.Execute(); err != nil {
-			t.Fatalf("%v: %v", args, err)
-		}
-		if out.Len() != 0 || errOut.Len() != 0 {
-			t.Errorf("%v: want no output, got stdout %q stderr %q", args, out.String(), errOut.String())
-		}
-	}
-}
+// The hooks.json pins (lets-v59n8, lets-08bul): they outlived the deprecated `lets hook
+// precompact` stub, whose own test file they used to share.
 
 // hooksConfig is the shape of plugins/lets/hooks/hooks.json the tests read.
 type hooksConfig struct {

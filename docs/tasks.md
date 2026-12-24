@@ -59,11 +59,11 @@ A few beads conventions LETS follows:
 
 ## Notes — recording what you learn
 
-`/lets:note` adds a note to the active task: a decision, a gotcha, an infrastructure fact, a reference. These are stored as task comments, so they survive context limits and are there the next time anyone opens the task. Lessons that outlive a task - how you want work done, a project fact or gotcha, a pointer - Claude writes on its own into Claude Code's memory at three moments: when a hard stop's root cause is found, at `/lets:done` and at `/lets:end`, one line each saying so - besides what Claude Code saves on its own. What belongs to a task stays in its comments.
+`/lets:note` adds a note to the active task: a decision, a gotcha, an infrastructure fact, a reference. These are stored as task comments, so they survive context limits and are there the next time anyone opens the task. Lessons that outlive a task are handled at three moments: when a hard stop's root cause is found, at `/lets:done` and at `/lets:end`. A rule, including how you want work done, is proposed to you as wording for the file that owns it (`Proposed for <file>`) and never written silently; a fact about people, a pointer or dated state goes to Claude Code's memory (`Remembered:`). What belongs to a task stays in its comments.
 
 ## `/lets:status` — where things stand
 
-`/lets:status` renders a lean, read-only orient snapshot: where you are (branch + active task), what's in flight, and what's next. It's the same snapshot `/lets:start` and `/lets:backlog --fast` open with. The dependency graph lives in native `bd blocked`; per-epic label progress and AI insights are retired from `/lets:status` (still reachable via `/lets:backlog`).
+`/lets:status` renders a lean, read-only orient snapshot: where you are (branch + active task), what's in flight, and what's next. It's the same snapshot `/lets:start` and `/lets:backlog --fast` open with. The dependency graph lives in native `bd blocked`; per-epic label progress and AI insights are retired from `/lets:status` and no command renders them now.
 
 ## `/lets:backlog` — ideation and backlog work
 
@@ -71,7 +71,7 @@ A few beads conventions LETS follows:
 
 - **Review backlog** — agents go through your task list, find patterns, suggest priorities.
 - **`--fast`** — a quick no-agent pulse: a fast context scan and a direct conversation, no agents.
-- **Cleanup** — find stale tasks, broken dependencies, forgotten work.
+- **Cleanup** — find stale tasks, duplicates, missing labels or priority, orphans and unassigned tasks.
 
 ## Memory — knowledge that outlives a session
 

@@ -62,6 +62,25 @@ var reviewRoundGrant = []struct{ section, name, needle string }{
 	{"## Step 6: Final edit pass - ONE batch, at the very end", "a busy implementer stops the final pass", "`TEAM on` with the implementer `busy` -> stop: `implementer busy - wait for its report, or the owner's word to edit inline`"},
 }
 
+// reviewRoundDesign pins review-round's pointer into apply-fixes' fix design (lets-wc4oy).
+var reviewRoundDesign = []struct{ section, name, needle string }{
+	{"## Step 2: Cluster into themes + surface REFRAMES first", "Step 2 designs each theme by the apply-fixes section", "by `skills/apply-fixes/SKILL.md` `## Design: by cause`"},
+	{"## Step 2: Cluster into themes + surface REFRAMES first", "a live grant takes the recommendation", "under a live review-loop grant no architect is offered - the round designs inline"},
+	{"## Step 3: Verify falsifiable claims against code", "Step 3 sends the one architect brief", "the architect brief of apply-fixes"},
+	{"## Step 3: Verify falsifiable claims against code", "the architect prompt carries the build scope block", "{scope_block: build}"},
+	{"## Step 2: Cluster into themes + surface REFRAMES first", "the round's files are defined once", "the round's files are the source's files"},
+	{"## Step 2: Cluster into themes + surface REFRAMES first", "an owning fix outside the round's files goes to the owner", "an owning fix outside the round's files is a decision for the owner in triage"},
+	{"## Step 3: Verify falsifiable claims against code", "the architect's scope list is the round's files", "SCOPE LIST = the round's files (Step 2)"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "a theme without a recorded design is designed now", "a theme with no recorded design"},
+	{"## Step 5: Record resolutions on their tasks (artifact stays FROZEN)", "the decision log records the design", "- design: {cause} -> {owning fix}"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "Step 6 composes by the row contract", "by the row contract of `apply-fixes` `## Design: by cause`"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "unthemed rows and every edited file are on the list", "Rows with no theme follow the themes as `<file> -> <change>`; every file any row edits is on the list."},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "the final-pass list shows cause and owning fix", "`<theme>: <cause> -> <owning fix> (file) -> items <refs>`"},
+}
+
+// reviewRoundDesignRestated are procedure sentences that live only in apply-fixes.
+var reviewRoundDesignRestated = []string{"only make this instance pass", "keeps every member number"}
+
 func reviewRoundProblems(rr string) []string {
 	var p []string
 	add := func(s string) { p = append(p, s) }
@@ -81,6 +100,16 @@ func reviewRoundProblems(rr string) []string {
 	for _, g := range reviewRoundGrant {
 		if !strings.Contains(sectionSpan(rr, g.section), g.needle) {
 			add("review-round.md review-loop grant: " + g.name)
+		}
+	}
+	for _, g := range reviewRoundDesign {
+		if !strings.Contains(sectionSpan(rr, g.section), g.needle) {
+			add("review-round.md design by cause: " + g.name)
+		}
+	}
+	for _, r := range reviewRoundDesignRestated {
+		if strings.Contains(sectionSpan(rr, "## Step 2: Cluster into themes + surface REFRAMES first"), r) {
+			add("review-round.md design by cause: Step 2 restates the apply-fixes procedure (" + r + ")")
 		}
 	}
 	return p
@@ -119,6 +148,12 @@ func TestReviewRound(t *testing.T) {
 		{"a lead-only roster edits inline", "(an older lead-only roster) -> stop before apply-fixes:", "(an older lead-only roster) -> you edit inline:", "a lead-only roster stops the final pass"},
 		{"a busy implementer edits inline", "`TEAM on` with the implementer `busy` -> stop:", "`TEAM on` with the implementer `busy` -> you edit:", "a busy implementer stops the final pass"},
 		{"the grant covers another PR's push", "(any other branch is `push-shared` and asks)", "(any branch)", "pushes only the task's own PR"},
+	}
+	for _, g := range reviewRoundDesign {
+		mutants = append(mutants, struct{ name, old, repl, want string }{"design loses: " + g.name, g.needle, "x", "design by cause: " + g.name})
+	}
+	for _, r := range reviewRoundDesignRestated {
+		mutants = append(mutants, struct{ name, old, repl, want string }{"Step 2 restates: " + r, "- Group the items into themes (by concern), not by source or file order.\n", "- Group the items into themes (by concern), not by source or file order.\n- " + r + "\n", "restates the apply-fixes procedure"})
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {

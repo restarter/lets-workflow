@@ -1,6 +1,6 @@
 ---
 name: orient
-description: Internal skill for commands. Render the shared orientation snapshot - active task, what's in flight, what's next - tracker-universal. Do not trigger on user conversation; only when a command needs the snapshot.
+description: Internal skill for commands. Render the shared orientation snapshot: active task, what's in flight, what's next. Do not trigger on user conversation.
 user-invocable: false
 ---
 
@@ -12,13 +12,11 @@ Render the shared "where am I / what's in flight / what's next" snapshot. Consum
 
 Built on git + `detect-task` + neutral tracker verbs, so it degrades cleanly on any tracker (`beads` | `none` | a custom adapter).
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
-
 ## Step 1: Active task
 
 Invoke `Skill(skill: "lets:detect-task")` -> an id or None. (A skill may invoke another skill; this is a normal nested `Skill`-tool call in the same orchestrator context.)
 
-**Inline fallback** (only if the nested `Skill` call is unavailable - rare: skill-invokes-skill is sound, this is belt-and-suspenders): do NOT re-derive the id with a partial copy of detect-task's precedence ladder (it would rot when the branch format changes and would drop detect-task's merge-branch liveness check + its search-and-confirm fallback). Instead skip the active-task line and note it degraded - the In flight section (Step 3) still surfaces any in_progress task. `detect-task` stays the single source of branch-format truth.
+**Inline fallback** (only if the nested `Skill` call is unavailable - rare): do NOT re-derive the id with a partial copy of detect-task's precedence ladder (it would rot when the branch format changes and would drop detect-task's merge-branch liveness check + its search-and-confirm fallback). Instead skip the active-task line and note it degraded - the In flight section (Step 3) still surfaces any in_progress task. `detect-task` stays the single source of branch-format truth.
 
 When Step 1 yields an id, get its title with the tracker's `show`:
 
@@ -70,7 +68,7 @@ Priority-sorted, NOT grouped by label. If more than 5 ready, note `(+N more read
 
 ## Step 5: Project counts (OPTIONAL - adapter capability)
 
-Use the tracker's `stats` capability for the totals - do NOT hand-roll per-status counts or `jq` over task JSON (that fragile path is exactly what this redesign removes).
+Use the tracker's `stats` capability for the totals - do NOT hand-roll per-status counts or `jq` over task JSON.
 
 ```lets-tracker
 stats
@@ -104,12 +102,10 @@ Branch: `{branch}`  -  {Task: **{title}** (`{id}`) | no active task}  -  {clean 
 {open} open - {wip} in progress - {closed} closed
 
 ## Peers                                                 {per Step 2.5}
-| role | name | scope / orchestrator | task | branch | state | last activity |
-|------|------|----------------------|------|--------|-------|---------------|
-| {role or -} | {name} ({session6}) | {an orchestrator's scope | -> {a worker's orc}} | {task} | {branch} | {state; "liveness unknown" when alive=unknown} | {last_activity} |
-via {orca | claude registry | orca + claude registry}
-{claude registry: <reason> (<detail>)  |  orca: <reason>   - one line per degraded source}
-{both sources down: "Peers: unavailable - <reason>; <reason>"}
+| name | scope / orchestrator | task | branch | state | last activity |
+|------|----------------------|------|--------|-------|---------------|
+| {name} ({session6}) | {an orchestrator's scope | -> {a worker's orc}} | {task} | {branch} | {state; "liveness unknown" when alive=unknown} | {last_activity} |
+{<source>: <reason> (<detail>)   - one line per `degraded[]` entry}
 ```
 
 On the `none` tracker, In flight / Next up / Project have no data source - omit those three sections and show only `## Where you are` + the `Tracker: none` line.

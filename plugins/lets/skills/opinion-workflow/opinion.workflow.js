@@ -37,9 +37,9 @@ const OPINION_SCHEMA = {
     },
     risks: { type: 'array', items: { type: 'string' } },
     confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
-    reasoning: { type: 'string' },
+    rationale: { type: 'string' },
   },
-  required: ['recommended', 'scores', 'confidence', 'reasoning'],
+  required: ['recommended', 'scores', 'confidence', 'rationale'],
 }
 
 const CHALLENGE_SCHEMA = {
@@ -143,7 +143,7 @@ OPTIONS:
 ${optionsBlock()}
 CONSTRAINTS: ${constraints || '(none stated)'}
 ${scopeText}
-Evaluate every option from your expert perspective. Return structured output: recommend ONE option (use its EXACT id from the list above), score EVERY option 1-5 (5=best) using its exact id - do not skip any and do not invent ids - each with a short note, list the key risks, your confidence, and your reasoning. Do not hedge - pick a recommendation.`
+Evaluate every option from your expert perspective. Return structured output: recommend ONE option (use its EXACT id from the list above), score EVERY option 1-5 (5=best) using its exact id - do not skip any and do not invent ids - each with a short note, list the key risks, your confidence, and a short rationale: the two or three facts that decided it. Do not hedge - pick a recommendation.`
 }
 
 function challengePrompt(leading, leadingText) {
@@ -206,7 +206,7 @@ const positions = opinions.map(o => ({
   recommended: o.recommended,
   confidence: o.confidence,
   risks: o.risks || [],
-  reasoning: o.reasoning,
+  rationale: o.rationale,
 }))
 
 // counts.experts === 0 signals every opine agent errored -> consumer must NOT render a null recommendation.

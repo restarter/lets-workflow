@@ -7,7 +7,7 @@ argument-hint: "[project or orchestrator] [question]"
 
 One session that looks across the projects Orca knows: which orchestrators exist, which are alive, a read-only answer from a stopped one, or waking one in a visible Orca terminal when the work needs a human at its gates. An Orca addon: it runs only with `LETS_LAUNCHER=orca`.
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## Step 1: Preflight (before any `lets` call)
 
@@ -70,11 +70,11 @@ lets orca wake --repo-index <n> --session '<session>' --pid <pid> --title '<name
 
 1. Write the question with the Write tool to `.lets/cache/ask-ro-<session6>.txt` (`<session6>` = the first 6 chars of the row's `session`).
 2. `lets peers ask-ro --repo-index <n> --session '<session>' --pid <pid> --question-file .lets/cache/ask-ro-<session6>.txt --json` (Go reads the file once and removes it).
-3. `answered=true` -> relay `answer` whole, marked as that orchestrator's words from a read-only fork. `headless_readonly_unenforceable` -> this `claude` cannot narrow a headless run; say so, offer wake instead. Any other `reason` -> name it.
+3. `answered=true` -> relay `answer` whole, marked as that orchestrator's words from a read-only fork. `headless_readonly_unenforceable` -> this `claude` cannot narrow a headless run; say so, offer wake instead. ask-ro refuses a live (`main_alive`) or unknown (`liveness_unknown`) orchestrator and asks nothing. Any other `reason` -> name it.
 
 ## Rules
 
-- Scheduled digests are not offered: an Orca automation cannot run in plan permission mode (spike 6.0), and a digest with default permissions in another project is refused rather than widened.
+- Scheduled digests are not offered: an Orca automation cannot run in plan permission mode.
 - The hub never resolves another project's tracker verbs, never widens headless permissions, and never starts a second process on a live orchestrator.
 - Cross-project reads happen only on an explicit `/lets:hub` request; nothing is written into another project.
 - Every message goes through the orc skill with `footer=none`.

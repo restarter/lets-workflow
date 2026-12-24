@@ -1,6 +1,6 @@
 ---
 name: protocol-orchestrator-offer
-description: Internal skill for commands. The Orchestrator offer protocol - when a command touchpoint offers the orc skill to ask this session's orchestrator, how the target is resolved once per run, and the Act and Nav offer shapes. Loaded by a command right before its first selected touchpoint. Do not trigger on user conversation.
+description: Internal skill for commands. When and how a command touchpoint offers the orc skill. Do not trigger on user conversation.
 user-invocable: false
 ---
 

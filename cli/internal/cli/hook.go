@@ -27,7 +27,7 @@ const (
 const truncationMarker = "\n\n[lets: hook output truncated by size guard - check stderr]\n"
 
 // NewHookCmd builds the parent `hook` command. Subcommands invoke logic
-// for Claude Code hook events (SessionStart; precompact is a deprecated no-op).
+// for Claude Code hook events (SessionStart).
 //
 // Direct invocation of `lets hook` (no subcommand) shows help.
 func NewHookCmd() *cobra.Command {
@@ -36,7 +36,6 @@ func NewHookCmd() *cobra.Command {
 		Short: "Hook subcommands invoked by Claude Code (SessionStart)",
 	}
 	cmd.AddCommand(NewHookSessionStartCmd())
-	cmd.AddCommand(NewHookPreCompactCmd())
 	return cmd
 }
 

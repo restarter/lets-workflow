@@ -1,6 +1,6 @@
 ---
 name: session-boundary
-description: Internal skill for commands. Resolve and VALIDATE this branch's session boundary - the ref a session's commit range is measured from - and report how much it can be trusted. Do not trigger on user conversation; only when a command needs the session range.
+description: Internal skill for commands. Resolve and validate this branch's session boundary. Do not trigger on user conversation.
 user-invocable: false
 ---
 
@@ -142,7 +142,3 @@ echo "SESSION_RANGE_DESC=${DESC}"
 - **Never** restore the non-slugged `.session-start-ref` - that is the defect this skill exists to prevent.
 - **Never** copy this ladder into a command body. A second copy is a second answer.
 - **Never** report `SESSION_COMMITS` without the level from `SESSION_RANGE_DESC` beside it.
-
-## Integration
-
-Internal skill. Consumers: `/lets:end` Step 1 (settlement gating), `/lets:execute` Status mode (its "commits this session" line), and the `session-snapshot` skill (the `### Range` block, when the caller passed no `range=`).

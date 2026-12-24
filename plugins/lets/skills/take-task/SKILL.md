@@ -7,11 +7,7 @@ description: This skill should be used when claiming a task to work on - "take t
 
 Claim a tracker task and prepare the working environment.
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
-
-## Why This Exists
-
-Multiple flows need "claim task + prepare branch": /lets:start, mid-session task switch, direct "візьми таск X". Centralizing ensures consistent branch naming, worktree handling, and session ref saving.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## Flow
 
@@ -125,7 +121,7 @@ GIT_DIR=$(git rev-parse --git-dir 2>/dev/null)
 **If in a worktree** (`$GIT_DIR` contains `worktrees/`):
 - A team worktree (Step 2T ran) never reaches here - its branch comes from `lets worktree switch`, not from the current branch.
 - Skip branch creation - use the current worktree branch as-is
-- Go reads the branch against the active tracker's convention: `lets worktree info --json --task-candidate --plugin-root "${CLAUDE_PLUGIN_ROOT}"`. Print each `warn` step of `steps[]` as one line - it names a naming declaration LETS could not use and the line that fixes it. `task_candidate.source=created` (the adapter's `branch:` / `worktree-branch:` shape, default `worktree-<task-id>-<slug>`) is this branch's task: confirm it with the user via the tracker's `show` verb. Any other result is an attached or externally named branch (e.g. `feature/foo`): rely on the task-id passed as the skill argument - never guess an id from the name by eye. No `lets` binary: the shapes are the ones detect-task Step 1 lists.
+- Go reads the branch against the active tracker's convention: `lets worktree info --json --task-candidate --plugin-root "${CLAUDE_PLUGIN_ROOT}"`. Print each `warn` step of `steps[]` as one line - it names a naming declaration LETS could not use and the line that fixes it. `task_candidate.source=created` (the adapter's `branch:` / `worktree-branch:` shape, default `worktree-<task-id>-<slug>`) is this branch's task by construction - no question; a different id passed as the skill argument is the one claimed. Any other result is an attached or externally named branch (e.g. `feature/foo`): rely on the task-id passed as the skill argument - never guess an id from the name by eye. No `lets` binary: the shapes are the ones detect-task Step 1 lists.
 - **Derived id (`.task` carries `origin: branch` or `origin: dir`).** `lets worktree adopt` guessed the id from the branch or directory name. When take-task did NOT receive the id as its argument, confirm with the user that the derived id is the task, and when Step 1's `show` returned `in_progress` (before this claim) warn in one line that it may already be claimed in another worktree. An explicit id argument supersedes the guess with no question, so unattended `--flow` / `--auto` spawns never stop here. Step 5 clears `origin:`.
 - Present: "In worktree, using branch: {branch}"
 - Jump to Step 5
@@ -148,7 +144,7 @@ Check current state:
 - Branch exists elsewhere -> `git checkout <branch>`
 - Branch doesn't exist -> offer choice:
 
-Ask: input
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
@@ -257,16 +253,11 @@ Branch: {branch-name}
 └───────────────────────────────────────────────────┘
 ```
 
-When invoked by `/lets:start` OR `/lets:done` (via `Skill` tool) - skip this output, the calling command has its own. Per CLAUDE.md "Internal invocation = no box".
+When invoked by `/lets:start` OR `/lets:done` (via `Skill` tool) - skip this output, the calling command has its own. (core `### Response Footer`).
 
 ## Anti-patterns
 
 - Never create feature/ branch inside a worktree
-- Never work without saving session start ref
+- Never work without saving the task-state file
 - Never skip the `set-status task=<id> status=in_progress` claim
 - Never auto-create a feature branch when user picked "Stay on current branch"
-
-## Integration
-
-User-facing skill. Auto-triggers on "take task X", "візьми таск". Primary consumer: `/lets:start`.
-See: `grep -r "take-task" commands/` for command references.

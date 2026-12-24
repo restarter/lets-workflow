@@ -7,7 +7,7 @@ argument-hint: "[expert] [question] [--solo]"
 
 Quick consultation with a single expert agent. Like pinging a colleague on Slack.
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## Usage
 
@@ -53,7 +53,7 @@ Available experts (map to `lets:*` agents):
 
 **Shorthand mapping:** User can type short names like "security" or "sec" - map to the correct agent subagent_type.
 
-**Actor handling:** If expert is `actor`, the remaining argument should contain a personality source (URL or file path) followed by the question. Example: `/lets:ask actor https://example.com/persona.md "question"`. Invoke `Skill(skill: "lets:actor-fetch-personality", args: "<personality-source-from-user>")` to fetch and validate the personality. If no source provided, Ask: input - ask via AskUserQuestion: "Personality source? (URL or file path)". Pass fetched content as `PERSONALITY:` block in the Task prompt (see Step 4).
+**Actor handling:** If expert is `actor`, the remaining argument should contain a personality source (URL or file path) followed by the question. Example: `/lets:ask actor https://example.com/persona.md "question"`. Invoke `Skill(skill: "lets:actor-fetch-personality", args: "<personality-source-from-user>")` to fetch and validate the personality. If no source provided, Ask: input - ask in the chat "Personality source? (URL or file path)" and wait. Pass fetched content as `PERSONALITY:` block in the Task prompt (see Step 4).
 
 **If no expert specified**, select top 4 most relevant based on conversation context and Ask: choice - use **AskUserQuestion**:
 
@@ -84,10 +84,7 @@ If passed as argument - use it. Otherwise ask the user.
 
 Before launching the agent, gather relevant context:
 
-```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
-cat "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null | head -100
-```
+The project's `CLAUDE.md` is already in your context: summarize it (stack, conventions, the rules that bear on this question) as `{CLAUDE.md summary}` for the agent - it does not load that file.
 
 Also check if the question references specific files - if so, note the file paths for the agent.
 
@@ -126,15 +123,7 @@ QUESTION: {user_question}"
 
 ## Step 5: Present Results
 
-`Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names={agent short name}")`, or for a member `op=receive` - READ EVERY REPORT IN FULL; show the report file's content (without the `REPORT-END` line) under `## {Agent Name} says:`. A `GAP` after the retry -> say plainly that the expert's report did not arrive ({state}); show any final text only marked UNVERIFIED.
-
-Show the agent's response:
-
-```
-## {Agent Name} says:
-
-{agent response}
-```
+`Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names={agent short name}")`, or for a member `op=receive` - READ EVERY REPORT IN FULL; show the report file's content (without the `REPORT-END` line) under the heading `## {Agent Name} says:`. A `GAP` after the retry -> say plainly that the expert's report did not arrive ({state}); show any final text only marked UNVERIFIED.
 
 ## Step 6: Link Answer to Active Task
 

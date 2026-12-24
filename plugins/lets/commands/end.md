@@ -9,9 +9,9 @@ End a work session cleanly. `/lets:end` is a **settlement pass**: it reconciles 
 
 **This is NOT task completion.** Use `/lets:done` to finish a TASK; `/lets:end` ends a SESSION.
 
-**Invariant:** `/lets:end` only READS the `.task-<slug>` `session:` boundary - it NEVER writes it. The boundary writers are `take-task` (at `/lets:start`) and the SessionStart hook (refresh on a genuinely new session). End mutating the boundary was the old `--fast` divergence bug; it stays gone.
+**Invariant:** `/lets:end` only READS the `.task-<slug>` `session:` boundary - it NEVER writes it. The boundary writers are `take-task` (at `/lets:start`), the SessionStart hook (refresh on a genuinely new session) and `/lets:done`'s trunk cleanup when the boundary is missing.
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## Modes
 
@@ -20,7 +20,7 @@ One settlement core (the default flow); the flags below are separate paths, NOT 
 - **(default)** - full settlement pass (Steps 1-3) + worktree hint (Step 4) + the orchestrator leftovers line (Step 5) + a one-line terminal prose hint (Output). Auto-skip keeps it silent on a tidy session.
 - **`--session`** (aliases `--snapshot`, `--pre-compact`, `--compact` - one path, four spellings) - a session record on request, **NOT a session end and NOT a settlement pass**. It runs NO settlement (no commit / push / progress / finish offers) - it ONLY writes the shared session snapshot via `session-snapshot` (`kind=session`) and the session continues. Use it to bank the state of a long session, before a `/compact` or not. **Identical to `/lets:note --session`.** See the early-exit at the top of Step 1.
 
-  There is deliberately no second flag for the pre-compaction case. The record it writes is permanent and `/lets:start` reads it back, so the snapshot must describe what HAPPENED, not what the caller intended to do next - and "written mid-session, the session continued" is true whether or not a `/compact` follows. Two flags asserting two intents was the wrong shape for that problem: the honest sentence fixes it, a choice at the call site does not.
+  There is no flag for the pre-compaction case: the record is permanent and `/lets:start` reads it back, so the snapshot describes what HAPPENED, not what the caller intends next.
 - **`--fast`** - DEPRECATED. It now runs the default flow (which already stays silent when there is nothing to settle). Emit one line - `--fast is deprecated; running the unified /lets:end (it auto-skips when there's nothing to settle).` - then proceed as default. (Accepted for one release; removal is a follow-up.)
 
 ## Step 1: Detect (silent)
@@ -41,7 +41,7 @@ show task=<task-id>   # returns {id,title,status}; read status
 
 `/lets:end` runs once per session, so one tracker round-trip is affordable here - unlike the hot paths detect-task deliberately guards. If `show` is unsupported (`LETS_TRACKER=none`) or fails, say so in ONE line and treat the status as UNKNOWN: S2 and S3 both stand down rather than guess a task's state. A settlement offered on a guessed status is the same class of error as a range reported from an unvalidated boundary.
 
-Then resolve the session boundary through the shared reader - `Skill(skill: "lets:session-boundary")`. It echoes `SESSION_BOUNDARY` / `SESSION_TRUST` / `SESSION_COMMITS` / `SESSION_RANGE_DESC`; read them verbatim and surface its stderr NOTEs. Do NOT re-derive any of it here: the validation ladder lives in that skill alone, because a second copy is a second answer, which is how a stale boundary once became a confident "260 commits" for a 6-commit session (lets-370mx). `RANGE_DESC` below IS its `SESSION_RANGE_DESC`.
+Then resolve the session boundary through the shared reader - `Skill(skill: "lets:session-boundary")`. It echoes `SESSION_BOUNDARY` / `SESSION_TRUST` / `SESSION_COMMITS` / `SESSION_RANGE_DESC`; read them verbatim and surface its stderr NOTEs. Do NOT re-derive any of it here: the validation ladder lives in that skill alone. `RANGE_DESC` below IS its `SESSION_RANGE_DESC`.
 
 Then one bash block for the rest of the state:
 
@@ -64,7 +64,9 @@ fi
 GIT_DIR=$(git rev-parse --git-dir 2>/dev/null); echo "GIT_DIR=$GIT_DIR"
 ```
 
-**Actionable set:** S1 if DIRTY; S2 if the active task is `in_progress` AND `SESSION_COMMITS > 0`; S3 if the active task's status is `open` or `in_progress` AND this session touched it (`SESSION_COMMITS > 0` OR DIRTY OR `AHEAD > 0`); S5 if `AHEAD > 0` (or no-upstream + local commits exist). S4 always; S6 if `GIT_DIR` contains `worktrees/`. (No S7 - the snapshot-only flags are Step 1 early exits, not settlement steps.)
+**Actionable set:** S1 if DIRTY; S2 if the active task is `in_progress` AND `SESSION_COMMITS > 0`; S3 if the active task's status is `open` or `in_progress` AND this session touched it (`SESSION_COMMITS > 0` OR DIRTY OR `AHEAD > 0`); S5 if `AHEAD > 0` (or no-upstream + local commits exist). S4 always; S6 if `GIT_DIR` contains `worktrees/`.
+
+**After `/lets:done`:** when `/lets:done` already ran for this task in this session and left a PR it opened or updated, or its completion comment on the task, S2 and S3 are not actionable, whatever the status: the completion comment is the task-side record, and the task is waiting on its PR. The **PR only, keep open** pick alone does not count, and a `/lets:done` that stopped before either (**Keep working**, a STOP) leaves S2 and S3 eligible.
 
 **Boundary-trust rule.** `SESSION_TRUST` never gates an OFFER - it gates what may be CLAIMED. S2 is offered on any boundary; what changes is the wording, because `RANGE_DESC` carries the level with it into the chat, the snapshot's `### Range` block and the progress comment. That is the whole mechanism: a weak boundary degrades the sentence, it does not suppress the record. (`session-boundary` defines the levels - do not restate them here.)
 
@@ -75,7 +77,7 @@ GIT_DIR=$(git rev-parse --git-dir 2>/dev/null); echo "GIT_DIR=$GIT_DIR"
 | `estimate` | marked as the branch's range, not the session's |
 | `none` | no number at all |
 
-**S3 is deliberately off this axis.** Whether to refer the user to `/lets:done` is a status fact plus observable activity, never an inference from a commit count about whether the work is finished. That inference is `/lets:done`'s Scope Verification step, which reads the task description; `end` does not attempt it. The gate is `open`/`in_progress` rather than "not closed" because `in_review` means `/lets:done` ALREADY ran (it sets that status after opening the PR) and `blocked` is not a state `done` can advance - referring either one sends the user in a circle. S1/S4/S5/S6 are unaffected by `SESSION_TRUST`.
+**S3 is deliberately off this axis.** Whether to refer the user to `/lets:done` is a status fact plus observable activity, never an inference from a commit count about whether the work is finished. That inference is `/lets:done`'s Scope Verification step, which reads the task description; `end` does not attempt it. The gate is `open`/`in_progress` rather than "not closed" because `blocked` is not a state `done` can advance, and a task `/lets:done` already handled this session is not referred again (see Actionable set). S1/S4/S5/S6 are unaffected by `SESSION_TRUST`.
 
 ## Step 2: Settle
 
@@ -105,7 +107,7 @@ AskUserQuestion(
 **Execution order (run the picks in this fixed order; deselect-all = "end as-is"):**
 
 1. **Commit** -> `Skill(skill: "lets:commit")`. (If both Commit and Finish task are picked, commit runs first, then hand off.)
-2. **Finish task** -> **RECORD, then REFER + STOP.** First run **Step 3a only** with `pointer=off` - the session file, no task pointer. Right here the branch, HEAD and the task are still this session's, which is the state the snapshot exists to capture; the stop below is about writing AFTER the hand-off, and loses none of its force by letting the record land before it. Skipping it cost a real session its record (lets-fkm0n), on the longest kind of session there is. Step 3b does NOT run: it is a task-side record and `done` writes its own. Then say "Handing off to /lets:done" and name any other picks being dropped with it (`multiSelect` lets the user select alongside it, and silently discarding a pick is worse than declining it). Then `Skill(skill: "lets:done")` and **STOP the entire /lets:end flow** (do NOT run Step 3b, Step 4, or Output). That is the whole rule, and it is deliberately the whole rule: `end` does not enumerate what `done` will redo, because once `end` stops there is nothing left for it to reason about. `done` owns the task lifecycle from here - its own scope check, its commit/push/PR/close, and its terminal menu, which may switch branches or call `/lets:end` again. That re-entry is safe BECAUSE S3 gates on `open`/`in_progress`: `done` leaves the task `closed` or `in_review`, neither of which re-arms this offer. Stopping is what keeps any FURTHER branch-slugged write off a branch `done` may have moved away from - the one that mattered was already written, above, while the branch was still ours.
+2. **Finish task** -> **RECORD, then REFER + STOP.** Run **Step 3a only** with `pointer=off` while the branch is still this session's (the session file, no task pointer; Step 3b does not run - `done` writes its own record), say "Handing off to /lets:done", name any other picks being dropped with it (`multiSelect` lets the user select alongside it, and silently discarding a pick is worse than declining it), run `Skill(skill: "lets:done")`, then **STOP the entire /lets:end flow**: no Step 3b, 3c, 4, 5 or Output. `done` owns the task lifecycle from here - its own scope check, its commit/push/PR/close, and its terminal menu, which may switch branches or call `/lets:end` again. That re-entry is safe because S2 and S3 stand down once `/lets:done` ran for this task in this session.
 3. **Push** (only reached when Finish task was NOT picked) -> upstream-aware push of the current branch, NO PR, never `--force`: `git push` when upstream exists and ahead; `git push -u origin <branch>` on first push. At `strict` / `standard` the explicit multiSelect pick IS the approval - the core `push` row's `/lets:end` Push pick, which is why the option label always names the concrete target; at `minimal` the `push` row does not ask for the task's own branch.
 4. **Post progress** (only reached when Finish task was NOT picked) -> remember this pick; the progress comment is written in Step 3b, AFTER Step 3a produces the snapshot file it references. Do NOT write it here.
 
@@ -132,15 +134,13 @@ Write the session-level snapshot that bootstraps the next `/lets:start`, via the
 
 ### 3b. Progress comment (only when "Post progress" was picked)
 
-**If "Post progress" was picked in Step 2** (3a passed `pointer=off`): write the `## Session progress` comment. **MANDATORY:** the `Claude session: $CLAUDE_CODE_SESSION_ID` line MUST appear between `## Session progress` and `### Range` (bash expands the env var at runtime in the heredoc, so the tracker gets the literal UUID). The commit LIST is intentionally dropped (git owns it); keep a range pointer. End the comment with a `### Snapshot` line pointing at 3a's file - this IS the task-side pointer, so do NOT also write a standalone one. The bash block writes the body to a temp file; the `comment-add` verb submits it via `body-file=` (`lets:protocol-tracker` "Bodies" - the orchestrator fills the `{...}` narrative fields first):
+**If "Post progress" was picked in Step 2** (3a passed `pointer=off`): write the `## Session progress` comment, with the `Claude session: $CLAUDE_CODE_SESSION_ID` line between `## Session progress` and `### Range`. The commit LIST is intentionally dropped (git owns it); keep a range pointer. End the comment with a `### Snapshot` line pointing at 3a's file - this IS the task-side pointer, so do NOT also write a standalone one. The bash block writes the body to a temp file; the `comment-add` verb submits it via `body-file=` (`lets:protocol-tracker` "Bodies"); the orchestrator fills the `{...}` narrative fields in the quoted heredoc first:
 
 ```bash
 LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel); mkdir -p "$LETS_PROJECT_ROOT/.lets/cache"
-cat > "$LETS_PROJECT_ROOT/.lets/cache/progress-<task-id>.md" <<EOF
-## Session progress $(date +%Y-%m-%d)
-
-Claude session: $CLAUDE_CODE_SESSION_ID
-
+BODY="$LETS_PROJECT_ROOT/.lets/cache/progress-<task-id>.md"
+printf '## Session progress %s\n\nClaude session: %s\n\n' "$(date +%Y-%m-%d)" "$CLAUDE_CODE_SESSION_ID" > "$BODY"
+cat >> "$BODY" <<'EOF'
 ### Range
 {RANGE_DESC}
 
@@ -172,7 +172,7 @@ What this session learned that meets the core rules' `## Discovery Logging` crit
 
 ## Step 4: Worktree hint
 
-Output-time, never a prompt. If `GIT_DIR` contains `worktrees/`: extract the worktree name (last path segment), then pick by the status read in Step 1 - `closed` -> the cleanup line (`/lets:worktree remove {name}` from the main repo), anything else -> the resume line. A worktree lets did not create (`lets worktree info --json` reports `worktree.kind=other`, e.g. one Orca made) cannot be removed with `/lets:worktree remove`: its cleanup line is "archive it in Orca (runs `lets worktree release`)".
+Output-time, never a prompt. If `GIT_DIR` contains `worktrees/`: extract the worktree name (last path segment), then pick by the status read in Step 1 - `closed` -> the cleanup line (`/lets:worktree remove {name}` from the main repo), anything else -> the resume line. The cleanup line follows the creator record (`lets worktree creator --path <path> --json`), never the location: `orca` -> "archive it in Orca (runs `lets worktree release`)"; `go` or `unknown` -> `/lets:worktree remove {name}`, which asks when the creator is unknown.
 
 Both branches are reachable, and not through Step 2: the referral stops end before Step 4, so this is never the hand-off path. The cleanup branch exists for the INDEPENDENT route - `/lets:done` runs on its own, closes the task, and its worktree menu offers "End session", which lands here with a closed task. Printing a resume hint there contradicts what `done` just said. If the status is UNKNOWN (no task, or the read failed), show the resume line: it is the safe default, since it points at work rather than at deletion.
 

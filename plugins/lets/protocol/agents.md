@@ -13,7 +13,7 @@ Loaded by: `/lets:ask`, `/lets:backlog`, `/lets:check`, `/lets:execute`, `/lets:
 
 ## Team mode
 
-In a team worktree the lead's dispatches go to the team's members first (lets-mpjhc). A command's dispatch step points here; the mechanics are member-run `op=route` / `op=receive`.
+In a team worktree the lead's dispatches go to the team's members first. A command's dispatch step points here; the mechanics are member-run `op=route` / `op=receive`.
 
 1. Before a phase's `op=open` / `op=add`: `Skill(skill: "lets:member-run", args: "op=route command=<command> roles=<the phase's roles> fallback=<one-shot|inline|run>")` - `roles=` are bare role names (`architect`, not `lets:architect`), matched against the roster's `role` column; `--solo` adds `solo`; a later phase of the same run passes `team=<c>` from the first answer. `TEAM off` -> the phase runs exactly as today.
 2. Report names: one distinct name per `member` or `spawn` line (a member dispatch), allocated before the `op=open` / `op=add` call - the first member dispatch of a role `{role}`, the next `{role}-2`, `{role}-3`, ..., skipping every name already allocated in this run (a `TAKEN` answer -> the next free suffix) - plus today's names for the fallback items, in the same call. Two members of one role never share a report file.
