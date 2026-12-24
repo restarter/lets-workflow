@@ -45,8 +45,7 @@ var rulesSyncFn = func(rulesPath string) string {
 //     (just adopted, or linked earlier) it then declares the main .lets/ in the
 //     worktree's .claude/settings.local.json permissions.additionalDirectories
 //     (lets-urmfa) - effective from the next session, since settings load before
-//     this hook; compact never self-heals,
-//     and the deprecated precompact stub reads nothing;
+//     this hook; compact never self-heals;
 //   - on every source, after the self-heal, keeps the global
 //     ~/.claude/rules/lets-rules.md a cache of this session's plugin
 //     (rulesSyncFn, lets-tg008); its outcome joins the Notice;

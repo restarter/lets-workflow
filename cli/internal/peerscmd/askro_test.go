@@ -4,6 +4,7 @@ package peerscmd
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,17 +36,27 @@ printf '{"result":"the answer; token ghp_abcdefghijklmnopqrstuvwxyz0123"}'
 
 const fullHelp = "--fork-session --permission-mode --tools --disallowedTools --strict-mcp-config --mcp-config"
 
-func askROSetup(t *testing.T) (hub, foreign string, fr *FrameResult) {
+// framed is a handoff a v0.10.0 hub left under .lets/cache/peer-msg: nothing writes one any
+// more, so the test writes the two files by hand.
+type framed struct{ MsgID, Header, HandoffPath string }
+
+func askROSetup(t *testing.T) (hub, foreign string, fr *framed) {
 	t.Helper()
 	hub = repoWithLets(t, "")
 	foreign = gitRepo(t)
 	claudeHome(t, []regRow{{101, sidMain, "HUB", hub}})
-	res, err := Frame(context.Background(), FrameOptions{Cwd: hub, Session: sidMain, ToSession: sidWork, Kind: "ask-ro", ToName: "MAIN-PWA"})
+	dir, err := peerMsgDir(hub)
 	if err != nil {
-		t.Fatalf("frame ask-ro for a stopped session: %v", err)
+		t.Fatalf("peer-msg dir: %v", err)
 	}
-	_ = os.WriteFile(res.HandoffPath, []byte(res.Header+"\nwhat is in progress?"), 0o600)
-	return hub, foreign, res
+	fr = &framed{MsgID: "0123456789abcdef"}
+	fr.Header = fmt.Sprintf(`[lets-peer id=%s kind=ask-ro from_sid=%s to_sid=%s from="peer/HUB" to="MAIN-PWA"]`, fr.MsgID, sidMain, sidWork)
+	fr.HandoffPath = filepath.Join(dir, fr.MsgID+".txt")
+	if err := os.WriteFile(filepath.Join(dir, fr.MsgID+".issued"), []byte(fr.Header), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(fr.HandoffPath, []byte(fr.Header+"\nwhat is in progress?"), 0o600)
+	return hub, foreign, fr
 }
 
 func TestAskRO_RunsNarrowed(t *testing.T) {

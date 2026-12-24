@@ -13,9 +13,8 @@ import (
 	"github.com/restarter/lets-workflow/cli/internal/peerscmd"
 )
 
-// NewPeersCmd builds `lets peers`: who / tail / orchestrator / ask-ro, plus the
-// deprecated v0.10.0 frame / tell / wait / role stubs. Messages themselves go
-// through SendMessage from the orc skill.
+// NewPeersCmd builds `lets peers`: who / tail / orchestrator / sender / ask-ro.
+// Messages themselves go through SendMessage from the orc skill.
 func NewPeersCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "peers",
@@ -23,7 +22,7 @@ func NewPeersCmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newPeersWhoCmd(), newPeersTailCmd(), newPeersFrameCmd(), newPeersTellCmd(), newPeersWaitCmd(), newPeersRoleCmd(), newPeersOrchestratorCmd(), newPeersSenderCmd(), newPeersAskROCmd())
+	root.AddCommand(newPeersWhoCmd(), newPeersTailCmd(), newPeersOrchestratorCmd(), newPeersSenderCmd(), newPeersAskROCmd())
 	return root
 }
 
@@ -133,117 +132,6 @@ func newPeersTailCmd() *cobra.Command {
 // whitelist lets a v0.10.0 caller's unknown flags through: every peers subcommand
 // accepts and ignores a flag it no longer defines instead of failing to parse.
 func whitelist(cmd *cobra.Command) { cmd.FParseErrWhitelist.UnknownFlags = true }
-
-func newPeersFrameCmd() *cobra.Command {
-	var o peerscmd.FrameOptions
-	cmd := &cobra.Command{
-		Use: "frame", Short: "Deprecated: issue a msgid, header and handoff file (v0.10.0 skills)",
-		Args: cobra.NoArgs, SilenceUsage: true, SilenceErrors: true,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if o.Session == "" {
-				o.Session = sessionDefault()
-			}
-			res, err := peerscmd.Frame(cmd.Context(), o)
-			printPeers(cmd, true, res, nil)
-			return err
-		},
-	}
-	whitelist(cmd)
-	f := cmd.Flags()
-	f.StringVar(&o.Cwd, "cwd", "", "Checkout (default: current directory)")
-	f.StringVar(&o.Session, "session", "", "This session's id (default: $CLAUDE_CODE_SESSION_ID)")
-	f.StringVar(&o.ToSession, "to-session", "", "Session id of the peer")
-	f.StringVar(&o.Kind, "kind", "", "ask | ping | tell | ask-ro")
-	f.StringVar(&o.ToName, "to-name", "", "The peer's name for the header")
-	f.Bool("json", false, "Emit JSON envelope (always on)")
-	return cmd
-}
-
-func newPeersTellCmd() *cobra.Command {
-	var o peerscmd.TellOptions
-	cmd := &cobra.Command{
-		Use: "tell", Short: "Deprecated: hand a framed message back for SendMessage (never types anything)",
-		Args: cobra.NoArgs, SilenceUsage: true, SilenceErrors: true,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			res, err := peerscmd.Tell(cmd.Context(), o)
-			printPeers(cmd, true, res, nil)
-			return err
-		},
-	}
-	whitelist(cmd) // --repo-index, --repo, --probe-orca of a v0.10.0 skill are ignored
-	f := cmd.Flags()
-	f.StringVar(&o.Cwd, "cwd", "", "Checkout (default: current directory; holds the handoff)")
-	f.StringVar(&o.ToSession, "to-session", "", "Session id of the peer")
-	f.StringVar(&o.MsgID, "msgid", "", "The msgid frame issued")
-	f.Bool("json", false, "Emit JSON envelope (always on)")
-	return cmd
-}
-
-func newPeersWaitCmd() *cobra.Command {
-	var o peerscmd.WaitOptions
-	cmd := &cobra.Command{
-		Use: "wait", Short: "Deprecated: answers completion_unverifiable (a reply arrives as a cross-session message)",
-		Args: cobra.NoArgs, SilenceUsage: true, SilenceErrors: true,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			res, err := peerscmd.Wait(cmd.Context(), o)
-			printPeers(cmd, true, res, nil)
-			return err
-		},
-	}
-	whitelist(cmd)
-	f := cmd.Flags()
-	f.StringVar(&o.Cwd, "cwd", "", "Checkout (default: current directory)")
-	f.StringVar(&o.ToSession, "to-session", "", "Session id of the peer")
-	f.StringVar(&o.SinceMessage, "since-message", "", "The msgid that was sent")
-	f.StringVar(&o.SentAt, "sent-at", "", "When it was sent (RFC 3339)")
-	f.IntVar(&o.TimeoutMs, "timeout-ms", 60000, "Ignored")
-	f.Bool("json", false, "Emit JSON envelope (always on)")
-	return cmd
-}
-
-func newPeersRoleCmd() *cobra.Command {
-	root := &cobra.Command{Use: "role", Short: "Deprecated (v0.10.0): records nothing - the /clear proof is the task-state session_proof key", SilenceUsage: true, SilenceErrors: true, Hidden: true}
-	var o peerscmd.RoleOptions
-	set := &cobra.Command{
-		Use: "set <word>", Short: "Records nothing (v0.10.0 compatibility; every flag still parses)",
-		Args: cobra.ExactArgs(1), SilenceUsage: true, SilenceErrors: true,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			o.Role = args[0]
-			if o.Session == "" {
-				o.Session = sessionDefault()
-			}
-			res, err := peerscmd.RoleSet(cmd.Context(), o.Cwd, o)
-			printPeers(cmd, true, res, nil)
-			return err
-		},
-	}
-	whitelist(set)
-	sf := set.Flags()
-	sf.StringVar(&o.Session, "session", "", "This session's id (default: $CLAUDE_CODE_SESSION_ID)")
-	sf.StringVar(&o.Cwd, "cwd", "", "Checkout root (default: current directory)")
-	sf.StringVar(&o.Task, "task", "", "Ignored (v0.10.0)")
-	sf.StringVar(&o.Scope, "scope", "", "Ignored (v0.10.0)")
-	sf.BoolVar(&o.Takeover, "takeover", false, "Ignored (v0.10.0)")
-	sf.Bool("json", false, "Emit JSON envelope (always on)")
-	var clearSession, clearCwd string
-	clear := &cobra.Command{
-		Use: "clear", Short: "Removes nothing (v0.10.0 compatibility)", Args: cobra.NoArgs, SilenceUsage: true, SilenceErrors: true,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if clearSession == "" {
-				clearSession = sessionDefault()
-			}
-			res, err := peerscmd.RoleClear(cmd.Context(), clearCwd, clearSession)
-			printPeers(cmd, true, res, nil)
-			return err
-		},
-	}
-	whitelist(clear)
-	clear.Flags().StringVar(&clearSession, "session", "", "This session's id (default: $CLAUDE_CODE_SESSION_ID)")
-	clear.Flags().StringVar(&clearCwd, "cwd", "", "Checkout root (default: current directory)")
-	clear.Flags().Bool("json", false, "Emit JSON envelope (always on)")
-	root.AddCommand(set, clear)
-	return root
-}
 
 func newPeersSenderCmd() *cobra.Command {
 	var cwd string

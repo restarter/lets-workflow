@@ -34,11 +34,10 @@ var (
 	// orcOfferExempt lists files where /lets:orc is reference text, not a touchpoint.
 	// A new file that mentions /lets:orc fails rule 3 until it is a touchpoint or listed here.
 	orcOfferExempt = map[string]bool{
-		"skills/orc/SKILL.md":            true,
-		"commands/peer.md":               true,
-		"commands/start.md":              true,
-		"commands/handoff.md":            true,
-		"commands/install-deprecated.md": true,
+		"skills/orc/SKILL.md": true,
+		"commands/peer.md":    true,
+		"commands/start.md":   true,
+		"commands/handoff.md": true,
 	}
 	// agentSendExempt maps each file that messages a member THIS session spawned to the ONE
 	// placeholder it names that member by (execute.md's run record and member-run both call it
