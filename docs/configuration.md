@@ -94,7 +94,10 @@ Everything LETS generates lives under `.lets/` (gitignored):
 .lets/sessions/         Session snapshots ({date}-{HHMM}-{task-id}-snapshot.md), per-branch task-state files (`.task-<slug>`), and PR-review restore state
 .lets/reviews/          Saved review reports ({date}-{HHMM}-{task-id}-review-{local|branch|pr-N|plan}.md)
 .lets/plans/            Implementation plans from /lets:plan ({date}-{HHMM}-{task-id}-plan.md) and idea documents from /lets:plan --idea (...-idea.md, never executed)
-.lets/handoffs/         Hand-off briefs and the agents' reports - written only by /lets:handoff --codex / --send
+.lets/handoffs/         Hand-off briefs and the agents' reports - written only by /lets:handoff --codex / --send / --open
+.lets/reports/          Reports of the agents a command dispatched, one directory per run
+.lets/teams/            Standing-team files, one per callsign
+.lets/hooks/            Your optional team-setup / team-teardown scripts
 .lets/execution/        PR review state and team records
 .lets/cache/            Usage stats and cached data
 ```
@@ -118,7 +121,7 @@ Don't edit either `lets-rules.md` copy by hand — they're managed copies, rewri
 
 ## Setup order: `lets init`, then `bd init`
 
-Run `/lets:init` first — it'll run `bd init` for you if both `lets` and `bd` are on `$PATH`; you can also run `bd init` manually afterwards. The two tools touch different files:
+Run `/lets:init` first — it offers `bd init` if both `lets` and `bd` are on `$PATH`; you can also run `bd init` manually afterwards. The two tools touch different files:
 
 - **`lets init`** writes only LETS-owned `.gitignore` entries that git does not already ignore (`.lets/`, `.worktrees/`, and `.mcp.json` unless git tracks it (then a warn step says so) — it can carry a tracker adapter's secret token), creates the `.lets/` layout and `.lets/.env`, copies `.claude/rules/lets-rules.md`, and sets the statusline in `.claude/settings.json` - or in your personal `.claude/settings.local.json` when git tracks `settings.json` or the local file already holds the statusline, so a shared file is never rewritten. When init changes a `.gitignore` git tracks, a warn step asks you to commit it.
 - **`bd init`** adds its own `.gitignore` entries (`.beads/...`, `issues.jsonl`, `.beads-credential-key`), installs a project-scoped SessionStart + PreCompact hook block into `.claude/settings.json`, and creates `CLAUDE.md` / `AGENTS.md` if they don't exist yet.

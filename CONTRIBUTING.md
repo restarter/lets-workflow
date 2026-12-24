@@ -10,7 +10,7 @@ Monorepo layout:
 - `cli/` — the Go CLI (`lets`). Go module root is `cli/`, not the repo root — all `go` commands run from there (or via the repo-root `Makefile`).
 - `scripts/release/` — release tooling (`bump-version.sh`, `verify-versions.sh`).
 - `scripts/remote/` — VPS deployment for the shared task-tracker backend (not part of the plugin).
-- `docs/` — `installation.md` + images.
+- `docs/` — the human manual (about 15 pages: installation, commands, workflow, configuration, ...), `docs/commands/` per-command pages and images.
 - `CLAUDE.md` — the authoritative architecture/conventions doc. **Read it.**
 
 ## Local development
@@ -72,7 +72,7 @@ The load condition is the context, not the session: after `/compact` or `/clear`
 | tracker adapter `tracker-<name>.md` | 8,192 B |
 | board profile `tracker-<name>.board.md` | 4,096 B |
 
-**Why the core is 16k, not the 10k first targeted.** The first target (8-10 KB) assumed the response footer and the AskUserQuestion conventions could leave core. They cannot: both apply to every response, including free conversation outside any command. A complete dense draft of the always-on rows then measured 15,779 B: the safety and approval sections (boundaries, slash-command discipline, development-workflow gates, AUTO MODE, peer trust, tracker and worktree essentials) alone are 8,478 B, and the always-on non-safety sections (preamble, language, notice, agents and search, discovery, patterns, architecture, flow table + footer, AskUserQuestion, context window) 7,301 B. Dropping Discovery / Pattern / Architecture entirely would have saved only 1,318 B, and safety wording is never compressed to meet a number - so the owner raised the pin to 16,384 B. The core is still a quarter of the old 62 KB. **Why 18k (lets-x2z9a, 2026-11-29):** the action-class `## Gates` table, its grants and the rules it requires in free conversation (choice handling, hand-off, in-scope gaps, the narrowed deviation stop) land about 2,000 B over 16,384 even after every honest cut, and moving them to protocol files would stop them working outside commands - so the owner raised the pin to 18,432 B; the real ceiling is Claude Code's 150,000-character total across all instruction files, of which 16,384 B was only LETS's own share. Raising it again is an owner decision recorded here.
+**Why the core is 18k, not the 10k first targeted.** The first target (8-10 KB) assumed the response footer and the AskUserQuestion conventions could leave core. They cannot: both apply to every response, including free conversation outside any command. A complete dense draft of the always-on rows then measured 15,779 B: the safety and approval sections (boundaries, slash-command discipline, development-workflow gates, AUTO MODE, peer trust, tracker and worktree essentials) alone are 8,478 B, and the always-on non-safety sections (preamble, language, notice, agents and search, discovery, patterns, architecture, flow table + footer, AskUserQuestion, context window) 7,301 B. Dropping Discovery / Pattern / Architecture entirely would have saved only 1,318 B, and safety wording is never compressed to meet a number - so the owner raised the pin to 16,384 B. The core is still a quarter of the old 62 KB. **Why 18k (lets-x2z9a, 2026-11-29):** the action-class `## Gates` table, its grants and the rules it requires in free conversation (choice handling, hand-off, in-scope gaps, the narrowed deviation stop) land about 2,000 B over 16,384 even after every honest cut, and moving them to protocol files would stop them working outside commands - so the owner raised the pin to 18,432 B; the real ceiling is Claude Code's 150,000-character total across all instruction files, of which 16,384 B was only LETS's own share. Raising it again is an owner decision recorded here.
 
 ### Where does a new rule go?
 
@@ -187,7 +187,7 @@ The maintained per-command table (core keeps only the flow table and the auto-tr
 | `/lets:check` | Code | Inline 6-lens reviewed by the orchestrator alone, no subagents; same targets as `/lets:review` (local/staged/last-commit/branch/PR/`--file`/`--plan`/`--json`); `--fix` verifies each finding inline and applies the fixes when nothing needs deciding |
 | `/lets:review` | Code | Expert subagents review, then an adversarial verify pass; `<PR>` offers a `gh pr checkout` so agents read the real tree - it stashes on a dirty tree and restores the branch at the end; `--fix` applies the verified fixes when nothing needs deciding |
 | `/lets:github-pr` | Code | GitHub PR review lifecycle (review, follow-up, approve) |
-| `/lets:review-round` | Code | Work through a RECEIVED review round (markers, review files, saved review / hand-off reports, the items `--fix` left open, PR threads) - triage, each decision on its own task, artifact FROZEN, claims verified by the routes (team members in a team worktree), one final pass through `apply-fixes` with `--fix` (the team's implementer when it has one), replies posted after one confirmation (inverse of `/lets:review`) |
+| `/lets:review-round` | Code | Work through a RECEIVED review round (markers, review files, saved review / hand-off reports, the items `--fix` left open, PR threads) - triage, each decision on its own task, artifact FROZEN, claims verified by the routes (team members in a team worktree), one final pass through `apply-fixes` with `--fix` (the team's implementer when it has one), replies asked first on the task's own PR at `strict` / `standard` and posted at `minimal` (inverse of `/lets:review`) |
 | `scope-block` (internal) | Internal | Built by a command's dispatch step: the SCOPE block (ask, Non-Goals, owner limits, working mode, detail file with the earlier review rounds), its audience lines (`judge` / `verify` / `build` / `external` / `advise`) and the finding classes (a recurring cause included) + READY; commands place `{scope_block: <audience>}`, `TestScopeBlockLint` keeps every dispatch honest |
 | `/lets:handoff` | Code | Hand the current state OUT - one self-contained brief another agent (fresh session, Codex, Antigravity, external reviewer) can act on with no context; same target selectors as `/lets:review`, plus handoff-only `--commits` / `--range`. `--send` types it into an agent's Orca tab, `--open` opens a new Codex tab for it, `--codex` runs it through Codex headless; the report comes back UNVERIFIED and is checked against the code. `--execute` hands an approved plan to an open agent tab to implement - its commits come back UNVERIFIED for `/lets:review --branch`. `--fix` applies the report's verified fixes here when nothing needs deciding. Deprecated alias: `/lets:review-handoff` |
 | `/lets:opinion` | Expert | Technical decision (dynamic agent count; `--workflow` = off-context fan-out + adversarial challenge) |
@@ -385,15 +385,15 @@ A LETS command that orchestrates many agents can run them inside a Claude Code *
 
 ### Exit-code ranges per package
 
-A `--json` subcommand package owns its typed exit codes (`exit.go`, with a `TestResult_SchemaContract` for its envelope). Ranges never overlap, so a code in a log names its package:
+A `--json` subcommand package owns its typed exit codes (`exit.go`, with a `TestResult_SchemaContract` for its envelope). Codes are unique within a package, not across them - several packages use 10 - so `error.kind` names the failure, and the code only says which class of failure it is:
 
 | Package | Command | Range |
 |---|---|---|
-| `worktreecmd` | `lets worktree` | 10-26; 27-35 reserved for the standing-team verbs |
-| `memberscmd` (removed) | `lets members` (removed) | 40-49 retired, never reused |
+| `worktreecmd` | `lets worktree` | 10-40 (27-35 were the standing-team verbs; 36-40 the creator-record refusals) |
+| `memberscmd` (removed) | `lets members` (removed) | 40-49 retired, not reused by a new package |
 | `integratecmd` | `lets integrate` | 50-59 (full: a new failure class reuses 55 with its own `error.kind`) |
 
-`0` ok, `1` generic and `2` usage are shared. A new package takes the next free decade and adds a row here.
+`0` ok, `1` generic and `2` usage are shared. `orcacmd` uses 10-22, and `handoffcmd`, `cmuxcmd`, `tmuxcmd` and `peerscmd` each start at 10. A new package adds a row here.
 
 ### Spawning an agent that writes or persists
 
