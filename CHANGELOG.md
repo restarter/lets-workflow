@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **--fix and review rounds fix review feedback by cause (lets-wc4oy).** Every `--fix` run designs its fixes inline between the two gates: findings grouped by cause, the owning boundary named, one remedy per cause, the crutch test (does it remove the cause or only make this instance pass), and a Design table in the report. For many or heavy fixes an architect is offered before any edit (`/lets:check` never offers it - it flags a heavy design instead). `/lets:review-round` designs each theme in Step 2, keeps the design in its decision log and composes its final-pass rows by the same row contract. One new core rule line says review feedback is fixed per cause, designed before the first edit.
+
 ## [0.13.0] - 2026-12-21
 
 ### Added

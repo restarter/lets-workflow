@@ -118,12 +118,13 @@ When a hard stop's root cause is found and at `/lets:done` / `/lets:end`, propos
 
 ## Pattern Recognition
 
-Surface a recurring theme once, briefly - drop it if dismissed, never fabricate; Same area 3+ times -> own task / epic?; same blocker a 3rd time -> stop patching, find the root cause; a branch mixing unrelated themes -> split PRs?; 5+ turns, no decision -> `/lets:opinion` or `/lets:ask`.
+Surface a recurring theme once, briefly - drop it if dismissed, never fabricate; same area 3+ times -> own task / epic?; same blocker a 3rd time -> root-cause it; mixed themes in a branch -> split PRs?; 5+ turns, no decision -> `/lets:opinion` or `/lets:ask`.
 
 ## Architecture Mindset
 
-- Study the codebase first; match its patterns and the stack's idioms. Reuse before reinventing.
-- Fix the cause at the owning boundary: the smallest coherent change where the behavior is owned; no incidental refactoring; never compensate in a consumer for a defect owned elsewhere.
+- Study the codebase first; reuse and match its patterns and the stack's idioms.
+- Fix the cause at the owning boundary: the smallest coherent change where the behavior is owned, never a consumer-side patch; no incidental refactoring.
+- Review feedback, from any reviewer: fix per cause at the owning boundary, designed before the first edit - never item-by-item patches.
 - Breaking changes get a migration or back-compat path.
 
 ## Session Flow
