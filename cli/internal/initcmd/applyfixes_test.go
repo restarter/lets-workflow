@@ -249,11 +249,12 @@ const fixPlanSkip = "`mode=plan` with a `path` under the project's `.lets/` -> n
 
 // fixCallerStops are the --fix route's stops under TEAM on - never a silent lead edit (apply-fixes ## Who edits).
 var fixCallerStops = []string{
-	"`implementer busy - wait for its report, or the owner's word to edit inline`",
-	"`implementer dismissed - /lets:team spawn implementer, or the owner's word to edit inline`",
-	"`no implementer row in the team file's ## 3 - add it, or the owner's word to edit inline`",
+	"| `busy` | stop: `implementer busy - wait for its report, or the owner's word to edit inline`",
+	"| `dismissed` | stop: `implementer dismissed - /lets:team spawn implementer, or the owner's word to edit inline`",
+	"| `inline not-in-roster` (an older lead-only roster) | stop: `no implementer row in the team file's ## 3 - add it, or the owner's word to edit inline`",
 	"the lead edits, announced in one line `fix: inline - <reason>`",
 	"a caller never routes or spawns for `--fix` itself",
+	"A stop here comes before any gate and edits nothing.",
 }
 
 // applyFixesTeamCases are apply=member's TEAM on branches: one initial dispatch by route,
@@ -327,6 +328,9 @@ func TestApplyFixes(t *testing.T) {
 		{"unrelated dirt is reverted", "skill", "Changes only outside the Scope are kept as they are", "Changes only outside the Scope are reverted", "unrelated pre-existing dirt is kept"},
 		{"ACCEPT ignores the recorded changes", "skill", "every recorded pre-existing change unchanged (same path, same content hash, same staged state); ", "", "unrelated dirt kept unchanged is accepted"},
 		{"a moved pre-existing change passes", "skill", "a recorded pre-existing change that moved, a newly staged path", "a newly staged path", "unrelated dirt modified by the member stops the run"},
+		{"busy row edits instead of stopping", "skill", "| `busy` | stop: ", "| `busy` | the lead edits: ", "apply-fixes ## Who edits must contain"},
+		{"dismissed row edits instead of stopping", "skill", "| `dismissed` | stop: ", "| `dismissed` | the lead edits: ", "apply-fixes ## Who edits must contain"},
+		{"not-in-roster row edits instead of stopping", "skill", "(an older lead-only roster) | stop: ", "(an older lead-only roster) | the lead edits: ", "apply-fixes ## Who edits must contain"},
 		{"Input takes a route again", "skill", "[solo]", "[apply=member x]", "callers no longer pass a route"},
 		{"plan skip for any path", "skill", fixPlanSkip, "`mode=plan` -> no route", "skip the route only for a plan under the project's .lets/"},
 		{"check drops solo", "check", "path=<path> [solo]\")`", "path=<path>\")`", "check.md --fix must pass solo"},
