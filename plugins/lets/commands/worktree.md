@@ -249,8 +249,7 @@ cd {worktree.path} && {worker_cmd}
 ```
 
 ┌─ LETS ──────────────────────────┐
-│  Continue?  /lets:start         │
-│  List?      /lets:worktree list │
+│  List?  /lets:worktree list     │
 └─────────────────────────────────┘
 ```
 

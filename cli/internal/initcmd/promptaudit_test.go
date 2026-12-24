@@ -461,3 +461,34 @@ func TestPromptAuditCodexRefAndStandDown(t *testing.T) {
 		t.Errorf("a ref with neither must give no rules ref, got %q", got)
 	}
 }
+
+// PR #251 review: the systemic tier lowering lives in the script only. Agents report the true tier
+// and the script lowers it; a prompt that also says "downgrade the tier" lowers twice (a BLOCKER
+// becomes a NIT, a SUGGESTION arrives as a NIT and the filter drops it before the split).
+func systemicLoweringProblems(js string) []string {
+	var bad []string
+	if !strings.Contains(js, "const lowerTier") || !strings.Contains(js, "original_tier") {
+		bad = append(bad, "review.workflow.js: the script no longer lowers a systemic finding (lowerTier / original_tier)")
+	}
+	if strings.Contains(js, "downgrade the tier") {
+		bad = append(bad, "review.workflow.js: a prompt tells the agent to downgrade the tier - the script lowers it, so it would be lowered twice")
+	}
+	return bad
+}
+
+func TestPromptAuditSystemicLoweredOnce(t *testing.T) {
+	js := readPlugin(t, "skills/review-workflow/review.workflow.js")
+	for _, p := range systemicLoweringProblems(js) {
+		t.Error(p)
+	}
+	old := "report the finding at its true tier (the script lowers it by one level)"
+	if !strings.Contains(js, old) {
+		t.Fatalf("mutant cannot apply: %q is not in review.workflow.js", old)
+	}
+	if len(systemicLoweringProblems(strings.Replace(js, old, "downgrade the tier by one level", 1))) == 0 {
+		t.Error("mutant: a systemic prompt that downgrades the tier again was not caught")
+	}
+	if len(systemicLoweringProblems(strings.Replace(js, "const lowerTier =", "const tierDown =", 1))) == 0 {
+		t.Error("mutant: a script without lowerTier was not caught")
+	}
+}

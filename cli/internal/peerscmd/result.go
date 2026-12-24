@@ -15,7 +15,7 @@ type ErrorInfo struct {
 }
 
 // deprecatedText is the one line every v0.10.0 compatibility envelope carries.
-const deprecatedText = "removed next release - peer messages go through SendMessage (/lets:orc); run /lets:update to load the matching plugin"
+const deprecatedText = "deprecated - peer messages go through SendMessage (/lets:orc); run /lets:update to load the matching plugin"
 
 // Envelope is the core of every `lets peers` result. A degraded source keeps ok=true
 // and names itself in degraded[]. Deprecated is set on a verb (or flag) that still

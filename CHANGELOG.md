@@ -12,7 +12,7 @@
 - **Agents read `CLAUDE.md` instead of a line-capped paste (lets-xmhby).** No command copies the first 100-200 lines into agent prompts: they get a summary of the file already in context or a Read line.
 - **Hand-off briefs carry two sentences instead of `protocol/roles.md` (lets-xmhby).** An external agent cannot use LETS routes; the brief says to work alone and report directly. The `external` scope audience has its own wording.
 - **The five `*-workflow` skills are hidden from the model (lets-xmhby).** `disable-model-invocation: true`; commands run them by `scriptPath`.
-- **`CLAUDE.md` keeps decisions, not mechanics (lets-xmhby).** 100,872 B to 48,751 B: the workflow authoring standard moves to CONTRIBUTING.md "### Add a Dynamic Workflow asset", the Go mechanics to `cli/README.md`; the core rules lose "Pattern Recognition" and a few lines of history and stay within their 18,432 B budget.
+- **`CLAUDE.md` keeps decisions, not mechanics (lets-xmhby).** about 101 KB to 49 KB: the workflow authoring standard moves to CONTRIBUTING.md "### Add a Dynamic Workflow asset", the Go mechanics to `cli/README.md`; the core rules lose "Pattern Recognition" and a few lines of history and stay within their 18,432 B budget.
 
 ### Fixed
 - **Model prose no longer passes through an unquoted heredoc (lets-xmhby).** The completion, progress and note comments of `/lets:done`, `/lets:end` and `/lets:note` write their computed parts with `printf` and the narrative through a quoted heredoc, so backticks and `$(...)` in a note stay text.
@@ -24,7 +24,7 @@
 ### Removed
 - **`--team` is gone from `/lets:execute` (lets-xmhby).** `--implementers` is the flag; an unknown flag, an old `--team` included, is named in one line and ignored.
 - **The overdue v0.10.0 stubs and `/lets:install` (lets-xmhby).** `commands/install-deprecated.md`, `lets members`, `lets peers frame|tell|wait|role`, `lets worktree pushed` and `lets hook precompact` are removed; `ask-ro --msgid` and `tail --since-message` still read what an old caller left.
-- **Not done (follow-up).** The apply-fixes / review-round design lines of `CLAUDE.md` (:73, :74, :100, :130) and `check.md`'s author notes wait for lets-wc4oy; moving the fix-routing paragraph and the PR watch out of their commands (5-F12, 5-F13) is a follow-up task; `/lets:github-pr` is left to its deletion in lets-mq8fn.
+- **Not done (follow-up).** The `CLAUDE.md` lines for the apply-fixes / review-round design and `check.md`'s author notes are left to lets-wtwgh (lets-wc4oy has merged); moving the fix-routing paragraph and the PR watch out of their commands (5-F12, 5-F13) is a follow-up task; `/lets:github-pr` is left to its deletion in lets-mq8fn.
 
 ## [0.13.0] - 2026-12-21
 

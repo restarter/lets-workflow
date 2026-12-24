@@ -49,7 +49,7 @@ func peerMsgDir(root string) (string, error) {
 }
 
 // readHandoff opens <peer-msg>/<msgid>.txt without following a symlink and requires
-// a regular file of at most 8 KiB that starts with the header Frame issued. It never
+// a regular file of at most 8 KiB that starts with the header a v0.10.0 hub issued. It never
 // deletes: the caller decides, via consumeHandoff, once it knows whether anything was
 // typed.
 func readHandoff(root, msgid string) (string, *Error) {
@@ -63,7 +63,7 @@ func readHandoff(root, msgid string) (string, *Error) {
 	issued, err := os.ReadFile(filepath.Join(dir, msgid+".issued"))
 	if errors.Is(err, os.ErrNotExist) {
 		// consumed by an earlier tell, or never issued: never a resend
-		return "", &Error{Code: ExitGeneric, Kind: "handoff_missing", Message: "no handoff for this msgid - it was already sent, or never framed; nothing is sent twice"}
+		return "", &Error{Code: ExitGeneric, Kind: "handoff_missing", Message: "no handoff for this msgid - it was already sent, or never issued; nothing is sent twice"}
 	}
 	if err != nil {
 		return "", &Error{Code: ExitGeneric, Kind: "handoff_refused", Message: "the issued header is unreadable"}

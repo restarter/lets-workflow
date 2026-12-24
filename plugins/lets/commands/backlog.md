@@ -134,30 +134,9 @@ If ideas emerged that deserve tasks, offer to create them (through the `create-t
 
 The one heavy mode: explorer scouts the project, parallel domain agents ideate over the backlog, results aggregate.
 
-### Execution path (standard vs workflow)
+### Execution path
 
-The scout (Phase 1) and agent selection (Phase 2) ALWAYS run in-context. Only Phases 3-4 (fan-out + aggregate) can move off-context via a Dynamic Workflow - `--workflow` is a transparent perf lever, same findings.
-
-- If `--workflow` was parsed -> use the workflow path (go to `## Workflow Mode` after Phase 2). An explicit `--workflow` always wins.
-- Else if the `Workflow` tool is **not** available this session -> silently use the standard Task-based path. Do NOT show the option.
-- Else (tool available, no explicit flag) -> Ask: choice - ask via `AskUserQuestion`:
-
-Ask: choice
-```
-AskUserQuestion(
-  questions=[{
-    question: "How should I run the backlog review?",
-    header: "Run mode",
-    options: [
-      { label: "Standard (Recommended)", description: "Agents via Task tool - full per-agent backlog ideas visible inline" },
-      { label: "Workflow", description: "Dynamic Workflow - off-context fan-out, only the clustered ideas return" }
-    ],
-    multiSelect: false
-  }]
-)
-```
-
-**Handle response:** Standard -> standard path (Phase 3 below); Workflow -> treat as if `--workflow` was set (go to `## Workflow Mode` after Phase 2); Other -> honor a named path else default to Standard.
+The standard Task-based path runs unless `--workflow` was passed - Dynamic Workflow is opt-in by flag (Phases 3-4 only; the scout and agent selection always run in-context), and no question is asked.
 
 ### Phase 1: Explorer - Gather Context
 

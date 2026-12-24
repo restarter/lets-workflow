@@ -172,7 +172,7 @@ AskUserQuestion( /* Ask: input */
   }]
 )
 
-Bind to `{BRANCH}`. "Other" free-text → use as-is.
+Bind the label without ` (Recommended)` to `{BRANCH}`. "Other" free-text → use as-is.
 
 ### 2c-ter. Worktree launcher
 
