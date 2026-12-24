@@ -7,11 +7,11 @@ version: 0.13.0
 
 # Tracker adapter: beads (beads x cli)
 
-The reference adapter. Binds the neutral verbs to the `bd` CLI - the historical, fully-supported tracker. Runtime is byte-for-byte the same `bd` invocations LETS always made.
+The reference adapter. Binds the neutral verbs to the `bd` CLI.
 
 - Verb resolution is ORCHESTRATOR-ONLY (subagents never call tracker verbs).
 - `bd` already emits the neutral status names (`open` / `in_progress` / `closed`) - the status map is identity, no translation needed.
-- Command/skill bodies carry ` ```lets-tracker ` blocks (resolved per the `lets:protocol-tracker` skill); this table is how they resolve for beads - golden-pinned (`TestTrackerBeads_BindsBdCommands`: per-cell fragment pins covering the behavior-critical flags) against the historical `bd` invocations. A `comment-add` body arrives as `body-file=<path>`; the beads binding is `bd comments add <id> "$(cat <path>)"`.
+- Command/skill bodies carry ` ```lets-tracker ` blocks (resolved per the `lets:protocol-tracker` skill); this table is how they resolve for beads. A `comment-add` body arrives as `body-file=<path>`; the beads binding is `bd comments add <id> "$(cat <path>)"`.
 
 ## Neutral statuses
 
@@ -50,6 +50,6 @@ The store credential is shared by every worktree of the repo: each worktree gets
 
 ## Notes
 
-- `stats` (used by `/lets:backlog` + the orient snapshot's optional `## Project` counts): `bd stats` gives native status/priority totals (no jq); `bd blocked` gives the dep-graph tree (native, no jq). The old per-`epic:*` label-progress bars and the jq-based priority histogram were removed with the 5-view `/lets:status` dashboards (orient unification, lets-qsgmd) — no command renders them now, so the fragile jq-over-bd-JSON control-char path is gone from the adapter.
+- `stats` (used by `/lets:backlog` + the orient snapshot's optional `## Project` counts): `bd stats` gives native status/priority totals (no jq); `bd blocked` gives the dep-graph tree (native, no jq).
 - `memory` (`bd remember`) and `dependencies`-write (`bd dep add`) exist in beads but no LETS command calls them, so they are not part of the neutral contract.
 - `bd close`, `bd update --status` and `bd dolt push` ask as their core `## Gates` rows say (`close`, `tracker-write`).

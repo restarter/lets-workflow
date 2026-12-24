@@ -15,7 +15,7 @@ type ErrorInfo struct {
 }
 
 // deprecatedText is the one line every v0.10.0 compatibility envelope carries.
-const deprecatedText = "removed next release - peer messages go through SendMessage (/lets:orc); run /lets:update to load the matching plugin"
+const deprecatedText = "deprecated - peer messages go through SendMessage (/lets:orc); run /lets:update to load the matching plugin"
 
 // Envelope is the core of every `lets peers` result. A degraded source keeps ok=true
 // and names itself in degraded[]. Deprecated is set on a verb (or flag) that still
@@ -73,48 +73,6 @@ type TailResult struct {
 	// dropped. So a whole-turn drop moves both Omitted and this counter - omitted: 0
 	// does not imply a complete answer on its own.
 	TruncatedBytes int `json:"truncated_bytes,omitempty"`
-}
-
-// FrameResult is a framed, addressed message slot (deprecated: v0.10.0 skills).
-type FrameResult struct {
-	Envelope
-	Header      string `json:"header"`
-	MsgID       string `json:"msgid"`
-	SentAt      string `json:"sent_at"`
-	HandoffPath string `json:"handoff_path"`
-}
-
-// TellResult is the deprecated `tell`: it never types anything - it hands the framed
-// text back (route claude, reason claude_transport_model_send) for the v0.10.0
-// skill's SendMessage.
-type TellResult struct {
-	Envelope
-	Delivered bool   `json:"delivered"`
-	Route     string `json:"route"` // claude | none
-	Reason    string `json:"reason,omitempty"`
-	Text      string `json:"text,omitempty"` // the framed text, header line included
-}
-
-// WaitResult is the deprecated `wait`: completion is never verified any more.
-type WaitResult struct {
-	Envelope
-	Satisfied bool   `json:"satisfied"`
-	Reason    string `json:"reason,omitempty"`
-}
-
-// RoleInfo is a `role set` answer: nothing is recorded (v0.10.0 compatibility).
-type RoleInfo struct {
-	Granted     bool   `json:"granted"`
-	Role        string `json:"role,omitempty"` // the word the caller passed; it means nothing any more
-	Reason      string `json:"reason,omitempty"`
-	Remediation string `json:"remediation,omitempty"`
-	Registered  bool   `json:"registered"`
-}
-
-// RoleResult is a `role set` / `role clear` (deprecated: records nothing).
-type RoleResult struct {
-	Envelope
-	Role *RoleInfo `json:"role,omitempty"`
 }
 
 // SenderResult answers who sent an inbound message, by provenance only: the ONE

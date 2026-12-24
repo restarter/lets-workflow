@@ -42,7 +42,7 @@ Teams are named by callsign (snake, frog, otter, ...). Without one, LETS propose
 
 Members only ever talk to the lead.
 
-**Disband.** `/lets:team disband <callsign>` retires the team, and never kills anything: when the recorded lead is still live it asks the lead (through `/lets:orc`) to dismiss its members and wrap up, or lets you say it already has; when LETS cannot tell, it asks you; with no live lead, it lists every session still open in the team worktree for you to close or keep. A task still in progress, or a branch the team parked, stops it until you decide. The worktree is removed through `/lets:worktree remove` with its usual checks (uncommitted changes, unpushed commits), your optional `.lets/hooks/team-teardown` runs only on your yes, and the team file and its members registry stay as history - the callsign stays taken.
+**Disband.** `/lets:team disband <callsign>` retires the team, and never kills anything: when the recorded lead is still live it asks the lead (through `/lets:orc`) to dismiss its members and wrap up, or lets you say it already has; when LETS cannot tell, it asks you; with no live lead, it lists every session still open in the team worktree for you to close or keep. A task still in progress, or a branch the team parked, stops it until you decide. The worktree is removed through `/lets:worktree remove` with its usual checks (uncommitted changes, unpushed commits), your optional `.lets/hooks/team-teardown` runs only on your yes, and the team file stays as history - the callsign stays taken.
 
 ## Parallel implementers inside one task
 
@@ -66,7 +66,7 @@ Each worktree gets its own branch (`worktree-<name>` for new branches; or an exi
 
 **`/lets:worktree info`** shows where you are: whether this checkout is a worktree, the main repo path, the branch, and whether the `.lets/` link is intact. `/lets:worktree list` shows them all.
 
-**Removing a worktree.** `/lets:worktree remove <name>` stops - and asks - on two different conditions: **uncommitted changes** (commit or stash first) and **commits not on the remote** (push the branch first - typical right after `/lets:done` opened a PR). Either can be forced, but only after you confirm, because forcing discards that work. A worktree Orca created is archived in Orca instead.
+**Removing a worktree.** `/lets:worktree remove <name>` stops - and asks - on two different conditions: **uncommitted changes** (commit or stash first) and **commits not on the remote** (push the branch first - typical right after `/lets:done` opened a PR). Either can be forced, but only after you confirm, because forcing discards that work. A worktree Orca created is removed through Orca (`lets orca remove`), after the same checks and your yes.
 
 When you're done with a worktree: `/lets:done` (and `/lets:end`) inside it, then `/lets:worktree remove <name>` from the main repo.
 
@@ -82,7 +82,7 @@ Worktrees live in `.worktrees/` at the project root (gitignored).
 
 A worktree made by another tool has no `.lets` link and no store link, so LETS in it would read an empty config. `lets worktree adopt` links it in place (it is never moved) and records the task when the branch name carries an id. You rarely run it yourself: the SessionStart hook adopts an unlinked worktree of an initialized project before the session's config is built, Orca's `orca.yaml` setup hook runs it when you use `LETS_LAUNCHER=orca`, and `/lets:start` falls back to it. An id guessed from a name like `lets-abc-fix-login` is marked unconfirmed until `/lets:start` claims it. Adopt never deletes: a `.lets` directory that only holds a statusline cache is moved to `.lets.pre-adopt` (safe to delete by hand), anything else stops with an explanation.
 
-With `LETS_LAUNCHER=orca`, `/lets:worktree create <task-id>` asks Orca to create the worktree and open Claude there with `/lets:start <task-id>` — no second terminal. Finish with `/lets:done` inside it, then archive the workspace in Orca: its archive hook runs `lets worktree release`, and if the task was still in progress, the next `/lets:start --main` offers to set it back to open. `/lets:worktree remove` refuses an Orca workspace. `/lets:worktree remove` also offers to sweep other task branches already merged into `origin/<merge-branch>`.
+With `LETS_LAUNCHER=orca`, `/lets:worktree create <task-id>` asks Orca to create the worktree and open Claude there with `/lets:start <task-id>` — no second terminal. Finish with `/lets:done` inside it, then archive the workspace in Orca: its archive hook runs `lets worktree release`, and if the task was still in progress, the next `/lets:start --main` offers to set it back to open. `/lets:worktree remove` removes an Orca-created worktree through Orca, after the dirty and unpushed checks and your yes. `/lets:worktree remove` also offers to sweep other task branches already merged into `origin/<merge-branch>`.
 
 ### Across projects: `/lets:hub` (Orca addon)
 

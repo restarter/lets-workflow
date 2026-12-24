@@ -59,7 +59,6 @@ func NewWorktreeCmd() *cobra.Command {
 		newWorktreeTaskStateCmd(),
 		newWorktreeBranchNameCmd(),
 		newWorktreeSweepCmd(),
-		newWorktreePushedCmd(),
 		newWorktreeTeamInitCmd(),
 		newWorktreeSwitchCmd(),
 		newWorktreeParkedCmd(),
@@ -562,41 +561,6 @@ func newWorktreeBranchNameCmd() *cobra.Command {
 	cmd.Flags().StringVar(&titleFile, "title-file", "", "File holding the task title (the slug is derived from it)")
 	cmd.Flags().BoolVar(&worktree, "worktree", false, "Render the worktree-branch: template")
 	cmd.Flags().StringVar(&pluginRoot, "plugin-root", "", "Plugin root for the tracker adapter fallback (default: $CLAUDE_PLUGIN_ROOT)")
-	cmd.Flags().BoolVar(&jsonOut, "json", false, "Emit JSON envelope")
-	return cmd
-}
-
-// newWorktreePushedCmd is a deprecated stub (lets-d1lwa): nothing in the plugin
-// rewrites history any more. It answers unverified - never not_pushed - so an
-// older plugin's autosquash stops instead of rewriting. Removed next release.
-func newWorktreePushedCmd() *cobra.Command {
-	var jsonOut bool
-	var commit, branch string
-	var timeout time.Duration
-	cmd := &cobra.Command{
-		Use:   "pushed",
-		Short: "Deprecated: removed next release - answers unverified",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if !jsonOut {
-				fmt.Fprintln(cmd.OutOrStdout(), "unverified - deprecated")
-				return nil
-			}
-			return json.NewEncoder(cmd.OutOrStdout()).Encode(map[string]any{
-				"schema_version": 1,
-				"ok":             true,
-				"subcommand":     "pushed",
-				"commit":         commit,
-				"branch":         branch,
-				"state":          "unverified",
-				"reason":         "deprecated",
-				"deprecated":     "removed next release - nothing in the plugin rewrites history any more (lets-d1lwa); run /lets:update to load the matching plugin",
-			})
-		},
-	}
-	cmd.Flags().StringVar(&commit, "commit", "", "Ignored (deprecated)")
-	cmd.Flags().StringVar(&branch, "branch", "", "Ignored (deprecated)")
-	cmd.Flags().DurationVar(&timeout, "timeout", 0, "Ignored (deprecated)")
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "Emit JSON envelope")
 	return cmd
 }

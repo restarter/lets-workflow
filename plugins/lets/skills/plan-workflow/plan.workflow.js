@@ -11,7 +11,7 @@ export const meta = {
 
 // ── ARGS (defensive parse - the runtime may deliver args as a JSON string) ──
 const input = typeof args === 'string' ? JSON.parse(args) : (args || {})
-const { goal, rubric, scopeBlock, projectRoot, claudeMd } = input
+const { goal, rubric, scopeBlock, projectRoot } = input
 // FAST = lean off-context budget (~7 agents): collapse the upstream panels to 1 agent each and
 // skip the heavy Plan Review/Revise pass below (the quick Plan Check/Refine still runs).
 // Distinct from native /lets:plan --fast (orchestrator-only, NO subagents, in-context).
@@ -230,15 +230,15 @@ function finalizeProposals() {
 
 // ── PROMPTS (built from args) ──
 const HEAD = `PROJECT_ROOT: ${projectRoot}. Do NOT read or search files outside this directory.`
+// These agents run with omitClaudeMd, so the stages that design or judge the written plan read the rules themselves.
+const RULES = `PROJECT RULES: read ${projectRoot}/CLAUDE.md and ${projectRoot}/.claude/rules/*.md (when present) first; the plan must follow them. They are not in your context.`
 const RUBRIC_BLOCK = `RUBRIC (the steering criteria - weigh every judgment against these):\n${rubric || '(none provided)'}`
 // The command renders the block (scope-block, build+judge) and its audience lines; no code-level scrub here, as for the other free-text args.
 const PROPOSALS_NOTE = 'A scope proposal (REQUIRED or RECOMMENDED) goes in the `proposals` array of your structured output - never in findings, risks or the plan text.'
 const scopeText = (typeof scopeBlock === 'string' && scopeBlock.trim()) ? scopeBlock.trim() + '\n' + PROPOSALS_NOTE + '\n\n' : ''
 
 function explorePrompt(f) {
-  return `ultrathink
-
-${HEAD}
+  return `${HEAD}
 
 MODE: plan (exploration)
 
@@ -253,6 +253,7 @@ function approachesPrompt(map) {
   return `ultrathink
 
 ${HEAD}
+${RULES}
 
 MODE: plan (approach synthesis)
 
@@ -316,11 +317,21 @@ CHOSEN ARCHITECTURE:
 ${JSON.stringify(winnerArch, null, 2)}`
 }
 
+// The section markers /lets:execute splits a plan by. KEEP IN SYNC with plan.md Plan Format and execute.md Step 4.6.
+const PLAN_SHAPE = `PLAN SHAPE - /lets:execute reads these markers literally, so keep them exactly:
+- title block: \`**Goal:**\` and \`**Approach:**\` lines; then \`### Key Decisions\` and \`### Non-Goals (out of scope)\`
+- one \`### Task N: <name>\` heading per task, with \`**Risk:** high|low\` directly under it when the task commits
+- \`**Files:**\` with one \`- Create: <path>\` or \`- Modify: <path>\` item per file, or \`**Files:** none\`
+- \`**Verify:**\` with \`Run:\` and \`Expected:\`; one check per command, never \`cmd && check; test $? -eq 1\`, which passes when cmd itself fails
+- \`**Commit:**\` with the git add / git commit commands, or \`**Commit:** none\` when a later task commits this work
+- a task that depends on plan prose outside Key Decisions and Non-Goals opens with \`READ FIRST: <section>\`, because a delegated brief carries only those two sections and the task itself`
+
 // The Risk rule in planPrompt + planReviewPrompt: KEEP IN SYNC with plan.md Step 9 (Plan Format + Plan Quality Gates).
 function planPrompt(winnerArch, findings) {
   return `ultrathink
 
 ${HEAD}
+${RULES}
 
 MODE: plan (write the implementation plan)
 
@@ -328,6 +339,8 @@ GOAL: ${goal}
 ${RUBRIC_BLOCK}
 ${scopeText}
 The judged winner is approach ${winnerArch.approach} (${winnerArch.name}). Write a detailed, bite-sized implementation plan in MARKDOWN for it, folding in the evaluation findings below. Each task 15-60 min, exact file paths, complete (no TODO placeholders), a verification step per task, and a commit point per logical unit. Every task that carries a commit point states **Risk:** high|low directly under its heading - high when it holds a gate, fail-closed logic, security logic or git-destructive logic, low otherwise; /lets:execute reads a missing Risk line as high. Plan template: the title block carries a \`**Goal:**\` line that restates GOAL above in 1-3 sentences (later reviews judge against it), the first Key Decisions bullet is \`Working mode: <the owner's words, or default>\`, the first Non-Goals bullet is \`Owner limits (hard): <the owner's words, or none stated>\`, and a task's Verify is one batched run of its tests (e.g. one \`go test -run 'A|B|C'\`, not one run per test). Gates (KEEP IN SYNC with commands/plan.md Plan Quality Gates): every file a step names is in that task's Files list; task order respects dependencies (no task uses what a later task creates); sample code agrees with its Verify (the command exercises the code shown and Expected matches it); a global config change names the tests it touches; Verify cost - planted red/green defects only on Risk: high tasks, as few as prove the point; Non-Goals fit in 8 bullets - they ride every agent prompt through the SCOPE block.
+
+${PLAN_SHAPE}
 
 If the evaluation findings (especially blockers) show the chosen architecture is wrong, you MAY revise or abandon it - but you MUST report it: set delivered_approach (the approach id you actually implement, or "revised" for a hybrid/inversion), diverged_from_winner (true if the plan departs from the judged winner ${winnerArch.approach}), and divergence_reason (one sentence, or null). A SCOPE PROPOSAL never justifies divergence; only a DEFECT does. Return the plan as plan_markdown.
 
@@ -342,6 +355,7 @@ function planReviewPrompt(planMd) {
   return `ultrathink
 
 ${HEAD}
+${RULES}
 
 MODE: plan (review the written plan)
 
@@ -349,6 +363,8 @@ GOAL: ${goal}
 ${RUBRIC_BLOCK}
 ${scopeText}
 Review this IMPLEMENTATION PLAN for quality, like /lets:review --plan. Check: every task is 15-60 min; code snippets are complete (no TODO/placeholder); file paths are exact and plausible; every task has a verification step; every logical unit has a commit point; every task with a commit point states **Risk:** high|low, and high covers every gate, fail-closed, security or git-destructive change (a missing Risk line is read as high); ordering is logical; edge cases covered; the plan honors the RUBRIC. Grep the codebase to verify claims about existing code. Return verdict (APPROVED | NEEDS REVISION) and concrete findings (issue + fix + severity).
+
+${PLAN_SHAPE}
 
 PLAN:
 ${planMd}`
@@ -381,6 +397,8 @@ GOAL: ${goal}
 ${RUBRIC_BLOCK}
 ${scopeText}
 Apply these findings to the plan. Preserve everything already correct - change ONLY what the findings require; do not drop tasks, code, or detail. Keep the bite-sized format (tasks 15-60 min, complete snippets, exact paths, per-task verify, commit points). Return the FULL revised plan as plan_markdown plus a one-line change_summary.
+
+${PLAN_SHAPE}
 
 CURRENT PLAN:
 ${planMd}

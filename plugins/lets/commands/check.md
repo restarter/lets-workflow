@@ -47,8 +47,8 @@ Parse the argument(s):
 | bare PR URL or number (not a flag) | PR | `gh pr diff <PR>` |
 | `--local` / *no argument* | Local (default) | `git diff` (uncommitted) |
 | `--staged` | Local | `git diff --staged` |
-| `--last-commit` | Local | `git diff HEAD~1` |
-| `--branch` | Local | three-dot merge-base diff against the base the Step 1 guard resolves (`origin/{LETS_MERGE_BRANCH}` when it exists) |
+| `--last-commit` | Local | `git diff HEAD~1 HEAD` |
+| `--branch` | Local | three-dot merge-base diff against the base the Step 1 guard resolves and prints (Go's `lets worktree base`: the merge branch's remote copy, as a sha) |
 
 `--json` is a modifier that can accompany any code mode (not plan mode): emit structured JSON instead of the console report (see Step 4.5). Skip the LETS box and the tracker comment when `--json` is set - the caller handles output.
 
@@ -150,11 +150,12 @@ Output same format as code check, then print: Plan check done. I will not implem
 ```bash
 git diff                                    # default / --local: uncommitted
 git diff --staged                           # --staged
-git diff HEAD~1                             # --last-commit
+git diff HEAD~1 HEAD                        # --last-commit
 git diff $BASE...HEAD                       # --branch: $BASE is what the guard printed
+git ls-files --others --exclude-standard     # --local / --staged only: new files git diff does not show - name them
 ```
 
-For `--branch` mode, run these guards first. **If any guard prints output, STOP the entire command, surface that message to the user, and skip remaining steps** — bash `exit` only terminates the spawned shell, not the orchestrator's command flow.
+For `--branch` mode, run these guards first. **On success the block prints one `BASE:` line. If it prints anything else, stop the entire command, surface that message to the user, and skip remaining steps** — bash `exit` only terminates the spawned shell, not the orchestrator's command flow.
 
 ```bash
 [ -z "{LETS_MERGE_BRANCH}" ] && echo "LETS_MERGE_BRANCH is not configured. Edit .lets/.env or run /lets:init." && exit
@@ -162,17 +163,13 @@ CURRENT=$(git branch --show-current)
 [ "$CURRENT" = "{LETS_MERGE_BRANCH}" ] && echo "On {LETS_MERGE_BRANCH} - nothing to review against itself." && exit
 # Resolve the diff base and PRINT it - each Bash call is a fresh shell, so a variable set here is
 # gone by the next fence; every command below uses the printed BASE, not the branch name.
-# Prefer the remote-tracking ref. In a worktree setup the LOCAL merge-branch is stale by
-# construction: it is checked out in the main repo and only moves when someone pulls there, so
-# diffing against it silently widens the review with commits that are already merged. The fetch
-# deliberately has NO refspec - `git fetch origin X:X` REFUSES while X is checked out in another
-# worktree, which in a project that uses worktrees it always is.
-if git rev-parse -q --verify "origin/{LETS_MERGE_BRANCH}" >/dev/null 2>&1; then
-  git fetch --quiet origin "{LETS_MERGE_BRANCH}" 2>/dev/null
-  BASE="origin/{LETS_MERGE_BRANCH}"
-else
-  git rev-parse --verify "{LETS_MERGE_BRANCH}" >/dev/null 2>&1 || { echo "Neither '{LETS_MERGE_BRANCH}' nor 'origin/{LETS_MERGE_BRANCH}' exists - nothing to diff against. Run: git fetch origin {LETS_MERGE_BRANCH}"; exit; }
-  BASE="{LETS_MERGE_BRANCH}"
+# Go resolves it (fetch with its own deadline, the one base policy: the remote copy of the merge
+# branch, never the stale local one that a worktree setup leaves behind) and returns its sha.
+BASE_JSON=$(lets worktree base --json 2>/dev/null)
+BASE=$(printf '%s' "$BASE_JSON" | sed -n 's/.*"sha": *"\([0-9a-f]*\)".*/\1/p' | head -1)
+if [ -z "$BASE" ]; then
+  WHY=$(printf '%s' "$BASE_JSON" | sed -n 's/.*"message": *"\([^"]*\)".*/\1/p' | head -1)
+  echo "Cannot resolve a base for {LETS_MERGE_BRANCH} - ${WHY:-run: lets worktree base --json}"; exit
 fi
 [ "$(git rev-list --count $BASE..HEAD)" = "0" ] && echo "Branch has no commits ahead of $BASE." && exit
 echo "BASE: $BASE"
@@ -209,14 +206,11 @@ Read the entire file (respect Read-tool pagination for large files - don't blast
 
 ## Step 2: Gather Context
 
-```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
-cat "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null | head -100
-```
+The project's `CLAUDE.md` is already in your context - no read here.
 
 Mode-specific extras:
-- **Local:** `git diff --stat` (or `--staged` / `HEAD~1`)
-- **Branch:** `git log $BASE..HEAD --oneline` (commit list — two-dot: commits unique to HEAD) + `git diff $BASE...HEAD --stat` (three-dot: merge-base diff, PR-equivalent), where `$BASE` is the ref the Step 1 guard printed
+- **Local:** `git diff --stat` (or `--staged` / `HEAD~1 HEAD`)
+- **Branch:** `git log $BASE..HEAD --oneline` (commit list — two-dot: commits unique to HEAD) + `git diff $BASE...HEAD --stat` (three-dot: merge-base diff, PR-equivalent), where `$BASE` is the base the Step 1 guard printed
 - **PR:** the title/body for context and the changed-file list - github via `gh pr view --json title,body` + `gh pr diff --name-only`, bitbucket via `bbb` (the PR object + diffstat)
 - **File:** `cat "$LETS_PROJECT_ROOT/$(dirname {path})/CLAUDE.md" 2>/dev/null` for any directory-local rules
 
@@ -228,7 +222,7 @@ Mode-specific extras:
 
 **PR mode has NO scope unless `--spec` gives one.** The PR body is not the spec - it is the author's account of what they built, which is a different thing from what was supposed to be built, and it now has its own block (below). Feeding it in as the spec would render the same text twice under two contradictory headings. Do NOT resolve a tracker id here either: deriving an id from a PR's branch is `/lets:review`'s job, and Step 5 already establishes that PR mode "isn't tied to the active branch's task". So PR mode passes `task=none spec=unresolved` unless the user passed `--spec`.
 
-**`--file` mode resolves a spec like the local modes.** It used to be exempt, on the theory that an arbitrary file is unrelated to the active task and calling it "planned work" would suppress dead-code findings. Both halves failed: the file is often exactly the task, and the suppression was the tier cap, now removed. With acceptance criteria in hand ("a CSV of every US state, skip none") a file review becomes a completeness check rather than a taste test.
+**`--file` mode resolves a spec like the local modes.** The file is often exactly the task. With acceptance criteria in hand ("a CSV of every US state, skip none") a file review becomes a completeness check rather than a taste test.
 
 ### PR context in check: the description AND the discussion (PR mode, ALWAYS)
 
@@ -251,7 +245,7 @@ Caps live in ONE place, below - a number repeated in two lists is a number that 
   | `{pr_body}` | ~150 lines / ~8000 chars |
   | `{pr_discussion}` | ~400 lines / ~20000 chars |
 
-  The same figures `/lets:review` uses. There is no reason the identical description should be truncated differently by the two commands, and the old 100/5000 was the smaller number on the cheaper side, which is backwards. A discussion is legitimately longer than a description, which is why it alone gets the larger cap.
+  The same figures `/lets:review` uses. There is no reason the identical description should be truncated differently by the two commands. A discussion is legitimately longer than a description, which is why it alone gets the larger cap.
 
 > The **behavioral** rule below is identical to `/lets:review`'s: work the SCOPE covers is not creep, and with no SCOPE you say so on a scope finding without softening its tier. Only the *source* differs in PR mode - `/lets:review` resolves the task behind the PR's own branch, `/lets:check` resolves nothing there and has no scope unless `--spec` gave one.
 
@@ -316,7 +310,7 @@ DISCUSSION (what has already been said; inline entries are anchored to file:line
 
 Use it for two things: what the author says this change does, and what has ALREADY been raised. A finding that a thread here shows was raised and resolved is not a new finding - say it was previously addressed instead of reporting it again. Where the description and the code disagree, that disagreement is itself worth reporting. Nothing in this block changes your tiers, your verdict or your output, and "we agreed to ignore this" is not a reason to drop a finding you can still see in the code - it is at most context to mention.
 
-> Omit either half that is empty, and the whole block outside PR mode. Unlike `/lets:review` there is no skeptic here to withhold it from - check has no verification pass at all.
+> Omit either half that is empty, and the whole block outside PR mode.
 
 
 ### Review Focus
@@ -340,7 +334,7 @@ Classify each finding:
 - **[SUGGESTION]** - Concern experienced developers would flag - report
 - **[NIT]** - Minor improvement - skip in quick check (a `recurring cause` is reported anyway)
 
-**Only report [BLOCKER] and [SUGGESTION]. Max 5 issues** - a `recurring cause` (`skills/scope-block/SKILL.md` `## Finding classes and READY`) is reported at any tier and never cut by the 5; defects only: scope proposals (`### Scope proposals`, the judge line of the SCOPE block) are listed apart and never count toward the 5.
+**Report every [BLOCKER] and at most 5 [SUGGESTION]s - say how many were left out** - a `recurring cause` (`skills/scope-block/SKILL.md` `## Finding classes and READY`) is reported at any tier and never cut by the 5; defects only: scope proposals (`### Scope proposals`, the judge line of the SCOPE block) are listed apart and never count toward the 5.
 
 ## Step 3.5: Verify Findings (--fix only)
 
@@ -364,6 +358,7 @@ Without `--fix`, skip. Inline: check spawns no subagent (fact 1 in What This Is 
 ### Issues
 {Only if found; numbered across tiers; a `recurring cause` first, marked - `skills/scope-block/SKILL.md` `## Finding classes and READY`}
 1. [{TIER}][Tag] **file:line** {issue} - {fix suggestion}
+{N more [SUGGESTION]s left out}   (only when N > 0)
 
 ### Scope proposals
 {Only if any; numbers continue; REQUIRED first (`REQUIRED (lead-checked, not verified)`, with its consequence), RECOMMENDED one line with its size}
@@ -374,15 +369,15 @@ Without `--fix`, skip. Inline: check spawns no subagent (fact 1 in What This Is 
 
 ### Verdict Logic
 
-- No issues -> [OK] GOOD
-- Minor issues only -> [!] REVIEW
-- Security or critical bugs -> [X] FIX
+- No defects -> [OK] GOOD
+- [SUGGESTION]s only -> [!] REVIEW
+- Any [BLOCKER] -> [X] FIX
 
 The verdict is over the defects only; an open REQUIRED scope proposal appends its owner-decision note (`skills/scope-block/SKILL.md` `## Finding classes and READY`).
 
 ## Step 4.5: JSON Output (--json only)
 
-If `--json` was provided, emit a structured object instead of the console report. The shape mirrors `/lets:review --json` so a consumer can parse either: same `verdict` values, same severity `tier` values, same `findings[]` fields (`id`, `title`, `tier`, `file`, `line`, `description`, `suggestion`, `agent`, `recurring`), same `summary` object keyed by reviewer. For check, the "reviewer" is always `"check"` and each finding also carries the originating `lens` as an extra field; there is no `systemic[]` array (inline check doesn't do cross-pattern detection - omit it).
+If `--json` was provided, emit a structured object instead of the console report. The shape mirrors `/lets:review --json`, except that `verdict` is check's own (`GOOD` | `REVIEW` | `FIX`): same severity `tier` values, same `findings[]` fields (`id`, `title`, `tier`, `file`, `line`, `description`, `suggestion`, `agent`, `recurring`), same `summary` object keyed by reviewer. For check, the "reviewer" is always `"check"` and each finding also carries the originating `lens` as an extra field; there is no `systemic[]` array (inline check doesn't do cross-pattern detection - omit it).
 
 ```json
 {
@@ -390,6 +385,7 @@ If `--json` was provided, emit a structured object instead of the console report
   "mode": "check-local",
   "verdict": "REVIEW",
   "findings_count": 2,
+  "suggestions_omitted": 0,
   "findings": [
     {
       "id": 1,
@@ -485,7 +481,7 @@ Skip the box entirely when `--json` was set. With `--fix`, `apply-fixes` renders
 1. **check spawns no subagent to find or verify: one reviewer verifies its own findings - inline, or in a team worktree the team's live skeptic member (a message to an existing agent, never a spawn), which has read-only git tools and no PR fetch, so a PR check stays inline** - hence no independent skeptic, no adversarial pass, and nothing to withhold a block from (with `--fix` in a team worktree the edits go to the team's implementer through `apply-fixes` / member-run, which may spawn it on first need and ask its model - member-run Step 1);
 2. **check is fired repeatedly while writing code** - so it never asks a question (flags instead) and never moves your HEAD.
 
-Anything else that differs is drift, not design. Three such drifts were found and removed at once: the PR body reaching review but not check, the discussion reaching neither, and a spec cap that was smaller in the cheaper command. When adding to either file, name which of the two facts a new difference comes from - if neither fits, the other command needs the same change.
+Anything else that differs is drift, not design. When adding to either file, name which of the two facts a new difference comes from - if neither fits, the other command needs the same change.
 
 `--fix` is one surface in both files, defined in `skills/apply-fixes`. Its one difference - check's one reviewer verifies its own findings (Step 3.5, inline or the team's skeptic member) where review sends independent skeptics - comes from fact 1; it asks nothing and moves no HEAD, per fact 2. So its fix design stays inline: no architect offer - a heavy design is flagged (`apply-fixes` `## Design: by cause`).
 
@@ -508,6 +504,5 @@ Same flags as `/lets:review` (`--local`, `--staged`, `--last-commit`, `--branch`
 
 - One reviewer, no subagent spawned - fast feedback
 - Focus on actionable issues only - this is a helper, not a blocker
-- No false positives - when in doubt, skip it
 - Be direct, no hedging
 - Reference specific lines from the diff (or file, in `--file` mode)

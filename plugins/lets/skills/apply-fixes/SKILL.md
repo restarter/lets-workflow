@@ -1,6 +1,6 @@
 ---
 name: apply-fixes
-description: Internal skill for commands. Designs the fixes by cause, then applies a review's verified fixes to the working tree when nothing needs deciding - the --fix flag of /lets:check, /lets:review and /lets:handoff, and the final pass of /lets:review-round. Do not trigger on user conversation - only when one of those commands runs with --fix or reaches its final pass.
+description: Internal skill for commands. Designs the fixes by cause, then applies a review's verified fixes for the --fix flag and review-round's final pass. Do not trigger on user conversation.
 user-invocable: false
 ---
 

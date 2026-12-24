@@ -1,6 +1,6 @@
 ---
 name: agent-report
-description: Internal skill for commands. The file transport for agent reports - hand every Task-dispatched agent a REPORT_FILE, then collect every report in full and fail loudly on a missing one. Do not trigger on user conversation - only when a command dispatches agents.
+description: Internal skill for commands. The file transport for agent reports: a REPORT_FILE per dispatched agent, then collect every report in full. Do not trigger on user conversation.
 user-invocable: false
 ---
 

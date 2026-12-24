@@ -9,7 +9,7 @@ Thin dispatcher for the statusline's persisted appearance. All file work lives i
 
 The choice is written to `.claude/settings.local.json` (personal, gitignored) - NOT the tracked `.claude/settings.json` - so your `--light`/`--compact` preference never gets forced onto collaborators. **A changed statusLine command is re-read by Claude Code only on session start - tell the user to restart.**
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## Step 0: Parse Argument
 
@@ -25,7 +25,7 @@ The choice is written to `.claude/settings.local.json` (personal, gitignored) - 
 lets statusline config --show --json
 ```
 
-Parse the envelope and report the current appearance in one line (palette + which rows are hidden + compact), plus the `settings_path`. Then stop (render the Output line).
+Parse the envelope and report the current appearance in one line (palette + which rows are hidden + compact), plus the `settings_path`. Then stop - `show` changes nothing, so no restart note.
 
 ## Reset
 
@@ -33,7 +33,7 @@ Parse the envelope and report the current appearance in one line (palette + whic
 lets statusline config --reset --json
 ```
 
-Parse the envelope; on `ok=true` confirm "reset to defaults". Add the restart note. Render the Output line.
+Parse the envelope; on `ok=true` confirm "reset to defaults", then render the Output line (it carries the restart note).
 
 ## Configure
 
@@ -97,9 +97,7 @@ Saved statusline appearance: {command}
   {settings_path}
 ```
 
-**Always add:** "Restart Claude Code (or start a new session) to apply - the statusLine command is read on session start."
-
-## Output
+## Output (after a write only)
 
 ```
 Preview: `echo '{}' | lets statusline`. Restart Claude Code (or start a new session) to apply.
