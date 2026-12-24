@@ -372,7 +372,7 @@ for (const a of (agents || [])) {
   summary[a.name] = c === 0 ? 'pass' : `${c} issue${c > 1 ? 's' : ''}`
 }
 
-// The verdict string is the github-pr contract and stays defect-only; an open REQUIRED proposal is a
+// The verdict string is the /lets:review --json contract and stays defect-only; an open REQUIRED proposal is a
 // separate note the command appends to the rendered verdict line.
 const verdictNote = requiredCount > 0 ? ` - owner decision: ${requiredCount} required scope proposal(s)` : ''
 

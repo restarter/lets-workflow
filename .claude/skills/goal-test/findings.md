@@ -110,7 +110,7 @@ Single failure + recovery cycle is ~5x cost of clean-success. **Design implicati
 
 **LETS workflow fit:**
 - For Template B/C where multiple fix iterations are expected — encode hard caps (`max 3 rejections per blocker` from Rule 9) is now budget-critical, not just behavioral.
-- For automated PR review chains — rejection text is essentially free quality feedback; could be auto-pasted into PR comments via `/lets:github-pr`.
+- For automated PR review chains — rejection text is essentially free quality feedback; could be auto-pasted into PR comments via `/lets:review <PR>`.
 
 **Surprises:**
 - The rejection text quoted Bash command + output VERBATIM — confirms evaluator has access to the full transcript including tool I/O (already known from Exp 2 but now with stronger evidence: it can cite specific commands by name).

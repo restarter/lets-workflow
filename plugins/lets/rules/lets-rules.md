@@ -132,7 +132,7 @@ Session = `/lets:start` ... `/lets:end`; task = claimed ... `/lets:done` (may sp
 | plan (Medium 2-8 h suggest, Large require + subtasks) | `/lets:plan` (`--fast`, `--idea`), `/lets:plan-workflow` |
 | implement a plan | `/lets:execute`, `/lets:handoff --execute` |
 | decide | `/lets:opinion`; one expert `/lets:ask`; web `/lets:research` |
-| review | small `/lets:check`; significant + `/lets:review --local`; PR `/lets:review <PR>`, `/lets:github-pr` |
+| review | small `/lets:check`; significant + `/lets:review --local`; PR `/lets:review <PR>` |
 | commit | only `/lets:commit`, never a generic commit skill; `/lets:check` first |
 | task done | `/lets:done` |
 | end | `/lets:end`; warn about uncommitted work |

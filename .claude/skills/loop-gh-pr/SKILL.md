@@ -105,7 +105,7 @@ SUBSEQUENT ticks (state file exists):
 - Read state. For each current open non-draft PR, compare to state:
   - NOT in state -> NEW PR -> review primitive -> add to state (last_reviewed_sha=head_sha on success). Mark for notify.
   - head_sha changed -> NEW COMMITS -> review primitive -> on success update head_sha + last_reviewed_sha + comment_count + updated_at. Mark for notify.
-  - comment_count increased (and head_sha unchanged) -> NEW COMMENTS -> do NOT review; record "#N: M new comments - reply via /lets:github-pr --respond <number>". Update comment_count + updated_at. Mark for notify.
+  - comment_count increased (and head_sha unchanged) -> NEW COMMENTS -> do NOT review; record "#N: M new comments - reply via /lets:review-round <number>". Update comment_count + updated_at. Mark for notify.
   - nothing changed -> skip silently.
 - Any PR in state but absent from the current list -> merged/closed -> drop from state, add a "#N <title> - closed/merged" line.
 - If anything was marked for notify, build the body safely and fire ONE:
@@ -150,7 +150,7 @@ Copy and paste:
 {COMPOSED_LOOP}
 ```
 
-**Autonomy boundary:** the loop auto-runs READ-ONLY reviews and notifies - it never posts. You post drafts yourself out-of-band (`/lets:github-pr <N>` or `gh pr comment`).
+**Autonomy boundary:** the loop auto-runs READ-ONLY reviews and notifies - it never posts. You post drafts yourself out-of-band (`/lets:review <N>` - it re-runs the review and posts from your one answer).
 **Mode note:** dynamic mode - skip the ScheduleWakeup call to end the loop. Does NOT survive session close (interval mode is a later variant). `/clear` may nuke pending wakeups.
 **Cancel:** re-issue the same /loop prompt, or interrupt the session.
 ```
@@ -162,4 +162,4 @@ Copy and paste:
 - ALWAYS --json on the review path (it skips posting). A bare /lets:review can post - never compose that.
 - Composed /loop body: always English (written-artifact rule). Surrounding paste-block prose follows the user's language.
 - github-only in v1 (LETS_PR_FLOW=github). Bitbucket waits on lets-6pxvm.
-- Local test skill; promotion to a plugin surface (/lets:pr-watch vs /lets:github-pr --watch) is decided after validation, tracked on lets-lhnob.
+- Local test skill; promotion to a plugin surface (/lets:pr-watch) is decided after validation, tracked on lets-lhnob.
