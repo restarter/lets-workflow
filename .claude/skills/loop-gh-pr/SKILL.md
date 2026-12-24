@@ -115,7 +115,7 @@ SUBSEQUENT ticks (state file exists):
 - Reschedule: ScheduleWakeup(delaySeconds=1500, prompt=<this entire /loop prompt verbatim>, reason="watching <K> open PRs - <changed|no change>").
 
 HARD constraints (READ-ONLY - the autonomy boundary):
-- NEVER run gh pr comment / gh pr review / gh pr merge / gh pr edit, never approve/decline, never push to any branch.
+- NEVER run gh pr comment / gh pr review / gh pr merge / gh pr edit, never approve/decline, never push to any branch; never run `gh api` with a write method (`--method POST|PATCH|PUT|DELETE`, or `-f` / `-F`, which make gh default to POST).
 - The ONLY review path is /lets:review <number> --json (it posts nothing). Never /lets:review without --json (that path can post).
 - Review must be non-interactive: if it ever blocks on a prompt, STOP and surface (do not blindly answer).
 - A FAILED review never advances last_reviewed_sha (retry next tick); never mark a PR reviewed when it was not.

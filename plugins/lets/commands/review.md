@@ -6,7 +6,7 @@ argument-hint: "[PR-url-or-number|--local|--staged|--last-commit|--branch|--plan
 # Full Code Review
 
 Comprehensive code review with dynamic agent selection based on change types. Up to 12 specialized agents, tiered severity scoring. Works with:
-- GitHub and Bitbucket PRs (posts a summary comment to the PR)
+- GitHub and Bitbucket PRs (posts a summary comment, inline comments on their lines and an optional verdict - from one answer)
 - Local changes (saves to file)
 - Implementation plans (reviews `.lets/plans/` files)
 
@@ -83,7 +83,7 @@ If `--json` is present alongside any mode:
 - Save review output as structured JSON instead of markdown
 - File: the path from the `artifact-path` skill (`kind=review-{local|branch|pr-{number}} ext=json`) - e.g. `.lets/reviews/2026-08-22-0210-lets-05c4s-review-branch.json`. Task-scoped + `-vN` on collision; `.lets/` is shared across worktrees, so never a hand-built `{date}-{mode}` path
 - Skip markdown report generation (Step 8)
-- Skip GitHub PR comment posting (Step 9) - JSON mode implies the caller handles output
+- Skip PR posting (Step 9) - JSON mode implies the caller handles output
 - In a team worktree `--json` passes `solo` to every route of the run (as `/lets:check`'s `--json` stays inline): a programmatic caller (`/lets:github-pr`) cannot wait out a member's turn
 
 ### Fix flag
@@ -125,7 +125,7 @@ gh pr diff <PR>
 
 **bitbucket** - the same via `bbb`: fetch the PR object as JSON for metadata (`bbb pr show` prints human text, so read the structured object from bbb's raw API) and map it onto the same fields - state, draft, title, body, author, number, and the source branch + its head commit, which are Bitbucket's `headRefName`/`headRefOid` and what the Step 2.5 checkout uses - plus the diff. Two traps: Bitbucket may not carry a draft flag - treat absent as not-draft; and the size counts (additions/deletions/changed files) are not on the PR object - derive them from the diffstat, or scope the trivial/large heuristic github-only and say so.
 
-`number` is the normalized PR number (Step 1 accepts a URL too) - use it wherever a number is needed. `headRefName` / `headRefOid` (github) or the source branch + head commit (bitbucket) feed the scope resolution (Step 3) and the branch gate (Step 2.5).
+`number` is the normalized PR number (Step 1 accepts a URL too) - use it wherever a number is needed. `headRefName` / `headRefOid` (github) or the source branch + head commit (bitbucket) feed the scope resolution (Step 3) and the branch gate (Step 2.5). That head commit is the **reviewed sha** - keep it: Step 9 pins inline comments and a verdict to it and compares it with the PR's live head before posting them.
 
 **Skip if:** the neutral state is not OPEN - a draft or an already-reviewed PR is reviewed anyway when asked, in one line saying so. (github: `isDraft` + `state`; bitbucket: the mapped draft + its state.)
 
@@ -1042,11 +1042,23 @@ When any `GAP` exists, the Coverage line and the gaps appear in the output (PR m
 
 ### For PR Mode (github or bitbucket):
 
-Ask: gate own-pr-reply / Ask: gate outward - the comment is a public post in the owner's name, published at once. On the task's own PR (its head is this task's branch) it is `own-pr-reply`: it asks at `strict` / `standard`; at `minimal` no question - post it and name it in one line. On any other PR it is `outward` and asks at every level. Asking = show the verdict and the finding count and ask in words whether to post; no -> nothing is posted, the Step 8 file is the review.
+Ask: gate own-pr-reply / Ask: gate outward - the comment is a public post in the owner's name, published at once. On the task's own PR (its head is this task's branch) it is `own-pr-reply`: it asks at `strict` / `standard`; at `minimal` no question - post it and name it in one line. On any other PR it is `outward` and asks at every level. Asking = show the posting table below and ask in words, once, what to post: which numbers go inline on their lines, which into the summary comment, and an optional approve / request changes. That one answer is the approval - no second question. no -> nothing is posted, the Step 8 file is the review. At `minimal` on the task's own PR the summary goes alone - no table, no inline comment, no verdict.
 
-Post the summary comment with the host's comment verb - the body below is identical for both. **github:** `gh pr comment`. **bitbucket:** `bbb pr comment` (it takes the body directly; it has no body-file flag, so for a very large body fall back to the raw comment endpoint). `--json` mode posts nothing on either host (Step 8.5 already stopped).
+**Lines.** A numbered item - a finding or a scope proposal - can go inline only when it has a `file:line` and that line is on the new side of the PR diff; systemic findings have no number and go in the summary. Check against the PR diff fetched in Step 2 (re-fetch it with `gh pr diff <PR>` / `bbb pr diff <id>` when it is not in context), never the working tree - Step 6.7 already restored the owner's branch. The path matches the file's diff header (a renamed file by its new path); the line falls in a hunk's new-side range - `@@ -a,b +c,d @@` covers lines `c` to `c+d-1`, context lines included, a missing `,d` means 1, a `+c,0` hunk covers nothing; a range `10-15` is checked and posted at its first line; a finding on a deleted line goes in the summary. Same rule on both hosts: on GitHub one line outside the diff fails the whole review (422).
 
-github: write the body below with the Write tool to `.lets/cache/review-comment-<PR>.md` (a body file - a heredoc breaks on long text and code), then post it with `gh pr comment <PR> --body-file .lets/cache/review-comment-<PR>.md`.
+**Your own PR (verdict only).** A verdict is never offered on the owner's own PR. github: compare the PR author (`author.login`, Step 2) with the authenticated account (`gh api user`, its `login`); equal, or the account cannot be read -> no verdict is offered. This is not the gate's task-branch test above, which stays as it is. bitbucket: bbb cannot read the authenticated account, so no verdict is offered on the task's own PR (`own-pr-reply` above); on any other PR it is offered, and before the verdict call the account that just posted the summary comment is compared with the PR author - equal -> no verdict, said in one line.
+
+**Posting table.** One row per numbered item, in the Step 6 numbering (findings, then scope proposals): `# | Tier | Title | File:line | Inline`. `Inline` is `yes`, or `summary only` with the reason (`no line`, `not in the diff`, `deleted line`). Under the table: the number of systemic findings (summary only); the line "A number you do not place goes in the summary; `not N` leaves it out."; and the verdict offer - `approve / request changes`, or one line saying why none is offered.
+
+**The answer.** Read it into the numbers to post inline, the numbers for the summary, the numbers left out (`not N`), and the verdict (`approve`, `request changes`, or none). A number the answer does not place goes in the summary, as the table says. A bare `yes` / `post` = every item in the summary, no verdict - the comment verb below, as before. A number not in the table, or an answer that cannot be read into these parts -> say which part, ask again, post nothing. A number asked inline whose row says `summary only` moves to the summary, named in one line - it never fails the post. A verdict asked where none was offered -> one line, the rest is posted without it.
+
+**Before posting** an inline comment or a verdict (a summary-only post skips this), read the live head - github `gh pr view <PR> --json headRefOid`, bitbucket the re-fetched PR object's source commit - and compare it with the reviewed sha (by prefix: Bitbucket may give a short hash). When it moved, say so with both short shas, ask the posting question again and post nothing on this answer; after a moved head no approve is ever posted - one line says the head moved and `/lets:review <PR>` has to run on the new commits first. The answer given after that notice is the approval for the rest: the summary (it names the reviewed sha), a request changes and, on GitHub, inline comments still pinned to the reviewed sha; on Bitbucket (no pin) the inline items go into the summary, named in one line.
+
+**github.** No inline item and no verdict (a bare yes included): write the summary below with the Write tool to `.lets/cache/review-comment-<number>.md` (a body file - a heredoc breaks on long text and code) and post it with `gh pr comment <PR> --body-file .lets/cache/review-comment-<number>.md`. With an inline item or a verdict, post ONE review, so nothing lands half-way: write `.lets/cache/review-<number>.json` with the Write tool - `commit_id` the reviewed sha; `event` `APPROVE`, `REQUEST_CHANGES`, or `COMMENT` when there is no verdict (never omit it: an omitted event leaves a pending draft only the account sees); `body` the summary below; `comments` one `{path, line, side: "RIGHT", body}` per inline item - and post it with `gh api repos/{owner}/{repo}/pulls/<number>/reviews --method POST --input .lets/cache/review-<number>.json` (owner and repo from the PR URL; for a bare number gh fills `{owner}/{repo}` from the current repo). Never add `-f` / `-F` beside `--input`. An error -> say so with gh's message: the review is atomic, so nothing was posted and the Step 8 file is the review; no retry of your own.
+
+**bitbucket.** bbb takes a body as text, with no body-file flag: write each body with the Write tool and pass it as one argument (`"$(cat .lets/cache/review-comment-<number>.md)"`). In this order: `bbb pr inline <id> <path> <line> <body>` once per inline item (the new-side line, never `--old`); then the summary with `bbb pr comment <id> <body>` (for a very large body, the raw comment endpoint); then the verdict, `bbb pr approve <id>` or `bbb pr request-changes <id>`. Stop at the first call that fails. bbb's exit code is not proof - `approve` / `request-changes` exit 0 on an HTTP error and print `PR #<id> error:` - so after the last call read back: `bbb pr comments <id>` must show each inline comment at its path:line and the summary, and the re-fetched PR object must show the verdict on the participant who wrote those comments. A miss -> one line naming what failed and what was already posted; nothing more is posted. `--json` mode posts nothing on either host (Step 8.5 already stopped).
+
+An inline comment's body is `**[{TIER}] {title}** (review item {n})`, a blank line, then the item's description and fix suggestion - the text the summary would have carried.
 
 ```markdown
 ### Code Review
@@ -1066,6 +1078,8 @@ Found {N} issues (numbered across tiers):
    {file link with full SHA}
 
    {description and fix suggestion}
+
+{posted inline: `{n}. **[{TIER}] {issue title}** - inline at {file}:{line}` - one line, no link, no description; an item the answer left out is absent and the numbers keep their gaps}
 
 2. ...
 
