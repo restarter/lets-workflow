@@ -150,7 +150,7 @@ Orchestrators:  /lets:start --main [--scope "<part>"] (several per repo, unique 
 
 Auto-pipeline:  /lets:worktree create <id> --flow plan-workflow --auto -> [GATE1 clarify] -> auto-plan (plan-workflow) -> [GATE2 approve] -> /lets:execute --auto -> stop at push/PR -> /lets:done
 
-PR review:  /lets:github-pr <PR> -> discuss -> post -> /lets:github-pr --follow-up -> /lets:github-pr --approve
+PR review:  /lets:review <PR> -> one answer posts inline + summary (+ verdict) -> /lets:review <PR> again after fixes
 PR respond: /lets:review-round <PR> [--watch]
 ```
 
@@ -168,7 +168,6 @@ Two separate lifecycles:
 - Small change -> `/lets:check` -> commit
 - Significant change -> `/lets:check` -> `/lets:review --local` -> fix -> commit -> PR
 - PR already exists -> `/lets:review <PR>` -> comment on PR
-- Full PR lifecycle -> `/lets:github-pr <PR>` -> discuss -> post inline -> follow-up -> approve
 - Existing file quality -> `/lets:review --file <path>`
 - Quick plan check -> `/lets:check --plan`
 - Autonomous task (spawn + plan + execute, you gate twice) -> `/lets:worktree create <id> --flow plan-workflow --auto` (PREVIEW; see docs/autonomous.md)
@@ -186,7 +185,6 @@ The maintained per-command table (core keeps only the flow table and the auto-tr
 | `/lets:commit` | Code | Ready to commit (also auto-triggers on "commit", "закоміть") |
 | `/lets:check` | Code | Inline 6-lens reviewed by the orchestrator alone, no subagents; same targets as `/lets:review` (local/staged/last-commit/branch/PR/`--file`/`--plan`/`--json`); `--fix` verifies each finding inline and applies the fixes when nothing needs deciding |
 | `/lets:review` | Code | Expert subagents review, then an adversarial verify pass; `<PR>` offers a `gh pr checkout` so agents read the real tree - it stashes on a dirty tree and restores the branch at the end; `--fix` applies the verified fixes when nothing needs deciding |
-| `/lets:github-pr` | Code | GitHub PR review lifecycle (review, follow-up, approve) |
 | `/lets:review-round` | Code | Work through a RECEIVED review round (markers, review files, saved review / hand-off reports, the items `--fix` left open, PR threads) - triage, each decision on its own task, artifact FROZEN, claims verified by the routes (team members in a team worktree), one final pass through `apply-fixes` with `--fix` (the team's implementer when it has one), replies asked first on the task's own PR at `strict` / `standard` and posted at `minimal` (inverse of `/lets:review`) |
 | `scope-block` (internal) | Internal | Built by a command's dispatch step: the SCOPE block (ask, Non-Goals, owner limits, working mode, detail file with the earlier review rounds), its audience lines (`judge` / `verify` / `build` / `external` / `advise`) and the finding classes (a recurring cause included) + READY; commands place `{scope_block: <audience>}`, `TestScopeBlockLint` keeps every dispatch honest |
 | `/lets:handoff` | Code | Hand the current state OUT - one self-contained brief another agent (fresh session, Codex, Antigravity, external reviewer) can act on with no context; same target selectors as `/lets:review`, plus handoff-only `--commits` / `--range`. `--send` types it into an agent's Orca tab, `--open` opens a new Codex tab for it, `--codex` runs it through Codex headless; the report comes back UNVERIFIED and is checked against the code. `--execute` hands an approved plan to an open agent tab to implement - its commits come back UNVERIFIED for `/lets:review --branch`. `--fix` applies the report's verified fixes here when nothing needs deciding. Deprecated alias: `/lets:review-handoff` |

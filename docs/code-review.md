@@ -1,16 +1,15 @@
 # Code review
 
-LETS has three levels of review, separated by who does the looking - the orchestrator alone (the Claude session you are talking to), a band of expert agents, or a full PR lifecycle.
+LETS has two levels of review, separated by who does the looking - the orchestrator alone (the Claude session you are talking to), or a band of expert agents.
 
 | Need | Command | Who reviews | What happens |
 |------|---------|-------------|--------------|
 | Quick pre-commit check | `/lets:check` | The orchestrator, inline | 6-lens review: bugs, security, performance, quality, project conventions, docs. No subagents. |
 | Full code review | `/lets:review` | Expert subagents, then a verify pass | Dynamic agent selection — only the experts relevant to your changes — and every finding refuted before it is reported. |
-| Full PR lifecycle (GitHub) | `/lets:github-pr <PR>` | Review's agents, then you | Analyze, discuss, post inline comments, follow up on fixes, approve. |
 
 Both `/lets:check` and `/lets:review` accept the same targets: working tree (default), staged changes, last commit, the full branch vs the merge branch (`--branch` — three-dot diff against `origin/<merge-branch>`, or the local merge branch when there is no origin copy - the same shape GitHub renders for a PR), a PR, a specific file (`--file <path>`), or a plan (`--plan`).
 
-**Rule of thumb:** small change → `/lets:check` → commit. Significant change → `/lets:check` → `/lets:review --local` → fix → commit → PR. Multi-commit branch heading for a push → add `/lets:review --branch` for a final PR-equivalent pass before pushing. PR already open → `/lets:review <PR>`, or the full `/lets:github-pr` lifecycle.
+**Rule of thumb:** small change → `/lets:check` → commit. Significant change → `/lets:check` → `/lets:review --local` → fix → commit → PR. Multi-commit branch heading for a push → add `/lets:review --branch` for a final PR-equivalent pass before pushing. PR already open → `/lets:review <PR>`.
 
 ## `/lets:check` — quick sanity check
 
@@ -92,7 +91,7 @@ It **never creates a worktree** — where you review is your call. Run it from y
 
 ### Bitbucket PRs
 
-`/lets:review <bitbucket-PR-url>` works the same way through `bbb`: it fetches the PR, diffs it, reads the discussion (general and inline comments arrive in one call) and posts the summary comment to the PR. A bare PR number resolves against the forge your project is configured for. What stays GitHub-only is the `/lets:github-pr` lifecycle - inline comments, follow-up, approve, merge. A PR from a fork (on either forge) cannot be checked out, so it is reviewed from the diff and the review says so.
+`/lets:review <bitbucket-PR-url>` works the same way through `bbb`: it fetches the PR, diffs it, reads the discussion (general and inline comments arrive in one call) and posts what you choose, as on GitHub (see [Posting a PR review](#posting-a-pr-review)). A bare PR number resolves against the forge your project is configured for. A PR from a fork (on either forge) cannot be checked out, so it is reviewed from the diff and the review says so.
 
 ### Applying the fixes: `--fix`
 
@@ -102,23 +101,13 @@ Two conditions, judged over all findings before the first edit. **Verified** - r
 
 Not with `--json`; on a PR only when your checkout already is the PR head; with `--plan` the fixes go into the plan document.
 
-## `/lets:github-pr` — the PR lifecycle
+## Posting a PR review
 
-This is where LETS shines: reviewing a PR from the terminal with expert agents instead of in a browser. The inline-comment / approve / merge lifecycle is GitHub only. A Bitbucket PR still gets a full review through `/lets:review <bitbucket-PR>` (see [Bitbucket PRs](#bitbucket-prs) above); the local flow has no PR at all.
-
-```
-/lets:github-pr https://github.com/owner/repo/pull/42
-```
-
-1. **Analyze** — agents review the PR based on what changed (security agent for auth code, database for migrations, …).
-2. **Discuss** — you see each finding with its code context and decide what to do with it: post it as an inline comment, fold it into the summary, or drop it.
-3. **Post** — batch-posts the inline comments to the exact lines on GitHub, with a review summary.
-4. **Follow up** — after the author pushes fixes, `/lets:github-pr --follow-up` checks each finding: fixed, not fixed, or needs discussion.
-5. **Approve** — `/lets:github-pr --approve` when it's ready, or request changes.
+After a PR review, `/lets:review <PR>` shows the findings as a numbered table - which ones can go inline (their line is in the diff) and which only fit the summary - and asks once what to post, for example "1, 3 inline, the rest in the summary, request changes". That answer is the approval: nothing is posted without it, and a bare "yes" posts the summary alone. On GitHub it lands as one review pinned to the commit that was reviewed; on Bitbucket the comments and the verdict go through `bbb` and are read back. If the author pushed in the meantime you are asked again, and an approve waits for a fresh review. To follow up after fixes, run `/lets:review <PR>` again - it reads the discussion and does not repeat what was resolved. Merging stays on the host (or `/lets:done` for your own task).
 
 ### Responding to a review
 
-If you're the PR author, `/lets:review-round <PR>` works through the comments on your PR; `--watch` keeps watching it and wakes your session on new comments, check results or a merge; a wake on a new comment offers `/lets:review-round <PR> --fix`. `/lets:github-pr --respond` now points there.
+If you're the PR author, `/lets:review-round <PR>` works through the comments on your PR; `--watch` keeps watching it and wakes your session on new comments, check results or a merge; a wake on a new comment offers `/lets:review-round <PR> --fix`.
 
 **Received a whole review round** - an annotated copy of your spec, a review file, a saved review or hand-off report, a PR with many threads? `/lets:review-round` triages every comment first, records each decision on the task it belongs to, keeps the artifact frozen, applies all edits in one final pass when run with `--fix` - through the team's implementer in a team worktree - and then drafts the replies, posting them only after you confirm the batch.
 
@@ -140,5 +129,5 @@ The same idea applies to plan reviews — agents are chosen from signals in the 
 
 - **[agents.md](agents.md)** — the 15 agents and what triggers each
 - **[plan-execute.md](plan-execute.md)** — reviewing a plan before executing it
-- **[commands.md](commands.md)** — `/lets:check`, `/lets:review`, `/lets:github-pr` flags
+- **[commands.md](commands.md)** — `/lets:check`, `/lets:review` flags
 - **[commands/handoff.md](commands/handoff.md)** — hand the review to another agent and get its report back verified

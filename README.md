@@ -137,7 +137,6 @@ Then, inside the Claude Code session:
 |---------|-------------|
 | `/lets:check` | Inline 6-perspective sanity check, no subagents |
 | `/lets:review` | Full code review with dynamic agent selection + verify pass |
-| `/lets:github-pr` | GitHub PR review lifecycle - analyze, discuss, post inline, follow-up, approve |
 | `/lets:review-round` | Work through a received review round - comments, review reports, PR threads; each decision on its own task, one final edit pass with `--fix` (through its gates), replies to the reviewer (asked first on the task's own PR at `strict` / `standard`, posted at `minimal`); `--watch` keeps watching your PR |
 | `/lets:opinion` | Technical decision analysis (dynamic expert agents in parallel) |
 | `/lets:ask` | Quick expert consultation (single agent) - `/lets:ask <expert> <question>` |
@@ -241,27 +240,16 @@ A LETS session runs a loop: start, work, commit, finish.
 
 → Full docs: [docs/code-review.md](docs/code-review.md)
 
-Three levels of review, separated by who does the looking:
+Two levels of review, separated by who does the looking:
 
 | Need | Command | Who reviews | What happens |
 |------|---------|-------------|-------------|
 | Quick pre-commit check | `/lets:check` | The orchestrator, inline | 6-lens review: bugs, security, performance, quality, compliance, docs |
 | Full code review | `/lets:review` | Expert subagents, then a verify pass | Dynamic agent selection - only relevant experts for your changes |
-| Full PR lifecycle (GitHub) | `/lets:github-pr <PR>` | Review's agents, then you | Analyze, discuss, post inline comments, follow up on fixes, approve |
 
-#### GitHub PR Review Lifecycle (`/lets:github-pr`)
+#### Reviewing a PR (`/lets:review <PR>`)
 
-This is where LETS shines. Instead of reviewing PRs in a browser, you do it from the terminal with expert agents. `/lets:github-pr` is GitHub-only. Bitbucket PRs review with `/lets:review` (fetch, diff, discussion, summary comment) and finish with `/lets:done`:
-
-```
-/lets:github-pr https://github.com/owner/repo/pull/42
-```
-
-1. **Analyze** - agents review the PR based on what actually changed (security agent for auth code, database for migrations, etc.)
-2. **Discuss** - you see each finding with code context, decide what to post: inline comment, summary, or drop
-3. **Post** - batch-posts inline comments to the exact lines on GitHub, with a review summary
-4. **Follow up** - after the author pushes fixes, `/lets:github-pr --follow-up` checks each finding: fixed, not fixed, or needs discussion
-5. **Approve** - `/lets:github-pr --approve` when ready, or request changes
+`/lets:review <PR>` reviews a GitHub or Bitbucket PR with the expert agents, then shows a numbered table and asks once what to post - for example "1, 3 inline, the rest in the summary, request changes". That one answer posts the inline comments on their lines, the summary comment and the verdict; run it again after the author pushes fixes. Details: [docs/code-review.md](docs/code-review.md#posting-a-pr-review).
 
 Authors work through the comments on their PR with `/lets:review-round <PR>` - add `--watch` to be woken when new ones arrive.
 
@@ -399,7 +387,7 @@ The README is the tour; **[docs/](docs/)** is the manual.
 | [installation.md](docs/installation.md) | Install the `lets` binary and the Claude Code plugin, initialize a project. Troubleshooting and uninstall. |
 | [workflow.md](docs/workflow.md) | The day-to-day loop — session lifecycle, the three ways to work, LETS boxes, how the hooks keep Claude on track. |
 | [plan-execute.md](docs/plan-execute.md) | The plan → execute flow — `/lets:plan` designs the change with codebase exploration and expert review, `/lets:execute` implements it behind approval gates. |
-| [code-review.md](docs/code-review.md) | Three levels of review — `/lets:check`, `/lets:review`, and `/lets:github-pr` (analyze, post inline, follow up, approve). Dynamic agent selection. |
+| [code-review.md](docs/code-review.md) | Two levels of review — `/lets:check` and `/lets:review` (on a PR: inline comments and a verdict from one answer). Dynamic agent selection. |
 | [agents.md](docs/agents.md) | The 15 expert agents, what triggers each, tiered scoring, agent modes, and the actor agent. |
 | [messaging.md](docs/messaging.md) | Talking to other sessions and agents — `/lets:orc` (the repo's orchestrator and peers), `/lets:hub` (other projects), `/lets:handoff` (a brief for Codex, Antigravity or any agent, report brought back and verified). |
 | [parallel-work.md](docs/parallel-work.md) | Working on several tasks at once — `/lets:team run` (one session per task), `/lets:worktree` (parallel terminals), and parallel implementers inside one task. |
