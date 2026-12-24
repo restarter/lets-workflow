@@ -28,7 +28,7 @@ Rule of thumb: if the answer should end with a Sources list, it's research. "Whi
 | `/lets:research <question> --workflow` | Same stages, but the research and cross-check run off-context in a Dynamic Workflow — only the final synthesis enters your conversation. |
 | `/lets:research <question> --project` | Also grounds findings against **this repo** (is X already used here, does it fit our stack), without ever reading outside the project root. |
 
-Without an explicit `--workflow`, the command offers a run-mode picker: Standard (everything visible in the chat) or Workflow (off-context, only the synthesis returns).
+Without an explicit `--workflow`, the standard path runs (everything visible in the chat); `--workflow` runs it off-context, and only the synthesis returns.
 
 ## How it works
 
@@ -57,7 +57,7 @@ With `--project`, the command first reads `CLAUDE.md` and greps the relevant par
 
 ## `--workflow` mode
 
-Same four stages, different placement: decompose still happens in your conversation (so you still see and steer the angles), then the fan-out, cross-check, and synthesis run inside a background Dynamic Workflow. Raw search results and per-claim verdicts never enter your context — only the final cited synthesis does. Worth it for broad questions with 5–6 sub-questions; for a narrow question the standard path is just as good. If you pass `--workflow` explicitly on a client without Dynamic Workflows, the command stops and tells you to re-run without it (it won't silently downgrade an explicit request); without the flag, the run-mode picker simply omits the Workflow option. See [autonomous.md](../autonomous.md) for how Dynamic Workflows degrade in general.
+Same four stages, different placement: decompose still happens in your conversation (so you still see and steer the angles), then the fan-out, cross-check, and synthesis run inside a background Dynamic Workflow. Raw search results and per-claim verdicts never enter your context — only the final cited synthesis does. Worth it for broad questions with 5–6 sub-questions; for a narrow question the standard path is just as good. If you pass `--workflow` explicitly on a client without Dynamic Workflows, the command stops and tells you to re-run without it (it won't silently downgrade an explicit request); without the flag, the standard path simply runs. See [autonomous.md](../autonomous.md) for how Dynamic Workflows degrade in general.
 
 ## Out of scope
 

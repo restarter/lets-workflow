@@ -144,7 +144,7 @@ Do NOT silently fall back.
   projectEnabled: {true if --project was parsed, else false},
   projectContext: "{Step 2.5 block}",   // OMIT unless --project
   projectRoot: "{LETS_PROJECT_ROOT from LETS Config}",
-  claudeMd: "{CLAUDE.md content}",      // OMIT unless --project
+  claudeMd: "{a summary of the project's CLAUDE.md - stack, conventions, the rules that bear on the question}",      // OMIT unless --project
   asOf: "{the bash date from Step 2}"
 }
 ```

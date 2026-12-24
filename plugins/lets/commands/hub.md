@@ -70,7 +70,7 @@ lets orca wake --repo-index <n> --session '<session>' --pid <pid> --title '<name
 
 1. Write the question with the Write tool to `.lets/cache/ask-ro-<session6>.txt` (`<session6>` = the first 6 chars of the row's `session`).
 2. `lets peers ask-ro --repo-index <n> --session '<session>' --pid <pid> --question-file .lets/cache/ask-ro-<session6>.txt --json` (Go reads the file once and removes it).
-3. `answered=true` -> relay `answer` whole, marked as that orchestrator's words from a read-only fork. `headless_readonly_unenforceable` -> this `claude` cannot narrow a headless run; say so, offer wake instead. Any other `reason` -> name it.
+3. `answered=true` -> relay `answer` whole, marked as that orchestrator's words from a read-only fork. `headless_readonly_unenforceable` -> this `claude` cannot narrow a headless run; say so, offer wake instead. ask-ro refuses a live (`main_alive`) or unknown (`liveness_unknown`) orchestrator and asks nothing. Any other `reason` -> name it.
 
 ## Rules
 
