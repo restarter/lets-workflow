@@ -115,7 +115,7 @@ AskUserQuestion(
 
 ## Step 3: Preflight + invoke
 
-If the `Workflow` tool is NOT available -> STOP: "needs Claude Code >= 2.1.154 on a paid plan". This command IS the workflow (preview) - it has no Task-based fallback. (Spawned via `--flow plan-workflow`? surface the PREVIEW-unavailable message so the operator re-runs `--flow plan`.)
+If the `Workflow` tool is NOT available -> STOP: "needs the Workflow tool + a released plugin". This command IS the workflow (preview) - it has no Task-based fallback. (Spawned via `--flow plan-workflow`? surface the PREVIEW-unavailable message so the operator re-runs `--flow plan`.)
 
 Spawn-claimed run: write the `planning` pipeline-state marker before launching the workflow.
 

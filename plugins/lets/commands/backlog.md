@@ -549,7 +549,7 @@ Runs when the workflow path was chosen (Review mode only). Replaces Phase 3 (Tas
 
 If the `Workflow` tool is NOT available this session, STOP and tell the user:
 
-> `--workflow` needs Claude Code >= 2.1.154 on a paid plan (Dynamic Workflows is a research preview). Re-run without `--workflow` to use the standard agent flow.
+> `--workflow` needs the Workflow tool, which this session does not have. Re-run without `--workflow` to use the standard agent flow.
 
 Do NOT silently fall back.
 
