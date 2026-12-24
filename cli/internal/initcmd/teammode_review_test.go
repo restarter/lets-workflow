@@ -177,7 +177,7 @@ func TestTeamModeReview_Mutants(t *testing.T) {
 		{"the member report enters the drop rule", "review", memberReportRoute, "the drop rule below runs over the reports read", "never to the drop rule"},
 		{"--json routes to members", "review", reviewJSONSolo, "- In a team worktree `--json` routes like any run", "pass solo to every route"},
 		{"review Fix flag routes the implementer again", "review", "### Fix flag\n", "### Fix flag\n" + reviewFixRoute + "\n", "Fix flag"},
-		{"a second statement", "check", "\n## Rules\n", "\n"+checkNoSpawnScope+"\n\n## Rules\n", "once, in Step 0"},
+		{"a second statement", "check", "\n## Rules\n", "\n" + checkNoSpawnScope + "\n\n## Rules\n", "once, in Step 0"},
 		{"check promises no spawn at all", "check", checkNoSpawnScope, "check spawns no subagent", "narrowed to finding and verifying"},
 		{"review lenses without the roster", "review", reviewLensUnion, "roles=<the selected catalog roles, bare> fallback=one-shot", "selected lenses plus the roster's domain roles"},
 		{"plan review without the roster", "review", reviewPlanUnion, "roles=pragmatist,<domain roles, bare> fallback=one-shot", "selected lenses plus the roster's domain roles"},
