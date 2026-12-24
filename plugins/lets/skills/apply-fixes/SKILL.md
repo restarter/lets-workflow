@@ -6,7 +6,7 @@ user-invocable: false
 
 # Apply Fixes
 
-The ONE definition of `--fix`. `/lets:check`, `/lets:review` and `/lets:handoff` each verify their findings their own way, and `/lets:review-round` brings the owner's triage; this skill decides whether anything may be applied, applies it, and reports. Commands point here - none restates the gates.
+The ONE definition of `--fix` (lets-x5zqv). `/lets:check`, `/lets:review` and `/lets:handoff` each verify their findings their own way, and `/lets:review-round` brings the owner's triage; this skill decides whether anything may be applied, applies it, and reports. Commands point here - none restates the gates.
 
 ## Authorization
 
