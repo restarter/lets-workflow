@@ -39,7 +39,7 @@ The `review-loop` grant of the core `## Gates` Grants list - only ever on the **
 
 ## Watch
 
-`--watch` (a PR on github or bitbucket): Read `${CLAUDE_PLUGIN_ROOT}/protocol/pr-watch.md` unless its text is in your current context, and arm the watch as it says - the last action of the round's turn. While this session holds a watch - armed here or by `/lets:done` - Read it too before any question of this command (its **Questions while armed**).
+`--watch`: Read `${CLAUDE_PLUGIN_ROOT}/protocol/pr-watch.md` unless its text is in your current context, and arm the watch as it says - the last action of the round's turn. While this session holds a watch - armed here or by `/lets:done` - Read it too before any question of this command (its **Questions while armed**).
 
 ## Step 0: Locate & index the review
 See the whole shape BEFORE deciding anything. A round in progress comes first: its resume note (Step 5) - on the active task, or with none on the task the previous round's Output named (its `Resume note:` line; unknown in a new session -> ask the user which task holds it) - names its sources and what is decided - continue from it, but index the PR again first: every comment whose id is not in the note's recorded `indexed:` set, from every author, is a new item of this round, a resumed round included (a note with no such set: every comment newer than our last reply); when it says replies are pending and this index found no new comment, go to Step 7 for the threads it does not name as posted - a new comment cancels that shortcut: it goes through triage (Steps 2-4) and, when it needs an edit, a final pass (Step 6) first; a note that says the round is closed is not resumed.

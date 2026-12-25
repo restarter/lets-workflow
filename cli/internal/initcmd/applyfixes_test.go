@@ -59,12 +59,13 @@ func fixContractProblems(f map[string]string) []string {
 			add(key + ".md: no caller routes the implementer or passes a route for --fix")
 		}
 	}
-	for key, call := range map[string]string{
-		"check":  "path=<path> [solo]\")`",
-		"review": "source=review mode=plan path=<plan path> [solo]\")`",
+	for _, c := range []struct{ key, call string }{
+		{"check", "path=<path> [solo]\")`"},
+		{"review", "source=review mode=plan path=<plan path> [solo]\")`"},
+		{"review", "source=review mode=<local|staged|last-commit|branch|pr|file> base=<BASE> path=<path> [solo]\")`"},
 	} {
-		if !strings.Contains(f[key], call) {
-			add(key + ".md --fix must pass solo to its apply-fixes call: " + call)
+		if !strings.Contains(f[c.key], c.call) {
+			add(c.key + ".md --fix must pass solo to its apply-fixes call: " + c.call)
 		}
 	}
 	for _, c := range applyFixesTeamCases {
@@ -255,6 +256,10 @@ var fixCallerStops = []string{
 	"the lead edits, announced in one line `fix: inline - <reason>`",
 	"a caller never routes or spawns for `--fix` itself",
 	"A stop here comes before any gate and edits nothing.",
+	// rule 1 and the two edit outcomes, whole lines: the loose needles above match text elsewhere in the section.
+	"1. `solo` passed (the caller's `--solo`), or the owner's explicit word in this session to edit inline -> no route; the lead edits, announced in one line `fix: inline - <reason>` (`fix: inline - the owner's word` for the latter).",
+	"| `TEAM off` | the lead edits, announced in one line `fix: inline - <reason>` |",
+	"| `member` or `spawn` | `apply=member` (below) |",
 }
 
 // applyFixesTeamCases are apply=member's TEAM on branches: one initial dispatch by route,
@@ -331,6 +336,10 @@ func TestApplyFixes(t *testing.T) {
 		{"busy row edits instead of stopping", "skill", "| `busy` | stop: ", "| `busy` | the lead edits: ", "apply-fixes ## Who edits must contain"},
 		{"dismissed row edits instead of stopping", "skill", "| `dismissed` | stop: ", "| `dismissed` | the lead edits: ", "apply-fixes ## Who edits must contain"},
 		{"not-in-roster row edits instead of stopping", "skill", "(an older lead-only roster) | stop: ", "(an older lead-only roster) | the lead edits: ", "apply-fixes ## Who edits must contain"},
+		{"solo rule asks instead", "skill", "to edit inline -> no route", "to edit inline -> ask", "apply-fixes ## Who edits must contain: 1. `solo` passed"},
+		{"TEAM off row stops", "skill", "| `TEAM off` | the lead edits", "| `TEAM off` | stop:", "apply-fixes ## Who edits must contain: | `TEAM off` |"},
+		{"member or spawn row edits inline", "skill", "| `apply=member` (below) |", "| the lead edits |", "apply-fixes ## Who edits must contain: | `member` or `spawn` |"},
+		{"review code-mode call drops solo", "review", "path=<path> [solo]\")`", "path=<path>\")`", "review.md --fix must pass solo to its apply-fixes call: source=review mode=<local"},
 		{"Input takes a route again", "skill", "[solo]", "[apply=member x]", "callers no longer pass a route"},
 		{"plan skip for any path", "skill", fixPlanSkip, "`mode=plan` -> no route", "skip the route only for a plan under the project's .lets/"},
 		{"check drops solo", "check", "path=<path> [solo]\")`", "path=<path>\")`", "check.md --fix must pass solo"},
