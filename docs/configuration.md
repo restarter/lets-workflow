@@ -78,7 +78,7 @@ The same **not-for-secrets** warning applies — with a bigger blast radius: thi
 | `/lets:done` | Push + PR, task stays open until merge | Push + PR, task stays open until the reviewer merges | Local merge, task closed |
 | Merge & close after the PR | Yes | No - merged in Bitbucket | - |
 | `/lets:review <PR>`, `/lets:check <PR>` | Yes | Yes - summary comment posted via `bbb` | - |
-| `/lets:github-pr` (inline comments, follow-up, approve, merge) | Yes | No | - |
+| `/lets:review <PR>` inline comments + approve / request changes | Yes | Yes - via `bbb` | - |
 | `/lets:handoff <PR>` | Yes | Yes | - |
 
 An unrecognized `LETS_PR_FLOW` value behaves as `local`, so a typo never leaves `/lets:done` with nowhere to go. Trunk-mode (working on the merge branch) pushes and closes without a PR on any flow. More in **[commands/done.md](commands/done.md)** and **[code-review.md](code-review.md)**.
@@ -137,7 +137,7 @@ For a shared task database across a team, `bd init --server --database=<name>` c
 | [Claude Code](https://claude.com/claude-code) | Yes | The AI coding agent LETS plugs into |
 | [git](https://git-scm.com/) | Yes | Version control, branching, worktrees |
 | [beads](https://github.com/steveyegge/beads) | Default tracker | Task tracking (Claude Code plugin / `bd` CLI); not needed with `LETS_TRACKER=none` or your own adapter |
-| [gh](https://cli.github.com/) | Optional | GitHub PR workflow (`LETS_PR_FLOW=github`) and `/lets:github-pr` |
+| [gh](https://cli.github.com/) | Optional | GitHub PR workflow (`LETS_PR_FLOW=github`) and `/lets:review <PR>` posting |
 | [bb-bash](https://github.com/restarter/bb-bash) (`bbb`) | Optional | Bitbucket PR workflow (`LETS_PR_FLOW=bitbucket`) and Bitbucket PR review |
 | [Codex CLI](https://github.com/openai/codex) (`codex`) | Optional | `/lets:handoff --codex` |
 | cmux / tmux / [Orca](https://github.com/stablyai/orca) | Optional | The worktree launcher you name in `LETS_LAUNCHER`; each falls back to the terminal when absent |

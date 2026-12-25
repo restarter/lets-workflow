@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- **`/lets:review <PR>` posts inline comments and a verdict from one answer (lets-mq8fn).** After the findings table the owner answers once - which numbers go inline on their lines, which into the summary, optional approve / request changes - on GitHub (one atomic review pinned to the reviewed head) and Bitbucket (`bbb`, read back). A line outside the diff goes to the summary; a moved head asks again and never approves; a bare yes posts the summary as before.
 - **Workflow requirements say what is checked (lets-wtwgh).** `--workflow` and `/lets:plan-workflow` say they need the Workflow tool (plan-workflow: and a released plugin) instead of a Claude Code version and plan.
 - **`--fix` decides who edits in one place (lets-wtwgh).** `apply-fixes` routes the edits - the lead, or the team's implementer with its stops (busy, dismissed, no implementer row) - for `/lets:check`, `/lets:review`, `/lets:handoff` and `/lets:review-round`; the commands keep one line. review-round's inline line now reads `fix: inline - <reason>`.
 - **The PR watch loads only when used (lets-wtwgh).** `/lets:review-round --watch` and `/lets:done`'s watch pick read `protocol/pr-watch.md`; a round without `--watch` no longer carries it.
@@ -26,10 +27,10 @@
 - **The statusline's window tokens follow a configured context window (lets-66lke).** When a session's context window is set below the model's maximum, Claude Code measures `used_percentage` against that window but still reports the model maximum as `context_window_size`, so a 1M model on a 490k window showed `window 61% (610k/1000k)`. Both renderers now show the real input tokens against the window the percentage is measured against - `(296k/490k)` - and keep the model size when the two agree.
 
 ### Removed
+- **`/lets:github-pr` (lets-mq8fn).** `<PR>` -> `/lets:review <PR>`; inline comments and `--approve` -> the posting answer of `/lets:review <PR>`; `--follow-up` -> `/lets:review <PR>` again (it reads the discussion and does not repeat resolved findings); `--respond` -> `/lets:review-round <PR>`; `--merge` -> merge on the host (or `/lets:done` for your own task); `--status` / `--cancel` and `.lets/execution/pr-<n>/` -> gone, there is no state.
 - **`--team` is gone from `/lets:execute` (lets-xmhby).** `--implementers` is the flag; an unknown flag, an old `--team` included, is named in one line and ignored.
 - **`--solo` is gone from `/lets:start` (lets-wtwgh).** Start spawns no members, so the flag had nothing to switch off; an unknown flag, an old `--solo` included, is named in one line and ignored. `--solo` on every other command still turns team mode off.
 - **The overdue v0.10.0 stubs and `/lets:install` (lets-xmhby).** `commands/install-deprecated.md`, `lets members`, `lets peers frame|tell|wait|role`, `lets worktree pushed` and `lets hook precompact` are removed; `ask-ro --msgid` and `tail --since-message` still read what an old caller left.
-- **Not done (follow-up).** `/lets:github-pr` is left to its deletion in lets-mq8fn.
 
 ## [0.13.0] - 2026-12-21
 

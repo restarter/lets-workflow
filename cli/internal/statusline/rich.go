@@ -472,7 +472,7 @@ var tips = []string{
 	"Starting fresh? /lets:start restores context and picks a task.",
 	"Working in parallel? /lets:worktree create spins up an isolated tree.",
 	"Several tasks at once? /lets:team run opens one session per task.",
-	"Reviewing a GitHub PR? /lets:github-pr drives the full lifecycle.",
+	"Reviewing a PR? /lets:review <PR> posts inline comments and a verdict from one answer.",
 	"Quick backlog pulse? /lets:backlog --fast — fast context scan, no agents.",
 	"Backlog review or cleanup? /lets:backlog — multi-agent ideation or fast triage.",
 	"Got a review back? /lets:review-round triages each comment, edits in one pass.",

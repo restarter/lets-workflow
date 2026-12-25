@@ -273,11 +273,11 @@ func agentReportProblems(f map[string]string) []string {
 	if !strings.Contains(sectionSpan(f["commands/opinion.md"], "## Step 4: Launch Agents in Parallel"), "Zero usable reports") {
 		add("opinion.md Step 4 must stop before selecting an option when no panel report arrived")
 	}
-	if !strings.Contains(sectionSpan(f["commands/github-pr.md"], "### 5.3 Submit verdict"), "Coverage") {
-		add("github-pr.md 5.3 verdict body must carry the Coverage / Verification lines when gaps exist")
+	if !strings.Contains(sectionSpan(f["commands/review.md"], "## Step 9: Output Results"), "{If any `GAP` exists, add the `Coverage:` line and every gap:") {
+		add("review.md Step 9 template must carry the Coverage line - a partial review must not post as complete")
 	}
-	if !strings.Contains(sectionSpan(f["commands/github-pr.md"], "### 2.5 Run review analysis"), "gaps") {
-		add("github-pr.md 2.5 must copy the review JSON's gaps into its state - a partial review must not post as complete")
+	if !strings.Contains(sectionSpan(f["commands/review.md"], "### For PR Mode (github or bitbucket):"), "`body` the summary below") {
+		add("review.md Step 9 atomic review must post the summary template as its body - the Coverage line rides it")
 	}
 	if m5 := sectionSpan(f["commands/team.md"], "### Step M5: Member reports"); !strings.Contains(m5, "`GAP` line goes into the team file's `## 8. Decisions`") {
 		add("team.md M5 must write each GAP into the team file's Decisions - a missing report is never nothing to report")
@@ -374,6 +374,8 @@ func TestAgentReport(t *testing.T) {
 		{"an unregistered default-subagent dispatch appears", "commands/check.md", "", "\n## ", "\nTask(\n  prompt=\"look\",\n)\n\n## ", "unregistered", 1},
 		{"a call outside every dispatch section", "commands/review.md", "", "\n## Step 7: Determine Verdict", "\nTask(\n  subagent_type=\"lets:qa\",\n)\n\n## Step 7: Determine Verdict", "outside every registered dispatch section", 1},
 		{"a second call in a section without its own path", "commands/ask.md", "## Step 4: Launch Agent", "\nTask(", "\nTask(\n  subagent_type=\"lets:qa\",\n)\n\nTask(", "Task/Agent calls but only", 1},
+		{"the PR template loses the Coverage line", "commands/review.md", "## Step 9: Output Results", "{If any `GAP` exists, add the `Coverage:` line and every gap:", "{If anything is missing:", "template must carry the Coverage line", 1},
+		{"the atomic review posts its own body", "commands/review.md", "### For PR Mode (github or bitbucket):", "`body` the summary below", "`body` a short note", "post the summary template as its body", 1},
 		{"review stops saving coverage", "commands/review.md", "", "## Coverage", "## Scope", "## Coverage section", -1},
 		{"the classifier regains an awk field reference", "skills/agent-report/SKILL.md", "", "# last non-blank line", "# last non-blank line: awk '{print $0}'", "positional placeholder", 1},
 		{"a command regains an awk field reference", "commands/handoff.md", "", "{ line[++n] = $z }", "{ line[++n] = $0 }", "commands/handoff.md carries the positional placeholder", 1},

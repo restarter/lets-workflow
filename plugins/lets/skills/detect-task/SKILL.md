@@ -174,7 +174,7 @@ Step 2 always ends in a confirmation - not only when the result was ambiguous. W
 - **done**: Ask: input - AskUserQuestion to pick task to close
 - **review/check/opinion/ask**: skip the tracker comment if ambiguous. review/check additionally pass `fallback=no` when resolving the SPEC, so a searched id can never reach a reviewer prompt
 - **note**: Ask: input - AskUserQuestion to pick task to add note to
-- **any other caller** (orient, start, end, plan, execute, github-pr): **no picker** - these skip Step 2 outright and take None. They are read/orient surfaces; `orient` in particular declares that it does not select or claim.
+- **any other caller** (orient, start, end, plan, execute): **no picker** - these skip Step 2 outright and take None. They are read/orient surfaces; `orient` in particular declares that it does not select or claim.
 
 **AUTO MODE consequence (a decision, not an accident):** an unattended `/lets:execute --auto` on an attached branch with no id in its name returns None rather than adopting a board task. Adopting a stranger's task unattended is the worse failure.
 

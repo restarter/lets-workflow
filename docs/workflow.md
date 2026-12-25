@@ -144,7 +144,7 @@ Every question LETS asks is one of three kinds: a **gate** on an action (its row
 |--------|------|
 | Small | `/lets:check` → `/lets:commit` |
 | Significant | `/lets:check` → `/lets:review --local` → fix → `/lets:commit` → PR |
-| PR already exists | `/lets:review <PR>`, or the full `/lets:github-pr <PR>` lifecycle |
+| PR already exists | `/lets:review <PR>` |
 | Quick plan check | `/lets:check --plan` |
 
 More in **[code-review.md](code-review.md)**.

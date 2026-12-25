@@ -169,16 +169,16 @@ For an open PR, drive it from "opened" to "approved + ready-to-merge".
 
 Verifiable:
 - `gh pr view N --json reviews | jq '[.reviews[] | select(.state=="APPROVED")] | length'` >= 1 from current user
-- Every [BLOCKER] from /lets:review --pr N output has either:
+- Every [BLOCKER] from /lets:review N output has either:
   (a) a follow-up commit pushed to the PR branch addressing it, OR
   (b) a reply comment on the PR with reasoning for not addressing
 
-Workflow: /lets:github-pr N → discuss → post → --respond → --follow-up → --approve
+Workflow: /lets:review N → one answer posts (inline, summary, request changes) → author: /lets:review-round N --fix → /lets:review N again → approve in its answer
 
 Hard constraints:
-- No code changes outside /lets:github-pr --respond scope
+- No code changes outside /lets:review-round <PR> --fix scope
 - If a blocker requires architectural rethink, pause and call AskUserQuestion — that's a /lets:opinion moment
-- No --approve without ≥1 round of discussion documented in PR comments
+- No approve (in the /lets:review answer) without ≥1 round of discussion documented in PR comments
 ```
 
 ## Concrete experiments to run

@@ -445,7 +445,6 @@ Skip the box entirely when `--json` was set. With `--fix`, `apply-fixes` renders
 ```
 ┌─ LETS ────────────────────────────────────┐
 │  Deep review?     /lets:review <PR>       │
-│  Full lifecycle?  /lets:github-pr <PR>    │
 └───────────────────────────────────────────┘
 ```
 
@@ -483,7 +482,7 @@ Skip the box entirely when `--json` was set. With `--fix`, `apply-fixes` renders
 ## Workflow Integration
 
 ```
-Work -> /lets:check -> /lets:commit -> Push -> PR -> /lets:review <PR> (or /lets:github-pr <PR>)
+Work -> /lets:check -> /lets:commit -> Push -> PR -> /lets:review <PR>
          ^                                            ^
     Quick inline check (any target:                Full agent review
     local / staged / branch / PR / file / plan)    multiple specialists

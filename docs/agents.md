@@ -60,7 +60,7 @@ It's never auto-selected — it needs an explicit request and a personality sour
 
 ## See also
 
-- **[code-review.md](code-review.md)** — agents in `/lets:review` and `/lets:github-pr`
+- **[code-review.md](code-review.md)** — agents in `/lets:review`
 - **[plan-execute.md](plan-execute.md)** — explorer and expert agents in `/lets:plan`, the `implementer` agent in delegated `/lets:execute` runs
 - **[parallel-work.md](parallel-work.md)** — parallel implementers inside one task, and a standing team's members
 - **[commands.md](commands.md)** — `/lets:opinion` and `/lets:ask` for decisions and questions
