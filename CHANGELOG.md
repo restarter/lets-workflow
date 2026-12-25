@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Changed
+- **Workflow requirements say what is checked (lets-wtwgh).** `--workflow` and `/lets:plan-workflow` say they need the Workflow tool (plan-workflow: and a released plugin) instead of a Claude Code version and plan.
+- **`--fix` decides who edits in one place (lets-wtwgh).** `apply-fixes` routes the edits - the lead, or the team's implementer with its stops (busy, dismissed, no implementer row) - for `/lets:check`, `/lets:review`, `/lets:handoff` and `/lets:review-round`; the commands keep one line. review-round's inline line now reads `fix: inline - <reason>`.
+- **The PR watch loads only when used (lets-wtwgh).** `/lets:review-round --watch` and `/lets:done`'s watch pick read `protocol/pr-watch.md`; a round without `--watch` no longer carries it.
 - **--fix and review rounds fix review feedback by cause (lets-wc4oy).** Every `--fix` run designs its fixes inline between the two gates: findings grouped by cause, the owning boundary named, one remedy per cause, the crutch test (does it remove the cause or only make this instance pass), and a Design table in the report. For many or heavy fixes an architect is offered before any edit (`/lets:check` never offers it - it flags a heavy design instead). `/lets:review-round` designs each theme in Step 2, keeps the design in its decision log and composes its final-pass rows by the same row contract. One new core rule line says review feedback is fixed per cause, designed before the first edit.
 - **The skeptic keeps what it cannot settle (lets-xmhby).** `real=false` needs a concrete reason; a finding the skeptic cannot confirm either way stays `real=true, confidence=low` with the missing evidence named, in the agent and in the review prompts (standard and `--workflow`). More weak findings reach the owner as low-confidence ones instead of being dropped. CLAIM mode answers CONFIRMED / REFUTED / UNVERIFIABLE by name.
 - **Analysts report every tier and the command filters (lets-xmhby).** The agents no longer cut NITs themselves, so a systemic finding is no longer lost before the reducer sees it (the script lowers its tier and keeps `original_tier`); a chunk check in `/lets:execute` lists NITs without gating on them. `/lets:opinion` experts start with a Pick / Confidence / Why / risk line and report no tiers.
@@ -24,8 +27,9 @@
 
 ### Removed
 - **`--team` is gone from `/lets:execute` (lets-xmhby).** `--implementers` is the flag; an unknown flag, an old `--team` included, is named in one line and ignored.
+- **`--solo` is gone from `/lets:start` (lets-wtwgh).** Start spawns no members, so the flag had nothing to switch off; an unknown flag, an old `--solo` included, is named in one line and ignored. `--solo` on every other command still turns team mode off.
 - **The overdue v0.10.0 stubs and `/lets:install` (lets-xmhby).** `commands/install-deprecated.md`, `lets members`, `lets peers frame|tell|wait|role`, `lets worktree pushed` and `lets hook precompact` are removed; `ask-ro --msgid` and `tail --since-message` still read what an old caller left.
-- **Not done (follow-up).** The `CLAUDE.md` lines for the apply-fixes / review-round design and `check.md`'s author notes are left to lets-wtwgh (lets-wc4oy has merged); moving the fix-routing paragraph and the PR watch out of their commands (5-F12, 5-F13) is a follow-up task; `/lets:github-pr` is left to its deletion in lets-mq8fn.
+- **Not done (follow-up).** `/lets:github-pr` is left to its deletion in lets-mq8fn.
 
 ## [0.13.0] - 2026-12-21
 

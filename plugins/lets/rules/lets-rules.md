@@ -7,7 +7,7 @@ version: 0.13.0
 
 # LETS Workflow Rules
 
-Always-on core. Command-time procedure is a lazy layer a command loads at the step that needs it: skills `lets:protocol-tracker`, `lets:protocol-orchestrator-offer`; plugin files `protocol/{worktrees,peers,handoff-lane,agents,roles}.md` - loaded "unless its text is in your current context" (after `/compact` or `/clear` it is not).
+Always-on core. Command-time procedure is a lazy layer a command loads at the step that needs it: skills `lets:protocol-tracker`, `lets:protocol-orchestrator-offer`; plugin files `protocol/{worktrees,peers,handoff-lane,agents,roles,pr-watch}.md` - loaded "unless its text is in your current context" (after `/compact` or `/clear` it is not).
 
 ## Language & Communication
 
@@ -119,7 +119,7 @@ When a hard stop's root cause is found and at `/lets:done` / `/lets:end`, propos
 ## Architecture Mindset
 
 - Study the codebase first; reuse and match its patterns and the stack's idioms.
-- Fix the cause at the owning boundary: the smallest coherent change where the behavior is owned, never a consumer-side patch; no incidental refactoring.
+- Fix the cause at the owning boundary: the smallest coherent change where the behavior is owned; no incidental refactoring; never compensate in a consumer for a defect owned elsewhere.
 - Review feedback, from any reviewer: fix per cause at the owning boundary, designed before the first edit - never item-by-item patches.
 - Breaking changes get a migration or back-compat path.
 
