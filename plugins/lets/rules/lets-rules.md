@@ -1,6 +1,6 @@
 ---
 name: lets-rules
-version: 0.13.0
+version: 0.14.0
 ---
 
 <!-- DO NOT EDIT - managed by lets init / lets update. Custom rules go in a sibling *.md in this directory (e.g. .claude/rules/team-conventions.md); `lets-*` files are plugin-owned and overwritten on update. -->

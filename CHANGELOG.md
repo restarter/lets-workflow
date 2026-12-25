@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-25
+
 ### Changed
 - **`/lets:review <PR>` posts inline comments and a verdict from one answer (lets-mq8fn).** After the findings table the owner answers once - which numbers go inline on their lines, which into the summary, optional approve / request changes - on GitHub (one atomic review pinned to the reviewed head) and Bitbucket (`bbb`, read back). A line outside the diff goes to the summary; a moved head asks again and never approves; a bare yes posts the summary as before.
 - **Workflow requirements say what is checked (lets-wtwgh).** `--workflow` and `/lets:plan-workflow` say they need the Workflow tool (plan-workflow: and a released plugin) instead of a Claude Code version and plan.
@@ -831,7 +833,8 @@ Initial release with expert agents team.
 - SessionStart hook injecting workflow rules
 - Plugin structure: commands, agents, hooks
 
-[Unreleased]: https://github.com/restarter/lets-workflow/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/restarter/lets-workflow/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/restarter/lets-workflow/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/restarter/lets-workflow/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/restarter/lets-workflow/compare/v0.11.3...v0.12.0
 [0.11.3]: https://github.com/restarter/lets-workflow/compare/v0.11.2...v0.11.3
