@@ -5,7 +5,7 @@ argument-hint: "[PR-url-or-number|--local|--staged|--last-commit|--branch|--plan
 
 # Quick Local Code Check
 
-Fast inline sanity check from 6 perspectives. Same target selection as `/lets:review` - the difference is depth: `/lets:check` asks no AskUserQuestion gate and spawns no subagent to find or verify (with `--fix` in a team worktree its edits go to the team's implementer) - one reviewer verifies its own findings, inline or, in a team worktree, the team's live skeptic member (a message to an existing agent, never a spawn); `/lets:review` dispatches expert agents.
+Fast inline sanity check from 6 perspectives. Same target selection as `/lets:review` - the difference is depth: `/lets:check` asks no AskUserQuestion gate and one reviewer verifies its own findings (Step 0); `/lets:review` dispatches expert agents.
 
 ## Usage
 
@@ -58,7 +58,7 @@ Parse the argument(s):
 
 `--solo` keeps the pass inline in a team worktree (**Team mode** below).
 
-**In every mode check spawns no subagent to find or verify: one reviewer verifies its own findings - inline, or in a team worktree the team's live skeptic member (a message to an existing agent, never a spawn); with `--fix` in a team worktree the edits go to the team's implementer through `apply-fixes` / member-run, which may spawn it on first need and ask its model (member-run Step 1)** - **Team mode** below. PR and file modes just change what gets fed to Step 3's 6 lenses.
+**In every mode check spawns no subagent to find or verify: one reviewer verifies its own findings - inline, or in a team worktree the team's live skeptic member (a message to an existing agent, never a spawn), which has read-only git tools and no PR fetch, so a PR check stays inline; with `--fix` in a team worktree the edits go to the team's implementer through `apply-fixes` (`## Who edits`), which may spawn it on first need and ask its model (member-run Step 1)** - **Team mode** below. PR and file modes just change what gets fed to Step 3's 6 lenses.
 
 ### Team mode (team worktree)
 
@@ -69,7 +69,6 @@ Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` (`## Team mode`) before this bra
 - Otherwise `Skill(skill: "lets:member-run", args: "op=route command=check roles=skeptic spawn=no fallback=inline")`. `TEAM off`, or the skeptic line is not `member` -> continue inline exactly as today, with no question.
 - A member line -> the lead resolves only references - the mode, the printed `BASE` (`--branch`: Step 1's guard prints it), the file or plan path, the SCOPE block (`{scope_block: judge}`) and its SCOPE_FILE (for `--plan`, built by Plan Mode's scope step first and written into the brief) - tracker verbs are orchestrator-only - then `Skill(skill: "lets:agent-report", args: "op=open command=check task={task-id} names=skeptic")` and ONE brief to the member, written to `.lets/cache/route-<REPORT_DIR basename>-<name>.md` (line 1 its `REPORT_FILE:`) and sent with `Skill(skill: "lets:member-run", args: "op=next scope=<c> name=<name> id=<agentId> brief-file=<brief> report-file=<path>")`: those references, the absolute path of this file (`${CLAUDE_PLUGIN_ROOT}/commands/check.md`), and the section to run - code modes: "run Step 2 through Step 3.5 of that file yourself with your allowed commands (`git diff` / `git log` / `git show`, `cat`); the BASE and the scope are given - skip Step 2's `rev-parse` and detect-task (the diff command for the mode is named in Step 1) - apply the six lenses, then verify each of your own findings CONFIRMED / REFUTED / UNCLEAR with the `file:line` you read; write the Step 4 report body"; `--plan`: "run that file's Plan Mode on the plan path given - its five lenses, or the idea-document lenses for an idea file - then verify each issue the same way; write the plan-check report body".
 - Then `Skill(skill: "lets:member-run", args: "op=receive scope=<c> name=<name> id=<agentId> brief-file=<brief> report-file=<path>")` (with `dismissed` when `## 7` now holds a `Dismissed:` line for it) - READ EVERY REPORT IN FULL. `RECEIVED` -> render the member's report (Step 4 / Plan Mode output) and skip the inline lenses; `WAITING` / `NUDGED` -> print `waiting for <c>-<name>: <report path>` and end the turn (`## Team mode` item 5); `GAP` -> say so and run inline; `member_busy` on the `op=next` -> run inline, with one line.
-- Step 5.5 / Plan Mode `--fix` applies only CONFIRMED findings. **Who edits** - code modes (and a `--plan` outside `.lets/`, below), as `/lets:review-round`'s final pass: in a team worktree `Skill(skill: "lets:member-run", args: "op=route command=check roles=implementer fallback=inline")` first (no `spawn=no`: a missing implementer is spawned on first need), and pass its result to `apply-fixes` as `apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>`; `TEAM off` -> the lead edits, announced in one line `fix: inline - <reason>`; `TEAM on` with the implementer `busy` -> stop: `implementer busy - wait for its report, or the owner's word to edit inline`; `dismissed` -> stop: `implementer dismissed - /lets:team spawn implementer, or the owner's word to edit inline`; `TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> stop before apply-fixes: `no implementer row in the team file's ## 3 - add it, or the owner's word to edit inline` (`protocol/roles.md` `## Team flow`). On the owner's word, call `apply-fixes` without `apply=member`, announced `fix: inline - the owner's word`. The caller never spawns for `--fix` itself. Local / staged: the Scope files are already changed, so under `TEAM on` apply-fixes stops before the send (the member would stop on them) and names the owner's word to edit inline; the route serves `--branch`, `--last-commit`, `--pr`, `--file`. A `--plan` fix (`mode=plan`) whose resolved plan path lies under the project's `.lets/` skips the route: the plan is the lead's `.lets/` artefact; any other plan path goes through the implementer route like a code target.
 
 ## Plan Mode (--plan)
 
@@ -338,7 +337,7 @@ Classify each finding:
 
 ## Step 3.5: Verify Findings (--fix only)
 
-Without `--fix`, skip. Inline: check spawns no subagent (fact 1 in What This Is NOT) - one reviewer verifies its own findings; in a team worktree the skeptic member runs this pass inside its brief (Step 0 **Team mode**). So verify inline: for each reported issue Read the cited `file:line` and what it depends on again - never from memory of Step 3 - and mark `CONFIRMED` / `REFUTED` / `UNCLEAR` with the `file:line` read. Scope proposals are never verified or fixed here (an open REQUIRED stops the run in Step 5.5). This is self-verification: it catches a misread line, not a blind spot - `/lets:review --fix` is the stronger path for a risky change.
+Without `--fix`, skip. One reviewer verifies its own findings (Step 0); in a team worktree the skeptic member runs this pass inside its brief (Step 0 **Team mode**). So verify inline: for each reported issue Read the cited `file:line` and what it depends on again - never from memory of Step 3 - and mark `CONFIRMED` / `REFUTED` / `UNCLEAR` with the `file:line` read. Scope proposals are never verified or fixed here (an open REQUIRED stops the run in Step 5.5). This is self-verification: it catches a misread line, not a blind spot - `/lets:review --fix` is the stronger path for a risky change.
 
 ## Step 4: Present Results
 
@@ -427,7 +426,7 @@ If clean (no issues) - skip, don't add noise to the task.
 
 ## Step 5.5: Apply Fixes (--fix only)
 
-Build the `apply-fixes` table from Step 3.5 - in team mode from the member report's CONFIRMED findings only - Remedy in your own words; a marked finding's Finding cell carries its `recurring` (`apply-fixes` `## Input`). In a team worktree the edits go to the implementer the Step 0 **Team mode** branch routed (`--solo` keeps them inline): a `member` or `spawn` line -> add its route result, `apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>`, to the call below. Then invoke `Skill(skill: "lets:apply-fixes", args: "source=check mode=<local|staged|last-commit|branch|pr|file|plan> base=<BASE> path=<path> [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]")`: `base` is the Step 1 `BASE` for `--branch`; in PR mode list the changed files of the PR diff Step 1 fetched, taken from that diff, in the conversation (`apply-fixes` PR scope) - never a new fetch, never a local merge-base; `path` for `--file` / `--plan`. Its output replaces the Output box.
+Build the `apply-fixes` table from Step 3.5 - in team mode from the member report's CONFIRMED findings only - Remedy in your own words; a marked finding's Finding cell carries its `recurring` (`apply-fixes` `## Input`). Who edits - the lead or the team's implementer - is `apply-fixes` `## Who edits`; pass `solo` with `--solo`. Then invoke `Skill(skill: "lets:apply-fixes", args: "source=check mode=<local|staged|last-commit|branch|pr|file|plan> base=<BASE> path=<path> [solo]")`: `base` is the Step 1 `BASE` for `--branch`; in PR mode list the changed files of the PR diff Step 1 fetched, taken from that diff, in the conversation (`apply-fixes` PR scope) - never a new fetch, never a local merge-base; `path` for `--file` / `--plan`. Its output replaces the Output box.
 
 ## Output
 
@@ -475,16 +474,8 @@ Skip the box entirely when `--json` was set. With `--fix`, `apply-fixes` renders
 
 ## What This Is NOT
 
-**The rule these two commands are kept consistent by.** Every difference between `/lets:check` and `/lets:review` must be derivable from one of exactly TWO facts:
+`--fix` is one surface with `/lets:review`, defined in `skills/apply-fixes`; check's one reviewer verifies its own findings (Step 3.5) and asks nothing, so its fix design stays inline: no architect offer - a heavy design is flagged (`apply-fixes` `## Design: by cause`).
 
-1. **check spawns no subagent to find or verify: one reviewer verifies its own findings - inline, or in a team worktree the team's live skeptic member (a message to an existing agent, never a spawn), which has read-only git tools and no PR fetch, so a PR check stays inline** - hence no independent skeptic, no adversarial pass, and nothing to withhold a block from (with `--fix` in a team worktree the edits go to the team's implementer through `apply-fixes` / member-run, which may spawn it on first need and ask its model - member-run Step 1);
-2. **check is fired repeatedly while writing code** - so it never asks a question (flags instead) and never moves your HEAD.
-
-Anything else that differs is drift, not design. When adding to either file, name which of the two facts a new difference comes from - if neither fits, the other command needs the same change.
-
-`--fix` is one surface in both files, defined in `skills/apply-fixes`. Its one difference - check's one reviewer verifies its own findings (Step 3.5, inline or the team's skeptic member) where review sends independent skeptics - comes from fact 1; it asks nothing and moves no HEAD, per fact 2. So its fix design stays inline: no architect offer - a heavy design is flagged (`apply-fixes` `## Design: by cause`).
-
-- NOT multi-agent - in ANY mode check spawns no subagent to find or verify: one reviewer verifies its own findings - inline, or in a team worktree the team's live skeptic member (a message to an existing agent, never a spawn) (that's the one thing that never changes vs `/lets:review`); with `--fix` in a team worktree the edits go to the team's implementer through `apply-fixes` / member-run, which may spawn it on first need and ask its model (member-run Step 1)
 - NOT saved to file beyond the scope-block cache file - console only (`--json` emits to console too, for tooling)
 - NOT a substitute for `/lets:review` on large changes - same target surface, shallower analysis
 
@@ -501,7 +492,7 @@ Same flags as `/lets:review` (`--local`, `--staged`, `--last-commit`, `--branch`
 
 ## Notes
 
-- One reviewer, no subagent spawned - fast feedback
+- One reviewer (Step 0) - fast feedback
 - Focus on actionable issues only - this is a helper, not a blocker
 - Be direct, no hedging
 - Reference specific lines from the diff (or file, in `--file` mode)

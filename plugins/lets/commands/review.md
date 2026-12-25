@@ -92,8 +92,8 @@ If `--json` is present alongside any mode:
 
 - With `--json` -> refused, one line: `--fix edits files - --json has no side effects`; stop.
 - PR mode -> only when Step 2.5 found `HEAD == {headRefOid}` without switching. After `SWITCHED` / `CHECKOUT PARTIAL`, or from the diff, drop `--fix` with one line: Step 6.7 restores your branch, so the PR's files are not here to edit.
-- `--plan` -> supported, fixes go into the plan file only (P6.5). A `--plan` fix (`mode=plan`) whose resolved plan path lies under the project's `.lets/` skips the route: the plan is the lead's `.lets/` artefact; any other plan path goes through the implementer route like a code target. Its route result goes to P6.5's apply-fixes call as for a code mode. `--workflow` -> supported, the fix runs on the W4 aggregate.
-- **Who edits** - code modes and a `--plan` outside `.lets/`, before Step 10.5's or P6.5's call: in a team worktree `Skill(skill: "lets:member-run", args: "op=route command=review roles=implementer fallback=inline")` first (no `spawn=no`: a missing implementer is spawned on first need), and pass its result to `apply-fixes` as `apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>`; `TEAM off` -> the lead edits, announced in one line `fix: inline - <reason>`; `TEAM on` with the implementer `busy` -> stop: `implementer busy - wait for its report, or the owner's word to edit inline`; `dismissed` -> stop: `implementer dismissed - /lets:team spawn implementer, or the owner's word to edit inline`; `TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> stop before apply-fixes: `no implementer row in the team file's ## 3 - add it, or the owner's word to edit inline` (`protocol/roles.md` `## Team flow`). On the owner's word, call `apply-fixes` without `apply=member`, announced `fix: inline - the owner's word`. The caller never spawns for `--fix` itself. `--solo` keeps the edits inline.
+- `--plan` -> supported, fixes go into the plan file only (P6.5). `--workflow` -> supported, the fix runs on the W4 aggregate.
+- **Who edits** - `apply-fixes` `## Who edits` (the lead or the team's implementer); Step 10.5 and P6.5 pass `solo` with `--solo`.
 
 ### Solo flag
 
@@ -1155,7 +1155,7 @@ Build the `apply-fixes` findings table from the verified set - Remedy in your ow
 | downgraded, a split vote, no usable vote (`verify_failed`), or not verified | `UNCLEAR` |
 | dropped (`refuted_findings[]` in `--workflow`) | `REFUTED` |
 
-Scope proposals never become fix rows - an open REQUIRED becomes an Open item row (it stops the run and the stop names the defects waiting on it); a RECOMMENDED is listed once at the end. Systemic findings and `[NIT]`s never enter the table - except one marked `recurring cause`, an Open item row whose Finding cell carries its `recurring` (`apply-fixes` `## Input`): Step 6.5 only measures how far a pattern spreads, it does not verify the defect, and a systemic finding spans files outside the scope. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=<local|staged|last-commit|branch|pr|file> base=<BASE> path=<path> [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]")` - `apply=member` from the Fix flag's **Who edits** route - `base` is the Step 2 `BASE` for `--branch`; in PR mode list the changed files of the PR diff Step 2 fetched, taken from that diff, in the conversation (`apply-fixes` PR scope) - never a new fetch, never a local merge-base; `path` for `--file`. Its output replaces the Output box.
+Scope proposals never become fix rows - an open REQUIRED becomes an Open item row (it stops the run and the stop names the defects waiting on it); a RECOMMENDED is listed once at the end. Systemic findings and `[NIT]`s never enter the table - except one marked `recurring cause`, an Open item row whose Finding cell carries its `recurring` (`apply-fixes` `## Input`): Step 6.5 only measures how far a pattern spreads, it does not verify the defect, and a systemic finding spans files outside the scope. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=<local|staged|last-commit|branch|pr|file> base=<BASE> path=<path> [solo]")` - `base` is the Step 2 `BASE` for `--branch`; in PR mode list the changed files of the PR diff Step 2 fetched, taken from that diff, in the conversation (`apply-fixes` PR scope) - never a new fetch, never a local merge-base; `path` for `--file`. Its output replaces the Output box.
 
 ---
 
@@ -1489,7 +1489,7 @@ comment-add task=<task-id> body="Plan review: {verdict}. {N} issues found."
 
 ### P6.5: Apply Fixes (--fix, plan review)
 
-Scope proposals never become fix rows (an open REQUIRED stops the run as `apply-fixes` `## Input` says). Plan review has no skeptic, so verify inline: for each Action Item Read the plan section it names and mark `CONFIRMED` / `REFUTED` / `UNCLEAR`, with the plan line as evidence. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=plan path=<plan path> [apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>]")` - `apply=member` only for a plan outside `.lets/` (Fix flag **Who edits**). Fixing the plan is not executing it - the STOP banner stays, and the next step is still `/lets:execute`.
+Scope proposals never become fix rows (an open REQUIRED stops the run as `apply-fixes` `## Input` says). Plan review has no skeptic, so verify inline: for each Action Item Read the plan section it names and mark `CONFIRMED` / `REFUTED` / `UNCLEAR`, with the plan line as evidence. Then `Skill(skill: "lets:apply-fixes", args: "source=review mode=plan path=<plan path> [solo]")`. Fixing the plan is not executing it - the STOP banner stays, and the next step is still `/lets:execute`.
 
 ### Plan Review Output
 

@@ -78,7 +78,7 @@ Gate notifications route through `lets notify`, which dispatches on `LETS_LAUNCH
 - `--flow` / `execute --auto` ship with the released plugin (0.6.3+) - nothing extra to build.
 - With `LETS_LAUNCHER=orca`, the worktree's Orca card mirrors the run: the gates write their title as the card comment, a blocked run writes its reason, `/lets:start` sets the card in progress, a PR sets it in review and a confirmed close completes it.
 - A notification channel needs `LETS_LAUNCHER=cmux` (macOS), `LETS_LAUNCHER=tmux` (Linux/macOS, with a client attached) or `LETS_LAUNCHER=orca` (Orca running); `terminal` surfaces gates in-band only. `/lets:worktree create --auto` under orca has Orca create the worktree without an agent and opens Claude in an Orca terminal with `--permission-mode auto`; only `/lets:team run --backend orca` refuses a non-default mode.
-- `plan-workflow` needs Claude Code ≥ 2.1.154 on a paid plan.
+- `plan-workflow` needs the Workflow tool + a released plugin.
 
 > `/lets:plan-workflow` is a PREVIEW — dogfooded across projects before it folds into native `/lets:plan`.
 
