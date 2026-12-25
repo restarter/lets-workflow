@@ -5,11 +5,11 @@ argument-hint: '[task-id|--continue|--main|--assistant] [--scope "<part>"] [--or
 
 # Session Start
 
-Restore context and prepare for work. **User MUST select a task before working.**
+Restore context and prepare for work. A task is selected before work starts (main mode excepted).
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
-> **LETS Notice — surface it.** If a `## LETS Notice` block is present in the injected context (a one-time message the SessionStart hook emits — e.g. workflow rules outdated/missing, a migration result), it MUST be the **first line of your output** for `/lets:start` (`⚠️ <notice text>`), before the session summary. Don't omit it — it tells the user a `/lets:update` or `/lets:init` is needed. Mention it once, then continue with the steps below; don't repeat it in later turns.
+> **LETS Notice — surface it.** If a `## LETS Notice` block is present in the injected context (a one-time message the SessionStart hook emits — e.g. workflow rules outdated/missing, a migration result), it MUST be the **first line of your output** for `/lets:start` (`Notice: <notice text>`), before the session summary. Don't omit it — it tells the user a `/lets:update` or `/lets:init` is needed. Mention it once, then continue with the steps below; don't repeat it in later turns.
 
 ## Usage
 
@@ -19,14 +19,13 @@ Restore context and prepare for work. **User MUST select a task before working.*
 /lets:start --continue     # Resume last in_progress task with session context
 /lets:start --main         # Project-assistant / PM mode - no task, read + triage on merge-branch
 /lets:start --assistant    # Alias of --main
-/lets:start --solo         # Deprecated on start: start spawns no members; on other commands it turns team mode off
 ```
 
 ## Step 0: Argument Parsing
 
 ### Step 0a: Parse
 
-Parse the arguments only - a task id (it goes through the detect-task id gate before any use), `--continue`, `--main` / `--assistant`, `--scope "<text>"` (main mode: the part of the repo this orchestrator owns), `--solo` (deprecated on start: start spawns no members - accepted with one line `--solo: start spawns no members any more; on other commands it still turns team mode off`; dropped silently outside a team worktree). `--orc` is stripped per the detect-task explicit-argument convention before the task-id test and forwarded to take-task; with `--main` it is dropped with a one-line note (an orchestrator is never bound). No tracker verb runs here. Every path below runs **Step 0.5 first**, then its own steps.
+Parse the arguments only - a task id (it goes through the detect-task id gate before any use), `--continue`, `--main` / `--assistant`, `--scope "<text>"` (main mode: the part of the repo this orchestrator owns). `--orc` is stripped per the detect-task explicit-argument convention before the task-id test and forwarded to take-task; with `--main` it is dropped with a one-line note (an orchestrator is never bound). An unknown flag (an old `--solo` included) is named in one line and ignored. No tracker verb runs here. Every path below runs **Step 0.5 first**, then its own steps.
 
 **`--orc` without a task id** (not `--main` - e.g. the lead `/lets:team create` launched with `'/lets:start --orc="<name>"'`): after Step 0.5, record the binding on the current branch right away, single-quoting the name (`'\''` for a quote inside it) - the same call detect-task uses for an in-progress task:
 
@@ -97,14 +96,14 @@ TASK_ID=$(sed -n 's/^task: //p' "$TASK_FILE" 2>/dev/null | head -1)
 SESSIONS=""
 [ -n "$TASK_ID" ] && SESSIONS=$(ls -t "$LETS_PROJECT_ROOT/.lets/sessions/"*"-${TASK_ID}-snapshot"*.md 2>/dev/null | head -3)
 [ -z "$SESSIONS" ] && SESSIONS=$(ls -t "$LETS_PROJECT_ROOT/.lets/sessions/"*"-${BRANCH_SLUG}"*.md 2>/dev/null | head -3)
-[ -z "$SESSIONS" ] && SESSIONS=$(ls -t "$LETS_PROJECT_ROOT/.lets/sessions/"*.md 2>/dev/null | head -3)
+[ -z "$SESSIONS" ] && SESSIONS=$(ls -t "$LETS_PROJECT_ROOT/.lets/sessions/"*.md 2>/dev/null | head -1)   # another branch's record: the newest is enough
 ```
 
 **Read EACH session file** found above using the Read tool (up to 3 files in parallel). Then present a compact summary of all sessions. Focus on: what was done, key decisions, next steps suggested.
 
 ### Main mode (`--main` / `--assistant`): only this orchestrator's snapshots
 
-Runs INSTEAD of the generic block above (lets-3ksb6): several orchestrators share the merge-branch, and the generic `*-<slug>*` match would restore another one's session. Normal starts, `--continue`, team worktrees and take-task keep the generic block. First run `lets peers who --session "$CLAUDE_CODE_SESSION_ID" --json` and substitute `{SELF_NAME}` below with `self.name` (empty when it is absent or the binary is missing - never a name guessed from the conversation). Candidates are the taskless snapshots of exactly this branch; `.task-<merge>`'s `task:` is ignored; a file is this orchestrator's when its `### Claude Session` holds the line `- Name:` with `{SELF_NAME}` in backticks exactly, or this session's full `- ID:`. The owner filter runs before the newest-3 cut.
+Runs INSTEAD of the generic block above: several orchestrators share the merge-branch, and the generic `*-<slug>*` match would restore another one's session. Normal starts, `--continue`, team worktrees and take-task keep the generic block. First run `lets peers who --session "$CLAUDE_CODE_SESSION_ID" --json` and substitute `{SELF_NAME}` below with `self.name` (empty when it is absent or the binary is missing - never a name guessed from the conversation). Candidates are the taskless snapshots of exactly this branch; `.task-<merge>`'s `task:` is ignored; a file is this orchestrator's when its `### Claude Session` holds the line `- Name:` with `{SELF_NAME}` in backticks exactly, or this session's full `- ID:`. The owner filter runs before the newest-3 cut.
 
 ```bash
 # main-snapshots:begin
@@ -211,7 +210,7 @@ Then print the Team block:
 
 The counts and the date come from the file just read: an entry is a `- ` line of its section; the newest date is the latest `YYYY-MM-DD` that opens an entry of section 8 or 9.
 
-## Step 5: What do we do? (task selection - MANDATORY)
+## Step 5: What do we do? (task selection)
 
 **Every session needs a task.** From the orient snapshot, offer the moves:
 
@@ -322,7 +321,7 @@ AskUserQuestion(
     options: [
       { label: "Full plan (Recommended)", description: "/lets:plan - explorer + architect + expert agents, thorough" },
       { label: "Fast plan", description: "/lets:plan --fast - orchestrator-only, talk it through together" },
-      { label: "Autonomous plan", description: "/lets:plan-workflow - PREVIEW, needs Claude Code >= 2.1.154 + paid plan + released plugin; off-context autonomous planning" },
+      { label: "Autonomous plan", description: "/lets:plan-workflow - PREVIEW, needs the Workflow tool + a released plugin; off-context autonomous planning" },
       { label: "Work directly", description: "Small enough - skip planning, start now" }
     ],
     multiSelect: false
@@ -330,11 +329,17 @@ AskUserQuestion(
 )
 ```
 
-If the user picks a `/lets:*` option, auto-invoke it via the `Skill` tool per the AskUserQuestion follow-through rule (Rule 7). "Work directly" -> proceed to Step 9.
+Offer **Work directly** only for a Medium task; a Large task gets the three plan options alone. If the user picks a `/lets:*` option, auto-invoke it via the `Skill` tool per the AskUserQuestion follow-through rule (Rule 7). "Work directly" -> proceed to Step 9.
 
 ## Step 9: Ready to Work
 
 After task is selected and branch is ready, show reminders and welcome box.
+
+When the owner states a limit or a working mode for this task - in any words ("fast, no ceremony, it's burning", "I'll test it myself", "no big new machinery") - record it at once, append-only (never set-field; newest of each tag wins; after a plan exists it is read on top of the plan, labelled with its date - `lets:scope-block`). Tracker protocol: `Skill(skill: "lets:protocol-tracker")` before this block, unless its text is in your current context.
+
+```lets-tracker
+comment-add task=<id> body="[scope-limit] <owner's words>"   # a limit; use [mode] for a working mode
+```
 
 ## Main Mode (--main / --assistant)
 
@@ -416,7 +421,7 @@ AskUserQuestion(
 
   **Allow** -> `lets worktree task-state set --self-orchestrator --standing on --json`; **Ask per message** -> `lets worktree task-state set --self-orchestrator --standing off --json`. A failed write: one line, the grant stays unasked. The full rule: `${CLAUDE_PLUGIN_ROOT}/protocol/peers.md` `## Standing authorization`.
 
-**Launch mode (lets-d3wu3).** `LETS_LAUNCH_MODE` absent from LETS Config (unset or empty - an empty value is never injected) -> one line: "LETS_LAUNCH_MODE is unset - the sessions this orchestrator launches start in `default`; set it to the class this session runs in (`all-in` only when it runs with `--permission-mode bypassPermissions`) - `/lets:init`". A session cannot read its own permission mode, so nothing is inferred; set -> nothing.
+**Launch mode.** `LETS_LAUNCH_MODE` absent from LETS Config (unset or empty - an empty value is never injected) -> one line: "LETS_LAUNCH_MODE is unset - the sessions this orchestrator launches start in `default`; set it to the class this session runs in (`all-in` only when it runs with `--permission-mode bypassPermissions`) - `/lets:init`". A session cannot read its own permission mode, so nothing is inferred; set -> nothing.
 
 Invoke `Skill(skill: "lets:orient", args: "caller=start")` - with no active task it degrades to branch + no-task + In flight + Next up + Project, which IS the PM triage surface. Keep it short - if the tracker has a deeper native dashboard, point the user at it in one line.
 
@@ -530,7 +535,7 @@ No active task - project-assistant / PM stance on `{LETS_MERGE_BRANCH}`.
 
 ```
 ## Reminders
-- Name this session: `/rename {slug}`
+- {the Step 7 rename suggestion; omit the line when Step 7 suggests nothing}
 - Check context window: `/context`
 - For technical decisions: `/lets:opinion`
 - When task done: `/lets:commit` - `/lets:done` - `/lets:end`
@@ -548,7 +553,6 @@ No active task - project-assistant / PM stance on `{LETS_MERGE_BRANCH}`.
 
 - **NEVER start working without a selected task** (auto-create counts)
 - **Every branch maps to exactly one task**
-- If uncommitted changes exist, ask user what to do with them first
 - If previous session had in-progress work, highlight it
 - If user is already on the correct feature branch, skip branch creation
 - Suggest `/lets:plan` for medium/large tasks

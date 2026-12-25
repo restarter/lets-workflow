@@ -387,7 +387,7 @@ func settingsAllow(t *testing.T, wt string) []string {
 func TestTeamAllowRules_NoMembersRule(t *testing.T) {
 	want := []string{"Bash(lets worktree switch:*)", "Bash(lets worktree task-state:*)"}
 	if got := worktreecmd.TeamAllowRules(); strings.Join(got, "|") != strings.Join(want, "|") {
-		t.Errorf("TeamAllowRules = %v, want %v (lets members is a deprecated stub - no rule)", got, want)
+		t.Errorf("TeamAllowRules = %v, want %v (only the switch and task-state verbs need a rule)", got, want)
 	}
 }
 

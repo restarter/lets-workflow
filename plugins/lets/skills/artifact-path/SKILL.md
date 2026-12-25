@@ -1,6 +1,6 @@
 ---
 name: artifact-path
-description: Internal skill for commands. Resolve a unique, task-scoped, collision-safe path for an artifact written under .lets/ (plans, reviews, session snapshots, hand-off briefs, per-run agent report directories). Do not trigger on user conversation - only when a command is about to write an artifact.
+description: Internal skill for commands. Resolve a unique, task-scoped path for an artifact written under .lets/. Do not trigger on user conversation.
 user-invocable: false
 ---
 
@@ -75,6 +75,5 @@ Return the echoed `ARTIFACT_FILE` to the caller. If the echo is missing or `exit
 - NEVER overwrite: the loop is the guard; the caller never "fixes" a path by hand.
 - `ext=dir`: the directory exists when the echo returns; the caller never creates or renames it.
 - NEVER compute a second `date` in the caller - the stamp is captured here once.
-- Task id in the name is mandatory when a task is active.
 - No tracker calls here beyond `detect-task`.
 - Go-owned state files are NOT artifacts and never come through here: `.lets/sessions/.task-*` (`lets worktree task-state`), `.lets/sessions/peers/last/*.last` (`lets peers who` / `orchestrator`; a legacy `.lets/sessions/peers/*.role` is never read or written), `.lets/cache/released-*` (`lets worktree release`), and `.lets/cache/ask-ro-mcp-empty.json` - their owner writes them.

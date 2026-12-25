@@ -29,7 +29,6 @@ Branch on output:
 ## Step 2: Exec
 
 ```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
 lets update --json --plugin-root="${CLAUDE_PLUGIN_ROOT}"
 ```
 
@@ -45,17 +44,27 @@ Parse JSON.
    `<name>  v<current_version>  <status>  (latest v<latest_version>)  - <detail>`
    Omit `(latest …)` / `- <detail>` when those fields are empty; print `?` for an empty `current_version` (`dev` prints as-is, not `vdev`).
    **When `next_action.kind == "done"`, SKIP the table entirely** - print only the `✓ Everything on v<next_action.version>` line (no status matrix on a fully-synced machine).
-   Status vocabulary: `.env`/`rules` report `in-sync` - they track a *local* source (the `lets` binary for `.env`, the plugin for `rules`), not the latest release. `binary`/`plugin` report `up-to-date`/`outdated` against the *latest release*. So `.env` and `rules` can sit at different versions and both be `in-sync` - expected, not a contradiction; their `detail` names what they track and flags "itself behind latest v…" when that source is itself stale. `rules`/`tracker-rules` may report `deferred` - the plugin is behind, so syncing the rules now would write a stale lower version; the row's `detail` explains it and `next_action` steers you to the plugin step. Not an error, not a contradiction. `user-rules` (only present when `~/.claude/rules/lets-rules.md` exists) is informational - the session hook owns that file, update never writes it: `delegated` = verified cache of the installed plugin (healthy); `unknown` = not recorded yet / edited / stale / not verified - relay the `detail`. `skipped` (worktree run) = the project row was not checked here; its `detail` names the main checkout - not up to date, not an error. `rules` may also report `delegated` (`LETS_RULES_SCOPE=user`): the project deliberately has no own copy and lives on the global rules - a healthy state, not an error. `tracker-rules` (present when `LETS_TRACKER` names a shipped adapter, OR a user-authored/unshipped adapter with an installed `.claude/rules/tracker-<name>.md` copy) joins the same frame - for a shipped adapter it tracks the *installed plugin* like `rules` and reports `in-sync` / `deferred` / `updated`, and for a user-authored adapter with no shipped source it reports `delegated` ("left as-is", a healthy green state, not plugin-managed); relay its `detail` switch notes verbatim (a failed stale-adapter removal is a user action item). Relay any `detail` hints verbatim (duplication / missing-global) - they are the user's action items, but NEVER offer to delete files yourself.
+   Status vocabulary (none of these is an error or a contradiction; relay every `detail` verbatim - the hints are the user's action items, but NEVER offer to delete files yourself):
+
+   | status | rows | meaning |
+   |---|---|---|
+   | `in-sync` | `.env`, `rules`, `tracker-rules` | tracks a *local* source (the `lets` binary for `.env`, the plugin for `rules`), not the latest release; `.env` and `rules` can sit at different versions and both be `in-sync`; the `detail` names the source and flags "itself behind latest v..." when that source is stale |
+   | `up-to-date` / `outdated` | `binary`, `plugin` | against the *latest release* |
+   | `deferred` | `rules`, `tracker-rules` | the plugin is behind, so syncing now would write a stale lower version; `next_action` steers to the plugin step |
+   | `delegated` | `rules` (`LETS_RULES_SCOPE=user`), `user-rules`, `tracker-rules` | healthy: no own project copy and the global rules apply; a verified cache of the installed plugin (`user-rules`); a user-authored adapter "left as-is" (`tracker-rules`) |
+   | `unknown` | `user-rules` | not recorded yet, edited, stale or not verified - relay the `detail` (the session hook owns that file; update never writes it) |
+   | `skipped` | project rows in a worktree | not checked here; the `detail` names the main checkout |
+   | `updated` | `tracker-rules` | a shipped adapter was synced; relay its `detail` switch notes verbatim (a failed stale-adapter removal is a user action item) |
 2. **Next action** - render `result.next_action` (exactly ONE; do NOT also list per-artifact `action` strings - that reintroduces the multi-step UX this loop replaces). Branch on `next_action.kind`:
-   - `done`: print `✓ Everything on v<next_action.version>`, then item 4, and STOP (table already skipped). If `version` is empty (couldn't verify the latest release): print `Nothing to do (couldn't verify the latest release - re-run with network).`
+   - `done`: print `✓ Everything on v<next_action.version>`, then items 3-4 and Step 4 (table already skipped). If `version` is empty (couldn't verify the latest release): print `Nothing to do (couldn't verify the latest release - re-run with network).`
    - `init`: relay `next_action.message` (points at `/lets:init`).
    - `binary`: go to **Step 3.5** (self-driving install).
    - `plugin`: go to **Step 3.7** (gated plugin update).
    - `reload`: relay `next_action.message` verbatim - either the rules just synced, or a newer plugin is already installed and this session still runs the older one. Needs `/reload-plugins` or a new session; no command to run here.
    - `main-checkout`: relay `next_action.message` - it names the main checkout path; `/lets:update` there syncs the project files. No command to run here.
-   - `new-session`: one line - the global rules (`~/.claude/rules/lets-rules.md`) refresh at the next Claude Code session start. No command; NEVER "re-run /lets:update".
-   - `user-rules`: relay `next_action.message` (the diagnostic) as given. No command; NEVER "re-run /lets:update".
-3. If `consistent` is `false` AND `next_action.kind` is `reload` or `done`: one line "⚠️ Versions don't match (binary / plugin / rules) - a partial upgrade; re-run `/lets:update` to converge." **Suppress this line when `next_action.kind` is `binary` or `plugin`** - the single next action already explains the partial state (a deferred-rules run trips `consistent == false` by design).
+   - `new-session`: one line - the global rules (`~/.claude/rules/lets-rules.md`) refresh at the next Claude Code session start. No command.
+   - `user-rules`: relay `next_action.message` (the diagnostic) as given. No command.
+3. If `consistent` is `false` AND `next_action.kind` is `done`: one line "⚠️ Versions don't match (binary / plugin / rules) - a partial upgrade; re-run `/lets:update` to converge." For every other kind the single next action already explains the partial state.
 4. When `ok` is true and `{LETS_LAUNCHER}` = `orca`: run `lets orca status --json` and print each `steps[]` entry whose status is `warn` as `[warn] <message>`; nothing else, no question.
 5. If `ok == false` → show `error` only; NO LETS box, no table, no other sections.
 
@@ -63,7 +72,7 @@ Parse JSON.
 
 The binary is outdated. Offer to update it in-session.
 
-**MANDATORY GATE:** running `next_action.command` (`curl … | bash`) is a system-changing external action - Ask: input - it ALWAYS requires the `AskUserQuestion` approval below, at every level, even in AUTO MODE (per the AUTO MODE rule: external / system-changing actions are always gated). The Bash call MUST be reachable ONLY via the "Run install.sh" option - no other branch may execute it.
+**MANDATORY GATE:** running `next_action.command` (`curl … | bash`) is a system-changing external action - Ask: input - it ALWAYS requires the `AskUserQuestion` approval below, at every level, even in AUTO MODE, because it runs a downloaded script. The Bash call MUST be reachable ONLY via the "Run install.sh" option - no other branch may execute it.
 
 Before asking, show the verbatim command and its provenance so the user can verify the host before approving:
 - Command: render `next_action.command` literally (do NOT paraphrase or interpolate).
@@ -94,7 +103,6 @@ AskUserQuestion(
 The binary changed - re-run the bridge ONCE to advance one step:
 
 ```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
 lets update --json --plugin-root="${CLAUDE_PLUGIN_ROOT}"
 ```
 
@@ -112,7 +120,7 @@ Before asking, show the exact command:
 claude plugin marketplace update lets-workflow && claude plugin update lets@lets-workflow
 ```
 
-Always print: "Refreshing the plugin on disk does not change this session - the reload `next_action.message` above is still needed; this saves one round trip, not the reload."
+Say that refreshing the plugin on disk does not change this session: `/reload-plugins` or a new session is still needed afterwards.
 
 Ask: input
 ```
@@ -121,7 +129,7 @@ AskUserQuestion(
     question: "Plugin behind. Refresh it on disk now?",
     header: "Plugin",
     options: [
-      { label: "Run it (Recommended)", description: "Updates the plugin on disk; the reload `next_action.message` above is still needed" },
+      { label: "Run it (Recommended)", description: "Updates the plugin on disk; you still need /reload-plugins or a new session" },
       { label: "I'll do it", description: "Show the /plugin commands only" }
     ],
     multiSelect: false
@@ -137,7 +145,6 @@ AskUserQuestion(
 Re-run the bridge ONCE - it resolves the newly installed plugin, so the project rules sync to it in this same run:
 
 ```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
 lets update --json --plugin-root="${CLAUDE_PLUGIN_ROOT}"
 ```
 
@@ -165,7 +172,6 @@ If `ok == false`: NO LETS box. Plain-text status only.
 
 ## Rules
 
-- Respond in user's language (`$LETS_LANGUAGE`)
 - Idempotent self-driving loop: each run advances one step and prints one `next_action`; re-run until `✓ Everything on vX.Y.Z`. Safe to re-run; `.env`/rules only change when actually stale.
 - The binary backs up `.env` to `.lets/.env.bak` automatically when it regenerates the header
 - The Go binary cannot replace itself or reinstall the plugin. The `/lets:update` orchestrator CAN run the binary installer (Step 3.5) and the on-disk plugin refresh (Step 3.7) in-session - each approval-gated, one attempt per run. Loading the new plugin into the session stays the user's `/reload-plugins` or a new session.

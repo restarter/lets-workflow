@@ -104,7 +104,7 @@ Then inside the Claude Code session:
 /lets:init
 ```
 
-This creates `.lets/` (gitignored), populates `.lets/.env` with sensible defaults, copies the workflow rules to `.claude/rules/lets-rules.md`, wires up the statusline, and runs `bd init` if beads is installed. Re-run anytime to self-heal drift or change config.
+This creates `.lets/` (gitignored), populates `.lets/.env` with sensible defaults, copies the workflow rules to `.claude/rules/lets-rules.md`, wires up the statusline, and offers `bd init` when beads is installed. Re-run anytime to self-heal drift or change config.
 
 | It asks | Detected / default |
 |---------|--------------------|
@@ -112,6 +112,8 @@ This creates `.lets/` (gitignored), populates `.lets/.env` with sensible default
 | PR flow | `github`, `bitbucket` or `local`; it checks `gh` auth and whether the repo has a remote, and warns about what is missing |
 | Merge branch | The branch merges and PRs target |
 | Worktree launcher | `terminal`; an installed cmux / tmux / Orca is marked `(detected)`, cmux is never offered on Linux |
+| Launch mode | `default`, `auto` or `all-in` - how the sessions LETS launches start |
+| Gate level | `standard`, `strict` or `minimal` - which actions ask you first |
 | Task tracker | `beads` or `none` |
 | Rules scope | Only with a user-scope plugin install: the project's own copy, or rely on the global rules |
 
@@ -176,7 +178,7 @@ Native Windows install (`winget`, `scoop`, `install.ps1`) is tracked in [lets-hd
 
 ## From source
 
-Requires Go 1.22+ and a checkout of the repo. Useful for plugin contributors:
+Requires Go 1.26+ and a checkout of the repo. Useful for plugin contributors:
 
 ```bash
 git clone https://github.com/restarter/lets-workflow
@@ -263,7 +265,7 @@ User-scope cleanup (if you ran `lets init --user`): removing the two files fully
 
 ```bash
 rm ~/.claude/rules/lets-rules.md   # global workflow rules
-rm -r ~/.lets                      # user-level defaults (+ .env.bak)
+rm -r ~/.lets                      # user-level defaults (+ .env.bak) and the rules cache key (cache/rules-cache.json)
 ```
 
 ---

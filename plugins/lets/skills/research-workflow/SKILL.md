@@ -2,11 +2,12 @@
 name: research-workflow
 description: Dynamic Workflow asset for /lets:research --workflow. Not auto-triggered - a workflow script invoked via scriptPath by /lets:research. Holds the off-context per-sub-question web research -> per-claim skeptic cross-check -> synthesize chain.
 user-invocable: false
+disable-model-invocation: true
 ---
 
 # research-workflow (Dynamic Workflow asset)
 
-A Dynamic Workflow asset (see `CLAUDE.md` -> "Dynamic Workflow Assets"; `review-workflow` is the reference example). `research.workflow.js` is executed by the `Workflow` tool, invoked from `/lets:research`'s Workflow Mode via:
+A Dynamic Workflow asset (authoring standard: `CONTRIBUTING.md` "### Add a Dynamic Workflow asset" in the LETS source repository, github.com/restarter/lets-workflow; `review-workflow` is the reference example). `research.workflow.js` is executed by the `Workflow` tool, invoked from `/lets:research`'s Workflow Mode via:
 
 ```
 Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/research-workflow/research.workflow.js", args })
@@ -32,7 +33,7 @@ Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/research-workflow/research.
 | `projectEnabled` | boolean | `--project` was passed - ground findings against this repo |
 | `projectContext` | string (only if `projectEnabled`) | the in-context Step 2.5 repo grounding block |
 | `projectRoot` | string | absolute project root (the read boundary; fetched content never widens it) |
-| `claudeMd` | string (only if `projectEnabled`) | CLAUDE.md context |
+| `claudeMd` | string (only if `projectEnabled`) | a summary of the project's `CLAUDE.md` |
 | `asOf` | string `YYYY-MM-DD` | REQUIRED - the as-of date; the workflow can't compute the date (no `Date.now`) |
 
 ## Returns

@@ -29,8 +29,8 @@ type AskROOptions struct {
 	Session   string // the orchestrator's last-seen session
 	Pid       int
 	// The question: QuestionFile (a file under <this checkout>/.lets/cache, read once
-	// and removed) or, from a v0.10.0 hub, MsgID (a `lets peers frame --kind ask-ro`
-	// handoff). Exactly one.
+	// and removed) or, from a v0.10.0 hub, MsgID (a handoff file it left under
+	// .lets/cache/peer-msg; nothing writes one any more). Exactly one.
 	QuestionFile string
 	MsgID        string
 }

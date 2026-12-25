@@ -9,7 +9,7 @@ Thin dispatcher for interactive parallel worktrees. All filesystem/git work live
 
 **Interactive worktrees only.** Agent worktrees (`isolation: worktree`) use native Claude Code behavior — not this command.
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## Step 1: Determine Subcommand
 
@@ -47,7 +47,7 @@ Create an interactive worktree. The Go subcommand owns the guard, name validatio
 
 Optional launcher override on the argument: `--orca` / `--no-orca` / `--cmux` / `--no-cmux` / `--tmux` / `--no-tmux` force the launcher for this run (otherwise `$LETS_LAUNCHER` decides — Orca in Step C0, the others in Step C3.5).
 
-**Launch mode** (lets-d3wu3). How every session this command launches starts - `{launch_cmd}` below is `claude` rendered for it:
+**Launch mode.** How every session this command launches starts - `{launch_cmd}` below is `claude` rendered for it:
 
 | mode | `{launch_cmd}` |
 |---|---|
@@ -57,13 +57,15 @@ Optional launcher override on the argument: `--orca` / `--no-orca` / `--cmux` / 
 
 Resolve it once: a flag the user typed in this turn - `--launch-mode <m>`, `--auto` (= `auto`) or `--all-in` (= `all-in`) - beats `LETS_LAUNCH_MODE`, read through Go: `lets worktree info --json` -> `launch_mode` (`value`, `source` = `project` | `user` | `unset`, `valid`); neither set -> `default`. With no launch-mode flag typed in this turn, `launch_mode.valid=false` (a hand-edited value outside default | auto | all-in) -> `default`, plus one line "LETS_LAUNCH_MODE=<value> is not default | auto | all-in; launching in default"; with a typed flag the flag's mode applies and the invalid value is only named: "LETS_LAUNCH_MODE=<value> is not default | auto | all-in; ignored for the typed flag". The mode's **source** is the flag (`--all-in flag`, `--auto flag`, `--launch-mode flag`) or the file: `LETS_LAUNCH_MODE in .lets/.env` (`source=project`), `LETS_LAUNCH_MODE in ~/.lets/.env` (`source=user`). `all-in` is explicit only: such a flag, or `LETS_LAUNCH_MODE=all-in` the owner set - never inferred, never a fallback, never the default. Before EVERY `all-in` launch, print one line, then launch: "launching <name> with all-in (bypassPermissions; source: <source>): no harness permission prompts in that session; LETS gates (push, PR, merge, close, peer sends) still ask" (`<name>` = the session, slug or worktree being opened; `<source>` = the mode's source, or, for a team's lead on Reopen, the key T5 launches: `team file orca_agent` on the orca launcher, `team file agent_command` otherwise). The LETS gates are prompt discipline and are unchanged; `crossSessionInbound` is never written. The harness holds a cross-session message only when exactly ONE side runs in the bypass class (`default` and `auto` are one class, `all-in` the other), and a session cannot read its own class (a Bash call's env and its registry row carry no permission mode), so the rule is: set `LETS_LAUNCH_MODE` to the class your orchestrator runs in. Applies to the launcher paths in Step C3.5 / C4 and to a team's lead (Step T3).
 
-Optional `--flow plan|plan-workflow`: which `/lets:*` command the spawned session lands in. `--flow` ONLY swaps the launch `--command` string — all other steering stays in the tracker task (the launch stays uniform/reproducible). Default (no `--flow`) → `/lets:start <id>` (today's behavior). `--flow plan` → `/lets:plan <id>` (interactive planning in the worktree; the human drives). `--flow plan-workflow` → `/lets:plan-workflow <id>` (autonomous planning). Because only the command string changes, `--flow` is **launcher-agnostic** — the cmux (C3.5) and terminal (C4) paths both inherit it (so does the future tmux launcher). Composes orthogonally with `--auto`. Requires a known task id; on a **taskless** worktree, ignore `--flow` with a one-line note (and `taskless + --flow + --auto` collapses to the existing taskless `--auto` path, `claude --permission-mode auto`). **plan-workflow is PREVIEW** (needs Claude Code ≥ 2.1.154 / paid / Dynamic Workflows) — the launch string can't probe that, so the launched `/lets:plan-workflow` is responsible: if the Workflow tool is unavailable it prints the standard PREVIEW-unavailable message and the operator re-runs `--flow plan`.
+Optional `--flow plan|plan-workflow`: which `/lets:*` command the spawned session lands in. `--flow` ONLY swaps the slash command in `{worker_cmd}` - all other steering stays in the tracker task. Default (no `--flow`) -> `/lets:start <id>`; `--flow plan` -> `/lets:plan <id>` (interactive planning, the human drives); `--flow plan-workflow` -> `/lets:plan-workflow <id>` (autonomous planning). It is launcher-agnostic - the cmux, tmux (C3.5) and terminal (C4) paths all inherit it - and composes orthogonally with `--auto`. Requires a known task id; on a **taskless** worktree, ignore `--flow` with a one-line note (and `taskless + --flow + --auto` collapses to the taskless `--auto` path). **plan-workflow is PREVIEW** (needs the Workflow tool + a released plugin) - the launch string can't probe that, so the launched `/lets:plan-workflow` is responsible: if the Workflow tool is unavailable it prints the standard PREVIEW-unavailable message and the operator re-runs `--flow plan`.
 
-**Orchestrator binding.** When this session is an orchestrator, every worker it spawns is bound to it and named so it can be addressed. Before building a launch command (C0's terminal `--command`, C3.5's cmux / tmux `--command`, C4's printed terminal command), run `lets peers orchestrator --session "$CLAUDE_CODE_SESSION_ID" --json` and `lets peers who --json`. When the orchestrator envelope carries a non-null `self_record` (this session's own recorded name - not `source`, which answers whom this session's messages go to):
+**Orchestrator binding.** When this session is an orchestrator, every worker it spawns is bound to it and named so it can be addressed. Before building a launch command (`{worker_cmd}`, below), run `lets peers orchestrator --session "$CLAUDE_CODE_SESSION_ID" --json` and `lets peers who --json`. When the orchestrator envelope carries a non-null `self_record` (this session's own recorded name - not `source`, which answers whom this session's messages go to):
 - **Binding.** Append ` --orc="<self_record.name>"` to the slash command of the first line - `/lets:start <id> --orc="<name>"`, and the `--flow` forms `/lets:plan <id> --orc="<name>"` / `/lets:plan-workflow <id> --orc="<name>"` (the spawned command strips it before its task-id test). The name comes from the registry through Go, so it already passed the name grammar; inside the single-quoted launch string it stays double-quoted.
-- **Worker name.** The launched `claude` also gets `--name '<repo_slug>-<task-id>'` (`repo_slug` from the `who` envelope), the address the orchestrator sends to - e.g. `claude --name 'lets-workflow-lets-abc' --permission-mode auto '/lets:plan-workflow lets-abc --orc="MAIN PWA"'`. It goes into the C0 Call 3 terminal command, the C3.5 cmux / tmux `--command` and the C4 printed command. A name that fails the peer-name grammar (words of letters, digits, `.`, `_`, `-`, single spaces, at most 64) -> no `--name`, one line naming it.
+- **Worker name.** The launched `claude` also gets `--name '<repo_slug>-<task-id>'` (`repo_slug` from the `who` envelope), the address the orchestrator sends to - e.g. `claude --name 'lets-workflow-lets-abc' --permission-mode auto '/lets:plan-workflow lets-abc --orc="MAIN PWA"'`. It is part of `{worker_cmd}` (below). A name that fails the peer-name grammar (words of letters, digits, `.`, `_`, `-`, single spaces, at most 64) -> no `--name`, one line naming it.
 
 A null `self_record`, a taskless worktree, or no binary -> the launch command is unchanged.
+
+**Worker command.** `{worker_cmd}` = `{launch_cmd}` + the optional ` --name '<repo_slug>-<task-id>'` + ` '<slash command>'`, the slash command being `/lets:start <id>` (default), `/lets:plan <id>` or `/lets:plan-workflow <id>` (`--flow`), each with the optional ` --orc="<name>"` binding; a taskless worktree gets `'/lets:start'`. Every launcher that takes a command string passes it through a quoted heredoc - `CMD=$(cat <<'EOF'` / `{worker_cmd}` / `EOF` / `)` - and `--command "$CMD"`, so a name or a task id is never parsed by the shell inside a double-quoted argument. The terminal path prints `cd {worktree.path} && {worker_cmd}`. Nothing below adds to it per launcher.
 
 ### Step C1: Get Name
 
@@ -90,11 +92,11 @@ AskUserQuestion(
 lets worktree branch-name --task '<task-id>' --title-file '<title-file>' --worktree --plugin-root "${CLAUDE_PLUGIN_ROOT}" --json
 ```
 
-Take `branch` (the adapter's `worktree-branch:` shape, default `worktree-<task-id>-<slug>`) as `$BRANCH_REF` and the `dir` field as the dir `<name>` (e.g. `lets-hpi.3-worktree-start`) - never hand-built from the id and `slug`: Go lowers and hash-suffixes an id that is not a valid worktree name (an uppercase id). With the default templates these are exactly today's names. Print each `warn` step's `message` from `steps[]` as one line. On `ok=false` surface `error.message` and stop.
+Take `branch` (the adapter's `worktree-branch:` shape, default `worktree-<task-id>-<slug>`) as `$BRANCH_REF` and the `dir` field as the dir `<name>` (e.g. `lets-hpi.3-worktree-start`) - never hand-built from the id and `slug`: Go lowers and hash-suffixes an id that is not a valid worktree name (an uppercase id). Print each `warn` step's `message` from `steps[]` as one line. On `ok=false` surface `error.message` and stop.
 
 **Custom:** Use provided text. Slugify: lowercase, spaces to hyphens, remove special chars, max 50 chars (the Go validator allows up to 64; the skill pre-truncates to 50 to leave headroom for `worktree-` prefixes and tmux pane labels). `lets worktree create` will reject invalid names with exit 2.
 
-**Slash branch (git-flow / Bitbucket refs).** The dir NAME must not contain `/` (it's a directory + the validator forbids it). If the user names a branch ref that contains `/` (e.g. `feature/pwa-46696`, `bugfix/x`) — or passed `--branch <ref>` on the argument — **decouple the two**: derive a slash-free dir name (replace `/` with `-`, e.g. `feature/pwa-46696` -> `feature-pwa-46696`, or just the trailing segment `pwa-46696`) and pass the original ref via `--branch` in Step C2. The Go subcommand attaches to (or creates) that ref verbatim while the worktree dir keeps the sanitized name (lets-x5ucf).
+**Slash branch (git-flow / Bitbucket refs).** The dir NAME must not contain `/` (it's a directory + the validator forbids it). If the user names a branch ref that contains `/` (e.g. `feature/pwa-46696`, `bugfix/x`) — or passed `--branch <ref>` on the argument — **decouple the two**: derive a slash-free dir name (replace `/` with `-`, e.g. `feature/pwa-46696` -> `feature-pwa-46696`, or just the trailing segment `pwa-46696`) and pass the original ref via `--branch` in Step C2. The Go subcommand attaches to (or creates) that ref verbatim while the worktree dir keeps the sanitized name.
 
 ### Step C0: Orca launcher (after C1, before C2)
 
@@ -102,7 +104,7 @@ Resolve the launcher: an explicit `--orca` / `--no-orca` override, else `$LETS_L
 
 **orca** (`$LETS_LAUNCHER=orca` or `--orca`): Orca creates the worktree, LETS adopts it, then Orca opens Claude in a terminal there - so this session never moves into it - do NOT ask Step C3; "Switch to worktree" would behave exactly like "Stay on current branch". Three calls, in order; no agent runs before the worktree is linked.
 
-- **Name.** Orca turns `/` into `-` in `--name` and has no branch option (spike 1.0), so pass the `/`-free `<task-id>-<slug>` (same `lets worktree branch-name` call as C1, without `--worktree`; use its `slug`, print its `warn` steps as in C1). Say in one line: "Orca names the branch after the worktree: `<task-id>-<slug>`; `lets worktree adopt` recognizes that shape". Adopt runs here, so Orca's setup hook is not needed (`--setup skip`); the `orca.yaml` archive hook (`lets worktree release`) and the Orca card phase updates keep working - the worktree is Orca's. Taskless: the custom `<name>`.
+- **Name.** Orca turns `/` into `-` in `--name` and has no branch option, so pass the `/`-free `<task-id>-<slug>` (same `lets worktree branch-name` call as C1, without `--worktree`; use its `slug`, print its `warn` steps as in C1). Say in one line: "Orca names the branch after the worktree: `<task-id>-<slug>`; `lets worktree adopt` recognizes that shape". Adopt runs here, so Orca's setup hook is not needed (`--setup skip`); the `orca.yaml` archive hook (`lets worktree release`) and the Orca card phase updates keep working - the worktree is Orca's. Taskless: the custom `<name>`.
 - **Slash command.** `/lets:start <task-id>`; `--flow plan` -> `/lets:plan <task-id>`, `--flow plan-workflow` -> `/lets:plan-workflow <task-id>`; an orchestrator's binding appends ` --orc="<name>"` (Orchestrator binding above). Taskless: `/lets:start`.
 
 **Call 1 - Orca creates the worktree, no agent:**
@@ -129,17 +131,17 @@ Taskless: no `--task`. Print each `warn` step's `message` as one line (store lin
 
 ```bash
 CMD=$(cat <<'EOF'
-{launch_cmd} '<slash command>'
+{worker_cmd}
 EOF
 )
 lets orca terminal --worktree "{launch.path}" --title '<task-id>' --command "$CMD" --json
 ```
 
-The launch mode applies through `{launch_cmd}` (an `all-in` launch prints the announce line first). An orchestrator's spawn adds the worker name and the binding (Orchestrator binding above) - e.g. `{launch_cmd} --name '<repo_slug>-<task-id>' '/lets:start <task-id> --orc="<name>"'`. Taskless: `--title '<name>'`. `terminal.launched=true` -> Step C4 "orca" block. Done - no C2, C3 or C3.5. `launched=false` -> print its `fallback_command` for the user, prefixed with one line naming `reason` - never a second worktree.
+The launch mode applies through `{launch_cmd}` inside `{worker_cmd}` (an `all-in` launch prints the announce line first). Taskless: `--title '<name>'`. `terminal.launched=true` -> Step C4 "orca" block. Done - no C2, C3 or C3.5. `launched=false` -> print its `fallback_command` for the user, prefixed with one line naming `reason` - never a second worktree.
 
 `--no-orca` (the `fallback_command` Call 1 returns) skips this step and uses the same cmux-else-terminal chain.
 
-> **Keep in sync:** the three calls mirror `orcacmd.Open` (`cli/internal/orcacmd/open.go`, `--no-agent`), `worktreecmd.Adopt` and `orcacmd.OpenTerminal`. Render whatever each envelope reports; only `create_ambiguous` / `agent_terminal_present` and a failed adopt stop without a fallback.
+Render whatever each envelope reports; only `create_ambiguous` / `agent_terminal_present` and a failed adopt stop without a fallback.
 
 ### Step C2: Create
 
@@ -173,7 +175,7 @@ AskUserQuestion(
 ```
 
 **Stay on current branch:** open the worktree elsewhere via the launcher (Step C3.5).
-**Switch to worktree:** Stay in worktree dir, then suggest `/lets:start`.
+**Switch to worktree:** `cd {worktree.path}`, then suggest `/lets:start`.
 
 ### Step C3.5: Launcher (Stay-on-current-branch only)
 
@@ -184,46 +186,48 @@ Decide how to open the worktree. Resolve in this order:
 3. `orca` reaches this step only after Step C0 fell back (or `--no-orca`): use `cmux` when `uname -s` is `Darwin` and `command -v cmux` succeeds, else `terminal`.
 4. An unrecognized `$LETS_LAUNCHER` value → use `terminal` and print one line naming the bad value (`lets init --launcher` rejects these, but `.lets/.env` is hand-editable).
 
-**terminal** (default / `--no-cmux` / `--no-tmux`): print the new-terminal command (Step C4 "terminal" block) — unchanged behavior.
+**terminal** (default / `--no-cmux` / `--no-tmux`): print the new-terminal command (Step C4 "terminal" block).
 
-**cmux** (`$LETS_LAUNCHER=cmux` or `--cmux`): derive the workspace **slug** from the task title **per the `/rename` slug rule in `/lets:start` Step 7** — that spec is the single source of truth; don't re-paraphrase it here (e.g. **Integrate cmux as parallel-worktree launcher** → `cmux-launcher`). Also stamp the workspace **description** with `{task-id} · {task-title}` (the FULL task title — the description/tooltip has no width budget like the `--name` slug does), so each running session self-identifies which task it belongs to. Then:
+**cmux** (`$LETS_LAUNCHER=cmux` or `--cmux`): derive the workspace **slug** from the task title **per the `/rename` slug rule in `/lets:start` Step 7** — that spec is the single source of truth; don't re-paraphrase it here (e.g. **Integrate cmux as parallel-worktree launcher** → `cmux-launcher`). Also stamp the workspace **description** with `{task-id} · ` and the FULL task title (the description/tooltip has no width budget like the `--name` slug does), read from the C1 title file - the title is untrusted text, never typed into a shell - so each running session self-identifies which task it belongs to. Then:
 
 ```bash
-lets cmux open "{worktree.path}" --name "{slug}" --description "{task-id} · {task-title}" --command "claude '/lets:start {task-id}'" --json
+CMD=$(cat <<'EOF'
+{worker_cmd}
+EOF
+)
+lets cmux open "{worktree.path}" --name "{slug}" --description "{task-id} · $(cat '<title-file from C1>')" --command "$CMD" --json
 ```
 
-**Launch mode:** the launched `claude` is `{launch_cmd}` — e.g. `auto` -> `--command "claude --permission-mode auto '/lets:start {task-id}'"`, `all-in` -> `--command "claude --permission-mode bypassPermissions '/lets:start {task-id}'"`, after the all-in announce line. `default` leaves the command as shown.
-
-**`--flow`:** when a `--flow` override was passed, the `/lets:start {task-id}` inside the `--command` is replaced by the flow's command — `--flow plan` → `'/lets:plan {task-id}'`, `--flow plan-workflow` → `'/lets:plan-workflow {task-id}'` — composing with the launch mode (e.g. `--command "claude --permission-mode auto '/lets:plan-workflow {task-id}'"`). Only the command string changes; the `lets cmux open` flags are otherwise identical. Requires a task id (a taskless worktree has no `{task-id}` to plan — ignore `--flow` and keep the taskless `--command "{launch_cmd} '/lets:start'"`).
-
-**Taskless worktree** (custom name, no tracker task): the launch lands in a bare `/lets:start` — use `--command "{launch_cmd} '/lets:start'"` and derive `{slug}` from the worktree name; **also drop `--description`** (no task id to stamp — the `--name` slug is identity enough). Only emit `/lets:start {task-id}` and `--description` when a task id is actually known.
+The launch mode, `--flow`, the worker name and the binding are all in `{worker_cmd}` (an `all-in` launch prints the announce line first); only the line inside the heredoc changes, the `lets cmux open` flags stay. **Taskless worktree** (custom name, no tracker task): `{worker_cmd}` ends in `'/lets:start'`, `{slug}` comes from the worktree name, and `--description` is dropped (no task id to stamp - the `--name` slug is identity enough).
 
 Parse the `launch` block:
 - `launched=true` → "Opened cmux workspace **{workspace_name}**" (Step C4 "cmux" block).
 - `launched=false`, `reason=already_open` → a cmux workspace (**{existing_ref} {existing_title}**) already targets this worktree. Don't spawn a duplicate (one live session per worktree) — tell the user to switch to it, or re-run with `--force` to override.
 - `launched=false`, other `reason` (cmux not found / not macOS / cmux error) → render `fallback_command` with a one-line note naming `reason` — same as the terminal block but prefixed with the reason.
 
-> **Keep in sync:** the slug rule is sourced from `/lets:start` Step 7 by pointer (not copied — one authoritative definition); the description-stamp + launched/fallback contract mirrors `cmuxcmd.Open` (`cli/internal/cmuxcmd/open.go`). The Go layer never hard-fails — always render whatever `launch` reports.
+The Go layer never hard-fails - always render whatever `launch` reports.
 
 **tmux** (`$LETS_LAUNCHER=tmux` or `--tmux`): derive the **slug** from the task title **per the `/rename` slug rule in `/lets:start` Step 7** (single source of truth). Then:
 
 ```bash
-lets tmux open "{worktree.path}" --name "{slug}" --description "{task-id} · {task-title}" --command "claude '/lets:start {task-id}'" --json
+CMD=$(cat <<'EOF'
+{worker_cmd}
+EOF
+)
+lets tmux open "{worktree.path}" --name "{slug}" --description "{task-id} · $(cat '<title-file from C1>')" --command "$CMD" --json
 ```
 
-The launch mode and `--flow` compose exactly as in the cmux branch — they only change the `--command` string; an `all-in` launch prints the announce line first.
+The launch mode and `--flow` compose exactly as in the cmux branch (they are in `{worker_cmd}`); an `all-in` launch prints the announce line first.
 
 **`--description` is stored, not displayed** (unlike cmux, where it shows in `workspace list --json`). tmux has no tooltip and its window name IS the status line, so the description is stamped into the `@lets_task` window option; the window name stays the short slug. Don't promise the user a visible label for it.
 
-**Taskless worktree:** `--command "{launch_cmd} '/lets:start'"`, slug from the worktree name, and drop `--description`.
+**Taskless worktree:** slug from the worktree name, and drop `--description`.
 
 Parse the `launch` block:
 - `launched=true`, `in_existing_session=true` (called from inside tmux) → "Opened tmux window **{target}**" — no attach needed.
 - `launched=true`, `in_existing_session=false` → "Created detached tmux session **{workspace_name}** ({target})" + `attach_command`.
 - `launched=false`, `reason=already_open` → a tmux pane (**{existing_target} {existing_title}**) already lives at this worktree. Don't spawn a duplicate; tell the user to switch to it, or re-run with `--force`.
 - `launched=false`, other `reason` (`tmux_not_found` / `tmux_error`) → render `fallback_command` prefixed with a one-line note naming `reason`.
-
-> **Keep in sync:** the launched/fallback contract mirrors `tmuxcmd.Open` (`cli/internal/tmuxcmd/open.go`); the slug rule is sourced from `/lets:start` Step 7 by pointer.
 
 **Launch-mode scope (where it does NOT apply):** the launch mode only affects the **stay-on-current-branch launcher paths** (this Step C3.5 cmux / tmux call + the Step C4 terminal block) — the paths that emit a `claude` launch command. If the user picked **"Switch to worktree"** (Step C3 option 2), there is no launch command (the session continues in-place and only suggests `/lets:start`); when a launch-mode flag was passed with that choice, surface one line — "the launch mode applies only when opening the worktree in a separate session — re-launch with `{launch_cmd}` if you want it here." Do NOT silently drop it.
 
@@ -241,16 +245,15 @@ Symlinks: lets={worktree.lets_symlinked} store={worktree.store_linked} ({store_l
 Open a new terminal for the worktree:
 
 ```bash
-cd {worktree.path} && claude
+cd {worktree.path} && {worker_cmd}
 ```
 
 ┌─ LETS ──────────────────────────┐
-│  Continue?  /lets:start         │
-│  List?      /lets:worktree list │
+│  List?  /lets:worktree list     │
 └─────────────────────────────────┘
 ```
 
-(The printed command is `cd {worktree.path} && {launch_cmd}` - `claude` in the `default` mode; an `all-in` one is preceded by the announce line. When `--flow` was passed, the launched command carries the flow's slash command — e.g. `cd {worktree.path} && claude --permission-mode auto '/lets:plan-workflow {task-id}'` — same string the cmux path uses, since `--flow` only swaps the command. An orchestrator's spawn adds the worker name and the binding (the Orchestrator binding above) - e.g. `cd {worktree.path} && {launch_cmd} --name '<repo_slug>-{task-id}' '/lets:start {task-id} --orc="<name>"'`. Taskless: `cd {worktree.path} && {launch_cmd} '/lets:start'`.)
+(An `all-in` launch is preceded by the announce line.)
 
 **If staying on current branch (cmux launcher, `launched=true`):**
 
@@ -259,7 +262,7 @@ Worktree created: {worktree.path}
 Branch: {worktree.branch} ({worktree.branch_mode})
 Symlinks: lets={worktree.lets_symlinked} store={worktree.store_linked} ({store_links[].path})
 
-Opened cmux workspace {launch.workspace_name} → it's running `claude '/lets:start {task-id}'`.
+Opened cmux workspace {launch.workspace_name} → it's running `{worker_cmd}`.
 
 ┌─ LETS ──────────────────────────┐
 │  List?  /lets:worktree list     │
@@ -275,7 +278,7 @@ Worktree created: {worktree.path}
 Branch: {worktree.branch} ({worktree.branch_mode})
 Symlinks: lets={worktree.lets_symlinked} store={worktree.store_linked} ({store_links[].path})
 
-Opened tmux session {launch.workspace_name} ({launch.target}) → running `claude '/lets:start {task-id}'`.
+Opened tmux session {launch.workspace_name} ({launch.target}) → running `{worker_cmd}`.
 Attach from a terminal:  {launch.attach_command}
 (Launched from inside tmux? It's a new window {launch.target} in your current session — no attach needed.)
 
@@ -285,13 +288,6 @@ Attach from a terminal:  {launch.attach_command}
 ```
 
 On `launched=false` (tmux absent / tmux error), fall back to the terminal block above, prefixed with a one-line `{launch.reason}` note and `{launch.fallback_command}`.
-
-Recommended scripted idiom (e.g. tmux composition):
-
-```bash
-WT=$(lets worktree create my-feature --print-cd) || exit 1
-cd "$WT" && claude
-```
 
 **Orca launcher (Step C0, all three calls succeeded):**
 
@@ -464,7 +460,7 @@ AskUserQuestion(
 
 A last T4 run that failed makes "Run the setup hook first" the recommended option; that pick goes through T4's display and gate, so the hook still runs only on its own yes.
 
-> **Keep in sync:** `--name '<lead_name>'` is the session name `lets worktree info` (`team_lead`) and `/lets:team` read as the team's lead; `team-init` derives it, or takes `--lead-name`; `lets orca terminal` mirrors `orcacmd.OpenTerminal` (`cli/internal/orcacmd/terminal.go`) and never creates a worktree; `lets orca team-create` mirrors `orcacmd.TeamCreate` (`teamcreate.go`) and is the only Orca create in the team flow. No lead or worker launch carries `--agent`: the lead is a plain session with `--name '<lead_name>'`, and `/lets:team run` launches workers with the bare `agent_command`.
+`--name '<lead_name>'` is the session name `lets worktree info` (`team_lead`) and `/lets:team` read as the team's lead. `lets orca terminal` never creates a worktree; `lets orca team-create` is the only Orca create in the team flow. No lead or worker launch carries `--agent`: the lead is a plain session with `--name '<lead_name>'`, and `/lets:team run` launches workers with the bare `agent_command`.
 
 ---
 
@@ -523,7 +519,7 @@ AskUserQuestion(
     question: "Worktree has uncommitted changes. Remove anyway?",
     header: "Cleanup",
     options: [
-      { label: "Force remove", description: "Delete worktree and discard changes" },
+      { label: "Force remove", description: "Delete the worktree and its uncommitted changes; commits stay on the branch" },
       { label: "Cancel", description: "Keep the worktree - commit or stash first" }
     ],
     multiSelect: false
@@ -531,7 +527,7 @@ AskUserQuestion(
 )
 ```
 
-On `error.kind=unpushed_commits` (exit 21) ask separately — these are commits, not just dirty files:
+On `error.kind=unpushed_commits` (exit 21) ask separately — these are commits, not just dirty files (on a detached HEAD the Force remove description says no branch keeps the commits):
 
 Ask: gate destroy
 ```
@@ -540,7 +536,7 @@ AskUserQuestion(
     question: "{error.message}. Remove anyway?",
     header: "Unpushed",
     options: [
-      { label: "Force remove", description: "Discard the unpushed commits along with the worktree" },
+      { label: "Force remove", description: "Delete the worktree; the commits stay only on the local branch" },
       { label: "Cancel", description: "Push the branch first, then retry" }
     ],
     multiSelect: false
@@ -548,7 +544,7 @@ AskUserQuestion(
 )
 ```
 
-On either **Force remove**, retry with `--force`. On `error.kind=worktree_not_found`, exit cleanly. On `error.kind=worktree_external`, the worktree lives outside `.worktrees/` (an Orca workspace): tell the user to archive it in Orca (which runs `lets worktree release`) or run `lets worktree release` inside it, and stop.
+On either **Force remove**, retry with `--force`. It skips both checks, so after a dirty approval name in one line any commits that are only local (`git -C <path> log @{u}.. --oneline`; no upstream: `git -C <path> log HEAD --not --remotes --oneline`) before the retry. On `error.kind=worktree_not_found`, exit cleanly. On `error.kind=worktree_external`, the worktree lives outside `.worktrees/` (an Orca workspace): tell the user to archive it in Orca (which runs `lets worktree release`) or run `lets worktree release` inside it, and stop.
 
 Removal is routed by the worktree's creator record (`lets worktree creator`), checked before the nets and before `--force`:
 
@@ -561,6 +557,7 @@ Removal is routed by the worktree's creator record (`lets worktree creator`), ch
   By `team.state` / `error.kind`: `removed` -> confirm `git worktree list` no longer shows the path, then R3 (the branch is `team.branch`); `dirty_worktree` (15) / `unpushed_commits` (16) / `archive_hook_failed` (17) / `remove_ambiguous` (18) / `not_listed` (19) -> show it and stop - nothing is forced; `not_attempted` -> "start Orca, then remove again" - Go never removes an Orca worktree; `go_created` (21) / `creator_unknown` (22) -> the record changed: re-read it with `lets worktree creator --path "<path>" --json` and take its route.
 - `error.kind=creator_unknown` (exit 39) -> no record of who created it. Ask, at every `LETS_GATES` level - a wrong route could lose work:
 
+  Ask: input
   ```
   AskUserQuestion: question "Who created {path}?"
     - label: "Go (lets worktree create)"
@@ -575,16 +572,14 @@ When the success envelope carries `removed.already_gone=true`, say one line - "w
 
 ### Step R3: Branch Cleanup (optional)
 
-Ask:
-
-Ask: gate destroy
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
     question: "Delete branch {removed.branch} too?",
     header: "Branch",
     options: [
-      { label: "Delete", description: "Branch deletion (merged into {LETS_MERGE_BRANCH} - its remote copy first, else the local one - is detected; squash merges need force)" },
+      { label: "Delete (Recommended)", description: "Branch deletion (merged into {LETS_MERGE_BRANCH} - its remote copy first, else the local one - is detected; squash merges need force)" },
       { label: "Keep", description: "Keep the branch for reference" }
     ],
     multiSelect: false
@@ -598,20 +593,20 @@ On **Delete**, follow up with `--branch-only` (the worktree is already gone — 
 lets worktree remove "$NAME" --branch-only --branch "$BRANCH" --delete-branch --json
 ```
 
-If response is `error.kind=branch_unmerged` (exit 15), ask user to confirm force delete; retry with `--force-branch`.
+If response is `error.kind=branch_unmerged` (exit 15), Ask: gate destroy - ask user to confirm force delete; retry with `--force-branch`.
 
-### Step R5: Sweep merged branches (optional)
+### Step R4: Sweep merged branches (optional)
 
 Offer to clean up other task branches that are already merged. Run `lets worktree sweep --json` (a dry run: it lists `merged` and `unmerged`, deletes nothing). When `merged` is non-empty, list them and ask:
 
-Ask: gate destroy
+Ask: choice
 ```
 AskUserQuestion(
   questions=[{
     question: "{N} task branches are already merged into {LETS_MERGE_BRANCH}. Delete them?",
     header: "Sweep",
     options: [
-      { label: "Delete merged", description: "Delete the listed merged branches; unmerged ones stay" },
+      { label: "Delete merged (Recommended)", description: "Delete the listed merged branches; unmerged ones stay" },
       { label: "Keep", description: "Leave every branch as it is" }
     ],
     multiSelect: false
@@ -621,7 +616,7 @@ AskUserQuestion(
 
 **Delete merged** -> `lets worktree sweep --apply --json`, then report `deleted`. `unmerged` branches are shown as "unmerged (maybe squashed)" and never deleted here - a squash merge is not detectable, so they need `--force-branch` one by one. With `merged` empty, say nothing.
 
-### Step R4: Output
+### Step R5: Output
 
 ```
 Worktree removed: {removed.path}
@@ -680,30 +675,12 @@ On `error.kind=not_in_repo` (exit 10), surface "not inside a git repository" pla
 
 ---
 
-## Migration recipe (from legacy bd-worktree state)
-
-If a worktree was created with `bd worktree create` (pre-lets-rqep4), it has `.beads/redirect` instead of `.beads/.env` symlink. Two-step migration:
-
-```bash
-# 1. Remove the legacy worktree (force because random .beads/ files).
-lets worktree remove <name> --force
-
-# 2. Recreate with current mechanism.
-lets worktree create <name>
-```
-
-The new worktree gets the LETS-managed `.lets/` symlink and (if the main has `.beads/.env`) a targeted `.beads/.env` symlink with chmod 0o600 / parent 0o700.
-
----
-
 ## Rules
 
 - **Interactive worktrees only.** Agent worktrees (`isolation: worktree`) use native Claude Code behavior.
 - **Location:** `.worktrees/` at project root is where lets creates worktrees (NOT `.claude/worktrees/` — that's for agents). LETS decides who created a worktree from its creator record (`lets worktree creator`), never from its path: Orca may create worktrees in `.worktrees/` too (flat or `<repo>/<name>`). An Orca worktree is adopted where it lives (`orca.yaml` setup hook, which records `orca`, or `/lets:start` self-heal), never moved, and removed through Orca (`lets orca remove --path <p>`, whose archive hook runs `lets worktree release`); `remove` refuses an `orca` record (`orca_created`) and a worktree outside `.worktrees/` (`worktree_external`).
-- **`.gitignore` invariants:** `lets worktree create` calls `initcmd.EnsureGitignore` (race-safe via flock + integrity check). Both `.worktrees/` and `.lets` (no slash — matches dir AND symlink) are appended if absent.
-- **Worktree-effective ignores (`info/exclude`, lets-x5ucf):** the tracked `.gitignore` lives on a branch — a fresh worktree checks out its branch's committed copy, which can lack the LETS entry (or carry only a dir-only `/.lets/` that misses the `.lets` symlink), so `.lets` and the declared store links (beads: `.beads/.env`) would show as untracked inside the worktree. `create` and `adopt` therefore also write the narrow entries `.lets`, `.lets.pre-adopt*` and each linked store path to the shared `.git/info/exclude` (common git dir → effective in main + every worktree, untracked, never pushed). Only the actually-linked paths are added, and the patterns are narrow so other untracked store content (e.g. the rest of `.beads/`) still surfaces in `git status`.
-- **Branch lifecycle:** worktrees attach to existing branches by default; new branches are prefixed `worktree-<name>`. Refuses to attach the branch currently checked out in main (override with `--switch-main-if-needed` + clean tree). **`--branch <ref>` decouples the branch from the dir name** — the dir keeps the slash-free `<name>` while the ref (which may contain `/`, e.g. `feature/x`) is attached/created verbatim with no `worktree-` prefix (lets-x5ucf).
+- **Branch lifecycle:** worktrees attach to existing branches by default; new branches are prefixed `worktree-<name>`. Refuses to attach the branch currently checked out in main (override with `--switch-main-if-needed` + clean tree). **`--branch <ref>` decouples the branch from the dir name** — the dir keeps the slash-free `<name>` while the ref (which may contain `/`, e.g. `feature/x`) is attached/created verbatim with no `worktree-` prefix.
 - **Never force-remove without user approval.** Ask: gate destroy - `--force` and `--force-branch` always pass through an AskUserQuestion gate.
 - **Each worktree = separate terminal = separate Claude Code session.**
-- **Credential threat model:** the tracker adapter's declared store links (beads: `.beads/.env`) share the same credential across all worktrees. Don't store cross-context secrets there; each link target is `chmod 0o600` and missing parents are created `0o700` (hardened by Create and adopt).
+- **Credential threat model:** the tracker adapter's declared store links (beads: `.beads/.env`) share the same credential across all worktrees. Don't store cross-context secrets there; each link target stays owner-only.
 - Respond in user's language.

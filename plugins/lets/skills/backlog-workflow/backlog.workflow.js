@@ -109,6 +109,7 @@ function clusterIdeas(items) {
 
 // ── PROMPTS (built from args; KEEP IN SYNC with backlog.md Phase 3 prompt) ──
 function backlogIdeatePrompt() {
+  // SCOPE-EXEMPT: backlog-wide, no single task
   return `ultrathink
 
 PROJECT_ROOT: ${projectRoot}. Do NOT read or search files outside this directory.

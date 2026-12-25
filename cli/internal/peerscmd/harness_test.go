@@ -99,12 +99,6 @@ func header(id, to string) string {
 	return "[lets-peer id=" + id + " kind=ask from_sid=" + sidMain + " to_sid=" + to + ` from="peer/MAIN" to="MAIN-FABLE"]`
 }
 
-// nativeDelivery wraps text the way Claude Code delivers a SendMessage: the prefix
-// line, the cross-session-message wrapper with the sender's name, the text.
-func nativeDelivery(from, text string) string {
-	return "Another Claude session sent a message:\n<cross-session-message from=\"uds:/tmp/cc-socks/1.sock\" from-name=\"" + from + "\" from-mode=\"default\">\n" + text + "\n</cross-session-message>"
-}
-
 // repoWithLets is a git repo with a .lets dir and an isolated HOME.
 func repoWithLets(t *testing.T, launcher string) string {
 	t.Helper()

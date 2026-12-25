@@ -137,7 +137,7 @@ func teamModeExecuteProblems(exec string) []string {
 	domain := lineStarting(exec, "- **Domain** - ")
 	for _, need := range []string{
 		"Risk high or missing, in a team worktree (not `--solo`). The lead adds to the route's `roles=` every roster domain role",
-		"none relevant -> the route is today's `explorer,skeptic`",
+		"none relevant -> the route is `explorer,skeptic`",
 		"Each added role is handled exactly like the skeptic line",
 		"a `run` line or `member_busy` -> the run's own `<role>-{RUN}` analyst as for the skeptic",
 		executeDomainReport,
@@ -177,7 +177,7 @@ func teamModeExecuteProblems(exec string) []string {
 	}
 
 	// Step 4.6 anchor check: spawn=no.
-	anchor := between(exec, "**Anchor check against BASE - a WARNING only.**", "**CI checks.**")
+	anchor := between(exec, "**Anchor check against BASE - a WARNING only.**", "**Chunk checks.**")
 	if !strings.Contains(anchor, executeAnchorRoute) {
 		add("the Step 4.6 anchor check must route with spawn=no - nothing is spawned before Start")
 	}
@@ -263,8 +263,8 @@ func TestTeamModeExecute_Mutants(t *testing.T) {
 	exec := readPlugin(t, filepath.Join("commands", "execute.md"))
 	mutants := []struct{ name, old, repl, want string }{
 		{"Who checks routes the skeptic on Risk low", executeRiskLowRoute, "per chunk check", "roles=explorer alone on a Risk: low chunk"},
-		{"a dismissed team implementer falls back run-scoped", executeTeamDismissedStop, "`ROUTE implementer run dismissed` -> today's `impl-{RUN}`", "dismissed"},
-		{"a busy team implementer falls back run-scoped", executeTeamBusyStop, "`ROUTE implementer run busy` -> today's `impl-{RUN}`", "busy"},
+		{"a dismissed team implementer falls back run-scoped", executeTeamDismissedStop, "`ROUTE implementer run dismissed` -> a run-scoped `impl-{RUN}`", "dismissed"},
+		{"a busy team implementer falls back run-scoped", executeTeamBusyStop, "`ROUTE implementer run busy` -> a run-scoped `impl-{RUN}`", "busy"},
 		{"the team spawn brief loses CONTEXT:", "opened by the `CONTEXT:` line of `protocol/agents.md` `## Team mode` item 4 (a `respawn` line", "opened by the task line (a `respawn` line", "CONTEXT:"},
 		{"a gone team member is not recorded", executeTeamGone, "Every such send that returns `agent_gone`", "agent_gone"},
 		{"the team replacement is a run-scoped impl", "A group whose `team` is set: route again,", "A group whose `team` is set: spawn `impl-{RUN}-r{generation}`,", "Start a replacement of a team group"},
@@ -318,7 +318,7 @@ func TestTeamModeExecute_Mutants(t *testing.T) {
 		{"replacement not recorded in the team file", "and a `Member:` line in the team file `## 7`", "only", "Start a replacement of a team group must route again"},
 		{"5-D.6 stop not recorded Dismissed:", "append `Dismissed: <bare name> (lead <session6>)` to the team file `## 7`", "say so", "records Dismissed: in the team file"},
 		{"Domain bullet loses its trigger", "Risk high or missing, in a team worktree (not `--solo`). The lead adds to the route", "Always. The lead adds to the route", "5-D.5 Domain must state"},
-		{"Domain bullet loses the none-relevant rule", "none relevant -> the route is today's `explorer,skeptic`", "none relevant -> no route", "5-D.5 Domain must state"},
+		{"Domain bullet loses the none-relevant rule", "none relevant -> the route is `explorer,skeptic`", "none relevant -> no route", "5-D.5 Domain must state"},
 		{"Domain role not handled like the skeptic", "Each added role is handled exactly like the skeptic line", "Each added role is a one-shot", "5-D.5 Domain must state"},
 		{"Domain busy role not run-scoped", "a `run` line or `member_busy` -> the run's own `<role>-{RUN}` analyst as for the skeptic", "a `run` line or `member_busy` -> skip it", "5-D.5 Domain must state"},
 		{"Domain adds an accept row", "The accept table gains no row.", "The accept table gains a domain row.", "5-D.5 Domain must state"},

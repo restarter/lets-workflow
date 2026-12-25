@@ -1,6 +1,6 @@
 ---
 description: PREVIEW (experimental) - autonomous /lets:plan via a Dynamic Workflow. Shipped standalone to dogfood across projects and gather edits before folding the chain into native /lets:plan.
-argument-hint: "[goal] [--fast]"
+argument-hint: "[task-id] [goal] [--fast]"
 ---
 
 # Autonomous Plan (PREVIEW workflow)
@@ -9,11 +9,11 @@ argument-hint: "[goal] [--fast]"
 
 Autonomous whole-command planning: you give a GOAL + a RUBRIC up front; the workflow explores, proposes approaches, architects each, judges them against your rubric, evaluates the winner, and writes a plan - all off-context. You approve the plan at the end. **Steer-by-rubric + approve-at-end**, not gate-each-step.
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## Step 0: Resolve & claim (spawn entry)
 
-If the argument is an explicit **task id** - a single token matching the ACTIVE tracker's id shape per the **detect-task** convention (beads: `<prefix>-<alphanum>[.N]`; a numeric-id tracker: a pure-numeric id; do NOT hardcode the beads regex on a non-beads project) - rather than a free-text goal - as the autonomous pipeline launches it (`/lets:plan-workflow <id>` into a fresh worktree) - resolve-and-claim per the **detect-task** convention: treat the id as authoritative and, if the tracker's `show` reports `<id>` not `in_progress`, `Skill(skill: "lets:take-task", args: "<id>")` to claim it (the spawn-time entry claim is AUTO-MODE-exempt - see `detect-task/SKILL.md`). Then derive the GOAL from the task title + description for Step 1. A free-text goal argument skips this step (no claim). `--orc` is stripped per the detect-task convention before the task-id test.
+Strip a `--fast` token anywhere in the argument first (lean mode for this run, see `## Fast mode`): the strip happens before the task-id match, so `<task-id> --fast` still resolve-and-claims, and only the remainder is tested against the id shape. If that remainder is an explicit **task id** - a single token matching the ACTIVE tracker's id shape per the **detect-task** convention (beads: `<prefix>-<alphanum>[.N]`; a numeric-id tracker: a pure-numeric id; do NOT hardcode the beads regex on a non-beads project) - rather than a free-text goal - as the autonomous pipeline launches it (`/lets:plan-workflow <id>` into a fresh worktree) - resolve-and-claim per the **detect-task** convention: treat the id as authoritative and, if the tracker's `show` reports `<id>` not `in_progress`, `Skill(skill: "lets:take-task", args: "<id>")` to claim it (the spawn-time entry claim is AUTO-MODE-exempt - see `detect-task/SKILL.md`). Then derive the GOAL for Step 1 from the task title + description + the comments that change what is asked (read them all; the rule of scope-block `## Inputs` item 5, the newer one wins). A free-text goal argument skips this step (no claim). `--orc` is stripped per the detect-task convention before the task-id test.
 
 ## Pipeline-state marker (spawn-claimed runs only)
 
@@ -42,7 +42,7 @@ fi
 
 ## Step 1: Goal + Rubric
 
-Parse the goal from the argument (or, for a spawn-claimed task, from its title + description; else ask "What are we planning?"). Strip a `--fast` token anywhere in the argument if present (sets lean/fast mode for this run); the remainder is the goal OR the task id. The strip happens at INITIAL argument parsing - BEFORE Step 0's task-id pattern match - so `/lets:plan-workflow <task-id> --fast` (the natural autonomous-pipeline invocation) still resolve-and-claims: only the flag-stripped remainder is tested against the active tracker's id shape (Step 0). Mirror how native `/lets:plan` strips `--fast` - but note the two flags mean DIFFERENT things (see `## Fast mode` below).
+Parse the goal from the argument (or, for a spawn-claimed task, from its title + description + the comments that change what is asked (read them all; the rule of scope-block `## Inputs` item 5, the newer one wins); else ask "What are we planning?"). The goal OR the task id is the argument remainder after Step 0's `--fast` strip.
 
 Gather the **RUBRIC** - the steering criteria that REPLACE the interactive picks of native `/lets:plan`. Ask the user (free text, or a short list):
 - What does "good" look like here? (priority order: simplicity / performance / consistency / minimal-blast-radius / ...)
@@ -60,13 +60,15 @@ Gather the **RUBRIC** - the steering criteria that REPLACE the interactive picks
 
 ```bash
 LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
-cat "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null | head -150
+head -c 8000 "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null
 ```
 
 Detect the active task (`detect-task` skill) for context. From goal + rubric + CLAUDE.md derive:
 - **focusAreas** - 1-5 non-overlapping areas the explorers should map (each `{name, hint}`).
 - **judges** - default `pragmatist, backend, security`. **NEVER `architect`** (it designs the approaches - judging its own work is self-preferential bias).
 - **experts** - winner evaluation panel, default `pragmatist` + any domain expert the goal implies.
+
+**Scope block.** Before the Workflow call build it once: `Skill(skill: "lets:scope-block", args: "task=<id or none> plan=none")`, rendered for `build+judge` (the block, then both audience lines), and pass it as `scopeBlock` in Step 3. A scope proposal never justifies diverging from the judged winner.
 
 ## Step 2.5: Budget panel
 
@@ -113,7 +115,7 @@ AskUserQuestion(
 
 ## Step 3: Preflight + invoke
 
-If the `Workflow` tool is NOT available -> STOP: "needs Claude Code >= 2.1.154 on a paid plan". This command IS the workflow (preview) - it has no Task-based fallback. (Spawned via `--flow plan-workflow`? surface the PREVIEW-unavailable message so the operator re-runs `--flow plan`.)
+If the `Workflow` tool is NOT available -> STOP: "needs the Workflow tool + a released plugin". This command IS the workflow (preview) - it has no Task-based fallback. (Spawned via `--flow plan-workflow`? surface the PREVIEW-unavailable message so the operator re-runs `--flow plan`.)
 
 Spawn-claimed run: write the `planning` pipeline-state marker before launching the workflow.
 
@@ -127,31 +129,30 @@ Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/plan-workflow/plan.workflow
   fast: true,            // ONLY when --fast was parsed in Step 1 - omit the key entirely on default runs
   model: "opus",         // ONLY when Step 2.5 changed the model - omit for the session model
   budget: { judges: 1 }, // ONLY the stages Step 2.5 lowered - omit the key when nothing changed
-  taskContext: "{task title + description, or empty}",
-  projectRoot: "{LETS_PROJECT_ROOT}",
-  claudeMd: "{CLAUDE.md content from Step 2}"
+  scopeBlock: "{the rendered build+judge SCOPE block, or empty}",
+  projectRoot: "{LETS_PROJECT_ROOT}"
 }})
 ```
 
-When `--fast` was parsed in Step 1, add `fast: true` to `args`; omit the key entirely on default runs (the script's `!!input.fast` reads an absent key as `false`). The same holds for `model` and `budget`: send only what Step 2.5 changed, so a run launched as shown gets exactly today's agents and prompts.
+Add `fast: true` only when `--fast` was parsed (the script's `!!input.fast` reads an absent key as `false`); the same holds for `model` and `budget`: send only what Step 2.5 changed, so a run launched as shown gets the default agents and prompts.
 
-Pass `args` as a real JSON value (the script defensively parses a JSON string too). Runs in the **BACKGROUND** - the tool returns a `runId`; resume on the `<task-notification>`. Tell the user the run started (with a budget, name the lowered counts and the model instead of the defaults). Standard: "Autonomous planning running - {N} explorers, then approaches/architect/judge/evaluate/plan". Fast (`--fast`): "Autonomous LEAN planning running - 1 explorer over a merged area, 1 architect to propose approaches, 1 architect for the top-ranked approach, 1 judge, 1 evaluator, 1 planner, then a quick plan-check (heavy review pass skipped) - ~7 agents vs ~15-25."
+Pass `args` as a real JSON value (the script defensively parses a JSON string too). Runs in the **BACKGROUND** - the tool returns a `runId`; resume on the `<task-notification>`. Tell the user the run started (with a budget, name the lowered counts and the model instead of the defaults). Standard: "Autonomous planning running - {N} explorers, then approaches/architect/judge/evaluate/plan". Fast (`--fast`): "Autonomous LEAN planning running" and the agent count from `## Fast mode`.
 
 ## Step 4: On completion
 
-Aggregate: `{ plan_markdown, delivered_approach, diverged_from_winner, divergence_reason, decision_log, winner, winner_name, approaches, eval_findings, counts }`.
+Aggregate: `{ plan_markdown, delivered_approach, diverged_from_winner, divergence_reason, decision_log, winner, winner_name, approaches, eval_findings, proposals, counts }`.
 
 - **Anti-silent-fail:** if `error` is set, or `plan_markdown` is null, or `counts.explorers === 0` -> surface the failure plainly, do NOT fabricate a plan; offer a re-run (optionally with an adjusted rubric).
 - **Judge<->plan divergence:** if `diverged_from_winner` is true, say so PROMINENTLY - the judged `winner` was overridden by the Plan stage after the Evaluate findings (`divergence_reason`); the plan implements `delivered_approach`, not `winner`. Do not present `winner` as the delivered design.
-- **Fast-mode cost + caveat:** if `counts.mode === 'fast'` (the `mode` field lives inside `counts` on every return - error and success alike), state the agent-count delta (~7 vs ~15-25 standard) AND surface two trade-offs prominently: (1) the plan got the LIGHT check only - Plan Check ran (report its `check_verdict`), but the heavy Plan Review pass was skipped (`refinement_log.review_skipped === true`); weigh your approval accordingly. (2) Only the FIRST (rubric-best-ranked) approach was architected and judged - the others in `approaches[]` were proposed but NOT evaluated; do not present them as considered-and-rejected. If `decision_log.forced === 'single-candidate'`, note the judge errored and the lone candidate was taken by fallback.
+- **Fast-mode cost + caveat:** if `counts.mode === 'fast'` (the `mode` field lives inside `counts` on every return - error and success alike), state the lean agent count (`## Fast mode`) AND surface two trade-offs prominently: (1) the plan got the LIGHT check only - Plan Check ran (report its `check_verdict`), but the heavy Plan Review pass was skipped (`refinement_log.review_skipped === true`); weigh your approval accordingly. (2) Only the FIRST (rubric-best-ranked) approach was architected and judged - the others in `approaches[]` were proposed but NOT evaluated; do not present them as considered-and-rejected. If `decision_log.forced === 'single-candidate'`, note the judge errored and the lone candidate was taken by fallback.
 - **Budget:** when `counts.budget.drops` is non-empty, print it verbatim under the decision log (every clamp and every dropped explorer, approach, judge, evaluator or reviewer). A dropped approach was proposed but never architected or judged - do not present it as considered-and-rejected. When `refinement_log.review_skip_reason` or `refinement_log.check_skip_reason` is `budget`, say that pass was skipped by the budget and weigh approval as for a fast run. When `counts.budget.model` is set, name the model the run used.
-- Save `plan_markdown` wrapped in the STOP banner. The workflow's planner/refine agents return the bare plan; the banner is applied HERE, at save time, so a refine pass can never drop it. **Keep in sync:** the two banner lines are byte-identical to `plan.md` Step 9 Plan Format - change both or neither. Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=plan ext=md task={id}")` (same naming contract as `/lets:plan` - task-scoped, `-vN` on collision) and Write to the echoed `ARTIFACT_FILE` VERBATIM. Content = banner header line, blank line, plan_markdown, blank line, `---`, blank line, banner footer line:
+- Save `plan_markdown` wrapped in the STOP banner. The workflow's planner/refine agents return the bare plan; the banner is applied HERE, at save time, so a refine pass can never drop it. **Keep in sync:** the two banner lines are byte-identical to `plan.md` Step 9 Plan Format - change both or neither. When a task id is known, add a `**Task:** <id>` line to the plan's title block first (the planner is not given the id; `/lets:execute`'s ownership check reads that line). Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=plan ext=md task={id}")` (same naming contract as `/lets:plan` - task-scoped, `-vN` on collision) and Write to the echoed `ARTIFACT_FILE` VERBATIM. Content = banner header line, blank line, plan_markdown, blank line, `---`, blank line, banner footer line:
   ```
-  > **STOP - THIS PLAN IS NOT A GO.** Execute it ONLY through `/lets:execute` (its own approval gate - plan mode inline, or the Start gate of a delegated run - is the only code-write approval). NEVER implement this plan directly. "ok" / "approved" / a review verdict on this document is NOT a request to write code.
+  > **STOP - THIS PLAN IS NOT A GO.** Execute it ONLY through `/lets:execute` (the typed command - or a delegated run's Start gate - is the only code-write approval). NEVER implement this plan directly. "ok" / "approved" / a review verdict on this document is NOT a request to write code.
   > **REMINDER: do not start writing code from this plan. The user runs `/lets:execute` when ready - nothing happens before that.**
   ```
 - Spawn-claimed run: after the plan file is saved, write the `gate-approve` pipeline-state marker and fire the GATE 2 notify (see the gate-notification block) - the plan is ready for human approval.
-- Show the **decision log** (winner + judge votes/totals + rationale), the approach list, the eval findings, and the plan summary.
+- Show the **decision log** (winner + judge votes/totals + rationale), the approach list, the eval findings, and the plan summary. Then the scope proposals (`proposals`, already deduped, REQUIRED first, never fed to any stage): each REQUIRED as a question for the owner with its consequence, its evidence (none given -> say so) and the smallest scope change, marked `REQUIRED (lead-checked, not verified)`; each RECOMMENDED one line with its size. Say plainly that none of them is in the plan - the owner decides, and the answer becomes a Key Decision on the next run. Print nothing when `proposals` is empty.
 - Ask: input - User approves -> reply "Plan accepted - run `/lets:execute` when ready." and STOP - approval of the plan is not a go for code; this command never implements. Wants changes -> adjust the rubric and re-run (`Workflow` `resumeFromRunId` caches completed stages while you iterate the script).
 - **Orchestrator offer (Nav)** -> per the Orchestrator offer protocol (load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer): with the approve prompt add one prose line "Want the orchestrator's view on this plan? `/lets:orc ask`". An offer only - the answer informs, approval stays the user's.
 

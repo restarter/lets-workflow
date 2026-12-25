@@ -7,9 +7,9 @@ argument-hint: "[feature description] [--fast] [--idea] [--solo]"
 
 Turn a task or idea into a detailed implementation plan. Clarifies scope, explores codebase, discusses approaches with user, designs architecture for selected approaches, evaluates with experts, then writes a bite-sized plan.
 
-**HARD-GATE: This command produces a plan, NOT code. No files are modified except .lets/plans/, the agent report files under .lets/reports/ that the agent-report skill names, and the team-mode bookkeeping a dispatch makes member-run and `/lets:team` write - `.lets/cache/route-*` (member briefs), `.lets/cache/routes-*` (member-run's routes copy at a spawn), `.lets/cache/nudge-*` (op=receive), `.lets/cache/member-*` (a spawn brief) and the team file's `## 3` rows, `## 7` lines and `## 8` GAP lines - never a repository file. The command ENDS when the plan is saved - implementation starts ONLY when the user runs `/lets:execute`. Nothing the user says after the plan ("ok", "approved", a question) starts it.**
+**HARD-GATE: This command produces a plan, NOT code. No files are modified except .lets/plans/, `.lets/cache/scope-*` (the scope-block detail file), the agent report files under .lets/reports/ that the agent-report skill names, and the team-mode bookkeeping a dispatch makes member-run and `/lets:team` write - `.lets/cache/route-*` (member briefs), `.lets/cache/routes-*` (member-run's routes copy at a spawn), `.lets/cache/nudge-*` (op=receive), `.lets/cache/member-*` (a spawn brief) and the team file's `## 3` rows, `## 7` lines and `## 8` GAP lines - never a repository file. The command ENDS when the plan is saved - implementation starts ONLY when the user runs `/lets:execute`. Nothing the user says after the plan ("ok", "approved", a question) starts it.**
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## --fast mode
 
@@ -94,15 +94,11 @@ ls -t "$LETS_PROJECT_ROOT/.lets/plans/"*"-{task-id}-idea"*.md 2>/dev/null | head
 If no task found, warn:
 > "No active task detected. Every session needs a task. Create one (the `create-task` skill) or pick from the tracker's `ready` view."
 
-Do not block - continue if user acknowledges.
+Continue without waiting; the warning is the whole gate.
 
 ## Step 3: Clarifying Questions
 
-**Ask questions BEFORE exploration.** Scope must be clear before launching expensive agents.
-
-Based on (goal + task description), identify unknowns that would change the architecture.
-
-Present ALL questions at once - max 5, min 2.
+Settle the scope before launching agents. From the goal, the task description and its comments, find what only the owner can answer and what would change the plan. Ask those questions in one message, five at most. What the code can answer is left to Step 4. Nothing to ask -> state the scope you assume in one or two lines and go on.
 
 Categories to draw from:
 - **Scope**: What's explicitly OUT of scope?
@@ -121,16 +117,21 @@ Before exploring the codebase, I need to clarify scope:
 Answer all at once.
 ```
 
-Wait for user answers before proceeding.
+When you asked, wait for the answers before proceeding.
+
+An answer that is a limit or a working mode for this task (e.g. the "What's explicitly OUT of scope?" answer, "fast, no ceremony", "I'll test it myself") -> record it at once, append-only (tracker protocol loaded in Step 1's block; load it here unless its text is in your current context):
+
+```lets-tracker
+comment-add task=<task-id> body="[scope-limit] <owner's words>"   # a limit; use [mode] for a working mode
+```
+
+## Step 3.5: Scope block
+
+`Skill(skill: "lets:scope-block", args: "task=<Step 2 id or none> plan=none")` - built once here and reused by every later dispatch of this run (rebuilt per the skill's `## Reuse` rule). Every `{scope_block: <audience>}` slot below renders its output plus that audience's line. It asks nothing.
 
 ## Step 4: Codebase Exploration
 
-Gather project context:
-
-```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
-cat "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null | head -200
-```
+Project context: the project's `CLAUDE.md` is already in your context. Where an agent prompt below has `{CLAUDE.md summary}`, write the stack, the conventions and the rules that bear on this feature - the agents do not load that file.
 
 ### --fast: exploration without one-shot agents
 
@@ -170,10 +171,7 @@ Based on the **feature goal**, **user clarifications**, **project size**, and **
 
 **Guidelines for choosing focus areas:**
 - Each explorer should have a clear, non-overlapping focus
-- Small isolated feature -> 1-2 explorers (e.g., "map existing auth code", "map test patterns")
-- Cross-cutting feature -> 3-5 explorers (e.g., one per module/layer it touches)
-- Large-scale refactor or unclear scope -> 5-10 explorers (one per area of concern)
-- Subagents have a separate rate limit - prefer more exploration when uncertain
+- One explorer per area that can be mapped on its own; a small isolated feature usually needs one
 
 **Confirmation gate:** If planning to launch more than 10 explorers: `{LETS_GATES}` is `strict` -> the question below; otherwise (missing reads as `standard`) -> print `Launching {N} explorers` and launch all.
 
@@ -207,7 +205,6 @@ Explorers: {N}
 2. {focus area 2} - {what this explorer will map}
 ...
 
-> Subagents have a separate rate limit - no cost to your conversation.
 
 Launching...
 ```
@@ -220,7 +217,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text
 
 Open the run: `Skill(skill: "lets:agent-report", args: "op=open command=plan task={task-id} names=explorer-1,...,explorer-N")` (task omitted when none). Each explorer prompt starts with its `REPORT_FILE:` line.
 
-**CRITICAL: Launch ALL explorer agents in a SINGLE message with multiple Task tool calls.**
+Launch ALL explorer agents in a SINGLE message with multiple Task tool calls.
 
 For each focus area, launch one explorer:
 
@@ -234,8 +231,7 @@ Task(
 FEATURE GOAL: {feature goal from Step 1}
 USER CLARIFICATIONS: {answers from Step 3}
 
-TASK CONTEXT:
-{task title and description from the tracker, if available}
+{scope_block: advise}
 
 YOUR FOCUS:
 {specific bullets tailored to this focus area}
@@ -384,6 +380,7 @@ PROJECT CONTEXT:
 
 FEATURE GOAL: {goal}
 USER CLARIFICATIONS: {answers from Step 3}
+{scope_block: build}
 APPROACH TO DEVELOP: {approach description from Step 5, including any user input from discussion}
 
 CODEBASE MAP:
@@ -414,11 +411,14 @@ OUTPUT:
 ### Trade-offs
 - Pro: {advantages}
 - Con: {limitations}
-- Risk: {what could go wrong}"
+- Risk: {what could go wrong}
+
+### Scope proposals
+{what this approach would add beyond the scope, each with its size; none -> \"none\"}"
 )
 ```
 
-**CRITICAL: Launch ALL architect agents in a SINGLE message with multiple Task tool calls.**
+Launch ALL architect agents in a SINGLE message with multiple Task tool calls.
 
 **If any architect fails:** Note which approach failed. If 2+ remain, continue. If only 1 remains, present it and ask user if they want to re-run the failed one or proceed.
 
@@ -443,6 +443,8 @@ After all architects return, present results.
 - Files: {N} create, {M} modify
 - Key trade-off: {main pro vs con}
 ```
+
+Each design's `### Scope proposals` are listed under its summary, separately from its trade-offs, with their sizes - the owner decides them, never the architecture.
 
 Then one paragraph (core `### Response Footer`, Act): how it works now, each approach's consequence, the recommendation - its option first, `(Recommended)` in the label.
 
@@ -495,7 +497,7 @@ AskUserQuestion(
 
 ### --fast / Self-evaluation: evaluation without one-shot experts
 
-**If `--fast` is set, OR the user picks "Self-evaluation" at the Expert Selection checkpoint below:** no one-shot expert. In a team worktree `--fast` dispatches no one-shot agent, but the team's members take part: the Codebase Map from the explorer route, the designs from the architect route, the evaluation from the roster's domain roles - each through `op=route ... fallback=inline` (a member may be spawned on first need); outside a team worktree, or with `--solo`, it stays orchestrator-only. In a team worktree with roster domain roles (not `--solo`) route them first - `Skill(skill: "lets:member-run", args: "op=route command=plan roles=<the roster's domain roles, bare> fallback=inline")`, announced `<roles> join from the team` (`protocol/agents.md` `## Team mode` item 8) - one item each, collected as **Checkpoint: Evaluation Results** says; the lead's self-evaluation below sits beside their reports. (`--fast` skips the Suggest Experts / Expert Selection / Dispatch steps entirely; the gate option lands here as the chosen answer.) Self-evaluate the chosen architecture from project context: name the real risks, the proportionality concerns (overengineering / underspec), and the trade-offs. Present them in the same `## Expert Evaluation` shape (a short list of findings + a Risks & Suggestions list), then add:
+**If `--fast` is set, OR the user picks "Self-evaluation" at the Expert Selection checkpoint below:** no one-shot expert. In a team worktree `--fast` dispatches no one-shot agent, but the team's members take part: the Codebase Map from the explorer route, the designs from the architect route, the evaluation from the roster's domain roles - each through `op=route ... fallback=inline` (a member may be spawned on first need); outside a team worktree, or with `--solo`, it stays orchestrator-only. In a team worktree with roster domain roles (not `--solo`) route them first - `Skill(skill: "lets:member-run", args: "op=route command=plan roles=<the roster's domain roles, bare> fallback=inline")`, announced `<roles> join from the team` (`protocol/agents.md` `## Team mode` item 8) - one item each, collected as **Checkpoint: Evaluation Results** says; the lead's self-evaluation below sits beside their reports. (`--fast` skips the Suggest Experts / Expert Selection / Dispatch steps entirely; the gate option lands here as the chosen answer.) Self-evaluate the chosen architecture from project context: name the real risks, the proportionality concerns (overengineering / underspec), and the trade-offs. Present them in the same `## Expert Evaluation` shape (a short list of findings + the same two lists: Risks (defects) and Scope proposals), then add:
 
 > *This evaluation skipped the expert agents. For a second opinion before executing, run `/lets:opinion` or `/lets:review --plan` after the plan is saved.*
 
@@ -554,7 +556,7 @@ AskUserQuestion(
 
 Name the experts' report files first: `Skill(skill: "lets:agent-report", args: "op=add dir={REPORT_DIR} names={comma-separated agent short names}")` when this run already has a `REPORT_DIR`, else `op=open command=plan task={task-id} names=...`. Each prompt carries its `REPORT_FILE:` line right after `ultrathink`.
 
-**CRITICAL: Launch ALL selected agents in a SINGLE message.**
+Launch ALL selected agents in a SINGLE message.
 
 For each expert:
 
@@ -570,6 +572,7 @@ MODE: plan
 Evaluate an architecture design for a feature.
 
 FEATURE GOAL: {goal}
+{scope_block: judge}
 
 CHOSEN ARCHITECTURE:
 {full architect output for chosen approach}
@@ -593,11 +596,14 @@ After all experts respond, present findings:
 **{Expert 1}:** {verdict} - {key point}
 **{Expert 2}:** {verdict} - {key point}
 
-### Risks & Suggestions
+### Risks (defects; a `recurring cause` first - `skills/scope-block/SKILL.md` `## Finding classes and READY`)
 {consolidated list of actionable items from all experts}
+
+### Scope proposals (the owner decides - REQUIRED first with its consequence; RECOMMENDED one line with its size)
+{consolidated; none -> "none"}
 ```
 
-Then (add the "Ask orchestrator" option per the Orchestrator offer protocol - Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer):
+Then: `{LETS_GATES}` is `strict`, or the evaluation left an open defect or a REQUIRED scope proposal -> the card below. Otherwise the evaluation is clean: print `Evaluation clean - generating the plan` and proceed as **Generate plan**. The card (add the "Ask orchestrator" option per the Orchestrator offer protocol - Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer):
 
 Ask: input
 ```
@@ -608,7 +614,7 @@ AskUserQuestion(
     options: [
       { label: "Discuss", description: "Explore trade-offs, challenge assumptions, probe deeper" },
       { label: "Generate plan", description: "Architecture approved, write the implementation plan" },
-      { label: "Adjust architecture", description: "Incorporate expert feedback first" },
+      { label: "Adjust architecture", description: "Fix the defects; scope proposals only on your word" },
       { label: "Ask orchestrator", description: "Stay at this gate; /lets:orc ask with the evaluation's top risks" }  /* only per Orchestrator offer */
     ],
     multiSelect: false
@@ -619,7 +625,7 @@ AskUserQuestion(
 **Handle response:**
 - **Discuss** -> proceed to Step 8 (Interactive Exploration)
 - **Generate plan** -> skip to Step 9 (Plan Generation)
-- **Adjust architecture** -> discuss changes, update architecture, ask again
+- **Adjust architecture** -> discuss changes, update architecture, ask again; a scope proposal enters the architecture only when the owner named it
 - **Ask orchestrator** -> `Skill(skill: "lets:orc", args: "verb=ask footer=none text=Planning {goal}. The evaluation raised: {top risks}. Adjust the architecture or go to the plan?")`. After the reply is relayed, show this gate again without that option - the user picks.
 - **Other** (free text) -> treat as adjustment request
 
@@ -629,49 +635,9 @@ Deep-dive discussion to stress-test the architecture before committing to a plan
 
 **This step is opt-in** - user chooses "Discuss" after evaluation. For simple tasks users skip straight to plan generation.
 
-### How It Works
+### How it works
 
-This is a **conversation, not a checklist**. One question or insight at a time, building on user's responses.
-
-### Start with Insights
-
-Open with 2-3 insights derived from exploration + evaluation. Format:
-
-```
-## Let's explore this deeper
-
-**Insight:** {non-obvious implication from the architecture or expert feedback}
-
-**Insight:** {connection the user might not have considered - "X already almost exists because Y"}
-
-**Question:** {probing question that challenges an assumption or surfaces a trade-off}
-```
-
-### Conversation Loop
-
-After each user response:
-
-1. **Acknowledge** - brief, no fluff ("Good point." / "That changes things.")
-2. **Build** - add an insight or connection based on their answer
-3. **Probe** - ask the next question that goes deeper or shifts angle
-
-### Question Types to Draw From
-
-- **Assumption challenges:** "You're assuming X - what if Y instead?"
-- **Edge case probes:** "What happens when Z?"
-- **Trade-off surfacing:** "This gives you A but costs B - is that worth it?"
-- **Scope questions:** "Do you actually need X, or is Y enough for now?"
-- **Integration risks:** "How does this interact with {existing thing from exploration}?"
-- **Future-proofing:** "If requirements change to include X, does this design bend or break?"
-- **User perspective:** "From the end user's view, what changes?"
-
-### What Makes Good Insights
-
-- Connect dots between exploration findings and user's goals
-- Surface things that "almost exist" in the codebase
-- Flag where the architecture diverges from existing patterns (and whether that's intentional)
-- Note when expert feedback contradicts each other
-- Highlight decisions that are easy to change now but expensive later
+Discuss the design with the user. Bring up what they may not have seen: parts that almost exist in the codebase, places where the design departs from existing patterns, contradictions between experts, and decisions that are cheap now and expensive later. Ask only when the answer would change the plan. When the open points are settled, move on.
 
 ### Exit Condition
 
@@ -728,10 +694,10 @@ Write a detailed implementation plan for the chosen architecture.
 
 **Task:** {task-id}
 **Date:** {YYYY-MM-DD}
-**Goal:** {one sentence}
+**Goal:** {what is asked, 1-3 sentences - from the task description, every comment that changes what is asked (the rule of scope-block `## Inputs` item 5: never a progress note, commit / PR record or review note; the newer one wins) and the Step 3 answers; every later review judges against this line}
 **Approach:** {chosen option name and summary}
 
-> **STOP - THIS PLAN IS NOT A GO.** Execute it ONLY through `/lets:execute` (its own approval gate - plan mode inline, or the Start gate of a delegated run - is the only code-write approval). NEVER implement this plan directly. "ok" / "approved" / a review verdict on this document is NOT a request to write code.
+> **STOP - THIS PLAN IS NOT A GO.** Execute it ONLY through `/lets:execute` (the typed command - or a delegated run's Start gate - is the only code-write approval). NEVER implement this plan directly. "ok" / "approved" / a review verdict on this document is NOT a request to write code.
 
 ---
 
@@ -741,10 +707,12 @@ Write a detailed implementation plan for the chosen architecture.
 {condensed from Step 4 - only parts relevant to chosen approach}
 
 ### Key Decisions
+- Working mode: {the owner's words, or "default"}
 - {decision 1}: {rationale}
 - {decision 2}: {rationale}
 
 ### Non-Goals (out of scope)
+- Owner limits (hard): {the owner's words, or "none stated"}
 - {thing 1}
 - {thing 2}
 
@@ -776,12 +744,12 @@ READ FIRST: {plan section name} - a delegated brief carries only Key Decisions, 
 ...
 
 **Verify:**
-Run: `{verification command}` - one check per command; never `cmd && check; test $? -eq 1`, which passes when `cmd` itself fails
+Run: `{verification command}` - one check per command, and one batched run of this task's tests (e.g. one `go test -run 'A|B|C'`, not one run per test); never `cmd && check; test $? -eq 1`, which passes when `cmd` itself fails
 Expected: {what output looks like}
 
 **Commit:**
 git add {specific files}
-git commit -m "{type}: {message}"
+git commit -m "{subject in the project's commit convention, default `{type}({task-id}): {message}`}" -m "Task: {task-id}"
 
 ---
 
@@ -826,6 +794,12 @@ Before saving, verify the plan passes these gates:
 - The STOP banner (`THIS PLAN IS NOT A GO`) is the first thing after the title block and the REMINDER footer is the last line - a plan without them is not finished
 - No Verify masks a failure: each check is its own command with its own Expected - `cmd && git grep -q X; test $? -eq 1` passes when `cmd` fails
 - A task that depends on any prose section other than Key Decisions and Non-Goals opens with `READ FIRST: <section>` - `/lets:execute`'s delegated brief carries only those two sections and the task itself
+- Every file a step names is in that task's **Files:** list; task order respects dependencies (no task uses what a later task creates); sample code agrees with its Verify (the command exercises the code shown and Expected matches it); a global config change names the tests it touches.
+- Verify cost: per task one batched run of its tests; planted red/green defects only on `Risk: high` tasks, as few as prove the point.
+- Non-Goals fit in 8 bullets - they ride every agent prompt through the SCOPE block.
+
+> **Keep in sync:** the first three bullets above also live in `skills/plan-workflow/plan.workflow.js` (`planPrompt`, and `planCheckPrompt`'s `[Feasibility]` for the first) and `commands/check.md` `--plan` `[Feasibility]` (the first).
+
 - More than one PR -> a `## Delivery` section shows the calendar cost of sequential reviews, whether each later part is blocked by the previous MERGE or only needs a rebase, and keeps one PR with per-task commits as the default unless a merge dependency is real
 
 ## Step 10: Save & Output
@@ -887,7 +861,7 @@ Want a clean context before executing? Run `/clear` then `/lets:execute` - the t
 
 - **THE PLAN IS THE END OF THIS COMMAND.** After the Plan Ready output, STOP. The next user message - "ok", "approved", "+", a question, an edit request - is about the document, never a go for code. Edit the plan if asked; answer questions; otherwise reply "Plan accepted - run `/lets:execute` when ready." Applies identically to `--fast`.
 - **NEVER write code** outside the plan document in `.lets/plans/`
-- **NEVER skip clarifying questions** (Step 3) - vague input produces vague plans, in fast mode too
+- Step 3 applies in fast mode too: ask what only the owner can answer, or state the assumed scope
 - A phase transition that chooses between options asks; a pure Proceed? asks only at `strict`
 - **NEVER hardcode approach names** like "Minimal/Maximal/Pragmatic" - derive from exploration context
 - **ALL parallel agents in a SINGLE message** - never sequential when parallel is possible

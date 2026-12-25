@@ -7,17 +7,13 @@ description: This skill should be used when committing code changes - "commit", 
 
 Standardized commit flow that enforces the project's commit convention (default conventional format), tracker task linking, and the gate level (`LETS_GATES`): at `strict` a commit asks first; at `standard` / `minimal` it runs and is reported (a commit that adds a new file nobody named still asks).
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
-
-## Why This Exists
-
-Direct `git commit` skips task linking, format enforcement, and the level's approval gate. This skill ensures every commit follows conventions whether invoked via `/lets:commit` or implicit "закоміть".
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## Arguments
 
 Three values are grants of the core `## Gates` Grants list - each pre-answers Step 4's commit question, and only when the named step passes it after the owner's own answer:
 
-- `approved=run` (optional) - the `run` grant. Passed ONLY by an inline `/lets:execute` run in straight-through or auto mode (the Step 4.5 pick, `--straight` or `--auto`, after the plan-mode approval or the fallback's "Start implementing?" yes) at a plan commit point. It also carries the `plan-files` narrowing below.
+- `approved=run` (optional) - the `run` grant. Passed ONLY by an inline `/lets:execute` run in straight-through or auto mode (the Step 4.5 pick, `--straight` or `--auto` - the typed command is the approval) at a plan commit point. It also carries the `plan-files` narrowing below.
 - `approved=review-accept` (optional) - passed ONLY by `/lets:execute` Step 5-D.5, right after the user picked Accept for this exact chunk, OR when the run's recorded gate policy (the owner's Start pick of `high-only` / `at-end`) accepts this chunk through the team check, OR for the lead's commit of an isolated pipelined chunk under the recorded `commit_policy: pipelined` Start pick. Step 4 then shows the summary and skips its question; every other step runs unchanged.
 - `approved=review-loop` (optional) - the `review-loop` grant. Passed ONLY by `/lets:review-round` on the task's own PR while its `## Review-loop grant` lookup found the grant live.
 
@@ -96,7 +92,7 @@ Handle response:
 
 ### Step 5: Stage (context-aware) & Commit
 
-**NEVER `git add -A` or `git add .`** — they sweep in unrelated changes, untracked cruft, or secrets (`.env`, keys), and clobber a curated staged set. Stage only the reviewed files (see `.claude/rules/git.md`).
+**NEVER `git add -A` or `git add .`** — they sweep in unrelated changes, untracked cruft, or secrets (`.env`, keys), and clobber a curated staged set. Stage only the reviewed files.
 
 Already-staged set wins — if the orchestrator curated files (here or in Step 3), commit exactly those:
 
@@ -118,7 +114,6 @@ git status  # Verify the staged set is exactly what you intend
 git commit -m "<subject - the project's convention, else <type>($TASK_ID): <description>>
 
 Task: $TASK_ID"
-git status  # Verify clean
 ```
 
 If no active task detected: drop BOTH the task scope (whatever shape the convention gives it) AND the `Task:` footer:
@@ -157,7 +152,7 @@ feat(lets-abc): Add user authentication with JWT
 
 Task: lets-abc
 
-fix(proj-def): Resolve null pointer in PaymentService
+fix(proj-def): Resolve null pointer in billing
 
 Task: proj-def
 ```
@@ -187,7 +182,7 @@ If active task detected, compare what was committed against the task scope:
 show task=<task-id>   # returns {id,title,status,url,description}
 ```
 
-Brief assessment (2-3 lines max):
+Brief assessment:
 
 ```
 ## Task Progress
@@ -202,7 +197,7 @@ Remaining: {what's left from task description, or "nothing - task scope complete
 ## Rules
 
 - Step 4 runs in one order: a new file nobody named asks at every level (`commit-new-file`); then the commit asks only at `strict`, unless a grant (`approved=run`, `approved=review-accept`, `approved=review-loop`) pre-answers it. Never a push.
-- **ALWAYS** run `git status` before and after commit
+- **ALWAYS** run `git status` before the commit
 - Keep subject line under 50 chars (unless the project's convention sets its own limit)
 - Use imperative mood ("Add" not "Added")
 - Body explains WHY, diff shows WHAT
@@ -241,8 +236,3 @@ Remaining: {brief list}
 ```
 
 `/lets:end` is for session end, not commit-pause. After a partial commit the next moves are reviewing (`/lets:check`) or recording context (`/lets:note`); session-end fires explicitly later via `/lets:done` (when scope is complete) or when the user runs `/lets:end`.
-
-## Integration
-
-User-facing skill. Auto-triggers on "commit", "закоміть". Also invoked explicitly via `/lets:commit`.
-See: `grep -r "commit skill" commands/` for command references.

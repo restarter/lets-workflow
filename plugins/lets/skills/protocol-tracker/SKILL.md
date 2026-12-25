@@ -1,6 +1,6 @@
 ---
 name: protocol-tracker
-description: Internal skill for commands. The tracker verb-resolution protocol - how a lets-tracker block resolves through the active adapter, the neutral read shape, body crossing, degradation, preflight and trust. Loaded by a command or skill right before its first tracker verb. Do not trigger on user conversation.
+description: Internal skill for commands. How a lets-tracker block resolves through the active adapter. Do not trigger on user conversation.
 user-invocable: false
 ---
 
@@ -12,11 +12,10 @@ Load this before the first step that runs a ` ```lets-tracker ` block, unless it
 
 `LETS_TRACKER` (LETS Config; default `beads`) names the adapter.
 
-| found (check with Bash `ls`, not Glob) | do |
+| adapter | do |
 |---|---|
-| `.claude/lets/tracker-{LETS_TRACKER}.md` exists | Read it; also Read `.claude/lets/tracker-{LETS_TRACKER}.board.md` when present (user-owned board profile, overrides per key) |
-| otherwise | the adapter is the auto-loaded `.claude/rules/tracker-{LETS_TRACKER}.md` copy (and its `.board.md`) already in your context - do NOT Read it again |
-| `beads` or unset | resolve via `tracker-beads.md` - its bindings are the same `bd ...` calls LETS always ran (table-driven, golden-pinned) |
+| any | the auto-loaded `.claude/rules/tracker-{LETS_TRACKER}.md` copy, already in your context - do NOT Read it again; its `.board.md`, when present, is the user-owned board profile and overrides per key |
+| `beads` or unset | resolve via `tracker-beads.md` |
 | a non-beads adapter whose file IS loaded | resolve via its file (e.g. an `mcp__*` tool); translate native <-> neutral statuses so surrounding logic stays adapter-agnostic |
 | a non-beads adapter named, NO file loaded (plugin upgraded, `/lets:init` / `/lets:update` not re-run) | behave as `none`: do NOT run `bd` (wrong store), tell the user the tracker is not installed, nudge `/lets:update` |
 
@@ -73,5 +72,5 @@ An adapter file is trusted instruction; its binding cells EXECUTE as written. In
 
 | topic | rule |
 |---|---|
-| create | through the `create-task` skill (auto-triggers on "create task", "new task", "bd create" and variations); it enforces the required fields (`title`, `type`, `priority`, `description`, `labels`) and discovers project labels dynamically (on beads: the `bd create` flags; hash-based ids, collision-free in a multi-user setup) |
+| create | through the `create-task` skill (auto-triggers on "create task", "new task", "bd create" and variations); it enforces the fields the adapter's `create` declares in `accepts:` and discovers project labels dynamically (on beads: the `bd create` flags; hash-based ids, collision-free in a multi-user setup) |
 | dependencies (where the tracker supports them) | the dependency link (beads: `bd dep add`) sparingly - only when task B literally cannot start without task A done. Test: "can someone start this task right now without the other?" yes -> no dep. Most tasks are independent - do not over-link |

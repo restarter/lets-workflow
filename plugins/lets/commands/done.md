@@ -9,11 +9,9 @@ Complete the current task. Document work, create PR or merge locally, close in t
 
 **This is NOT session end.** Use `/lets:end` to end a session. `/lets:done` finishes a TASK. **`--end`** (its only argument) finishes the task, then runs `/lets:end` in place of Step 9's Next step question (Step 9 **`--end`**); every gate before that asks as written. When this run stops - before Step 9 (Cancel, Fix first, Keep working, a STOP, a HARD-FAIL), or at a Step 9 **Merge & close** whose merge does not reach `MERGED` (queued, failed) - `/lets:end` does not run, and the run's last line is `--end skipped: done stopped at <where>`.
 
-> **Convention used in this file (per CLAUDE.md "Naming Convention: LETS_*"):**
-> - `{LETS_FOO}` placeholder inside ` ```bash ` snippets AND AskUserQuestion strings - the orchestrator substitutes the literal value before running / before the tool call. Required because Bash tool calls are fresh shells (`$LETS_FOO` unset) and AskUserQuestion renders strings literally.
-> - `$LETS_FOO` in prose and section headings only - read-only reference to the LETS Config inject. Do NOT use `$LETS_FOO` in bash blocks or AskUserQuestion strings - it silently produces wrong commands or a literal `$LETS_FOO` in the rendered question.
+> **Convention:** `{LETS_FOO}` inside ```bash snippets AND AskUserQuestion strings is substituted by the orchestrator before the call (a Bash call is a fresh shell, so `$LETS_FOO` is unset there); `$LETS_FOO` only in prose and headings.
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## Step 1: Active Task Detection
 
@@ -88,7 +86,7 @@ A PR **holds HEAD** when its head is HEAD (an abbreviated hash: a prefix of HEAD
 | Forge CLI | Then |
 |---|---|
 | `gh` / `bbb` not installed, or `gh` not logged in | No lookup - continue. Nothing can open a PR without it; Step 8's own check offers local merge or cancel. |
-| A lookup that ran and failed, came back incomplete or unreadable, or cannot tell a PR's source repository - or origin's push URL does not parse into owner/name, or origin has more than one push URL | **STOP before any push:** "Could not get every PR of this branch from {GitHub / Bitbucket} - nothing pushed. Fix the lookup and re-run `/lets:done`." A failed lookup never reads as "no PR" - that is how the duplicate PR happened. |
+| A lookup that ran and failed, came back incomplete or unreadable, or cannot tell a PR's source repository - or origin's push URL does not parse into owner/name, or origin has more than one push URL | **STOP before any push:** "Could not get every PR of this branch from {GitHub / Bitbucket} - nothing pushed. Fix the lookup and re-run `/lets:done`." A failed lookup never reads as "no PR". |
 | Answered, complete | The decision table below. |
 
 Decision over the PRs the lookup kept - first matching row wins, so an open PR always wins. Carry the outcome, the PR number and its URL to Steps 5, 6, 8 and 9:
@@ -110,7 +108,7 @@ Decision over the PRs the lookup kept - first matching row wins, so an open PR a
 show task=<task-id>   # returns {id,title,status,url,description}; read description - plus any field the adapter's `show` declares (beads: `type`) - to verify scope
 ```
 
-**Newer comments first.** Read the task's comments (`comment-list`) posted after its latest plan file (`.lets/plans/*-<task-id>-plan*.md`, by the date in its name; no plan -> after the date of the task-state `start:` commit). List each one that changes scope or the plan in one line, `{date} {author}: {gist}`, before the checklist - an owner decision posted mid-run overrides the plan, and a requirement it adds is checked like any other. None -> nothing printed.
+**Newer comments first.** Read the task's comments (`comment-list`) posted after its latest plan file (`.lets/plans/*-<task-id>-plan*.md`, by the date in its name - the newest one whose `**Task:**` line names this task, or that has no such line and is this task's by its content; no plan -> after the date of the task-state `start:` commit). List each one that changes scope or the plan in one line, `{date} {author}: {gist}`, before the checklist - an owner decision posted mid-run overrides the plan, and a requirement it adds is checked like any other. None -> nothing printed.
 
 ```lets-tracker
 comment-list task=<task-id>   # every comment with its date and author; only those newer than the plan file (or the start: commit) are read here
@@ -167,9 +165,9 @@ AskUserQuestion(
 
 ## Step 4: Collect Commits
 
-Use `$LETS_MERGE_BRANCH` from LETS Config. Fallback: `git symbolic-ref refs/remotes/origin/HEAD --short 2>/dev/null || echo main`
+Use `$LETS_MERGE_BRANCH` from LETS Config.
 
-**Guard:** if `$LETS_MERGE_BRANCH` is unset or empty, STOP with error: "LETS_MERGE_BRANCH is not configured. Edit `.lets/.env` or run `/lets:init`. Refusing to proceed - empty value would cause `git checkout` no-op and merge into wrong branch." Do NOT use the fallback for merge/checkout operations - the fallback is for context only (showing the diff against a reasonable base). Merge target must be explicit.
+**Guard:** if `$LETS_MERGE_BRANCH` is unset or empty, STOP with error: "LETS_MERGE_BRANCH is not configured. Edit `.lets/.env` or run `/lets:init`. Refusing to proceed - empty value would cause `git checkout` no-op and merge into wrong branch." Never guess a merge target.
 
 **Lower bound = the task's `start:` boundary** (from `.task-<slug>`), uniform across trunk and feature branches. On the merge-branch `{LETS_MERGE_BRANCH}..HEAD` is empty (HEAD IS the merge-branch), so the recorded `start:` is the only valid bound there; on a feature/worktree branch a missing `start:` falls back to the merge-base diff.
 
@@ -248,7 +246,7 @@ test -f "$LETS_PROJECT_ROOT/CHANGELOG.md" && echo "has-changelog" || echo "no-ch
 **If `has-changelog` but the task is pure infra / tests / internal refactor** (no user-visible change to commands, skills, agents, rules, CLI, or README): say so briefly and proceed to Step 6.
 
 **Otherwise** — draft a one-line entry from the task title + commit subjects, pick the right Keep-a-Changelog section (`Added` / `Changed` / `Fixed` / `Removed`), and prepare to insert it under `[Unreleased]` following the file's existing conventions (section headers, task-id link style). Then by level:
-- `{LETS_GATES}` is `standard` or `minimal` (or missing) -> no question: write the drafted entry under `[Unreleased]`, commit it via `/lets:commit` (`docs(<task-id>): update CHANGELOG`), print the entry, and proceed to Step 6.
+- `{LETS_GATES}` is `standard` or `minimal` -> no question: write the drafted entry under `[Unreleased]`, commit it via `/lets:commit` (`docs(<task-id>): update CHANGELOG`), print the entry, and proceed to Step 6.
 - `{LETS_GATES}` is `strict` -> Ask: gate confirm - **AskUserQuestion**:
 
 Ask: gate confirm
@@ -274,7 +272,7 @@ AskUserQuestion(
 
 ## Step 6: Confirm with User
 
-**By level.** `{LETS_GATES}` is `standard` or `minimal` (or missing) -> github / bitbucket: no question - the typed `/lets:done` is the approval for the push + PR. Print one line naming what happens next - `Pushing {branch} and opening a PR to {LETS_MERGE_BRANCH}` (`fresh`), `Pushing new commits to PR #{number}` (`open`), `Closing the task - PR #{number} is already merged` (`shipped`) - and proceed to Step 7. Trunk-mode and local merge put commits into `{LETS_MERGE_BRANCH}`, so their card below is the Merge question and asks at every level (`merge` in the core `## Gates` table). `{LETS_GATES}` is `strict` -> the cards below.
+**By level.** `{LETS_GATES}` is `standard` or `minimal` -> github / bitbucket: no question - the typed `/lets:done` is the approval for the push + PR. Print one line naming what happens next - `Pushing {branch} and opening a PR to {LETS_MERGE_BRANCH}` (`fresh`), `Pushing new commits to PR #{number}` (`open`), `Closing the task - PR #{number} is already merged` (`shipped`) - and proceed to Step 7. Trunk-mode and local merge put commits into `{LETS_MERGE_BRANCH}`, so their card below is the Merge question and asks at every level (`merge` in the core `## Gates` table). `{LETS_GATES}` is `strict` -> the cards below.
 
 Show what will happen based on `$LETS_PR_FLOW` from LETS Config:
 
@@ -362,11 +360,7 @@ Next steps: Step 9 (cards at `strict`, a Nav box otherwise).
 
 ## Step 7: Document in the Tracker
 
-Add completion comment to the task. **MANDATORY:** the `Claude session: $CLAUDE_CODE_SESSION_ID` line MUST appear in the comment between `## Completed` and `### Commits` — don't drop it. `$CLAUDE_CODE_SESSION_ID` is the Bash subprocess env var Claude Code injects (see CLAUDE.md → "Claude Code session identity"); bash expands it inside the heredoc at runtime (the body is written to a temp file, submitted via the `comment-add` verb's `body-file=`), so the tracker receives the literal session UUID. No pre-assignment / template substitution needed.
-
-**Self-contained bash** — computes `RANGE` locally so the comment body is correct regardless of whether Step 4's `START` is still in scope (each Bash tool call is a fresh shell — no cross-Step env). Range from the task's `start:` boundary (uniform, with the same ancestry guard as Step 4); falls back to `$LETS_MERGE_BRANCH..HEAD` on a feature/worktree branch when no `start:` is recorded (on trunk Step 4 already aborted if it was empty). Git operations use bash `$(...)` substitution; only the narrative fields stay as orchestrator-filled `{...}` templates.
-
-The bash block computes the body to a temp file; the `comment-add` verb then submits it via `body-file=` (`lets:protocol-tracker` "Bodies" - no multi-line value crosses into the block; the orchestrator fills the `{...}` narrative fields before running):
+Add the completion comment to the task: the block below computes the comment body into a temp file and the `comment-add` verb submits it via `body-file=` (`lets:protocol-tracker` "Bodies"; the orchestrator writes the narrative parts through a quoted heredoc). `RANGE` is recomputed here because each Bash call is a fresh shell; it runs from the task's `start:` boundary and falls back to `$LETS_MERGE_BRANCH..HEAD` when none is recorded.
 
 ```bash
 LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
@@ -380,23 +374,21 @@ else
   RANGE="{LETS_MERGE_BRANCH}..HEAD"
 fi
 mkdir -p "$LETS_PROJECT_ROOT/.lets/cache"
-cat > "$LETS_PROJECT_ROOT/.lets/cache/comment-<task-id>.md" <<EOF
-## Completed $(date +%Y-%m-%d)
-
-Claude session: $CLAUDE_CODE_SESSION_ID
-
-### Commits
-$(git log $RANGE --oneline)
-
-### Summary
+BODY="$LETS_PROJECT_ROOT/.lets/cache/comment-<task-id>.md"
+{
+  printf '## Completed %s\n\nClaude session: %s\n\n### Commits\n' "$(date +%Y-%m-%d)" "$CLAUDE_CODE_SESSION_ID"
+  git log $RANGE --oneline
+  printf '\n### Summary\n'
+} > "$BODY"
+cat >> "$BODY" <<'EOF'
 {1-2 sentence overview of what was done}
 
 ### Key decisions
 - {any important choices made during this task}
 
 ### Files changed
-$(git diff --stat $RANGE)
 EOF
+git diff --stat $RANGE >> "$BODY"
 ```
 
 ```lets-tracker
@@ -405,7 +397,7 @@ comment-add task=<task-id> body-file=.lets/cache/comment-<task-id>.md
 
 ### Team worktree: promote to Standing knowledge
 
-Only when `lets worktree info --json` reports a `team`; otherwise skip this subsection. Before the close in Step 8, list the candidate facts - from the team file's `## 8. Decisions` and this task's notes and comments - that a future task of this team should know. A candidate `## 9. Standing knowledge` already holds - one `/lets:note --team` wrote mid-task - is skipped, not promoted again. It also proposes this task's close-out entry for `## 8. Decisions` (the team file's `## 10. Close-out`): `- {YYYY-MM-DD} - close-out {task-id}: worked {..}; hurt {..}; LETS idea {..}`. `{LETS_GATES}` is `standard` or `minimal` (or missing) -> no card: the close-out entry first, as `Proposed for .lets/teams/{callsign}.md ## 8: - {YYYY-MM-DD} - close-out {task-id}: worked {..}; hurt {..}; LETS idea {..}`, then the facts: the strongest (at most 3) are proposed, never written - one line each, `Proposed for .lets/teams/{callsign}.md ## 9: - {YYYY-MM-DD} ({task-id}) - {fact} - {why}` (core `## Discovery Logging`); the lead appends the ones the owner's reply accepts; no candidate fact -> only the close-out line. `{LETS_GATES}` is `strict` -> one separate question - at most 3 candidates: the close-out entry as the first option, then at most 2 candidate facts (more -> the 2 strongest, the rest named in the question text) and a last "None" option:
+Only when `lets worktree info --json` reports a `team`; otherwise skip this subsection. Before the close in Step 8, list the candidate facts - from the team file's `## 8. Decisions` and this task's notes and comments - that a future task of this team should know. A candidate `## 9. Standing knowledge` already holds - one `/lets:note --team` wrote mid-task - is skipped, not promoted again. It also proposes this task's close-out entry for `## 8. Decisions` (the team file's `## 10. Close-out`): `- {YYYY-MM-DD} - close-out {task-id}: worked {..}; hurt {..}; LETS idea {..}`. `{LETS_GATES}` is `standard` or `minimal` -> no card: the close-out entry first, as `Proposed for .lets/teams/{callsign}.md ## 8: - {YYYY-MM-DD} - close-out {task-id}: worked {..}; hurt {..}; LETS idea {..}`, then the facts: the strongest (at most 3) are proposed, never written - one line each, `Proposed for .lets/teams/{callsign}.md ## 9: - {YYYY-MM-DD} ({task-id}) - {fact} - {why}` (core `## Discovery Logging`); the lead appends the ones the owner's reply accepts; no candidate fact -> only the close-out line. `{LETS_GATES}` is `strict` -> one separate question - at most 3 candidates: the close-out entry as the first option, then at most 2 candidate facts (more -> the 2 strongest, the rest named in the question text) and a last "None" option:
 
 Ask: gate confirm
 ```
@@ -552,7 +544,8 @@ AskUserQuestion(
 git push -u origin <branch>
 
 # Create PR
-gh pr create --base "{LETS_MERGE_BRANCH}" --title "<type>: <task title>" --body "$(cat <<'EOF'
+# Title in single quotes, a ' inside written '\'' - tracker text is never expanded by the shell
+gh pr create --base "{LETS_MERGE_BRANCH}" --title '<type>: <task title>' --body "$(cat <<'EOF'
 ## Summary
 {task description from the tracker}
 
@@ -568,7 +561,7 @@ EOF
 )"
 ```
 
-**Read back what was actually created (MANDATORY - never report a PR you have not looked at).** A URL from `gh pr create` proves the PR exists, not that it can be merged or even built: a PR born CONFLICTING gets no merge ref, `pull_request` workflows run against that ref, so **not one check ever starts** and `gh pr checks` answers "no checks reported" - indistinguishable from a repo with no CI. That state survived a full `/lets:done` and two more pushes before anyone noticed (lets-ufiam, PR #153).
+**Read back what was actually created (MANDATORY - never report a PR you have not looked at).** A URL from `gh pr create` proves the PR exists, not that it can be merged or even built: a PR born CONFLICTING gets no merge ref, `pull_request` workflows run against that ref, so **not one check ever starts** and `gh pr checks` answers "no checks reported" - indistinguishable from a repo with no CI.
 
 ```bash
 PR=<number from the create output, or the open PR's number from the guard>
@@ -649,10 +642,10 @@ Runs only after the owner answered Step 6's Merge question with **Finish** (or t
 Use `$LETS_MERGE_BRANCH` from LETS Config for target branch.
 
 ```bash
-git checkout {LETS_MERGE_BRANCH}
-git merge <branch>
-git branch -d <branch>
+git checkout {LETS_MERGE_BRANCH} && git merge <branch> && git branch -d <branch>
 ```
+
+The merge fails (conflicts) -> stop here with git's message: the merge is left in progress on {LETS_MERGE_BRANCH} - name `git merge --abort` (or resolve it) to the user; do not delete the branch and do not close the task.
 
 After merge - when Step 3 chose **PR only, keep open**, skip the `close` and say the task stays open (the merge was the user's pick; only the close is skipped):
 ```lets-tracker
@@ -711,11 +704,11 @@ Do NOT delete the branch or remove the worktree here - `/lets:worktree remove` h
 
 **Which PR.** In every "After PR" variant below, `#{number}` / `{PR URL}` is the PR Step 8 created - or, on the Existing-PR Guard's `open` outcome, the open PR it pushed to (the number the Step 8 re-check confirmed); never a second one. Its `PR:` line then reads `#{number} - {PR URL} (existing PR)`, and "Merge & close" merges that PR. On the `shipped` outcome there is no "After PR" variant: use the matching `### After local merge` one, and replace its `Merged to ...` and `Branch ... deleted` lines with `PR: #{number} - {PR URL} (already merged)` - this path merged and deleted nothing. When Step 3 chose "PR only, keep open", no close ran: its Task line reads `- kept open (PR only, keep open)` instead of a close status.
 
-**By level.** `{LETS_GATES}` is `strict` -> every variant's AskUserQuestion as written (Ask: input - the Next step cards below). Otherwise (missing reads as `standard`), the github variants first run "Merge by level" below, then:
-- **the task was closed** (trunk or a local merge WITHOUT **PR only, keep open**, or a PR merged by "Merge by level") -> the variant's status lines, then its remaining "Next step" options as a Nav box, never a card: `Next task?  /lets:start` where the variant offers Next task, `End?  /lets:end`, and in a worktree the line `/lets:worktree remove {name}` from the main repo. "Stay on branch" / "Stay here" / "Keep working" is the default and needs no line.
-- **the task is still open** (Bitbucket, **PR only, keep open** - trunk and local merge included -, the Merge question's **Not now**) -> the variant's "Next step" card as written, without "Merge & close": the task is still active and its handlers carry the checkout to the merge branch, so it stays a real choice.
+**By level.** `{LETS_GATES}` is `strict` -> every variant's AskUserQuestion as written (Ask: input - the Next step cards below). Otherwise, the github variants first run "Merge by level" below, then:
+- **the task was closed** (trunk or a local merge WITHOUT **PR only, keep open**, or a PR merged by "Merge by level") -> the variant's status lines, then its remaining "Next step" options as a Nav box, never a card: `Next task?  /lets:start` where the variant offers Next task (as an option, or as the `Next task: /lets:start` line under its card), `End?  /lets:end`, and in a worktree the line `/lets:worktree remove {name}` from the main repo. "Stay on branch" / "Stay here" / "Keep working" is the default and needs no line.
+- **the task is still open** (Bitbucket, **PR only, keep open** - trunk and local merge included -, the Merge question's **Not now**) -> the variant's status lines, then a Nav box, never a second card: `Watch?  /lets:review-round {number} --watch` where the PR stays open (a PR variant), `End?  /lets:end`. Staying put is the default and needs no line; the cards below, without "Merge & close", are shown at `strict` only.
 
-**PR watch (the PR stays open).** In every "After PR" variant, a **Stay on branch** / **Stay here** pick on the card shown while the PR stays open (the Merge question's **Not now**, **PR only, keep open**, Bitbucket, the `strict` card) arms the watch of `/lets:review-round` on PR #{number} as the turn's last action: Read `${CLAUDE_PLUGIN_ROOT}/commands/review-round.md` `## Watch` unless its text is in your current context, and run its **Arm** - arm only, no round now; its baseline is the ids **Comments first** read, and the comments it listed stay with `/lets:review-round {number}`. It wakes this session on a new comment or review, a failed or all-green check, a merge or a close; it merges, posts and closes nothing - the Merge question stays here. While it is armed, this command's questions go out as plain text (`## Watch` **Questions while armed**). Its one line says it lives with this session.
+**PR watch (the PR stays open).** In every "After PR" variant, the **Stay + watch PR #{number}** / **Stay here + watch PR #{number}** pick arms the watch of `/lets:review-round` on PR #{number} as the turn's last action: Read `${CLAUDE_PLUGIN_ROOT}/protocol/pr-watch.md` unless its text is in your current context, and run its **Arm** - arm only, no round now; its baseline is the ids **Comments first** read, and the comments it listed stay with `/lets:review-round {number}`. It wakes this session on a new comment or review, a failed or all-green check, a merge or a close; it merges, posts and closes nothing - the Merge question stays here. While it is armed, this command's questions go out as plain text (`protocol/pr-watch.md` **Questions while armed**). Its one line says it lives with this session. Plain **Stay on branch** / **Stay here** arm nothing, and neither do **Not now** or **PR only, keep open** by themselves.
 
 **`--end` (finish, then end the session).** With `--end`, every variant runs as written up to its "Next step" question - the Session record, its status lines, the Branch summary or Ping offer, and the Merge question of "Merge by level" (at `strict` too) - and a **Merge & close** answer runs the variant's handler, its branch switch and cleanup reminder included; a merge that does not reach `MERGED` stops the run there, with the skip line above. Then, instead of its "Next step" card or Nav box, it runs `Skill(skill: "lets:end")` - with no branch switch of its own (the **End session** handlers switch first; `--end` does not) and no PR watch - and `/lets:end` prints its footer here as this response's only footer, an exception to the core rule that a `/lets:*` called by another emits none; this command emits none. A worktree variant prints its cleanup reminder before it runs `/lets:end`, and nothing after it.
 
@@ -844,6 +837,8 @@ Status: {in_review if the advance ran, else open} (close after PR merge)
 
 **If user chose "PR only, keep open" in Step 3**, skip "Merge & close" - task has remaining work. Ask: input - use the same AskUserQuestion below but WITHOUT the "Merge & close" option.
 
+Next task: `/lets:start` (after the branch switch to {LETS_MERGE_BRANCH}) - printed in the same turn, directly before the card - not an option.
+
 **Normal flow** - Ask: input - use **AskUserQuestion**:
 
 Ask: input
@@ -854,8 +849,8 @@ AskUserQuestion(
     header: "Next step",
     options: [
       { label: "Merge & close", description: "Merge PR #{number} ({merge-method}), close task, switch to {LETS_MERGE_BRANCH}" },
-      { label: "Stay on branch", description: "Stay on the feature branch and watch PR #{number} for comments and checks" },
-      { label: "Next task", description: "Switch to {LETS_MERGE_BRANCH}, then claim another task via take-task" },
+      { label: "Stay + watch PR #{number}", description: "Stay and watch PR #{number} for comments and checks (a background poll every 5 min; questions go out as plain text)" },
+      { label: "Stay on branch", description: "Stay on the feature branch; nothing is watched" },
       { label: "End session", description: "Switch to {LETS_MERGE_BRANCH}, run /lets:end" }
     ],
     multiSelect: false
@@ -866,12 +861,11 @@ AskUserQuestion(
 **Handle response:**
 - **Merge & close**:
   1. `gh pr merge {number} {merge-method} --delete-branch` (**Merge method** in "Merge by level")
-  2. **Merge result** ("Merge by level"): read `gh pr view {number} --json state`; only when `state` is `MERGED` go on to step 3. Queued or not merged -> say so (`queued in the merge queue` / `merge did not complete`), the task stays open, no checkout - fall back to "Stay on branch"
+  2. **Merge result** ("Merge by level"): read `gh pr view {number} --json state`; only when `state` is `MERGED` go on to step 3. Queued, not merged, or the merge failed (conflicts, checks not passed) -> say so (`queued in the merge queue` / `merge did not complete`) and inform the user, the task stays open, no checkout - fall back to "Stay on branch"
   3. close the task (tracker `close` verb) - read what it returned: `closed` means closed; another status means the board advanced the task instead, so report the handoff and do NOT call it done; no status means no tracker; a failed close HARD-FAILs
   4. `git checkout {LETS_MERGE_BRANCH} && git pull`
-  5. If merge fails (conflicts, checks not passed) -> inform user, fall back to "Stay on branch"
-- **Stay on branch** -> stay on current branch, no checkout. User continues working freely. Then the **PR watch** (Step 9).
-- **Next task** -> `git checkout {LETS_MERGE_BRANCH}`, then show the tracker's `ready` view (top 5). When user picks: invoke `Skill(skill: "lets:take-task", args: "<task-id>")` for status update + branch setup.
+- **Stay + watch PR #{number}** -> stay on current branch, no checkout. User continues working freely. Then the **PR watch** (Step 9).
+- **Stay on branch** -> stay on current branch, no checkout. User continues working freely.
 - **End session** -> `git checkout {LETS_MERGE_BRANCH}`, then invoke `Skill(skill: "lets:end")`
 
 ### After PR ($LETS_PR_FLOW == github), IN worktree:
@@ -896,7 +890,8 @@ AskUserQuestion(
     header: "Next step",
     options: [
       { label: "Merge & close", description: "Merge PR #{number} ({merge-method}), close task" },
-      { label: "Stay here", description: "Stay in this worktree and watch PR #{number} for comments and checks" },
+      { label: "Stay here + watch PR #{number}", description: "Stay and watch PR #{number} for comments and checks (a background poll every 5 min; questions go out as plain text)" },
+      { label: "Stay here", description: "Stay in this worktree; nothing is watched" },
       { label: "End session", description: "Run /lets:end - save context and wrap up" }
     ],
     multiSelect: false
@@ -909,11 +904,11 @@ No "Next task" option - can't switch branches in a worktree. To start a new task
 **Handle response:**
 - **Merge & close**:
   1. `gh pr merge {number} {merge-method} --delete-branch` (**Merge method** in "Merge by level")
-  2. **Merge result** ("Merge by level"): read `gh pr view {number} --json state`; only when `state` is `MERGED` go on to step 3. Queued or not merged -> say so (`queued in the merge queue` / `merge did not complete`), the task stays open, no cleanup reminder - fall back to "Stay here"
+  2. **Merge result** ("Merge by level"): read `gh pr view {number} --json state`; only when `state` is `MERGED` go on to step 3. Queued, not merged, or the merge failed (conflicts, checks not passed) -> say so (`queued in the merge queue` / `merge did not complete`) and inform the user, the task stays open, no cleanup reminder - fall back to "Stay here"
   3. close the task (tracker `close` verb) - read what it returned: `closed` means closed; another status means the board advanced the task instead, so report the handoff and do NOT call it done; no status means no tracker; a failed close HARD-FAILs
-  4. If merge fails (conflicts, checks not passed) -> inform user, fall back to "Stay here"
-  5. After a `MERGED` merge, remind: "Worktree can be removed: `/lets:worktree remove {name}` from the main repo terminal."
-- **Stay here** -> stay in worktree. User continues working. Then the **PR watch** (Step 9).
+  4. After a `MERGED` merge, remind: "Worktree can be removed: `/lets:worktree remove {name}` from the main repo terminal."
+- **Stay here + watch PR #{number}** -> stay in worktree. User continues working. Then the **PR watch** (Step 9).
+- **Stay here** -> stay in worktree. User continues working.
 - **End session** -> invoke `Skill(skill: "lets:end")`. After the end-session flow completes, remind:
   "After PR merges, clean up: `/lets:worktree remove {name}` from the main repo terminal."
 
@@ -927,6 +922,8 @@ Status: {in_review if the advance ran, else open} (the reviewer merges on Bitbuc
 
 No "Merge & close" - a Bitbucket PR is merged on the platform by the reviewer, not by `/lets:done`; that is the whole point (don't bypass team review).
 
+Next task: `/lets:start` (after the branch switch to {LETS_MERGE_BRANCH}) - printed in the same turn, directly before the card - not an option.
+
 Ask: input
 ```
 AskUserQuestion(
@@ -934,8 +931,8 @@ AskUserQuestion(
     question: "Task done. What's next?",
     header: "Next step",
     options: [
-      { label: "Stay on branch", description: "Stay on the feature branch and watch PR #{number} for comments and checks" },
-      { label: "Next task", description: "Switch to {LETS_MERGE_BRANCH}, then claim another task via take-task" },
+      { label: "Stay + watch PR #{number}", description: "Stay and watch PR #{number} for comments and checks (a background poll every 5 min; questions go out as plain text)" },
+      { label: "Stay on branch", description: "Stay on the feature branch; nothing is watched" },
       { label: "End session", description: "Switch to {LETS_MERGE_BRANCH}, run /lets:end" }
     ],
     multiSelect: false
@@ -944,8 +941,8 @@ AskUserQuestion(
 ```
 
 **Handle response:**
-- **Stay on branch** -> stay on current branch, no checkout. Then the **PR watch** (Step 9).
-- **Next task** -> `git checkout {LETS_MERGE_BRANCH}`, then show the tracker's `ready` view (top 5); on pick, invoke `Skill(skill: "lets:take-task", args: "<task-id>")`.
+- **Stay + watch PR #{number}** -> stay on current branch, no checkout. Then the **PR watch** (Step 9).
+- **Stay on branch** -> stay on current branch, no checkout.
 - **End session** -> `git checkout {LETS_MERGE_BRANCH}`, then invoke `Skill(skill: "lets:end")`.
 
 ### After PR ($LETS_PR_FLOW == bitbucket), IN worktree:
@@ -966,7 +963,8 @@ AskUserQuestion(
     question: "PR #{number} ready. What's next?",
     header: "Next step",
     options: [
-      { label: "Stay here", description: "Stay in this worktree and watch PR #{number} for comments and checks" },
+      { label: "Stay here + watch PR #{number}", description: "Stay and watch PR #{number} for comments and checks (a background poll every 5 min; questions go out as plain text)" },
+      { label: "Stay here", description: "Stay in this worktree; nothing is watched" },
       { label: "End session", description: "Run /lets:end - save context and wrap up" }
     ],
     multiSelect: false
@@ -975,7 +973,8 @@ AskUserQuestion(
 ```
 
 **Handle response:**
-- **Stay here** -> stay in worktree. User continues working. Then the **PR watch** (Step 9).
+- **Stay here + watch PR #{number}** -> stay in worktree. User continues working. Then the **PR watch** (Step 9).
+- **Stay here** -> stay in worktree. User continues working.
 - **End session** -> invoke `Skill(skill: "lets:end")`. After the end-session flow completes, remind:
   "After the PR merges, clean up: `/lets:worktree remove {name}` from the main repo terminal."
 

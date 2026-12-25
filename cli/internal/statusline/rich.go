@@ -502,7 +502,7 @@ var tips = []string{
 	"Curious about context use? Run /context — don't guess.",
 	"Rename your session: /rename <slug> keeps the statusline meaningful.",
 	"/lets:plan --fast skips one-shot subagents for a quick plan (in a team worktree the team's members still take part).",
-	"Plan ready? /lets:execute runs it step by step in plan mode.",
+	"Plan ready? /lets:execute runs it - straight-through, step by step or with implementers.",
 	"Mention a task with its title, not just the id.",
 	"/lets:opinion shows a cost note before it launches the agents.",
 	"Read the codebase first — match the patterns already there.",
@@ -763,9 +763,8 @@ func renderRich(w io.Writer, in Input, branch, taskID, folder string, u usage, w
 	// window: pct + (used/total tokens); 5h/7d: pct + (reset delta). Label shares
 	// the threshold color with the pct (matches the 5h/7d gauges above).
 	winSeg := p.threshold(winPct) + "window " + strconv.Itoa(winPct) + "%" + R
-	if sz := in.ContextWindow.ContextWindowSize; sz > 0 {
-		used := int(in.ContextWindow.UsedPercentage/100*float64(sz) + 0.5)
-		winSeg += " " + p.dim + "(" + kfmt(used) + "/" + kfmt(sz) + ")" + R
+	if used, total, ok := windowTokens(in); ok {
+		winSeg += " " + p.dim + "(" + kfmt(used) + "/" + kfmt(total) + ")" + R
 	}
 	gauges := []string{winSeg}
 	if fiveOK {
@@ -809,4 +808,44 @@ func renderRich(w io.Writer, in Input, branch, taskID, folder string, u usage, w
 	}
 	flush() // size + draw the box around the collected rows
 	return nil
+}
+
+// windowTokens returns the tokens in the context window and the window size
+// the "window N%" percentage is measured against, for the "(used/total)" detail.
+//
+// Claude Code reports used_percentage against the session's effective window,
+// which can be set lower than the model's maximum, while context_window_size
+// stays the model maximum (a 1M model on a 490k window reports 1,000,000). So
+// the total is derived from the real input tokens and the percentage when both
+// are known; it snaps to context_window_size when the two agree within 5%, so
+// a session on the full window keeps the round number (lets-66lke). Without
+// tokens or a percentage it falls back to percentage x size and size.
+// ok is false when nothing usable is known.
+func windowTokens(in Input) (used, total int, ok bool) {
+	cw := in.ContextWindow
+	size := cw.ContextWindowSize
+	pct := cw.UsedPercentage
+	tokens := cw.CurrentUsage.InputTokens + cw.CurrentUsage.CacheReadInputTokens + cw.CurrentUsage.CacheCreationInputTokens
+
+	if tokens > 0 && pct > 0 {
+		derived := int(float64(tokens)*100/pct + 0.5)
+		if size > 0 && (derived >= size || absInt(derived-size)*20 <= size) {
+			derived = size
+		}
+		return tokens, derived, true
+	}
+	if size > 0 && pct > 0 {
+		return int(pct/100*float64(size) + 0.5), size, true
+	}
+	if size > 0 && tokens > 0 {
+		return tokens, size, true
+	}
+	return 0, 0, false
+}
+
+func absInt(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }

@@ -19,8 +19,8 @@ import (
 //     cover a row that asks at every level);
 //   - commit Step 4 runs the new-file check before any grant and keeps its four
 //     sources of a named file, so a grant never commits a file nobody named;
-//   - /lets:execute passes the run grant only for straight-through and auto, the
-//     fallback included, and plan-files for step-by-step.
+//   - /lets:execute passes the run grant only for straight-through and auto,
+//     and plan-files for step-by-step.
 //
 // It reads only its argument, so TestGrants feeds it in-memory mutants.
 
@@ -53,18 +53,16 @@ var grantsNewFileCases = []struct{ name, needle string }{
 	{"a genuinely unnamed file", "Any other new file asks at every level (`gate commit-new-file`), whatever the grant"},
 }
 
-// execute: which value each mode passes, the fallback included.
+// execute: which value each mode passes.
 var grantsExecuteCases = []struct{ name, section, needle string }{
 	{"--auto passes run", "", "commit at each plan commit point through `Skill(skill: \"lets:commit\", args: \"approved=run\")` WITHOUT re-asking - the `run` grant"},
-	{"straight-through passes run", "**Handle response (sets the mode that Step 5 obeys):**", "- **Straight-through** -> Step 5 (native plan mode); after the plan-mode approval, implement all tasks with NO per-task pause and commit at each plan commit point through `Skill(skill: \"lets:commit\", args: \"approved=run\")`"},
-	{"step-by-step passes plan-files", "**Handle response (sets the mode that Step 5 obeys):**", "- **Step-by-step** -> Step 5 (native plan mode); after the plan-mode approval, implement one task, pause for user review before the next, and commit through `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")`"},
-	{"fallback straight-through / auto (strict too) passes run", "**Fallback:**", "straight-through or auto -> `Skill(skill: \"lets:commit\", args: \"approved=run\")` (the `run` grant: no commit question at any level, `strict` included)"},
+	{"straight-through passes run", "**Handle response (sets the mode that Step 5 obeys):**", "- **Straight-through** -> Step 5; implement all tasks with NO per-task pause and commit at each plan commit point through `Skill(skill: \"lets:commit\", args: \"approved=run\")`"},
+	{"step-by-step passes plan-files", "**Handle response (sets the mode that Step 5 obeys):**", "- **Step-by-step** -> Step 5; implement one task, pause for user review before the next, and commit through `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")`"},
 	{"a team-accepted deviation test file still asks", "", "Under `accepted_by: team`, a new path of the chunk (untracked, or a staged addition) that is neither in the plan's `Create:` lines nor an allowlist addendum `by: architect` / `by: owner` - a `by: deviation` test file included - was named by nobody: before staging, Ask: gate commit-new-file"},
 	{"pipelined / isolated: the owner answers before the implementer commits the file", "", "In a `pipelined` run or an isolated group the path arrives uncommitted (`Path added: <path> (uncommitted - awaiting the owner)`): the implementer commits nothing outside its allowlist, so before any amendment, Ask: gate commit-new-file"},
 	{"pipelined: no move-on while the path waits", "", "A report whose `**Deviation (resolved)**` names an uncommitted path does not move on: the owner's answer above comes first."},
 	{"the owner's yes re-records the path as by: owner", "", "yes -> persist each such path as `by: owner` - its plan `## Allowlist addendum` line and its `allowlist_amendments[]` entry, as the pipelined / isolated path does - then go on"},
 	{"an owner-accepted file does not ask", "", "Under `accepted_by: owner` the owner's Accept saw the patch, so its new files are named."},
-	{"fallback step-by-step passes plan-files", "**Fallback:**", "step-by-step -> `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")` (no grant: it confirms each commit at `strict`)"},
 }
 
 // grantsBullet returns the core `- **Grants**` line.
@@ -269,8 +267,6 @@ func TestGrants(t *testing.T) {
 		{"the owner's yes keeps by: deviation", "commands/execute.md", "yes -> persist each such path as `by: owner` - its plan `## Allowlist addendum` line and its `allowlist_amendments[]` entry, as the pipelined / isolated path does - then go on", "yes -> go on", "re-records the path as by: owner"},
 		{"an owner-accepted file asks again", "commands/execute.md", "Under `accepted_by: owner` the owner's Accept saw the patch, so its new files are named.", "Under `accepted_by: owner` its new files ask too.", "an owner-accepted file does not ask"},
 		{"review-accept names every team-accepted file", "skills/commit/SKILL.md", "under team acceptance only the plan's `Create:` paths and allowlist addenda `by: architect` / `by: owner`", "under team acceptance every file", "a team-accepted file is named only"},
-		{"fallback strict auto asks again", "commands/execute.md", "no commit question at any level, `strict` included", "no commit question below `strict`", "fallback straight-through / auto"},
-		{"fallback step-by-step gets the run grant", "commands/execute.md", "step-by-step -> `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")` (no grant", "step-by-step -> `Skill(skill: \"lets:commit\", args: \"approved=run\")` (no grant", "fallback step-by-step passes plan-files"},
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {
@@ -293,8 +289,8 @@ func TestGrants(t *testing.T) {
 
 	// the parser reads the four grants with the rows they name
 	got := grantsParse(grantsBullet(files["rules/lets-rules.md"]))
-	if strings.Join(got["review-loop"], ",") != "commit,push,own-pr-reply,choice" {
-		t.Errorf("grantsParse: review-loop covers %v, want commit, push, own-pr-reply, choice", got["review-loop"])
+	if strings.Join(got["review-loop"], ",") != "commit,push,own-pr-reply" {
+		t.Errorf("grantsParse: review-loop covers %v, want commit, push, own-pr-reply", got["review-loop"])
 	}
 	if strings.Join(got["standing"], ",") != "peer-send,strict" {
 		t.Errorf("grantsParse: standing covers %v, want peer-send at strict", got["standing"])

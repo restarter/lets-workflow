@@ -2,11 +2,12 @@
 name: opinion-workflow
 description: Internal Dynamic Workflow asset for /lets:opinion --workflow. Not auto-triggered - it is a workflow script invoked via scriptPath, not a conversational skill. Holds the fan-out -> tally -> conditional-challenge -> synthesize chain that runs off-context.
 user-invocable: false
+disable-model-invocation: true
 ---
 
 # opinion-workflow (Dynamic Workflow asset)
 
-A Dynamic Workflow asset (see `CLAUDE.md` -> "Dynamic Workflow Assets"; `review-workflow` is the reference example). `opinion.workflow.js` is executed by the `Workflow` tool, invoked from `/lets:opinion`'s Workflow Mode via:
+A Dynamic Workflow asset (authoring standard: `CONTRIBUTING.md` "### Add a Dynamic Workflow asset" in the LETS source repository, github.com/restarter/lets-workflow; `review-workflow` is the reference example). `opinion.workflow.js` is executed by the `Workflow` tool, invoked from `/lets:opinion`'s Workflow Mode via:
 
 ```
 Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/opinion-workflow/opinion.workflow.js", args })
@@ -18,7 +19,7 @@ Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/opinion-workflow/opinion.wo
 
 A multi-stage chain so per-agent opinions never enter the conversation - only the final aggregate returns:
 
-1. **Opine** - fan out the selected `lets:<name>` experts in parallel (structured `OPINION_SCHEMA`: per-option scores 1-5, recommended option, risks, confidence, reasoning).
+1. **Opine** - fan out the selected `lets:<name>` experts in parallel (structured `OPINION_SCHEMA`: per-option scores 1-5, recommended option, risks, confidence, a short rationale).
 2. **Tally** (pure logic) - aggregate -> options ranked by **recommendation plurality** (average score is only a tiebreak), so `leading` = the most-recommended option (the same axis `unanimous`/`weakConsensus` use). Zero opinions -> no leading (`recommendation` surfaces as null, never a phantom first option). The option-id allowlist also feeds `OPINION_SCHEMA`/`CHALLENGE_SCHEMA` as a runtime enum, so agents can only emit valid ids.
 3. **Challenge** (CONDITIONAL) - runs ONLY when `weakConsensus` (not unanimous, or any low-confidence vote). Re-dispatch the same experts to argue the strongest case AGAINST the leading option (`CHALLENGE_SCHEMA`). Strong consensus -> skipped.
 4. **Synthesize** - `decideRecommendation` applies the asymmetric rule: a strong adversarial signal (majority `would_change_pick` at `high` severity converging on one better option - convergence judged over the **high-severity votes only**, against real option ids so a hallucinated id can't win) flips the pick; otherwise the leading option is confirmed with the strongest counter attached as a caveat. If the challenge was dispatched but every critic errored (zero usable votes), `outcome` is `challenge_failed` (the analog of review's `verify_failed`) - the leading option is surfaced as NOT stress-tested, never silently confirmed.
@@ -31,8 +32,9 @@ A multi-stage chain so per-agent opinions never enter the conversation - only th
 | `decision` | string | what is being decided |
 | `options` | `[{id, text}]` | the options under consideration (keep `id` simple: `A`, `B`, ...) |
 | `constraints` | string | time / compat / legacy / budget context |
+| `scopeBlock` | string | the rendered SCOPE block (`advise`) from the `scope-block` skill, or empty; interpolated as `scopeText` after CONSTRAINTS in the opinion and challenge prompts |
 | `projectRoot` | string | absolute project root (agents must not read outside it) |
-| `claudeMd` | string | CLAUDE.md context |
+| `claudeMd` | string | a summary of the project's `CLAUDE.md` (stack, conventions, relevant rules) |
 
 ## Returns
 

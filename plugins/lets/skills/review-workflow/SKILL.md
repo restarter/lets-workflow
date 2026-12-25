@@ -2,11 +2,12 @@
 name: review-workflow
 description: Internal Dynamic Workflow asset for /lets:review --workflow. Not auto-triggered - it is a workflow script invoked via scriptPath, not a conversational skill. Holds the fan-out -> dedupe -> adversarial-verify -> aggregate chain that runs off-context.
 user-invocable: false
+disable-model-invocation: true
 ---
 
 # review-workflow (Dynamic Workflow asset)
 
-This folder is the **reference example** of the Dynamic Workflow asset standard (see `CLAUDE.md` -> "Dynamic Workflow assets"). It is NOT a conversational skill: `review.workflow.js` is executed by the `Workflow` tool, invoked from `/lets:review`'s Workflow Mode via:
+This folder is the **reference example** of the Dynamic Workflow asset standard (authoring standard: `CONTRIBUTING.md` "### Add a Dynamic Workflow asset" in the LETS source repository, github.com/restarter/lets-workflow). It is NOT a conversational skill: `review.workflow.js` is executed by the `Workflow` tool, invoked from `/lets:review`'s Workflow Mode via:
 
 ```
 Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/review-workflow/review.workflow.js", args })
@@ -19,7 +20,7 @@ Workflow({ scriptPath: "${CLAUDE_PLUGIN_ROOT}/skills/review-workflow/review.work
 A multi-stage chain so per-agent reports never enter the conversation - only the final aggregate returns:
 
 1. **Review** - fan out the selected `lets:<name>` review agents in parallel (structured `FINDING_SCHEMA` output).
-2. **Reduce** - split systemic (any tier) into its own section, NIT-filter the rest (unless small diff), dedupe (keep highest tier), sort by tier.
+2. **Reduce** - split systemic (any tier) into its own section, NIT-filter the rest (unless small diff or marked `recurring cause`), dedupe (keep highest tier, any `recurring cause` mark and the first marked copy's structural fix), sort a `recurring cause` first, then by tier (`skills/scope-block/SKILL.md` `## Finding classes and READY`).
 3. **Verify** - for each BLOCKER/SUGGESTION, fan out `lets:skeptic` agents (2, or 3 for BLOCKER) to refute it. Apply the **asymmetric drop rule**: SUGGESTION drops on a simple majority `real=false`; BLOCKER drops only on near-unanimous high-confidence refute, otherwise downgrades. Count `refuted`.
 4. **Aggregate** - verdict over the verified set, per-agent summary, counts.
 
@@ -30,21 +31,22 @@ A multi-stage chain so per-agent reports never enter the conversation - only the
 | `agents` | `[{name}]` | selected review agents (short names, no `lets:` prefix; exclude `actor`) |
 | `mode` | string | `PR-{n}` \| `local-review` \| `branch-review` \| `file` |
 | `projectRoot` | string | absolute project root (agents must not read outside it) |
-| `claudeMd` | string | CLAUDE.md context |
+| `rulesRef` | string | PR mode: the rules ref (`RULES_REF`) Step 3 resolved, named in the reviewer and skeptic prompts; empty when none resolved (the prompts then say no rules could be read from any ref) or outside PR mode |
+| `claudeMd` | string | PR mode: the rules read from the merge-branch ref; local modes: a Read line pointing at `CLAUDE.md` and `.claude/rules/*.md` |
 | `changedFiles` | string | changed-file list with stats (or single path for `--file`) |
 | `code` | string | the diff (or full file content for `--file`) |
 | `smallDiff` | bool | `true` keeps NIT findings (diff < 50 lines) |
 | `systemicCheck` | bool | `false` for `--file` (no diff baseline) |
-| `spec` | string | task description from the tracker's `show` (or the PR body); **empty when unavailable** - never a sentinel. Drives `specBlock` in the review prompt, and `specBlockSkeptic` in the verify prompt - the latter ONLY outside PR mode, since a PR-mode spec is the PR author's own task or plan file and a skeptic's `real=false` is a deterministic drop. No flag: PR mode is derived from `mode`, so it cannot be forgotten. Normalized in the script (non-string/whitespace-only → empty, 150 lines / 8000 chars, `BEGIN/END SPEC` delimiters inside the value neutralized on both sides - across every Unicode dash and with format characters stripped first - so it cannot escape its own fence) |
-| `specSource` | string | where `spec` came from, per the command's Step 2.5 question: `task` \| `file` \| `none` \| `unresolved`. Only `none` vs `unresolved` changes rendering, and the difference matters: `none` is the user saying no spec exists, so NO spec block is emitted at all; `unresolved` is a failed lookup, which still gets the "none reached this review" block because something may exist that we failed to read |
-| `prBody` | string | the PR's own description, **empty outside PR mode**. Sanitized by the same `fenced()` as `spec`, 150 lines / 8000 chars |
+| `scopeBlock` | string | the rendered judge block from the command's Step 3 (the scope-block DATA block plus its judge line); **empty when unavailable** - never a sentinel. Interpolated as `scopeText` in the review prompt. Normalized in the script by `scrubScope` (non-string -> empty; keeps our first BEGIN line and last END line, neutralizes every other `BEGIN/END SCOPE` / `SPEC` / `PR CONTEXT` delimiter inside, across every Unicode dash and with format characters stripped first) |
+| `scopeBlockSkeptic` | string | the rendered verify block (narrow: no CORE, no cap); **empty in PR mode**. Interpolated as `scopeSkeptic` in the verify prompt - and dropped again in the script when `mode` is a PR, since a PR-mode scope is the PR author's own task or plan file and a skeptic's `real=false` is a deterministic drop. No flag: PR mode is derived from `mode`, so it cannot be forgotten |
+| `prBody` | string | the PR's own description, **empty outside PR mode**. Sanitized by `fenced()`, 150 lines / 8000 chars |
 | `prDiscussion` | string | the PR's gathered discussion - issue comments + non-empty review bodies + inline threads - **empty outside PR mode**. Same `fenced()`, 400 lines / 20000 chars: a discussion is legitimately longer than a spec. Kept SEPARATE from `prBody` so the script can label each half; merging them would make "what the author says" unattributable |
 | | | Both drive `prContextBlock` in the review prompt and **nothing else**. There is no skeptic counterpart by design: every word is written by the author of the code under judgement or by people commenting on it, and a skeptic's `real=false` is a deterministic drop. Like the spec in PR mode, there is no trusted case to carve out and therefore no flag to forget |
 | `prTree` | bool | does the working tree hold the reviewed code? `true` for all non-PR modes and for PR mode after a checkout; `false` adds a REVIEW TREE warning to both prompts. **Omitted on a `PR-*` mode is treated as `false`** - failing toward "the tree may be wrong" rather than silently trusting it |
 
 ## Returns
 
-`{ verdict, findings[], systemic[], summary{}, counts{blockers,suggestions,total,refuted,verify_failed}, refuted_findings[] }` - the same shape `review.md` Step 8/8.5 persists. `verify_failed` > 0 means that many findings could not be verified (skeptics errored) and were kept unverified - surface it, never treat as "verified clean". `findings` + `verdict` are the `/lets:github-pr --json` contract; do not rename them. Each verified finding carries `verification: {action: 'keep'|'downgrade', real, votes}` (a `[NIT]` passthrough carries none - it is never verified), and `refuted_findings[]` lists the dropped ones as `{title, file, line, tier}` - both additive, read by `/lets:review --fix` (Step 10.5).
+`{ verdict, verdict_note, findings[], proposals[], systemic[], summary{}, counts{blockers,suggestions,total,required_proposals,recommended_proposals,refuted,verify_failed}, refuted_findings[] }`; each `systemic[]` entry is lowered one tier by the script and keeps its `original_tier` - the same shape `review.md` Step 8/8.5 persists. `verify_failed` > 0 means that many findings could not be verified (skeptics errored) and were kept unverified - surface it, never treat as "verified clean". `findings` + `verdict` are the `/lets:github-pr --json` contract; do not rename them. Each verified finding carries `verification: {action: 'keep'|'downgrade', real, votes}` (a `[NIT]` passthrough carries none - it is never verified), and `refuted_findings[]` lists the dropped ones as `{title, file, line, tier}` - both additive (as is `recurring` - the earlier round and shared cause of a marked finding, empty when unmarked; scope-block `## Finding classes and READY`), read by `/lets:review --fix` (Step 10.5).
 
 ## Constraints (Dynamic Workflow runtime)
 

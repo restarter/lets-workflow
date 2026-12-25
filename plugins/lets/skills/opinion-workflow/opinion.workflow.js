@@ -7,7 +7,9 @@ export const meta = {
 
 // ── ARGS (defensive parse - the runtime may deliver args as a JSON string) ──
 const input = typeof args === 'string' ? JSON.parse(args) : (args || {})
-const { experts, decision, options, constraints, projectRoot, claudeMd } = input
+const { experts, decision, options, constraints, scopeBlock, projectRoot, claudeMd } = input
+// The command renders the block (scope-block, advise) with its audience line; no code-level scrub here, as for constraints.
+const scopeText = (typeof scopeBlock === 'string' && scopeBlock.trim()) ? scopeBlock.trim() + '\n\n' : ''
 
 // Option-id allowlist - constrains agent output (schema enum) AND validates a flip target so a
 // hallucinated id can never become the recommendation.
@@ -35,9 +37,9 @@ const OPINION_SCHEMA = {
     },
     risks: { type: 'array', items: { type: 'string' } },
     confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
-    reasoning: { type: 'string' },
+    rationale: { type: 'string' },
   },
-  required: ['recommended', 'scores', 'confidence', 'reasoning'],
+  required: ['recommended', 'scores', 'confidence', 'rationale'],
 }
 
 const CHALLENGE_SCHEMA = {
@@ -140,8 +142,8 @@ DECISION: ${decision}
 OPTIONS:
 ${optionsBlock()}
 CONSTRAINTS: ${constraints || '(none stated)'}
-
-Evaluate every option from your expert perspective. Return structured output: recommend ONE option (use its EXACT id from the list above), score EVERY option 1-5 (5=best) using its exact id - do not skip any and do not invent ids - each with a short note, list the key risks, your confidence, and your reasoning. Do not hedge - pick a recommendation.`
+${scopeText}
+Evaluate every option from your expert perspective. Return structured output: recommend ONE option (use its EXACT id from the list above), score EVERY option 1-5 (5=best) using its exact id - do not skip any and do not invent ids - each with a short note, list the key risks, your confidence, and a short rationale: the two or three facts that decided it. Do not hedge - pick a recommendation.`
 }
 
 function challengePrompt(leading, leadingText) {
@@ -159,7 +161,7 @@ DECISION: ${decision}
 OPTIONS:
 ${optionsBlock()}
 CONSTRAINTS: ${constraints || '(none stated)'}
-
+${scopeText}
 Return {strongest_counter, severity, would_change_pick, better_option}. would_change_pick=true ONLY if the counter is strong enough that the panel SHOULD move off ${leading}; better_option = the option id you'd move to (or null). Be a fair adversary - do not invent a dealbreaker where none exists; severity=low is a valid honest answer.`
 }
 
@@ -204,7 +206,7 @@ const positions = opinions.map(o => ({
   recommended: o.recommended,
   confidence: o.confidence,
   risks: o.risks || [],
-  reasoning: o.reasoning,
+  rationale: o.rationale,
 }))
 
 // counts.experts === 0 signals every opine agent errored -> consumer must NOT render a null recommendation.

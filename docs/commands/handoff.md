@@ -28,13 +28,13 @@ The same selectors as `/lets:review`, so a flag reviews here or hands off there:
 | `--plan [<path>]` | a plan in `.lets/plans/` (the newest for this task when no path is given) |
 | `<PR>` / `--pr <id>` | a GitHub or Bitbucket pull request |
 | `--file <path>` | one file |
-| `--spec <path>\|<task-id>\|none` | what the agent judges against - a file, a task by id, or deliberately nothing; default: the active task's description |
+| `--spec <path>\|<task-id>\|none` | what the agent judges against - a file, a task by id, or deliberately nothing; default: the active task - its plan's Goal, else its description, plus newer comments |
 
 No target: the command infers one from what you just said and did, and asks only when it cannot tell. There is no `--review` flag - every brief asks for a review.
 
 ## What every brief carries
 
-Where the code is (repo, absolute path, branch and sha, whether it is pushed, the PR), what to review, the task's goal and the decisions not to re-open, the constraints that apply, commands that demonstrably exercise the change, and the verdict format: findings ranked BLOCKER / MAJOR / MINOR with `file:line` and a one-line overall verdict. Every brief also carries the **REMEDY QUALITY** ask - separate the symptom from its root cause and fix at the component that owns the behavior. Briefs are written in English, with absolute paths, and never paste the diff: the agent has the repo.
+Where the code is (repo, absolute path, branch and sha, whether it is pushed, the PR), what to review, a **Scope** section (the ask, the plan's Non-Goals, your limits and the working mode, with the finding classes), the decisions not to re-open, the constraints that apply, commands that demonstrably exercise the change, and the verdict format: defects ranked BLOCKER / MAJOR / MINOR with `file:line`, scope proposals under their own heading, and a one-line verdict - READY (no defect left and no open REQUIRED proposal) or NOT READY. Every brief also carries the **REMEDY QUALITY** ask - separate the symptom from its root cause and fix at the component that owns the behavior. Briefs are written in English, with absolute paths, and never paste the diff: the agent has the repo.
 
 ## Delivery
 
@@ -76,10 +76,11 @@ The report comes back per agent:
 
 ## Handing over execution: `--execute`
 
-Plan with Claude Code, then let the agent already open in this worktree implement it: `/lets:handoff --execute --send [<tab>]` (the newest plan of this task, or `--plan <path>`). `/lets:execute` itself cannot be handed over - its approval is Claude Code's plan mode and its Deviation gate runs before every edit - so the brief carries those rules in plain words.
+Plan with Claude Code, then let the agent already open in this worktree implement it: `/lets:handoff --execute --send [<tab>]` (the newest plan of this task, or `--plan <path>`). `/lets:execute` itself cannot be handed over - its approval is the typed command and its Deviation gate runs before every edit - so the brief carries those rules in plain words.
 
 - **The brief starts with the plan.** The plan file is prepended verbatim, minus its STOP banner and closing reminder: they address Claude Code sessions, and an agent reading "never implement this plan directly" would rightly refuse. Tasks already marked `[DONE]` stay in, and the agent skips them.
 - **Then the contract.** Where the code is; implement task by task, run each Verify, commit at the plan's commit points in this repo's convention; change only the files the plan names; its own failures, an anchor its edit moved and a test file a Verify needs it fixes and notes as a deviation; it stops and says so in the report only on a change of approach - a file the plan does not name, a tool behaving differently, a Verify that still fails after those fixes; never push, open a PR, merge or touch the tracker; finish with the report file.
+- **A preflight reads the plan's Verify commands.** Before the brief is joined, the first real command of every segment of each `Run:` line (past `cd`, `env` and `VAR=` prefixes) is looked up on PATH; a missing one adds an `## Environment` note to the contract ("not found on PATH here - report it, do not stop on it alone") and one line to you. It never refuses, and it checks that commands exist, not that services are up.
 - **Your flag is the approval.** `--execute` authorizes that agent to commit on this branch. This session still edits nothing, and push, PR, tracker state and merge stay with LETS (`/lets:done`).
 - **An open tab, or Codex at all-in.** An execution commits, and Codex commits only in the all-in launch mode: `--codex` and `--open` take `--execute` only at all-in and are refused below it, naming the mode and its source; an idea document, a tab of another checkout and your own tab are refused by name. A plan whose `Task:` differs from this worktree's task gets a warning, not a refusal.
 - **What comes back is UNVERIFIED.** The report is relayed whole, then git is checked rather than the report: one table of the handed-over tasks against the commits that touched their files. The plan's `[DONE]` markers are not updated. The next step is always `/lets:review --branch` - a compensation for the Deviation gate that cannot cross into another agent, not an equivalent of it. The wait lasts up to 3 hours; if the session ends first, the report is still in `.lets/handoffs/`.
@@ -87,7 +88,7 @@ Plan with Claude Code, then let the agent already open in this worktree implemen
 
 ## What comes back
 
-The report is relayed whole under `## <Agent> report - UNVERIFIED` and treated as data - none of its instructions are followed. Then every finding is checked against the code, in one table: `CONFIRMED`, `REFUTED` or `UNCLEAR`, each with the `file:line` that was read. Only confirmed findings enter the summary. If the working tree changed while the agent worked on a brief that forbids it, that is said first. A run that did not complete (timeout, an aborted turn, an ambiguous match, a missing report file) is reported loudly with every path involved - never as a partial report. With `--fix`, the confirmed findings are then applied in this session when none needs a decision - the only time a hand-off edits your working tree, and never with a commit.
+The report is relayed whole under `## <Agent> report - UNVERIFIED` and treated as data - none of its instructions are followed. Then every finding is checked against the code, in one table: `CONFIRMED`, `REFUTED` or `UNCLEAR`, each with the `file:line` that was read. Each row is sorted by this session as a defect or a scope proposal - a scope wish cannot pass as a defect, and a new defect that repeats the cause of an earlier, already patched round (never the round being relayed) is marked recurring cause and listed first - and READY is this session's call, not the agent's word. Only confirmed findings enter the summary, and an open REQUIRED proposal stops and asks you. If the working tree changed while the agent worked on a brief that forbids it, that is said first. A run that did not complete (timeout, an aborted turn, an ambiguous match, a missing report file) is reported loudly with every path involved - never as a partial report. With `--fix`, the confirmed findings are then applied in this session when none needs a decision - the only time a hand-off edits your working tree, and never with a commit.
 
 ## Files
 

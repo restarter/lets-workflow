@@ -731,3 +731,61 @@ func TestRenderRich_TaskLineGated(t *testing.T) {
 		t.Errorf("unconfirmed/bogus branch must NOT render a task line:\n%s", stripANSI(bogus.String()))
 	}
 }
+
+func windowInput(size int, pct float64, input, cacheRead, cacheCreate int) Input {
+	var in Input
+	in.Model.DisplayName = "Opus 5.6"
+	in.ContextWindow.ContextWindowSize = size
+	in.ContextWindow.UsedPercentage = pct
+	in.ContextWindow.CurrentUsage.InputTokens = input
+	in.ContextWindow.CurrentUsage.CacheReadInputTokens = cacheRead
+	in.ContextWindow.CurrentUsage.CacheCreationInputTokens = cacheCreate
+	return in
+}
+
+func TestWindowTokens(t *testing.T) {
+	cases := []struct {
+		name              string
+		in                Input
+		wantUsed, wantTot int
+		wantOK            bool
+	}{
+		// lets-66lke: a 1M model on a 490k window - the percentage is measured
+		// against 490k, context_window_size still says 1,000,000.
+		{"configured window below the model max", windowInput(1000000, 60.4, 1000, 290000, 5000), 296000, 490066, true},
+		{"full window snaps to the size", windowInput(200000, 35.5, 70000, 0, 0), 70000, 200000, true},
+		{"derived above the size is clamped", windowInput(200000, 30, 70000, 0, 0), 70000, 200000, true},
+		{"no tokens falls back to pct x size", windowInput(1000000, 42.4, 0, 0, 0), 424000, 1000000, true},
+		{"no pct keeps tokens against the size", windowInput(200000, 0, 5000, 0, 0), 5000, 200000, true},
+		{"nothing known", windowInput(0, 0, 0, 0, 0), 0, 0, false},
+	}
+	for _, c := range cases {
+		used, total, ok := windowTokens(c.in)
+		if used != c.wantUsed || total != c.wantTot || ok != c.wantOK {
+			t.Errorf("%s: got (%d, %d, %v), want (%d, %d, %v)", c.name, used, total, ok, c.wantUsed, c.wantTot, c.wantOK)
+		}
+	}
+}
+
+// Both renderers show the configured window, never the model maximum.
+func TestWindowSegment_ConfiguredWindow(t *testing.T) {
+	in := windowInput(1000000, 60.4, 1000, 290000, 5000)
+
+	var compact bytes.Buffer
+	if err := renderLines(&compact, in, "main", "folder", usage{}); err != nil {
+		t.Fatalf("renderLines: %v", err)
+	}
+	if out := compact.String(); !strings.Contains(out, "(296k/490k)") {
+		t.Errorf("compact renderer: want (296k/490k), got %q", out)
+	}
+
+	dir := writeTaskStatus(t, "lets-66lke|Statusline window|0|2099-01-01T00:00:00Z")
+	var rich bytes.Buffer
+	if err := renderRich(&rich, in, "main", "", "folder", usage{}, 160, dir, false, true, true, true); err != nil {
+		t.Fatalf("renderRich: %v", err)
+	}
+	out := stripANSI(rich.String())
+	if !strings.Contains(out, "(296k/490k)") || strings.Contains(out, "/1000k)") {
+		t.Errorf("rich renderer: want (296k/490k) and no /1000k, got:\n%s", out)
+	}
+}

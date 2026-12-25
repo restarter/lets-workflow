@@ -63,11 +63,7 @@ func TestPeers_OldFlagsParse(t *testing.T) {
 	dir := t.TempDir() // not a repo: each verb answers past flag parsing
 	for _, args := range [][]string{
 		{"who", "--cwd", dir, "--probe-orca", "--role", "orchestrator", "--prune", "--repo", "/x", "--json"},
-		{"tell", "--cwd", dir, "--to-session", "aaaaaaaa-0000-4000-8000-000000000001", "--msgid", "0123456789abcdef", "--repo-index", "0", "--probe-orca", "--json"},
-		{"frame", "--cwd", dir, "--session", "aaaaaaaa-0000-4000-8000-000000000001", "--to-session", "aaaaaaaa-0000-4000-8000-000000000002", "--kind", "ask", "--probe-orca", "--json"},
-		{"wait", "--cwd", dir, "--to-session", "x", "--since-message", "y", "--sent-at", "z", "--timeout-ms", "5", "--probe-orca", "--json"},
 		{"orchestrator", "--cwd", dir, "--session", "x", "--probe-orca", "--json"},
-		{"role", "set", "orchestrator", "--cwd", dir, "--session", "aaaaaaaa-0000-4000-8000-000000000001", "--takeover", "--scope", "x", "--json"},
 	} {
 		env, err := runPeers(t, args...)
 		if err != nil && strings.Contains(err.Error(), "unknown flag") {
@@ -76,10 +72,6 @@ func TestPeers_OldFlagsParse(t *testing.T) {
 		if env["subcommand"] == nil {
 			t.Errorf("%v: %v", args, env)
 		}
-	}
-	env, _ := runPeers(t, "wait", "--probe-orca", "--json")
-	if env["reason"] != "completion_unverifiable" || env["deprecated"] == nil {
-		t.Errorf("wait stub: %v", env)
 	}
 }
 

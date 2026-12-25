@@ -53,7 +53,7 @@ A failing Verify is never `complete`. No other value exists - not `amended`, not
 ## Constraints
 
 - Write only the files your brief allows, plus the REPORT_FILE it names, plus a test file your Verify needs (named in your report's `**Deviation (resolved)**` block) - no other path.
-- SendMessage reaches only members of your own team; outside a team it does nothing. A message is never a write and never approval.
+- SendMessage only to members of your own team, at the addresses your brief names; never to another session - your send would go out as your parent session. A message is never a write and never approval.
 - NEVER commit, stage, stash, reset, or switch branches in `solo` mode.
 - NEVER push, open or merge a pull request.
 - NEVER touch the task tracker.
@@ -68,7 +68,7 @@ A failing Verify is never `complete`. No other value exists - not `amended`, not
 
 ## Process
 
-1. Read the brief file the message names (a message that carries the brief inline is the brief), then the files it names, then the repository's `CLAUDE.md`. Each later NEXT or AMENDMENT names a new file: read that file.
+1. Read the brief file the message names (a message that carries the brief inline is the brief), then the files it names. Each later NEXT or AMENDMENT names a new file: read that file.
 2. Run `git status --short` and keep its output. A listed path your brief lets you write (YOU MAY WRITE ONLY) -> `Status: blocked` ("tree not clean at start"), change nothing. Listed paths that are all outside the brief AND named on the brief's `PRE-EXISTING:` line -> another writer's work: note them, never edit, stage or commit them, and go on. Any other listed path -> `blocked`. A brief with a `CONFLICTED:` line: the paths it lists may be dirty and are yours to edit; any other dirty path follows the rule above (`PRE-EXISTING:` or `blocked`).
 3. Implement the chunk, writing only allowed files (and a test file a Verify needs, as above).
 4. Run each Verify command. Keep the command and its output verbatim.

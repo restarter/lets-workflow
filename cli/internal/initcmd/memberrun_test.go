@@ -171,8 +171,8 @@ func delegatedContractProblems(f map[string]string) []string {
 	if !strings.Contains(anchor, "`Skill(skill: \"lets:member-run\", args: \"op=route command=execute roles=explorer spawn=no fallback=inline\")`") || !strings.Contains(anchor, `args: "op=receive scope=<callsign> `) || !strings.Contains(anchor, "never a retry") {
 		add("the Step 4.6 anchor check routes with spawn=no fallback=inline and reads a member explorer with member-run op=receive - never an agent-report retry")
 	}
-	if !strings.Contains(split, "`CI CHECKS:`") || !strings.Contains(split, "CI workflow") || !strings.Contains(split, "Makefile") {
-		add("Step 4.6 must take the brief's CI CHECKS from the CI workflow and the Makefile")
+	if !strings.Contains(split, "`CHUNK CHECKS:`") {
+		add("Step 4.6 must put the Step 4 CHUNK CHECKS in every brief")
 	}
 	if !strings.Contains(split, "missing = high") {
 		add("Step 4.6 must read a missing Risk as high")
@@ -213,8 +213,8 @@ func delegatedContractProblems(f map[string]string) []string {
 		if n := strings.Count(delegated, `preview: "{the review block}"`); n != 3 {
 			add(fmt.Sprintf("each of the 3 Review gates must carry the review block as its first option's preview, found %d", n))
 		}
-		if !strings.Contains(delegated, "\nCI CHECKS: ") {
-			add("the chunk brief template must carry CI CHECKS:")
+		if !strings.Contains(delegated, "\nCHUNK CHECKS: ") {
+			add("the chunk brief template must carry CHUNK CHECKS:")
 		}
 		for _, need := range []string{`Skill(skill: "lets:member-run"`, "brief-file=", "scope=run-{RUN}", "TaskStop(", "git ls-files --others --exclude-standard", "--untracked-files=all", "git diff HEAD", "git diff --cached --name-only", `args: "approved=review-accept"`, "patch_sha", "**Render review**", "**What is a report.**", "malformed-report", "REPORT_WRITTEN", "missing-report", "READ EVERY REPORT IN FULL", "retry=no", "| `pending` |", "| `review` / `paused` |", "| `committing` |", "AMENDMENT to chunk"} {
 			if !strings.Contains(delegated, need) {
@@ -315,8 +315,9 @@ func delegatedContractProblems(f map[string]string) []string {
 	if !strings.Contains(sectionSpan(exec, "### 5-D.9 Completion"), "A group whose `team` is set is never dismissed here") || !strings.Contains(teamImpl, "Execute never dismisses a team group's member") {
 		add("execute never dismisses a team group's member - 5-D.9 and 5-D.4 say so (lets-huhsd)")
 	}
-	if !strings.Contains(sectionSpan(exec, "## Step 4.5: Choose Execution Mode"), "`--team` is a deprecated alias of `--implementers`, removed next release: it works, with one line `--team is deprecated: use --implementers`") {
-		add("Step 4.5: --team is a deprecated alias of --implementers with a one-line notice (lets-huhsd)")
+	s45 := sectionSpan(exec, "## Step 4.5: Choose Execution Mode")
+	if !strings.Contains(s45, "An unknown flag (an old `--team` included) is named in one line and ignored.") || strings.Count(s45, "--team") != 1 {
+		add("Step 4.5: the --team alias is removed (lets-xmhby) - an old --team is an unknown flag, named and ignored")
 	}
 	if strings.Contains(exec, "members_scope") {
 		add("the run record must carry no members_scope - no registry scope exists (lets-gbfpd)")
@@ -347,7 +348,7 @@ func delegatedContractProblems(f map[string]string) []string {
 		add("execute.md must carry no bare integrated field - integrated_source only")
 	}
 	review := between(exec, "### 5-D.5 Review - one report at a time", "### 5-D.6 ")
-	for _, need := range []string{"Does the fix need a file outside the chunk's allowlist?", "`## Allowlist addendum`", "`allowlist_amendments[]`", "by: {architect|owner}", "never a fifth option"} {
+	for _, need := range []string{"compare the correction with the chunk's allowlist", "`## Allowlist addendum`", "`allowlist_amendments[]`", "by: {architect|owner}", "never a fifth option"} {
 		if !strings.Contains(review, need) {
 			add("the Correct path must route an out-of-allowlist path through the addendum: " + need)
 		}
@@ -363,7 +364,7 @@ func delegatedContractProblems(f map[string]string) []string {
 	}
 
 	// parallel shape and isolated groups (Task 10)
-	if !strings.Contains(picker, "**`--parallel`**") || !strings.Contains(picker, "it needs `--implementers` / `--team`") || !strings.Contains(picker, "under `--auto` it is REFUSED") {
+	if !strings.Contains(picker, "**`--parallel`**") || !strings.Contains(picker, "it needs `--implementers`") || !strings.Contains(picker, "under `--auto` it is REFUSED") {
 		add("--parallel must need --implementers and be refused under --auto")
 	}
 	for _, need := range []string{"The shape is never inferred", "**Files-disjoint gate across groups:**", "file-disjoint is not independence"} {
@@ -516,6 +517,9 @@ func delegatedContractProblems(f map[string]string) []string {
 		"its plan-mode approval is the only code-write approval",
 		"native plan mode execution with user approval gates. No subagents",
 		"**NEVER edit before the plan-mode approval**",
+		"EnterPlanMode",
+		"ExitPlanMode",
+		"native plan mode",
 	}
 	for _, key := range []string{"rules", "execute", "plan", "planWorkflow", "claude"} {
 		for _, s := range stale {
@@ -523,6 +527,13 @@ func delegatedContractProblems(f map[string]string) []string {
 				add(key + " still asserts " + strconv.Quote(s) + " - unscoped, it contradicts the delegated Start gate")
 			}
 		}
+	}
+	// lets-o2ahi: inline execute has no Fallback block and names plan mode only to say it is not used
+	if strings.Contains(f["execute"], "**Fallback:**") {
+		add(`execute still asserts "**Fallback:**" - the inline path has no plan-mode fallback`)
+	}
+	if rest := strings.ReplaceAll(strings.ToLower(f["execute"]), "no plan mode", ""); strings.Contains(rest, "plan mode") {
+		add(`execute still asserts "plan mode" - unscoped, it contradicts the typed-command approval`)
 	}
 	return p
 }
@@ -574,7 +585,7 @@ func TestMemberRun(t *testing.T) {
 		{"unresolvable name refuses", "execute", "resolves ambiguously, is a warning", "resolves ambiguously, refuses delegation", "resolve paths before it refuses", 1},
 		{"removed-symbol check refuses", "execute", "it never refuses delegation", "it refuses delegation", "warning only", 1},
 		{"anchor check adds an option", "execute", "adds no gate and no option", "adds an option", "anchor check", 1},
-		{"brief loses CI CHECKS", "execute", "\nCI CHECKS: ", "\nCHECKS: ", "CI CHECKS:", 1},
+		{"brief loses CHUNK CHECKS", "execute", "\nCHUNK CHECKS: ", "\nCHECKS: ", "CHUNK CHECKS:", 1},
 		{"plan.workflow.js drops Risk in review", "planWorkflowJS", "every task with a commit point states **Risk:** high|low", "every task with a commit point states a risk", "planReviewPrompt", 1},
 		{"plan.md drops the Risk template line", "plan", "**Risk:** {high|low}", "**Risk:** {level}", "Risk field", 1},
 		{"dispatch respawns every chunk", "execute", `args: "op=next scope=run-{RUN}`, `args: "op=spawn scope=run-{RUN}`, "op=next", 1},
@@ -584,7 +595,8 @@ func TestMemberRun(t *testing.T) {
 		{"5-D.4 dismisses the team member", "execute", "Execute never dismisses a team group's member", "Execute dismisses a team group's member at the end", "never dismisses a team group's member", 1},
 		{"the group drops team", "execute", `"dismissed": false, "team": null, "agent_branch"`, `"dismissed": false, "agent_branch"`, "must carry team", 1},
 		{"completion dismisses the team member", "execute", "A group whose `team` is set is never dismissed here", "A group whose `team` is set is dismissed here", "never dismisses a team group's member", 1},
-		{"--team silently aliased", "execute", " - `--team` is a deprecated alias of `--implementers`, removed next release: it works, with one line `--team is deprecated: use --implementers`,", " or `--team`,", "deprecated alias", 1},
+		{"--team alias returns", "execute", "`--implementers` (Implementers),", "`--implementers` (Implementers) - `--team` is a deprecated alias,", "the --team alias is removed", 1},
+		{"--team returns as a plain flag", "execute", "`--implementers` (Implementers),", "`--implementers` / `--team` (Implementers),", "the --team alias is removed", 1},
 		{"solo becomes a default allocation", "execute", "the shape the 4.7 proposal usually picks", "by default one implementer", "usually picks", 1},
 		{"Start gate loses Change the launch plan", "execute", `{ label: "Change the launch plan", `, `{ label: "Adjust", `, "Change the launch plan", 1},
 		{"record drops dismissed", "execute", `"dismissed": false, `, "", "dismissed", 1},
@@ -593,7 +605,7 @@ func TestMemberRun(t *testing.T) {
 		{"addendum heading dropped", "execute", "`## Allowlist addendum`", "`## Extra paths`", "addendum", -1},
 		{"a recorded id is never tried", "execute", "otherwise the idle row's path by `id={agent_id}`", "otherwise", "judge liveness by the recorded id", 1},
 		{"dismissed member messaged", "execute", "A member recorded `dismissed` is never messaged.", "A member recorded `dismissed` is asked to report.", "never message a dismissed member", 1},
-		{"parallel allowed alone", "execute", "it needs `--implementers` / `--team`", "it runs alone", "--parallel must need", 1},
+		{"parallel allowed alone", "execute", "it needs `--implementers`", "it runs alone", "--parallel must need", 1},
 		{"groups inferred", "execute", "The shape is never inferred", "The shape is inferred", "declare parallel groups", 1},
 		{"isolated brief loses CALLER_TOPLEVEL", "execute", "CALLER_TOPLEVEL: {git rev-parse", "TOPLEVEL: {git rev-parse", "CALLER_TOPLEVEL", 1},
 		{"no revert on reject", "execute", "first takes its patch back out: `lets integrate --revert --patch {patch_path}", "first takes its patch back out: `git checkout -- {patch_path}", "reverted on a reject", 1},
@@ -625,7 +637,9 @@ func TestMemberRun(t *testing.T) {
 		{"isolated row loses --fixup", "agent", "a correction is a `git commit --fixup=<that sha>`", "a correction is a new commit", "isolated with --fixup", 1},
 		{"amendment loses its message", "execute", "carries the fix's COMMIT MESSAGE", "carries nothing", "corrected by an ordinary commit", 1},
 		{"isolated pipelined commits at once", "execute", "4. **Only then the lead's commit**", "0. **Committed by the lead at once**", "before the lead's commit", 1},
-		{"unscoped gate sentence returns", "rules", "`/lets:execute` (plan mode inline, the Start gate delegated)", "`/lets:execute` (after its plan-mode approval)", "still asserts", 1},
+		{"execute regains the plan-mode Fallback", "execute", "## Step 5: Run inline\n\n", "## Step 5: Run inline\n\n**Fallback:** If `EnterPlanMode` is unavailable, ask.\n\n", "still asserts", 1},
+		{"execute re-enters plan mode", "execute", "## Step 5: Run inline\n\n", "## Step 5: Run inline\n\nCall `EnterPlanMode`.\n\n", "still asserts", 1},
+		{"unscoped gate sentence returns", "rules", "`/lets:execute` (delegated: its Start pick, or a typed `--implementers`)", "`/lets:execute` (after its plan-mode approval)", "still asserts", 1},
 		{"a replacement keeps the old report path", "execute", "a replacement never writes an earlier generation's report", "keep the copied lines", "new generation's round-0 REPORT_FILE", 1},
 		{"the final text gates the report again", "execute", "EMPTY ones included", "non-empty ones", "EMPTY ones included", 1},
 		{"interim notifications conclude a gap", "execute", "op=peek", "op=collect", "EMPTY ones included", -1},
@@ -966,7 +980,7 @@ var deviationNeedles = []struct{ key, section, name, needle string }{
 	{"execute", "", "a resolved test file is amended into the allowlist", "that path is a test file the chunk's Verify runs (the one path the core deviation stop lets an executor add) -> before any check below, append `- {chunk}: {path} - by: deviation - {what differed}` under the plan file's `## Allowlist addendum`"},
 	{"execute", "", "the amendment asks nobody", "add the path to its `allowlist` - no architect and no owner question"},
 	{"execute", "", "every check reads the one amended allowlist", "Every check of the chunk then reads that ONE amended allowlist: the tree check and Accept staging, the pipelined source-commit check, the isolated source-commit and staged-path checks, a Correct and 5-D.7 Recovery."},
-	{"execute", "", "an unrelated path is still refused", "Any other path - not a test file, or one no Verify of the chunk runs - is not added: it stays outside the allowlist and is refused, as today."},
+	{"execute", "", "an unrelated path is still refused", "Any other path - not a test file, or one no Verify of the chunk runs - is not added: it stays outside the allowlist and is refused."},
 	{"execute", "", "pipelined commits read the amended allowlist", "Every file they touch must be in the chunk's allowlist (the amended one - a resolved deviation's test file included)"},
 	{"execute", "", "isolated source commits read the amended allowlist", "every changed path is in the chunk's amended allowlist"},
 	{"execute", "", "isolated staged paths read the amended allowlist", "every one inside the amended allowlist, nothing else changed"},
@@ -1040,7 +1054,7 @@ func TestMemberRunDeviation(t *testing.T) {
 		{"core-blind execute stops on every failure", "execute", "**Not a stop, at any level** (the core rules' deviation stop): your own failures", "Every failure stops: your own failures", "execute Step 5 fixes and notes"},
 		{"any path is amended in", "execute", "that path is a test file the chunk's Verify runs (the one path the core deviation stop lets an executor add)", "that path is anything the agent added", "a resolved test file is amended into the allowlist"},
 		{"the amendment asks the owner", "execute", "no architect and no owner question", "after the owner's yes", "the amendment asks nobody"},
-		{"an unrelated path is accepted", "execute", "it stays outside the allowlist and is refused, as today.", "it is amended in too.", "an unrelated path is still refused"},
+		{"an unrelated path is accepted", "execute", "it stays outside the allowlist and is refused.", "it is amended in too.", "an unrelated path is still refused"},
 		{"isolated checks ignore the amendment", "execute", "every changed path is in the chunk's amended allowlist", "every changed path is in the chunk's allowlist", "isolated source commits read the amended allowlist"},
 		{"Accept stages the original list", "execute", "stage exactly the chunk's amended allowlist paths", "stage exactly the chunk's allowlist paths", "Accept stages the amended allowlist"},
 		{"minimal removes the worktree unasked", "execute", "it skips the cleanup, finishes the run, and reports each kept worktree and branch", "it removes the worktree and the branch without asking", "minimal skips the cleanup"},
@@ -1076,11 +1090,11 @@ func TestMemberRunDeviation(t *testing.T) {
 // dirty only outside its brief. The interactive Start question stays pinned by
 // delegatedContractProblems and gatePolicyProblems.
 var typedStartNeedles = []struct{ key, section, name, needle string }{
-	{"execute", "### 5-D.2 Start - the one code-write approval", "a typed --implementers asks no Start question", "The owner typed `--implementers` / `--team` in this `/lets:execute`, or the owner's own words in this turn name the delegated run (\"go\" naming it): no Start question."},
+	{"execute", "### 5-D.2 Start - the one code-write approval", "a typed --implementers asks no Start question", "The owner typed `--implementers` in this `/lets:execute`, or the owner's own words in this turn name the delegated run (\"go\" naming it): no Start question."},
 	{"execute", "### 5-D.2 Start - the one code-write approval", "the launch plan is printed with the resolved gate policy", "Print the Step 4.7 launch plan, the Step 4.6 split table and its warnings, then one line `Start: {the typed command} - launching as shown, gate policy {gate_policy} ({fixed by --gate | the level's default})`"},
 	{"execute", "### 5-D.2 Start - the one code-write approval", "the record names the typed command as the approval", "The run record's `approval` holds that typed command (or the owner's words, quoted): it is the recorded approval for the lead's commits"},
 	{"execute", "### 5-D.2 Start - the one code-write approval", "a typed --gate per-commit still reviews each commit", "A typed `--gate per-commit` still shows the Review gate before every commit (5-D.5)."},
-	{"execute", "### 5-D.2 Start - the one code-write approval", "untyped runs keep the Start question", "Otherwise - Implementers picked from the run-mode question, or the team worktree's default - the Start question below, as today."},
+	{"execute", "### 5-D.2 Start - the one code-write approval", "untyped runs keep the Start question", "Otherwise - Implementers picked from the run-mode question, or the team worktree's default - the Start question below."},
 	{"execute", "### 5-D.3 Run record", "the record carries approval", `"approval": "start",`},
 	{"execute", "### 5-D.3 Run record", "approval holds the typed command", "`approval` is `start` (the owner's Start pick) or, for a typed delegated run (5-D.2), the typed command verbatim"},
 	{"skill", "## Fallbacks", "a member that ignores its brief falls back to a background implementer", "run the SAME brief through an unnamed background implementer"},

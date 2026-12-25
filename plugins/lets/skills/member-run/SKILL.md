@@ -1,14 +1,14 @@
 ---
 name: member-run
-description: Internal skill for commands. Spawn, hand the next brief to, correct, dismiss or wait for the round report of ONE named member - any lets:* role - of a team or an execute run; the caller's record (the execute run record, the team file) is the record, and ListAgents judges who is busy. It is the single place LETS spawns, resumes, corrects or dismisses a member, and decides which member takes a dispatch (`op=route`). Do not trigger on user conversation; only when a LETS command runs or routes to a member.
+description: Internal skill for commands. Spawn, brief, correct, dismiss, route to or wait for one named team or run member. Do not trigger on user conversation.
 user-invocable: false
 ---
 
 # Member Run
 
-One operation on one named member - or, for `op=route`, the choice of member for a dispatch. The caller (`/lets:execute` Step 5-D, `/lets:team`, a team-mode dispatch of `/lets:plan`, `/lets:review`, `/lets:check`, `/lets:opinion`, `/lets:ask` or `/lets:review-round`, and `apply-fixes` with `apply=member` - from `/lets:review-round`'s final pass, `/lets:check --fix` or `/lets:handoff --fix`) owns the plan, the gates, the record (the execute run record, the team file), the diff check, the commits and the tracker; this skill owns only the agent call. `ListAgents` judges who is busy; no registry exists beside the caller's record. It is the single place LETS spawns, resumes, corrects or dismisses a member, and decides which member takes a dispatch (`op=route`).
+One operation on one named member - or, for `op=route`, the choice of member for a dispatch. The caller (`/lets:execute` Step 5-D, `/lets:team`, a team-mode dispatch of `/lets:plan`, `/lets:review`, `/lets:check`, `/lets:opinion`, `/lets:ask` or `/lets:review-round`, and `apply-fixes` (its `## Who edits` route and Step 2 send, for every `--fix`)) owns the plan, the gates, the record (the execute run record, the team file), the diff check, the commits and the tracker; this skill owns only the agent call. `ListAgents` judges who is busy; no registry exists beside the caller's record. It is the single place LETS spawns, resumes, corrects or dismisses a member, and decides which member takes a dispatch (`op=route`).
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`, `SendMessage`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`, `SendMessage`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## Args
 
@@ -45,7 +45,7 @@ AskUserQuestion(
     header: "Model",
     options: [
       { label: "Opus (Recommended)", description: "Strong at a mid price; the default for plan implementation" },
-      { label: "Fable", description: "Most capable, about twice Opus's price; for the hardest chunks" },
+      { label: "Fable", description: "Most capable; for the hardest chunks" },
       { label: "Sonnet", description: "Cheaper and faster; good for mechanical chunks" },
       { label: "Haiku", description: "Cheapest; for small, well-specified edits" }
     ],
@@ -112,7 +112,7 @@ Return: `sent {op} to {agent}`.
 
 `TaskStop(task_id="{agent}")` - the `id` when passed, as in Step 3. No registry call: the caller records it dismissed. A `TaskStop` that answers "not running" is no failure - the member is idle, and the caller's record (written before this call) is the dismissal.
 
-The harness resumes an idle agent by id whatever LETS records, and `TaskStop` cannot stop an idle one (Task 0.7, 2026-10-16), so the caller's record is the guard: a `Dismissed:` line or `dismissed: true`, written before this call, and for `/lets:execute`'s 5-D.6 stop the run's phase (`blocked`, `reason: stopped` goes to the Replacement gate, never to Step 3).
+The harness resumes an idle agent by id whatever LETS records, and `TaskStop` cannot stop an idle one, so the caller's record is the guard: a `Dismissed:` line or `dismissed: true`, written before this call, and for `/lets:execute`'s 5-D.6 stop the run's phase (`blocked`, `reason: stopped` goes to the Replacement gate, never to Step 3).
 
 Return: `dismissed {agent}` - the caller records it dismissed.
 

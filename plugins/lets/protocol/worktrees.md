@@ -51,19 +51,19 @@ A worktree may live anywhere: `lets worktree create` puts it in `.worktrees/`, O
 
 ## Remove safety nets
 
-`/lets:worktree remove` blocks on two distinct `error.kind` values - never treat them as the same problem. Ask: gate destroy - The skill walks the user through an `AskUserQuestion` for each; follow that prompt, never fall through to generic error handling.
+`/lets:worktree remove` has two refusals that protect unsaved work - never treat them as the same problem. Refusals about who created the worktree (`orca_created`, `creator_unknown`, `worktree_ambiguous`, `worktree_external`) are handled in `/lets:worktree`. Ask: gate destroy - The skill walks the user through an `AskUserQuestion` for each; follow that prompt, never fall through to generic error handling.
 
 | kind | exit | cause | fix |
 |---|---|---|---|
 | `dirty_worktree` | 14 | uncommitted changes in the working tree | commit/stash first, or `--force` to discard |
-| `unpushed_commits` | 21 | local commits not on upstream | push the branch (typical after `/lets:done` created a PR), or `--force` to discard them with the worktree |
+| `unpushed_commits` | 21 | local commits not on upstream | push the branch (typical after `/lets:done` created a PR), or `--force`: it removes the checkout only - the branch and its commits stay until the branch step, which refuses an unmerged branch (a detached HEAD's commits lose their only reference) |
 
 ## Lifecycles
 
 | launcher | lifecycle |
 |---|---|
 | terminal | `/lets:worktree create <name>` (main repo) -> new terminal `cd .worktrees/<name>/ && claude` -> `/lets:start` -> work -> `/lets:done` -> `/lets:worktree remove <name>` (main repo) |
-| Orca (`LETS_LAUNCHER=orca`) | `/lets:worktree create` -> Orca creates the worktree with no agent (`lets orca open --no-agent`) -> `lets worktree adopt` -> an Orca terminal runs `/lets:start <id>` -> work -> `/lets:done` -> archive in Orca (`lets worktree release`; `/lets:worktree remove` refuses it with `worktree_external`) -> `/lets:start --main` offers Reopen for archived tasks still `in_progress` |
+| Orca (`LETS_LAUNCHER=orca`) | `/lets:worktree create` -> Orca creates the worktree with no agent (`lets orca open --no-agent`) -> `lets worktree adopt` -> an Orca terminal runs `/lets:start <id>` -> work -> `/lets:done` -> archive in Orca, or `lets orca remove --path <p>` (either way Orca's archive hook runs `lets worktree release`; `/lets:worktree remove` refuses it with `orca_created`, or `worktree_external` outside `.worktrees/`) -> `/lets:start --main` offers Reopen for archived tasks still `in_progress` |
 
 ## A worktree can vanish outside Orca
 

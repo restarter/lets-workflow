@@ -37,11 +37,11 @@ var reviewRoundGrant = []struct{ section, name, needle string }{
 	{"## Review-loop grant", "a closed PR voids the grant", "`CLOSED` or `MERGED` -> the grant is void"},
 	{"## Review-loop grant", "a later revocation wins", "The latest record for this PR wins"},
 	{"## Review-loop grant", "a revocation is persisted", "persist it in the same store - `Grant revoked: review-loop PR #<n> (lead <session6>)`"},
-	{"## Review-loop grant", "a covered round runs unasked", "a round under a live grant runs to its replies without asking: Step 6's final-pass `choice` (no card; the list is still shown)"},
+	{"## Review-loop grant", "a covered round runs unasked", "a round under a live grant runs to its replies without asking: Step 6's final pass as with `--fix` (the list is still shown)"},
 	{"## Review-loop grant", "a product decision still asks", "A finding that needs a product decision is `input` and still goes to the owner"},
-	{"## Review-loop grant", "minimal continues with no grant", "**`minimal` with no grant** runs a round the same way"},
+	{"## Review-loop grant", "minimal continues with no grant", "**`minimal` with no grant** runs a `--fix` round the same way"},
 	{"## Review-loop grant", "standard with no grant stops before the commit", "At `strict` / `standard` with no live grant the round stops before the commit"},
-	{"## Step 6: Final edit pass - ONE batch, at the very end", "the final pass skips its card only at minimal or under a grant", "with no live review-loop grant -> the card below; `minimal`, or a live review-loop grant -> no card"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "the final pass applies only with --fix or under a grant", "`--fix` typed, or a live review-loop grant -> apply it"},
 	{"## Step 6: Final edit pass - ONE batch, at the very end", "the continuation commits with the grant", "`Skill(skill: \"lets:commit\", args: \"approved=review-loop\")` under the grant, `Skill(skill: \"lets:commit\")` at `minimal` without one"},
 	{"## Step 6: Final edit pass - ONE batch, at the very end", "the continuation commits only the final-pass files (staged B stops it)", "**The commit set is exactly the final-pass files:** `git diff --cached --name-only` lists a path outside them -> stop the continuation and name those staged paths - nothing is unstaged or committed"},
 	{"## Step 6: Final edit pass - ONE batch, at the very end", "the continuation pushes only after every final-pass file is committed (unstaged A stops it)", "`git status --porcelain -- <the final-pass files>` must print nothing (every final-pass file is committed) - otherwise stop before the push"},
@@ -57,10 +57,27 @@ var reviewRoundGrant = []struct{ section, name, needle string }{
 	{"## Step 6: Final edit pass - ONE batch, at the very end", "the reread after the push compares against the recorded set", "any comment whose id is not in the recorded `indexed:` set (one posted between the index and the push included) is a new item: name it in one line and triage it (Step 4) before Step 7 completes the round."},
 	{"## Step 7: Respond to the reviewer", "round closed compares against the recorded set", "any comment whose id is not in the round's recorded `indexed:` set is an item, and the round is not closed"},
 	{"## Step 7: Respond to the reviewer", "the comments are re-read before round closed", "**Before `round closed`**"},
-	{"## Step 6: Final edit pass - ONE batch, at the very end", "the final pass routes to the team implementer and passes the route result", "`Skill(skill: \"lets:member-run\", args: \"op=route command=review-round roles=implementer fallback=inline\")` first (no `spawn=no`: a missing implementer is spawned on first need), and pass its result to `apply-fixes` as `apply=member team=<c> route=<member <name> <agentId> | spawn <name> [respawn]>`"},
-	{"## Step 6: Final edit pass - ONE batch, at the very end", "a lead-only roster stops the final pass", "`TEAM on` with `ROUTE implementer inline not-in-roster` (an older lead-only roster) -> stop before apply-fixes: `no implementer row in the team file's ## 3 - add it, or the owner's word to edit inline`"},
-	{"## Step 6: Final edit pass - ONE batch, at the very end", "a busy implementer stops the final pass", "`TEAM on` with the implementer `busy` -> stop: `implementer busy - wait for its report, or the owner's word to edit inline`"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "the final pass takes its route from apply-fixes", "**Who edits** - `apply-fixes` `## Who edits`"},
 }
+
+// reviewRoundDesign pins review-round's pointer into apply-fixes' fix design (lets-wc4oy).
+var reviewRoundDesign = []struct{ section, name, needle string }{
+	{"## Step 2: Cluster into themes + surface REFRAMES first", "Step 2 designs each theme by the apply-fixes section", "by `skills/apply-fixes/SKILL.md` `## Design: by cause`"},
+	{"## Step 2: Cluster into themes + surface REFRAMES first", "a live grant takes the recommendation", "under a live review-loop grant no architect is offered - the round designs inline"},
+	{"## Step 3: Verify falsifiable claims against code", "Step 3 sends the one architect brief", "the architect brief of apply-fixes"},
+	{"## Step 3: Verify falsifiable claims against code", "the architect prompt carries the build scope block", "{scope_block: build}"},
+	{"## Step 2: Cluster into themes + surface REFRAMES first", "the round's files are defined once", "the round's files are the source's files"},
+	{"## Step 2: Cluster into themes + surface REFRAMES first", "an owning fix outside the round's files goes to the owner", "an owning fix outside the round's files is a decision for the owner in triage"},
+	{"## Step 3: Verify falsifiable claims against code", "the architect's scope list is the round's files", "SCOPE LIST = the round's files (Step 2)"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "a theme without a recorded design is designed now", "a theme with no recorded design"},
+	{"## Step 5: Record resolutions on their tasks (artifact stays FROZEN)", "the decision log records the design", "- design: {cause} -> {owning fix}"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "Step 6 composes by the row contract", "by the row contract of `apply-fixes` `## Design: by cause`"},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "unthemed rows and every edited file are on the list", "Rows with no theme follow the themes as `<file> -> <change>`; every file any row edits is on the list."},
+	{"## Step 6: Final edit pass - ONE batch, at the very end", "the final-pass list shows cause and owning fix", "`<theme>: <cause> -> <owning fix> (file) -> items <refs>`"},
+}
+
+// reviewRoundDesignRestated are procedure sentences that live only in apply-fixes.
+var reviewRoundDesignRestated = []string{"only make this instance pass", "keeps every member number"}
 
 func reviewRoundProblems(rr string) []string {
 	var p []string
@@ -81,6 +98,16 @@ func reviewRoundProblems(rr string) []string {
 	for _, g := range reviewRoundGrant {
 		if !strings.Contains(sectionSpan(rr, g.section), g.needle) {
 			add("review-round.md review-loop grant: " + g.name)
+		}
+	}
+	for _, g := range reviewRoundDesign {
+		if !strings.Contains(sectionSpan(rr, g.section), g.needle) {
+			add("review-round.md design by cause: " + g.name)
+		}
+	}
+	for _, r := range reviewRoundDesignRestated {
+		if strings.Contains(sectionSpan(rr, "## Step 2: Cluster into themes + surface REFRAMES first"), r) {
+			add("review-round.md design by cause: Step 2 restates the apply-fixes procedure (" + r + ")")
 		}
 	}
 	return p
@@ -104,7 +131,7 @@ func TestReviewRound(t *testing.T) {
 		{"a revocation lives only in chat", "persist it in the same store - `Grant revoked:", "say it in chat - `Grant revoked:", "a revocation is persisted"},
 		{"a grant answers a product decision", "A finding that needs a product decision is `input` and still goes to the owner", "A finding that needs a product decision is decided by the grant", "a product decision still asks"},
 		{"standard runs on with no grant", "At `strict` / `standard` with no live grant the round stops before the commit", "At `strict` / `standard` with no live grant the round commits too", "standard with no grant stops before the commit"},
-		{"minimal stops with no grant", "**`minimal` with no grant** runs a round the same way", "**`minimal` with no grant** stops before the commit", "minimal continues with no grant"},
+		{"minimal stops with no grant", "**`minimal` with no grant** runs a `--fix` round the same way", "**`minimal` with no grant** stops before the commit", "minimal continues with no grant"},
 		{"a resumed round skips unrecorded comments", "every comment whose id is not in the note's recorded `indexed:` set, from every author, is a new item of this round, a resumed round included", "the comments already indexed are the round", "re-indexes comments outside the recorded set"},
 		{"the resume note forgets the ids", "- indexed: {id -> disposition, for every PR comment this round indexed: accept | reject | defer | done | context (a verdict, the owner's own reply), or pending until Step 4 decides it}\n", "", "the resume note holds the indexed ids"},
 		{"a replies-pending resume skips a new comment", "when it says replies are pending and this index found no new comment, go to Step 7", "when it says replies are pending, go to Step 7", "cancels the replies-pending shortcut"},
@@ -115,10 +142,14 @@ func TestReviewRound(t *testing.T) {
 		{"staged B is committed with the fix", "**The commit set is exactly the final-pass files:** `git diff --cached --name-only` lists a path outside them -> stop the continuation", "**The commit set is whatever is staged:** go on", "staged B stops it"},
 		{"the push runs with A uncommitted", "`git status --porcelain -- <the final-pass files>` must print nothing (every final-pass file is committed) - otherwise stop before the push", "the push follows the commit", "unstaged A stops it"},
 		{"a plan final pass is committed and pushed", "-> `Skill(skill: \"lets:check\", args: \"--plan <the plan>\")`, no commit and no push", "-> the code path", "a plan-only final pass checks the plan"},
-		{"the final pass drops the route result", "and pass its result to `apply-fixes` as `apply=member team=<c> route=", "and edit with `route=", "the final pass routes to the team implementer"},
-		{"a lead-only roster edits inline", "(an older lead-only roster) -> stop before apply-fixes:", "(an older lead-only roster) -> you edit inline:", "a lead-only roster stops the final pass"},
-		{"a busy implementer edits inline", "`TEAM on` with the implementer `busy` -> stop:", "`TEAM on` with the implementer `busy` -> you edit:", "a busy implementer stops the final pass"},
+		{"Step 6 points nowhere", "**Who edits** - `apply-fixes` `## Who edits`", "**Who edits**", "the final pass takes its route from apply-fixes"},
 		{"the grant covers another PR's push", "(any other branch is `push-shared` and asks)", "(any branch)", "pushes only the task's own PR"},
+	}
+	for _, g := range reviewRoundDesign {
+		mutants = append(mutants, struct{ name, old, repl, want string }{"design loses: " + g.name, g.needle, "x", "design by cause: " + g.name})
+	}
+	for _, r := range reviewRoundDesignRestated {
+		mutants = append(mutants, struct{ name, old, repl, want string }{"Step 2 restates: " + r, "- Group the items into themes (by concern), not by source or file order.\n", "- Group the items into themes (by concern), not by source or file order.\n- " + r + "\n", "restates the apply-fixes procedure"})
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {

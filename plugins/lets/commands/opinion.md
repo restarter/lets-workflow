@@ -9,7 +9,7 @@ Analyze technical decisions by launching expert agents in parallel. Each agent p
 
 **DO NOT ask the user which option to choose.** Analyze and recommend.
 
-> **IMPORTANT:** When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`) and call it as specified - the step's own level branch decides whether it asks at all. Never skip a call a step makes, never substitute a default answer of your own.
+> When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
 ## Usage
 
@@ -34,29 +34,9 @@ Analyze technical decisions by launching expert agents in parallel. Each agent p
 
 If `--workflow` is present, run the expert fan-out + challenge + synthesis inside a Dynamic Workflow instead of launching agents via the Task tool (Step 4 / 4.6 / 5 happen off-context; only the aggregate returns).
 
-### Choosing the execution path (interactive)
+### Execution path
 
-When `--workflow` was NOT explicitly passed:
-
-- If the `Workflow` tool is **not** available this session -> silently use the standard Task-based path. Do NOT show the option.
-- If the `Workflow` tool **is** available -> Ask: choice - ask via `AskUserQuestion`:
-
-Ask: choice
-```
-AskUserQuestion(
-  questions=[{
-    question: "How should I run this analysis?",
-    header: "Run mode",
-    options: [
-      { label: "Standard (Recommended)", description: "Experts via Task tool - full per-agent opinions visible inline" },
-      { label: "Workflow", description: "Dynamic Workflow - off-context fan-out + challenge, only the recommendation returns" }
-    ],
-    multiSelect: false
-  }]
-)
-```
-
-**Handle response:** Standard -> standard path; Workflow -> treat as if `--workflow` was set (go to `## Workflow Mode` after expert selection); Other -> honor a named path else default to Standard. An explicit `--workflow` flag always wins over this prompt.
+The standard Task-based path runs unless `--workflow` was passed - Dynamic Workflow is opt-in by flag, and no question is asked.
 
 ## Step 2: Select Experts
 
@@ -101,10 +81,7 @@ AskUserQuestion(
 
 ## Step 3: Gather Context
 
-```bash
-LETS_PROJECT_ROOT=$(git rev-parse --show-toplevel)
-cat "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null | head -100
-```
+The project's `CLAUDE.md` is already in your context: summarize it (stack, conventions, the rules that bear on this question) as `{CLAUDE.md summary}` for the agents - they do not load that file.
 
 ## Step 3.5: Show Expert Panel
 
@@ -120,7 +97,6 @@ Selected {N} experts:
 3. {domain agent} - {reason}
 ...
 
-> Subagents have a separate rate limit - no cost to your conversation.
 
 Analyzing...
 ```
@@ -129,13 +105,15 @@ Analyzing...
 
 Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text is in your current context.
 
+**Scope block.** `Skill(skill: "lets:detect-task", args: "fallback=no")` for the task id (none -> `task=none`), then `Skill(skill: "lets:scope-block", args: "task=<id|none> plan=auto")` - once per run, in both execution modes; the prompts carry it as `{scope_block: advise}` and `--workflow` passes it as `scopeBlock` (W2). Step 6 keeps its own detect-task call (it may confirm a searched id that `fallback=no` could not).
+
 **If `--workflow` was parsed:** skip this step (and Step 4.6 / the in-context aggregation) - go to `## Workflow Mode` below, then resume at Step 5 with the returned aggregate.
 
 **Team mode** (`protocol/agents.md` `## Team mode`): `Skill(skill: "lets:member-run", args: "op=route command=opinion roles=<the panel plus the roster's domain roles, bare> fallback=one-shot")` first (`--solo` adds `solo`) - the panel plus the roster's domain roles (`protocol/agents.md` `## Team mode` item 8, announced `<roles> join from the team`). A member line gets one item per panel role it takes - the opinion prompt below; the Task calls are the fallback's.
 
 Open the run: `Skill(skill: "lets:agent-report", args: "op=open command=opinion task={task-id} names={comma-separated agent short names}")` (task omitted when none). Each prompt carries its agent's `REPORT_FILE:` line.
 
-**CRITICAL:** Launch ALL selected agents in a SINGLE message with multiple Task tool calls.
+Launch ALL selected agents in a SINGLE message with multiple Task tool calls.
 
 For each selected agent:
 
@@ -157,7 +135,10 @@ OPTIONS:
 A) {option A description}
 B) {option B description}
 C) {option C description - if applicable}
-CONSTRAINTS: {context, time, legacy, etc.}"
+CONSTRAINTS: {context, time, legacy, etc.}
+{scope_block: advise}
+
+START YOUR REPORT WITH: Pick: {option} | Confidence: {high / medium / low} | Why: {1-2 sentences} | Strongest risk of the pick: {one line}. Then the points that decide it - no tiers."
 )
 ```
 
@@ -173,7 +154,7 @@ After the panel returns, identify the leading option - **the one the most expert
 
 **Conditional (do not over-spend):** run the challenge ONLY when consensus is weak - the experts are split OR any expert reported low confidence. If every expert recommends the same option at medium/high confidence, the decision is clear: skip the challenge and say so ("strong consensus -> challenge skipped").
 
-**Per challenge:** name the critics' files first - `Skill(skill: "lets:agent-report", args: "op=add dir={REPORT_DIR} names={agent}-challenge,...")` (a re-run after a failed challenge takes fresh names: `{agent}-challenge-2`) - then re-dispatch the SAME experts via the Task tool with an anti-leading prompt whose first line after `ultrathink` is the literal `REPORT_FILE: {this critic's path}` - "make the strongest case AGAINST option {leading}, regardless of your earlier pick; would_change_pick only if the panel should move off it." Each writes `{strongest_counter, severity, would_change_pick, better_option}` to its report file. When the critics return (only when this run dispatched a challenge): `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names={the critic names}")`, and each member critic with `op=receive` - READ EVERY REPORT IN FULL. A critic `GAP` is an errored critic.
+**Per challenge:** name the critics' files first - `Skill(skill: "lets:agent-report", args: "op=add dir={REPORT_DIR} names={agent}-challenge,...")` (a re-run after a failed challenge takes fresh names: `{agent}-challenge-2`) - then re-dispatch the SAME experts via the Task tool with an anti-leading prompt whose first line after `ultrathink` is the literal `REPORT_FILE: {this critic's path}` - "make the strongest case AGAINST option {leading}, regardless of your earlier pick; would_change_pick only if the panel should move off it", carrying the same `{scope_block: advise}` as Step 4. Each writes `{strongest_counter, severity, would_change_pick, better_option}` to its report file. When the critics return (only when this run dispatched a challenge): `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names={the critic names}")`, and each member critic with `op=receive` - READ EVERY REPORT IN FULL. A critic `GAP` is an errored critic.
 
 **Team mode challenge:** a panel expert that was a member in Step 4 gets its challenge from THE SAME member - `Skill(skill: "lets:member-run", args: "op=next scope=<c> name=<name> id=<agentId> brief-file=<brief> report-file=<its {role}-challenge path>")`, one item (the anti-leading prompt above), report name `{role}-challenge` - only while it is still reachable: `protocol/agents.md` `## Team mode` item 4's re-read finds it dismissed or gone since Step 4 -> a one-shot of the role, announced `{role}: one-shot - the member was dismissed`. `member_busy` -> that challenge goes to a one-shot of the role, announced `{role}: one-shot - the member is busy`. One-shot experts re-dispatch as above.
 
@@ -196,7 +177,7 @@ After all agents respond, synthesize:
 
 ```
 **Recommendation:** Option X
-**One-liner:** {why in 10 words or less}
+**One-liner:** {why, in one sentence}
 {if any GAP} Coverage: {ok}/{expected} reports - {name}: no report ({state}), ...
 ```
 
@@ -247,7 +228,7 @@ No route (`protocol/agents.md` `## Team mode` item 7): in a team worktree print 
 
 If the `Workflow` tool is NOT available this session, STOP and tell the user:
 
-> `--workflow` needs Claude Code >= 2.1.154 on a paid plan (Dynamic Workflows is a research preview). Re-run without `--workflow` to use the standard expert flow.
+> `--workflow` needs the Workflow tool, which this session does not have. Re-run without `--workflow` to use the standard expert flow.
 
 Do NOT silently fall back.
 
@@ -261,8 +242,9 @@ Use the experts SELECTED in Step 2 (do not re-select). **Exclude `lets:actor`** 
   decision: "{what needs to be decided}",
   options: [ { id: "A", text: "..." }, { id: "B", text: "..." } ],   // keep ids simple (A, B, ...)
   constraints: "{time, compat, legacy, budget}",
+  scopeBlock: "{the rendered advise block from the Step 4 scope block, or empty}",
   projectRoot: "{LETS_PROJECT_ROOT from LETS Config}",
-  claudeMd: "{CLAUDE.md content gathered in Step 3}"
+  claudeMd: "{the CLAUDE.md summary from Step 3}"
 }
 ```
 
@@ -301,29 +283,9 @@ If active task found:
 comment-add task=<task-id> body="Decision: {topic}. Chose: {recommended option}. Reason: {1-sentence why}"
 ```
 
-## Rules
-
-- Respond in user's language
-
-## Anti-patterns
-
-- "Both options are valid, you decide"
-- "It depends on your preferences"
-- Over-explaining without concluding
-- Ignoring security implications
-- Perfectionism over pragmatism
-
-## Decision Principles
-
-1. **Simple > Clever** - easier to debug at 3 AM
-2. **Industry standard > Custom** - less maintenance
-3. **Explicit > Implicit** - fewer surprises
-4. **Reversible > Perfect** - can change later
-5. **Working > Elegant** - ship first, refactor later
-
 ## Step 7: Discuss (opt-in)
 
-After presenting the recommendation, offer to explore it deeper. When there is no clear answer (workflow `outcome` is `no_clear_winner` or `challenge_failed`, or the standard panel has no majority), add the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer):
+After presenting the recommendation, end on it plus one line: "Want to dig into it? Just ask." - no card, except: `{LETS_GATES}` is `strict`, or there is no clear answer (workflow `outcome` is `no_clear_winner` or `challenge_failed`, or the standard panel has no majority) -> the card below, with the "Ask orchestrator" option per the Orchestrator offer protocol (Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer):
 
 Ask: input
 ```
@@ -349,18 +311,7 @@ AskUserQuestion(
 
 ### Exploration Loop
 
-Interactive discussion about the recommendation. One question/insight at a time.
-
-After each user response:
-1. **Acknowledge** - brief, no fluff
-2. **Build** - add an insight or connection based on their answer
-3. **Probe** - ask the next question that goes deeper
-
-Question types:
-- Challenge the recommendation: "The agents recommended X, but what about Y?"
-- Probe edge cases: "This works for the common case, but what happens when Z?"
-- Surface hidden trade-offs: "Option A is faster, but does it lock you into W?"
-- Connect to project context: "Given {existing pattern}, does this recommendation still hold?"
+Discuss the recommendation with the user. Challenge it where it is weak, probe edge cases and hidden trade-offs, and connect it to the project's existing patterns. Ask only when the answer would change the recommendation.
 
 When user is satisfied, proceed to Output.
 
@@ -369,6 +320,10 @@ If active task exists, record the discussion outcome:
 ```lets-tracker
 comment-add task=<task-id> body="Decision discussion: {topic}. Explored: {what was discussed}. Conclusion: {final stance}"
 ```
+
+## Rules
+
+- Respond in user's language
 
 ## Output
 
