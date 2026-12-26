@@ -286,7 +286,7 @@ func delegatedContractProblems(f map[string]string) []string {
 		add("the label auto-commit low-risk must appear nowhere")
 	}
 	record := sectionSpan(exec, "### 5-D.3 Run record")
-	for _, field := range []string{"shape", "gate_policy", "risk", "base", "agent_branch", "agent_worktree_path", "picked_sha", "patch_path", "accepted_by", "committed_by", "integrated_source", "allowlist_amendments"} {
+	for _, field := range []string{"shape", "gate_policy", "risk", "base", "agent_branch", "agent_worktree_path", "picked_sha", "patch_path", "accepted_by", "committed_by", "integrated_source", "allowlist_amendments", "waits_for", "correct_pending", "fixes", "run_base", "known_commits"} {
 		if !strings.Contains(record, `"`+field+`":`) {
 			add("the run record must list " + field)
 		}
@@ -298,7 +298,7 @@ func delegatedContractProblems(f map[string]string) []string {
 			groups = groups[:end]
 		}
 	}
-	for _, field := range []string{"agent_id", "dismissed", "team"} {
+	for _, field := range []string{"agent_id", "dismissed", "team", "to_land"} {
 		if !strings.Contains(groups, `"`+field+`":`) {
 			add("every group of the run record must carry " + field)
 		}
@@ -411,12 +411,28 @@ func delegatedContractProblems(f map[string]string) []string {
 		add("the Start preview must name the commit policy, and Start records commit_policy: pipelined")
 	}
 	pipe := between(review, "**Pipelined run (`commit_policy: pipelined`) - review by sha.**", "Check the real tree")
-	for _, need := range []string{"`git show {commit_sha}`", "commit them as your mode's row says", "carries the fix's COMMIT MESSAGE", "reason `overlap`", "send the same amendment again", "**Accept makes no commit**", "`git revert --no-edit <sha>`", "never a reset"} {
+	for _, need := range []string{"the review block is `git show {commit_sha}`", "commit them as your mode's row says", "carries the fix's COMMIT MESSAGE", "a commit the record already holds", "send it when the agent is free. Once", "**Accept makes no commit**", "`git revert --no-edit <sha>`", "never a reset"} {
 		if !strings.Contains(pipe, need) {
-			add("a pipelined chunk must be reviewed by sha, corrected by an ordinary commit, stop on overlap and never reset: " + need)
+			add("a pipelined chunk must be reviewed by sha, corrected by an ordinary commit once its agent is free, and never reset: " + need)
 		}
 	}
-	isoPipe := between(pipe, "- **Isolated group** (with `--parallel`).", "- **Correct** ->")
+	// lets-20q63: a free implementer gets one thing, in this order; a hold is named in the split.
+	landAt, dueAt, nextChunkAt := strings.Index(pipe, "land every temporary commit in `to_land`"), strings.Index(pipe, "A correction is due for this agent"), strings.Index(pipe, "send the group's next chunk")
+	if landAt < 0 || dueAt < landAt || nextChunkAt < dueAt {
+		add("a free implementer: land temporary commits, then a due correction, then the next chunk")
+	}
+	for _, need := range []string{"Free = no report of it is due, its last chunk (if any) is `complete` or recovered (5-D.7), it left nothing uncommitted, and - for the main implementer - the record holds HEAD", "are all `accepted` or have a clean team check", "the correction is a fix chunk", "accepting it accepts both"} {
+		if !strings.Contains(pipe, need) {
+			add("a free implementer is defined once, a hold ends on a check or an Accept, a landed group's fix is a fix chunk: " + need)
+		}
+	}
+	if !strings.Contains(split, "waits for that chunk's clean team check") {
+		add("Step 4.6 must name the hold on a Risk: high chunk")
+	}
+	if !strings.Contains(review, "Record the chunk's `base` again = `git rev-parse HEAD` now") {
+		add("an integrated chunk's base must be the tree it lands on")
+	}
+	isoPipe := between(pipe, "- **Isolated group.**", "- **Correct** ->")
 	srcAt := strings.Index(isoPipe, "1. **Check the source commits**")
 	intAt := strings.Index(isoPipe, "2. **Integrate**")
 	stagedAt := strings.Index(isoPipe, "3. **Check the staged paths**")
@@ -445,8 +461,8 @@ func delegatedContractProblems(f map[string]string) []string {
 			}
 		}
 	}
-	if !strings.Contains(rows["solo"], "NEVER") || !strings.Contains(rows["pipelined"], "an ordinary commit, never `--fixup`") || !strings.Contains(rows["pipelined"], "carries its COMMIT MESSAGE") || !strings.Contains(rows["isolated"], "a correction is a `git commit --fixup=<that sha>`") || !strings.Contains(rows["pipelined"], "reason `overlap`") || !strings.Contains(rows["pipelined"], "NEVER push") || !strings.Contains(rows["pipelined"], "only in this mode and `isolated`") {
-		add("implementer.md must commit only in the pipelined and isolated rows - pipelined with an ordinary commit, isolated with --fixup - with the overlap stop")
+	if !strings.Contains(rows["solo"], "NEVER") || !strings.Contains(rows["pipelined"], "an ordinary commit, never `--fixup`") || !strings.Contains(rows["pipelined"], "carries its COMMIT MESSAGE") || !strings.Contains(rows["isolated"], "a correction is a `git commit --fixup=<that sha>`") || !strings.Contains(rows["pipelined"], "NEVER push") || !strings.Contains(rows["pipelined"], "only in this mode and `isolated`") {
+		add("implementer.md must commit only in the pipelined and isolated rows - pipelined with an ordinary commit, isolated with --fixup")
 	}
 
 	for _, key := range []string{"execute", "agent"} {
@@ -636,7 +652,16 @@ func TestMemberRun(t *testing.T) {
 		{"commit guard only checks the caller", "agent", "still equals the path you verified at spawn", "is not the caller's", "verified at spawn", 1},
 		{"pipelined allowed under auto", "execute", "and under `--auto` it is REFUSED.", "and under `--auto` it is allowed.", "--pipelined must need", 1},
 		{"review reads the tree", "execute", "the review block is `git show {commit_sha}`", "the review block is `git diff HEAD`", "reviewed by sha", 1},
-		{"overlap not stopped", "execute", "reports `blocked` with reason `overlap`", "applies it anyway", "reviewed by sha", 1},
+		{"a correction lands in a running round", "execute", "send it when the agent is free. Once", "send it now. Once", "once its agent is free", 1},
+		{"any parent passes", "execute", "a commit the record already holds", "any commit", "reviewed by sha", 1},
+		{"landing after the next chunk", "execute", "land every temporary commit in `to_land`", "note every temporary commit", "a free implementer", 1},
+		{"a stopped chunk counts as free", "execute", "it left nothing uncommitted, and", "and", "defined once", 1},
+		{"a fixed chunk never closes", "execute", "accepting it accepts both", "it is accepted alone", "defined once", 1},
+		{"a hold never ends on an Accept", "execute", "are all `accepted` or have a clean team check", "all have a clean team check", "defined once", 1},
+		{"an integrated chunk keeps its old base", "execute", "Record the chunk's `base` again = `git rev-parse HEAD` now", "Keep the chunk's `base`", "the tree it lands on", 1},
+		{"no hold on a risky chunk", "execute", "waits for that chunk's clean team check", "goes on", "must name the hold", 1},
+		{"the group loses to_land", "execute", `, "to_land": [] }`, " }", "every group of the run record must carry to_land", 1},
+		{"record loses waits_for", "execute", `"waits_for": [], `, "", "waits_for", 1},
 		{"record loses review_sha", "execute", `"review_sha": null, `, "", "review_sha", 1},
 		{"interactive rebase", "agent", "no amend, no rebase, no reset", "no amend, `git rebase -i` to tidy, no reset", "rebase -i", 1},
 		{"autosquash restored", "execute", "the 5-D.8 run review accepted -> clean up,", "the 5-D.8 run review accepted -> `git rebase --autosquash --no-autostash {start}`, clean up,", "--autosquash", 1},
