@@ -207,7 +207,7 @@ AskUserQuestion(
 
 **Checks the plan already names.** A plan task or Verify command that is a `FINAL CHECKS` command is deferred to Step 5-F - it runs once there, not in the task or chunk; a caller task made only of final checks is satisfied by Step 5-F. Print ONE line per deferred item - `deferred to 5-F: <command> from Task N` - never drop a plan's check silently. A targeted Verify (the touched files or packages) stays per task / chunk.
 
-Every check runs in its check mode; a target that rewrites files (a formatter in write mode) is never a check. No CI workflow and no rule -> each list reads `none found`, and the Start preview's warnings (delegated) or the Step 5 summary (inline) say so.
+Every check runs in its check mode; a target that rewrites files (a formatter in write mode) is never a check. No CI workflow and no rule -> each list reads `none found`, and the printed launch plan's warnings (delegated) or the Step 5 summary (inline) say so.
 
 ## Step 4.5: Choose Execution Mode
 
@@ -244,17 +244,17 @@ A chunk's **Risk** is `high` when any of its tasks says `**Risk:** high` or its 
 - a bare name (no `/`) resolves, in this order: to the directory of the previous path on the same Files line only when the file exists there at BASE or the task creates it there (`info.go`, `info_test.go` -> both in `info.go`'s directory); else to the repo root when it exists there at BASE or the task creates it there (`plugins/lets/rules/lets-rules.md`, `CLAUDE.md` -> `CLAUDE.md` at the root); else it is unresolvable - a warning, never a refusal;
 - a task's `Files add:` Amendment lines count as its Files.
 
-Only a FULL path a step's text touches that is still missing from Files after this expansion refuses delegation (below), naming each task and path - it would put the implementer outside its allowlist, a certain deviation; fixing the plan's Files: lines, or `/lets:plan`, clears it. A name that cannot be resolved, or resolves ambiguously, is a warning in the preview's `### Warnings` block, never a refusal.
+Only a FULL path a step's text touches that is still missing from Files after this expansion refuses delegation (below), naming each task and path - it would put the implementer outside its allowlist, a certain deviation; fixing the plan's Files: lines, or `/lets:plan`, clears it. A name that cannot be resolved, or resolves ambiguously, is a warning in the `### Warnings` block, never a refusal.
 
-**Removed-symbol check - a WARNING only.** Best-effort: for each symbol (function, type, flag, file, heading) a commit point's text removes or renames, grep the text of every LATER commit point for it. A later use is listed as a warning in the Start preview; it never refuses delegation - a grep over prose cannot prove a use.
+**Removed-symbol check - a WARNING only.** Best-effort: for each symbol (function, type, flag, file, heading) a commit point's text removes or renames, grep the text of every LATER commit point for it. A later use is listed as a warning in the printed launch plan; it never refuses delegation - a grep over prose cannot prove a use.
 
-**Anchor check against BASE - a WARNING only.** `BASE` = `git rev-parse HEAD` now. Mechanically check every `file:line` anchor the plan names (the line still holds what the plan says it holds), every pin counter (a count the plan or its tests fix, e.g. "exactly 3 Review gates" - count it in the file) and every path a Verify command names (it exists, or a task creates it). Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` (`## Team mode`) before this dispatch unless its text is in your current context. The checker comes from `Skill(skill: "lets:member-run", args: "op=route command=execute roles=explorer spawn=no fallback=inline")` (`spawn=no` - nothing is spawned before Start): a `member` line -> that standing explorer takes it through `member-run` (`op=next scope=<callsign> name=<name> id=<agentId>`, `role=lets:explorer`, `report-file=` the absolute `.lets/cache/run-{TASK_ID}-{RUN}-plan-explorer-n0.md`, which its brief also names as `REPORT_FILE:`); `member_busy` or `agent_gone` on that member, or no `member` line - else this session inline. Its report is read with `Skill(skill: "lets:member-run", args: "op=receive scope=<callsign> name=<name> id=<agentId> brief-file=<its brief> report-file=<that path>")` on every notification - before every `op=receive` re-read the team file's `## 7` and pass `dismissed` when it now holds a `Dismissed: <name> (lead <session6>)` line for that member (`## Team mode` item 5) - READ EVERY REPORT IN FULL; peek, one nudge, collect `retry=no` run inside it; never a retry, since nothing is spawned before Start. A GAP is listed as a warning at the Start gate, never as a clean check. A mismatch is a warning listed in the Start preview; it adds no gate and no option.
+**Anchor check against BASE - a WARNING only.** `BASE` = `git rev-parse HEAD` now. Mechanically check every `file:line` anchor the plan names (the line still holds what the plan says it holds), every pin counter (a count the plan or its tests fix, e.g. "exactly 3 Review gates" - count it in the file) and every path a Verify command names (it exists, or a task creates it). Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` (`## Team mode`) before this dispatch unless its text is in your current context. The checker comes from `Skill(skill: "lets:member-run", args: "op=route command=execute roles=explorer spawn=no fallback=inline")` (`spawn=no` - nothing is spawned before Start): a `member` line -> that standing explorer takes it through `member-run` (`op=next scope=<callsign> name=<name> id=<agentId>`, `role=lets:explorer`, `report-file=` the absolute `.lets/cache/run-{TASK_ID}-{RUN}-plan-explorer-n0.md`, which its brief also names as `REPORT_FILE:`); `member_busy` or `agent_gone` on that member, or no `member` line - else this session inline. Its report is read with `Skill(skill: "lets:member-run", args: "op=receive scope=<callsign> name=<name> id=<agentId> brief-file=<its brief> report-file=<that path>")` on every notification - before every `op=receive` re-read the team file's `## 7` and pass `dismissed` when it now holds a `Dismissed: <name> (lead <session6>)` line for that member (`## Team mode` item 5) - READ EVERY REPORT IN FULL; peek, one nudge, collect `retry=no` run inside it; never a retry, since nothing is spawned before Start. A mismatch is a warning listed in the printed launch plan, and so is a GAP, never a clean check; it adds no gate and no option.
 
-**Chunk checks.** Every chunk brief carries the Step 4 `CHUNK CHECKS` as `CHUNK CHECKS:`. A `FINAL CHECKS` command never goes into a brief - the lead runs those once in Step 5-F.
+**Chunk checks.** Every chunk brief carries the Step 4 `CHUNK CHECKS` as `CHUNK CHECKS:`. A `FINAL CHECKS` command never goes into a brief, except the failed one a fix chunk repairs - the lead runs those once in Step 5-F.
 
 **2. File-sharing sets.** A caller task is a barrier: nothing before it may still be open when it runs, and nothing after it starts before it is done. Within each stretch between barriers, two chunks share a set when their allowlists share a path, directly or through another chunk of the stretch. Sets keep plan order; groups (step 4) are built from them.
 
-**3. Show the split** - in the Start gate itself, in the `preview` of its Start option after the Step 4.7 launch plan (5-D.2), so the user approves the split they are looking at (a table printed as prose before a gate is skipped in practice). Every task exactly once, then the warnings, then the checks: Ask: input.
+**3. Show the split** - printed at Start after the Step 4.7 launch plan (5-D.2). Every task exactly once, then the warnings, then the checks:
 
 ```
 ### Plan split
@@ -276,7 +276,7 @@ Only a FULL path a step's text touches that is still missing from Files after th
 
 A task missing from the table, or listed twice, is a derivation error: stop and say which. The Allowlist column names every path, so a dropped file is visible before Start. No warnings -> `### Warnings` reads `none`.
 
-**4. Declare the groups (parallel shape).** The shape is never inferred. In the solo shape every chunk belongs to one group, `a`. In the parallel shape (`--parallel`, or a launch plan the owner accepts with it) this session DECLARES the groups - which chunks each implementer owns - in the split table's Group column, each group a union of the step-2 file-sharing sets, in plan order inside it. Group ids are `a`, `b`, ... **Files-disjoint gate across groups:** no path may sit in the allowlists of two groups; a declared split that breaks it is not offered - name the shared paths and declare again, or run solo. Every declared split carries the warning, in the preview's `### Warnings`: "file-disjoint is not independence" - a chunk can call code another group adds in a different file; a dependency like that puts both chunks in one group. A caller task stays a barrier for every group.
+**4. Group the chunks.** Parallel where the plan allows it. In each stretch between caller tasks two chunks belong to one group when they are in one file-sharing set, when one uses what the other adds or changes ("file-disjoint is not independence"), or when their checks cannot run at the same time - a shared database, container, port or stand slot - or you cannot tell. All chunks are one group when `git --version` is older than 2.45, which `lets integrate` needs. Group `a` is the main group: the riskiest work, or the closest to what the team's implementer did before, and any chunk whose checks need untracked files a fresh worktree lacks; it runs in the task worktree and may hold chunks of every stretch. Every other group is temporary: chunks of one stretch, its own implementer, its own isolated worktree. At most three implementers run at once, the main one and two temporary; a further group starts when a temporary group has landed. **Files-disjoint gate across groups:** no path may sit in the allowlists of two groups of one stretch. Only one group, or the owner asked for one implementer -> every chunk is group `a`, said in one line: `one implementer: {why}`. A caller task waits until every chunk before it is accepted and landed.
 
 **Holds (a pipelined run).** A chunk that uses what a `Risk: high` chunk of its group adds or changes waits for that chunk's clean team check, or for its Accept. Its Group cell says so (`a, waits c1`) and the record keeps it (`waits_for`). Nothing else waits, and no hold waits for the owner.
 
@@ -284,42 +284,40 @@ A task missing from the table, or listed twice, is a derivation error: stop and 
 
 ## Step 4.7: Launch plan (proposal)
 
-Before the 5-D.2 Start gate, read the plan and PROPOSE how to run it. This is reasoning about THIS plan, not a fixed rule - no allocation is applied by default. The inputs:
+Before Start (5-D.2), read the plan and decide how to run it. This is reasoning about THIS plan, not a fixed rule: Step 4.6 says what may run apart, and each Why states the rule applied. The inputs:
 
 - the plan's blocks (its `**Unit:**` lines or an execution-order table, when it has them) and the Step 4.6 chunks and groups;
 - each chunk's Risk (Step 4.6);
 - the Files audit: which groups are file-disjoint;
 - dependencies: a chunk that needs another chunk's output (a function, a flag, a file it creates) runs serially after it, whatever the files say - file-disjoint is not independence.
 
-The proposal names six choices, each with a one-line reason:
+It names seven choices, each with a one-line reason:
 
 | Choice | What it names |
 |---|---|
 | Implementers | how many, each by its name, and the blocks or chunks each one owns |
-| Isolation | which implementers run isolated (only file-disjoint groups that run at the same time) and which run in the task worktree |
+| Isolation | which implementers run isolated (every temporary group) and which run in the task worktree |
+| Model | the model of the implementers spawned in this run: the owner's word, else the `model` cell of the team's implementer row, else `sonnet`. A team implementer already live keeps its own - say so when the owner named another |
 | Integration order | the order in which chunks land in the task branch |
-| Pipelined | whether an implementer starts its next chunk before the previous one is accepted - the run's commit policy, `pipelined` or `lead`, which the Start preview names |
-| Gate policy | the level's default (`{LETS_GATES}`: `strict` -> `per-commit`, `standard` / `minimal` -> `at-end`) unless `--gate` sets one: `per-commit` (your Review gate before every commit), `high-only` (your gate on Risk high or missing only) or `at-end` (the team flow accepts, you review the finished run) - 5-D.5 dispatches on it |
-| Overrides | which choices an owner flag fixed |
+| Pipelined | whether an implementer starts its next chunk before the previous one is accepted - the run's commit policy, `pipelined` or `lead`, which the printed plan names: `pipelined` under `at-end` and `high-only`, `lead` under `per-commit`. The Why names each chunk that waits |
+| Gate policy | the level's default (`{LETS_GATES}`: `strict` -> `per-commit`, `standard` / `minimal` -> `at-end`) unless `--gate` sets one: `per-commit` (your Review gate before every commit), `high-only` (your gate on Risk high or missing only) or `at-end` (the team flow accepts, you read the final summary) - 5-D.5 dispatches on it |
+| Overrides | which choices the owner's words or `--gate` fixed |
 
 ```
 ### Launch plan
 
 | Choice            | Proposal                                  | Why                                           |
 |-------------------|-------------------------------------------|-----------------------------------------------|
-| Implementers      | 1: impl-{RUN} owns c1-c4                  | c1-c4 all touch a.md                          |
-| Isolation         | impl-{RUN} in the task worktree           | nothing runs at the same time                 |
-| Integration order | c1, c2, c3, c4                            | plan order; c3 calls what c2 adds             |
-| Pipelined         | no                                        | c1 and c2 are Risk high - review each first   |
+| Implementers      | 2: impl-{RUN} owns c1-c3, impl-{RUN}-b owns c4-c5 | c4-c5 share no file with c1-c3 and use nothing they add |
+| Isolation         | impl-{RUN}-b isolated, impl-{RUN} in the task worktree | group b is temporary |
+| Model             | sonnet | the default |
+| Integration order | c1-c3 in plan order; c4, c5 between them | each lands when the main implementer is free |
+| Pipelined         | yes; c2 waits for c1 | `at-end`; c1 is Risk high and c2 calls what it adds |
 | Gate policy       | at-end                                    | the level's default (`standard`)              |
 | Overrides         | none                                      | -                                             |
 ```
 
-**Owner overrides.** `--parallel`, `--pipelined` and `--gate <policy>` each fix one choice (the parallel shape, pipelining, the gate policy); the proposal keeps the fixed value and its Why reads `fixed by --<flag>`. The proposal never contradicts a flag - a flag that cannot hold for this plan (e.g. `--parallel` with no file-disjoint groups) is said in one line, and the run does not start until the owner drops or changes it.
-
-**The proposal is the Start option's `preview`**, above the Step 4.6 split table and its warnings, so the owner accepts exactly what they see - the launch plan, the split and the warnings in one view.
-
-**Change the launch plan** (the Start gate's option for it, 5-D.2) -> follow-up questions change the implementers and their groups, the isolation, the pipelining and the gate policy; recompute the preview (every changed choice's Why reads `set by you`), then show the Start gate again. Nothing is spawned before Start.
+**The owner's words win.** What the owner asked for in the message that typed the command - one implementer, no pipelining, a model, a gate policy - replaces the choice, and its Why reads `you asked`; a `--gate` reads `fixed by --gate`. What cannot hold for this plan is said in one line and the run does not start. Said during the run, it applies to chunks not sent yet: one implementer -> temporary groups that have not started join group `a`; no pipelining -> every unsent chunk waits for the one before it (`waits_for`). Nothing is spawned before Start.
 
 ## Progress and time (both paths)
 
@@ -329,7 +327,7 @@ The proposal names six choices, each with a one-line reason:
 Progress: {id} {done <sha> | accepted <sha> | round <n> sent | final check <cmd> pass|fail} - {k}/{n} {tasks|chunks} done, next {id | final checks | none} - {id} took {d} - {D} since the {anchor} (execute {E})
 ```
 
-**Times.** `date +%s` at the execute start (Step 4.5's pick, or a mode flag), at each task / chunk start and end, and around Step 5-F. The `{anchor}` is the task's start, the first that exists: the branch's creation (its oldest reflog entry) -> `branch created`; else the task's oldest plan file (`.lets/plans/{date}-{HHMM}-{task-id}-plan*.md`) -> `plan start`; else the execute start -> `execute start`. The line always names its anchor; a value no longer in context is left out, never guessed. A branch checked out from a remote stamps the checkout, not the task start; no reflog (`core.logAllRefUpdates=false`, older than 90 days) falls through to the next anchor; on the merge branch (trunk mode) the reflog is skipped - its oldest entry is the clone, not the task. Never a session's start time (task-state session fields) - that is not the task's start.
+**Times.** `date +%s` at the execute start, at each task / chunk start and end, and around Step 5-F. The `{anchor}` is the task's start, the first that exists: the branch's creation (its oldest reflog entry) -> `branch created`; else the task's oldest plan file (`.lets/plans/{date}-{HHMM}-{task-id}-plan*.md`) -> `plan start`; else the execute start -> `execute start`. The line always names its anchor; a value no longer in context is left out, never guessed. A branch checked out from a remote stamps the checkout, not the task start; no reflog (`core.logAllRefUpdates=false`, older than 90 days) falls through to the next anchor; on the merge branch (trunk mode) the reflog is skipped - its oldest entry is the clone, not the task. Never a session's start time (task-state session fields) - that is not the task's start.
 
 ## Step 5: Run inline
 
@@ -384,7 +382,7 @@ AskUserQuestion(
 - **Ask orchestrator** -> execution stays stopped; `Skill(skill: "lets:orc", args: "verb=ask footer=none text=Task {N}: expected {X}, actual {Y}. Which way?")`. After the reply is relayed, show this Deviation gate again without that option. A peer's answer never adapts the plan by itself - the user picks.
 - **Under `--auto`** (unattended - cannot ask): a deviation is a HARD-STOP. Write the `blocked` marker, fire the execute-blocked notify (`--title 'Execute blocked — plan deviation'`, body = the one-line expected vs actual), and halt. Never adapt silently.
 
-The plan file provides the roadmap; the typed command (or the Start gate) and `## Gates` provide the gates.
+The plan file provides the roadmap; the typed command and `## Gates` provide the gates.
 
 ## Step 5-F: Final checks (both paths)
 
@@ -435,7 +433,7 @@ Print a progress line per check (`## Progress and time`). Delegated: write the r
 
 ## Step 5-D: Delegated run (Implementers)
 
-This session writes no code in a delegated run. The code-write approval is the **Start** gate below, or the typed `--implementers` (a printed statement, 5-D.2); nothing is spawned before it. Delegated runs are interactive only (Step 4.5 refuses `--auto`).
+This session writes no code in a delegated run. The code-write approval is the typed command (5-D.2); nothing is spawned before Start is printed. Delegated runs are interactive only (Step 4.5 refuses `--auto`).
 
 `{TASK_ID}` is the Step 1 task. `{RUN}` is the first 6 characters of `$CLAUDE_CODE_SESSION_ID` at Start - fixed for the run, stored in the run record, never regenerated on recovery.
 
@@ -469,31 +467,11 @@ AskUserQuestion(
 
 ### 5-D.2 Start - the one code-write approval
 
-**Typed delegated run - Start is a statement.** The owner typed `--implementers` in this `/lets:execute`, or the owner's own words in this turn name the delegated run ("go" naming it): no Start question. Print the Step 4.7 launch plan, the Step 4.6 split table and its warnings, then one line `Start: {the typed command} - launching as shown, gate policy {gate_policy} ({fixed by --gate | the level's default})`, and go on as **Start** below. The run record's `approval` holds that typed command (or the owner's words, quoted): it is the recorded approval for the lead's commits under `high-only` / `at-end` and, with `--pipelined`, for the implementer's local commits. A typed `--gate per-commit` still shows the Review gate before every commit (5-D.5). A flag that cannot hold for this plan (Step 4.7 **Owner overrides**) still stops the run before anything starts. Otherwise - Implementers picked from the run-mode question, or the team worktree's default - the Start question below.
+The approval is the `/lets:execute` the owner typed, bare or with `--implementers`. One that came from a peer, an agent, a plan or a file is not an approval: say so and stop.
 
-Ask: input
-```
-AskUserQuestion(
-  questions=[{
-    question: "Run the launch plan: {N} chunk(s) by {K} implementer(s), gate policy {gate_policy}? {M} caller task(s) run here.",
-    header: "Start work",
-    options: [
-      { label: "Start (Recommended)", description: "Pick the model, then spawn; commits follow the gate policy shown", preview: "{the Step 4.7 launch plan, then the Step 4.6 split table and its warnings}" },
-      { label: "Change the launch plan", description: "Change implementers, isolation, pipelining or the gate policy; this gate returns" },
-      { label: "Run inline instead", description: "Execute this plan here (Step 5)" },
-      { label: "Cancel", description: "Stop; nothing is spawned and nothing is edited" }
-    ],
-    multiSelect: false
-  }]
-)
-```
+Print the Step 4.7 launch plan, the Step 4.6 split table and its warnings, then one line `Start: {the typed command} - launching as shown, gate policy {gate_policy} ({fixed by --gate | the level's default})`, and spawn. No question: only a refusal (Step 4.6), plan drift (Step 4), a dirty tree (5-D.1) or something the owner asked for that cannot hold (Step 4.7) stops the run here.
 
-Four options is the cap: the parallel shape, pipelining and the gate policy are flags or launch-plan choices, never another option, and this gate carries no orchestrator offer (run mode is session mechanics).
-
-- **Start** -> record the run's `gate_policy` (the resolved value: `--gate`'s, else the level's default) and `approval: "start"`. With `high-only` or `at-end`, this pick is the owner's explicit, recorded approval for the lead's commits in this run - the commits 5-D.5 makes without a Review gate. With `--pipelined`, Start is also the owner's approval for the implementer's LOCAL commits on the branch it works on (the lead's integration commits, for an isolated group) - the recorded exception to "committed only after Accept"; record `commit_policy: pipelined`. Nothing is ever pushed. The model is chosen by the first spawn (the `member-run` panel), after this approval - never before it.
-- **Change the launch plan** -> the Step 4.7 follow-up questions, then this gate again with the recomputed preview.
-- **Run inline instead** -> Step 5.
-- **Cancel** -> stop; nothing is spawned.
+Record `gate_policy`, `commit_policy`, `model` and `approval` = the typed command. It is the owner's explicit, recorded approval for the lead's commits under `high-only` / `at-end` and, in a pipelined run, for the implementers' LOCAL commits. Under `per-commit` the Review gate still comes before every commit. Nothing is ever pushed.
 
 ### 5-D.3 Run record
 
@@ -504,10 +482,9 @@ Before the first spawn, write `.lets/cache/delegated-run-{TASK_ID}.json` (`.lets
   "task": "{TASK_ID}",
   "plan": "{plan path from Step 2}",
   "run": "{RUN}",
-  "shape": "solo",
   "gate_policy": "at-end",
-  "approval": "start",
-  "commit_policy": "lead",
+  "approval": "/lets:execute --implementers",
+  "commit_policy": "pipelined",
   "run_base": null, "known_commits": [], "started_at": null, "final_started_at": null, "final_done_at": null,
   "final": { "head": null, "results": [], "attempts": {} },
   "model": null,
@@ -520,7 +497,7 @@ Before the first spawn, write `.lets/cache/delegated-run-{TASK_ID}.json` (`.lets
 }
 ```
 
-Run fields: `shape` is `solo` or `parallel` (the launch plan's); `gate_policy` is `per-commit`, `high-only` or `at-end` - the resolved value the Start pick approved (`--gate`'s, else the level's default; the example shows `at-end`, the `standard` default); `approval` is `start` (the owner's Start pick) or, for a typed delegated run (5-D.2), the typed command verbatim or the owner's quoted words - the recorded approval of the lead's commits; `commit_policy` is `lead` (default) or `pipelined`. Per group: the agent that owns it now and its `generation`; `team` - the standing team's callsign when the group's agent is the team's `implementer` member (5-D.4 **The team's implementer**), else `null`; `agent_id` is the address the spawn returned, set from EVERY spawn's return (in-tree and isolated alike) - every later member-run call of that member passes `id={agent_id}`; `dismissed: true` and `agent_id: null` are written in ONE record write BEFORE the dismiss (the id is read for that one call first), and a member recorded `dismissed` is never messaged; for an isolated group (`isolation: worktree`) its `base` (the task branch's HEAD at Start), and the `agent_branch` and `agent_worktree_path` the spawn returned; and `integrated_source` - the last agent-branch commit landed in the task branch; it moves only after the lead's commit, never on a report or a pick; and `to_land` - the reported shas not landed yet, in report order. Per chunk: `risk` from Step 4.6 (missing = high); `agent_branch`, `agent_worktree_path`, `commit_sha` (the latest `**Commit:**` sha the agent reported), `picked_sha` and `patch_path` belong to an isolated group's integration and stay `null` in the task worktree; under `pipelined` the record is keyed by sha: `commit_sha`, `corrections[]` (each correction's commit sha, in order - an ordinary commit, never a `fixup!`), `review_sha` (the last sha the review showed) and `accepted_sha` (the commit and its corrections, as accepted); `check` and `skeptic` hold the 5-D.5 verdicts (`queued` while a busy run analyst holds that check back); `domain` holds `{<role>: confirmed | <findings> | GAP | queued}` for each roster domain role that checks the chunk (5-D.5 **Domain**; `queued` as for the skeptic); `accepted_by` is `owner` or `team`; `committed_by` is `lead`, or `implementer` only under pipelining; `waits_for` lists the chunks whose clean team check or Accept it waits for (Step 4.6); `correct_pending` is `true` while a written amendment waits for its agent to be free; `fixes` names the landed chunk a fix chunk corrects; `allowlist_amendments[]` holds `{path, by, reason}` for every path added to the allowlist mid-run (5-D.5 Correct). `run_base` is HEAD at Start and never changes; `known_commits` holds the commits on this branch the run did not make but the owner knows (their own, reverts). Times are Unix seconds (`date +%s`): `started_at` at Start, a chunk's `dispatched_at` at its first `running` (a Correct round never resets it), `accepted_at` at Accept, `final_*` around Step 5-F. Liveness is never stored here - a send to the recorded id judges it (5-D.7). `analysts` holds the run's own `explorer-{RUN}`, `skeptic-{RUN}`, `architect-{RUN}` and `pragmatist-{RUN}`: `agent_id` is set from the spawn's return, and every later member-run call of a run analyst passes `id={agent_id}`; `dismissed: true` and `agent_id: null` are written in ONE record write BEFORE its dismiss. A standing-team member that took a check is recorded in the team file (`Member:`), never here.
+Run fields: `gate_policy` is `per-commit`, `high-only` or `at-end` - the resolved value the typed command approved (`--gate`'s, else the level's default; the example shows `at-end`, the `standard` default); `approval` is the typed command verbatim (an old record may hold `start`) - the recorded approval of the lead's commits; `commit_policy` is `pipelined` or `lead` (Step 4.7). Per group: the agent that owns it now and its `generation`; `team` - the standing team's callsign when the group's agent is the team's `implementer` member (5-D.4 **The team's implementer**), else `null`; `agent_id` is the address the spawn returned, set from EVERY spawn's return (in-tree and isolated alike) - every later member-run call of that member passes `id={agent_id}`; `dismissed: true` and `agent_id: null` are written in ONE record write BEFORE the dismiss (the id is read for that one call first), and a member recorded `dismissed` is never messaged; for an isolated group (`isolation: worktree`) its `base` (the task branch's HEAD when its agent is spawned), and the `agent_branch` and `agent_worktree_path` the spawn returned; and `integrated_source` - the last agent-branch commit landed in the task branch; it moves only after the lead's commit, never on a report or a pick; and `to_land` - the reported shas not landed yet, in report order. Per chunk: `risk` from Step 4.6 (missing = high); `agent_branch`, `agent_worktree_path`, `commit_sha` (the latest `**Commit:**` sha the agent reported), `picked_sha` and `patch_path` belong to an isolated group's integration and stay `null` in the task worktree; under `pipelined` the record is keyed by sha: `commit_sha`, `corrections[]` (each correction's commit sha, in order - an ordinary commit, never a `fixup!`), `review_sha` (the last sha the review showed) and `accepted_sha` (the commit and its corrections, as accepted); `check` and `skeptic` hold the 5-D.5 verdicts (`queued` while a busy run analyst holds that check back); `domain` holds `{<role>: confirmed | <findings> | GAP | queued}` for each roster domain role that checks the chunk (5-D.5 **Domain**; `queued` as for the skeptic); `accepted_by` is `owner` or `team`; `committed_by` is `lead`, or `implementer` only under pipelining; `waits_for` lists the chunks whose clean team check or Accept it waits for (Step 4.6); `correct_pending` is `true` while a written amendment waits for its agent to be free; `fixes` names the landed chunk a fix chunk corrects; `allowlist_amendments[]` holds `{path, by, reason}` for every path added to the allowlist mid-run (5-D.5 Correct). `run_base` is HEAD at Start and never changes; `known_commits` holds the commits on this branch the run did not make but the owner knows (their own, reverts). Times are Unix seconds (`date +%s`): `started_at` at Start, a chunk's `dispatched_at` at its first `running` (a Correct round never resets it), `accepted_at` at Accept, `final_*` around Step 5-F. Liveness is never stored here - a send to the recorded id judges it (5-D.7). `analysts` holds the run's own `explorer-{RUN}`, `skeptic-{RUN}`, `architect-{RUN}` and `pragmatist-{RUN}`: `agent_id` is set from the spawn's return, and every later member-run call of a run analyst passes `id={agent_id}`; `dismissed: true` and `agent_id: null` are written in ONE record write BEFORE its dismiss. A standing-team member that took a check is recorded in the team file (`Member:`), never here.
 
 `phase` moves `pending` -> `running` -> `review` -> (`correcting` -> `running` -> `review`)* -> `committing` -> `accepted`. A Stop at a review gate records `paused` (it reopens as `review`); a Stop while an agent works goes through `stopping` to `blocked`; `blocked` always carries a `reason` - `stopped`, `re-plan`, `unreachable`, `missing-report` or `unrecognized-commits`. `nudged` records that this round's one report nudge was sent; it resets to `false` whenever `round` or `generation` changes. `next_pending` is `true` only while a chunk's NEXT waits after a `member_busy` (5-D.4) - the record, not the context, says the chunk was already due - and it is cleared when that NEXT is sent. Caller tasks move `pending` -> `running` -> `done`. `report` is the path of the latest round's saved report, `status` and `reason` are read from it, `received` counts reports in arrival order across the run, and `generation` is 1 for the first agent of a chunk and grows with each replacement. Rewrite the record at every transition BEFORE acting on it, so an interrupted session always finds the state it was in.
 
@@ -581,23 +558,23 @@ After: `...`
 **Blocked** (blocked only) - What / Why
 ```
 
-In an isolated brief `BASE` is the literal group base - the task branch's HEAD sha at Start - that the agent's guard switches to; `CALLER_TOPLEVEL` is the tree it must never write. A group's later briefs (`op=next`) carry `MODE: isolated` and no base instruction: the agent never switches or resets again. An isolated agent's report adds a `**Commit:** <sha>` line - its chunk's commit, or its fixup's on an amendment. In a pipelined run the main group's briefs carry `MODE: pipelined`, and its reports carry the same line.
+In an isolated brief `BASE` is the literal group base - the task branch's HEAD sha when the agent is spawned - that the agent's guard switches to; `CALLER_TOPLEVEL` is the tree it must never write. A group's later briefs (`op=next`) carry `MODE: isolated` and no base instruction: the agent never switches or resets again. An isolated agent's report adds a `**Commit:** <sha>` line - its chunk's commit, or its fixup's on an amendment. In a pipelined run the main group's briefs carry `MODE: pipelined`, and its reports carry the same line.
 
 **One persistent implementer per group.** The main group's agent is `impl-{RUN}`, in this tree; in a team worktree it is the team's implementer (below). A temporary group's is `impl-{RUN}-{group}`, isolated, on the run's model (Step 4.7). Each is spawned once, for its group's first chunk; every later chunk of the group goes to the same agent as its next brief, so it keeps its context from chunk to chunk. Each brief is complete on its own - the agent's memory helps, the brief is the contract.
 
-- The group's first chunk: `Skill(skill: "lets:member-run", args: "op=spawn scope=run-{RUN} role=lets:implementer name={agent} brief-file=.lets/cache/chunk-{TASK_ID}-{RUN}-{chunk}.md report-file={abs .lets/cache/run-{TASK_ID}-{RUN}-{chunk}-g{generation}-n{round}.md}")`, adding ` model=<m>` once the record holds a model. After the first spawn of the run, write the returned model into the record; after every spawn, write the returned `agent_id` into the group.
-- An isolated group's first chunk (parallel shape, a group the launch plan runs isolated): `Skill(skill: "lets:member-run", args: "op=spawn scope=run-{RUN} role=lets:implementer isolation=worktree name=impl-{RUN}-{group} brief-file=.lets/cache/chunk-{TASK_ID}-{RUN}-{chunk}.md report-file={abs .lets/cache/run-{TASK_ID}-{RUN}-{chunk}-g{generation}-n{round}.md}")`. Record what it returns in the group (`agent_id`, `agent_branch`, `agent_worktree_path`) - the harness reaches an isolated agent only by its `agent_id`, and member-run addresses it by that.
+- The group's first chunk: `Skill(skill: "lets:member-run", args: "op=spawn scope=run-{RUN} role=lets:implementer name={agent} brief-file=.lets/cache/chunk-{TASK_ID}-{RUN}-{chunk}.md report-file={abs .lets/cache/run-{TASK_ID}-{RUN}-{chunk}-g{generation}-n{round}.md}")`, adding ` model=<the record's model>`, as every implementer spawn of the run does. After every spawn, write the returned `agent_id` into the group.
+- A temporary group's first chunk: `Skill(skill: "lets:member-run", args: "op=spawn scope=run-{RUN} role=lets:implementer isolation=worktree name=impl-{RUN}-{group} brief-file=.lets/cache/chunk-{TASK_ID}-{RUN}-{chunk}.md report-file={abs .lets/cache/run-{TASK_ID}-{RUN}-{chunk}-g{generation}-n{round}.md}")`. Record what it returns in the group (`agent_id`, `agent_branch`, `agent_worktree_path`) - the harness reaches an isolated agent only by its `agent_id`, and member-run addresses it by that.
 - Every later chunk of the group: `Skill(skill: "lets:member-run", args: "op=next scope=run-{RUN} name={agent} id={agent_id} brief-file=.lets/cache/chunk-{TASK_ID}-{RUN}-{chunk}.md report-file={abs .lets/cache/run-{TASK_ID}-{RUN}-{chunk}-g{generation}-n{round}.md}")` - ` id={agent_id}` on this and every later implementer call only when the group's recorded `agent_id` is non-null (a pre-upgrade record holds none; the call then goes by name). It returns `agent_gone` -> a team group first appends its `= gone` line (**The team's implementer**), then record `phase: blocked`, `reason: unreachable`, then the 5-D.7 Replacement gate - a replacement always runs under a visibly new name, never as the same agent. It returns `member_busy` (the implementer is still in a round) -> record the chunk back to `phase: pending` (its `base` cleared) with `next_pending: true`, end the turn, and send it on the agent's next notification (5-D.5 **A pending NEXT first**).
 
 **The team's implementer** (the main group). Before the group's first spawn, `Skill(skill: "lets:member-run", args: "op=route command=execute roles=implementer fallback=run")`:
 - a `member` line -> the group's agent is that member: record `agent: <c>-<name>`, `agent_id`, `team: <c>`, and send each chunk with `op=next scope=<c> name=<name> id=<agentId>`;
-- a `spawn` line -> `Skill(skill: "lets:member-run", args: "op=spawn scope=<c> name=<name> role=lets:implementer brief-file=<the first chunk's brief> report-file=<path>")`, no `model=` (member-run takes the roster row's model), the first chunk's brief opened by the `CONTEXT:` line of `protocol/agents.md` `## Team mode` item 4 (a `respawn` line announced `respawned implementer - the previous one is gone`); record it in the group (`agent: <c>-<name>`, `agent_id`, `team: <c>`) AND append its `Member: <name> = <agentId> lets:implementer (lead <session6>)` line to the team file `## 7`;
+- a `spawn` line -> `Skill(skill: "lets:member-run", args: "op=spawn scope=<c> name=<name> role=lets:implementer brief-file=<the first chunk's brief> report-file=<path>")`, ` model=<the record's model>` added, the first chunk's brief opened by the `CONTEXT:` line of `protocol/agents.md` `## Team mode` item 4 (a `respawn` line announced `respawned implementer - the previous one is gone`); record it in the group (`agent: <c>-<name>`, `agent_id`, `team: <c>`) AND append its `Member: <name> = <agentId> lets:implementer (lead <session6>)` line to the team file `## 7`;
 - a `run` line with reason `not-in-roster`, or `TEAM off` -> a run-scoped `impl-{RUN}`;
 - `ROUTE implementer run busy` under `TEAM on` -> stop before Start's first spawn: `implementer busy - wait for its report, or the owner's word to run run-scoped`; `ROUTE implementer run dismissed` (the owner stopped it) -> stop the same way: `implementer dismissed - /lets:team spawn implementer, or the owner's word to run run-scoped`. A `run` line is never read as permission to bypass the writer rule (`protocol/roles.md` `## Team flow`).
 
 Every implementer call of a group whose `team` is set (`op=next`, `op=correct`, a nudge) passes `scope=<team> name=<bare name>` where this file writes `scope=run-{RUN} name={agent}`, with the recorded `id={agent_id}` as always. Every such send that returns `agent_gone` first appends `Member: <bare name> = gone (lead <session6>)` to the team file `## 7` - so route no longer answers the dead id - and then runs the handler below as written. Execute never dismisses a team group's member: at completion it stays idle (`## Team flow`).
 
-Every call passes `report-file=` = the absolute path of the brief's own `REPORT_FILE:` line; a new chunk for the persistent implementer is round 0 of that chunk (one report path per chunk and round). One chunk per group is live at a time; in the parallel shape the groups run at the same time.
+Every call passes `report-file=` = the absolute path of the brief's own `REPORT_FILE:` line; a new chunk for the persistent implementer is round 0 of that chunk (one report path per chunk and round). One chunk per group is live at a time; the groups run at the same time.
 
 **One writer per tree.** The task worktree has one writer at a time: its in-tree group's agent while that chunk is `running` or `correcting`, or this session - which writes it only through `lets integrate` and the lead's commit, and only while the tree is clean. An isolated agent writes only its own worktree. A request to edit meanwhile -> say which `{agent}` is still working, and offer to wait for its report or to stop it (5-D.6).
 
@@ -622,7 +599,7 @@ When `{agent}` reports, record `phase: review`, `report` (the REPORT_FILE path),
 
 A **Correct**, **Re-plan** or **Stop** that rejects an integrated, uncommitted chunk first takes its patch back out: `lets integrate --revert --patch {patch_path} --json`; exits 58 / 59 are shown as-is and nothing else runs until the tree is sorted out. The agent's fixup then comes back as a new report and is integrated from the same `--since`.
 
-**Pipelined run (`commit_policy: pipelined`) - review by sha.** Start approved local commits, so the review reads commits, never a working diff of a committed chunk:
+**Pipelined run (`commit_policy: pipelined`) - review by sha.** The typed command approved local commits, so the review reads commits, never a working diff of a committed chunk:
 
 - **When an implementer is free.** Free = no report of it is due, its last chunk (if any) is `complete` or recovered (5-D.7), it left nothing uncommitted, and - for the main implementer - the record holds HEAD (`run_base`, a commit of the run, or one of `known_commits`). While it is not free, only an amendment for the chunk it is on may go to it, and - the report nudge aside - only when no report of it is due. A HEAD the record does not hold -> Ask: input - name the commits and ask in words whether they are the owner's: yes -> add them to `known_commits` and go on; no -> stop. A `complete` report with a `**Commit:**` sha -> record `commit_sha`, and for a temporary group add the sha to its `to_land`. Then, and on any later notification that clears what it waited for, before any question to the owner:
   1. The main implementer is free -> land every temporary commit in `to_land`, in report order (**Isolated group** below). Never at another moment.
@@ -676,10 +653,10 @@ Default: `per-commit` at `strict`, `at-end` at `standard` / `minimal`; `--gate` 
 
 This is the ACCEPT route of `protocol/roles.md`; the `Risk:` label is this command's depth rule, not the CLAIM bar.
 
-The table is the extension point: a new policy is a new row, never a new code path. The skeptic runs whenever Risk is high or missing, in every policy. `committed_by: implementer` exists only under pipelining.
+The table is the extension point: a new policy is a new row, never a new code path. The skeptic runs whenever Risk is high or missing, in every policy. The `committed_by` column is the `lead` policy's; in a pipelined run the main group's commits are the implementer's, already made, and `high-only`'s Review gate reads them by sha - a rejection is a new commit, never a reset.
 
 - **owner** -> Render review and the status gate below, the domain findings shown with the skeptic's (Correct folds them into the fix chunk); its Accept records `accepted_by: owner`.
-- **team** -> every verdict clean (`check: clean`, `skeptic: confirmed` where it ran, every required `domain` verdict `confirmed`) - a pending domain verdict blocks automatic acceptance like a pending skeptic one -> compute `patch_sha` as Render review does, without a gate, then the Accept steps below with `accepted_by: team`: the owner's Start pick of this policy is the approval for that commit. A finding the lead can fix inside the plan and the chunk's amended allowlist - a domain finding included -> Correct, with the lead writing the AMENDMENT, and the team check - domain roles included - runs again on the next report. A finding the team cannot settle inside the plan - a skeptic or domain finding included - and a domain `GAP` are a deviation: Render review and the `deviation-stopped` gate, now.
+- **team** -> every verdict clean (`check: clean`, `skeptic: confirmed` where it ran, every required `domain` verdict `confirmed`) - a pending domain verdict blocks automatic acceptance like a pending skeptic one -> compute `patch_sha` as Render review does, without a gate, then the Accept steps below with `accepted_by: team`: the command the owner typed is the approval for that commit. A finding the lead can fix inside the plan and the chunk's amended allowlist - a domain finding included -> Correct, with the lead writing the AMENDMENT, and the team check - domain roles included - runs again on the next report. A finding the team cannot settle inside the plan - a skeptic or domain finding included - and a domain `GAP` are a deviation: Render review and the `deviation-stopped` gate, now.
 - **Hard stops and deviations halt at once in every policy**, `at-end` included: a `deviation-stopped` or `blocked` report, a failed tree check, an unresolvable finding or a hard stop (lets-rules `## AUTO MODE`) goes to the owner's gate now, never to the run review.
 
 Present it in the gate itself - the block below is the `preview` of the status gate's first option, because a tool result is shown collapsed and prose before a gate is skipped in practice - under the agent's name, the name this run spawned it under, never a name the agent wrote about itself - with the report verbatim and then the full patch (`git diff HEAD`, then each untracked file):
@@ -696,7 +673,7 @@ The stat is validation; the patch is what the user reviews. Record `patch_sha` -
 
 - **Orchestrator offer** - when it applies (the Orchestrator offer protocol, Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer), add as the last option `{ label: "Ask orchestrator", description: "Stay at this gate; /lets:orc ask with the report and the patch" }`
 
-**`complete`, every Verify `pass`, diff check clean:** The gate policy the owner picked at Start decides - this asks at every level.
+**`complete`, every Verify `pass`, diff check clean:** The run's gate policy decides - this asks at every level.
 
 Ask: input
 ```
@@ -714,7 +691,7 @@ AskUserQuestion(
 )
 ```
 
-**`deviation-stopped`:** The gate policy the owner picked at Start decides - this asks at every level.
+**`deviation-stopped`:** The run's gate policy decides - this asks at every level.
 
 Ask: input
 ```
@@ -732,7 +709,7 @@ AskUserQuestion(
 )
 ```
 
-**`blocked`, or a failed diff check:** The gate policy the owner picked at Start decides - this asks at every level.
+**`blocked`, or a failed diff check:** The run's gate policy decides - this asks at every level.
 
 Ask: input
 ```
@@ -749,7 +726,7 @@ AskUserQuestion(
 )
 ```
 
-- **Accept** -> re-run the tree check above and recompute the patch sha first; a failed check, or a sha that differs from the recorded `patch_sha` -> Render review again (it records the new sha), never commit what was not reviewed. **A new file nobody named.** Under `accepted_by: team`, a new path of the chunk (untracked, or a staged addition) that is neither in the plan's `Create:` lines nor an allowlist addendum `by: architect` / `by: owner` - a `by: deviation` test file included - was named by nobody: before staging, Ask: gate commit-new-file - ask the owner in words, naming each such path, whether it joins the commit (it asks at every level); yes -> persist each such path as `by: owner` - its plan `## Allowlist addendum` line and its `allowlist_amendments[]` entry, as the pipelined / isolated path does - then go on; no -> record `phase: paused` and Render review. Under `accepted_by: owner` the owner's Accept saw the patch, so its new files are named. Then record `phase: committing`, stage exactly the chunk's amended allowlist paths (untracked ones included) and `Skill(skill: "lets:commit", args: "approved=review-accept")` - the owner's Accept pick, or under team acceptance the owner's Start pick of the policy, is its approval, so the skill does not ask again. The delegated Start's `run` grant (core Grants) reaches the commit skill as this `approved=review-accept`, never as `approved=run`: the gate policy still decides when a chunk commits. Then record `phase: accepted`, `commit`, `accepted_by` and `committed_by: lead`, append `[DONE]` to each of the chunk's `### Task` headings in the plan file, record `accepted_at`, print the progress line, and continue 5-D.4 with the next item.
+- **Accept** -> re-run the tree check above and recompute the patch sha first; a failed check, or a sha that differs from the recorded `patch_sha` -> Render review again (it records the new sha), never commit what was not reviewed. **A new file nobody named.** Under `accepted_by: team`, a new path of the chunk (untracked, or a staged addition) that is neither in the plan's `Create:` lines nor an allowlist addendum `by: architect` / `by: owner` - a `by: deviation` test file included - was named by nobody: before staging, Ask: gate commit-new-file - ask the owner in words, naming each such path, whether it joins the commit (it asks at every level); yes -> persist each such path as `by: owner` - its plan `## Allowlist addendum` line and its `allowlist_amendments[]` entry, as the pipelined / isolated path does - then go on; no -> record `phase: paused` and Render review. Under `accepted_by: owner` the owner's Accept saw the patch, so its new files are named. Then record `phase: committing`, stage exactly the chunk's amended allowlist paths (untracked ones included) and `Skill(skill: "lets:commit", args: "approved=review-accept")` - the owner's Accept pick, or under team acceptance the command the owner typed, is its approval, so the skill does not ask again. A delegated run's `run` grant (core Grants) reaches the commit skill as this `approved=review-accept`, never as `approved=run`: the gate policy still decides when a chunk commits. Then record `phase: accepted`, `commit`, `accepted_by` and `committed_by: lead`, append `[DONE]` to each of the chunk's `### Task` headings in the plan file, record `accepted_at`, print the progress line, and continue 5-D.4 with the next item.
 - **Correct** -> Ask: input - ask in words what to change, then compare the correction with the chunk's allowlist. All paths inside it -> write the amendment. A path outside it -> name the path and go on below; unclear -> ask in words.
 
   **A path outside the allowlist** -> Ask: input - ask in words for the path and why. Route it to an architect by the same rule as the team check - `Skill(skill: "lets:member-run", args: "op=route command=execute roles=architect fallback=run")`: the first `member` line -> the standing team's architect (`op=next scope=<callsign> name=<name> id=<agentId>`; further `member` lines get nothing and are not messaged); a `spawn` line -> `Skill(skill: "lets:member-run", args: "op=spawn scope=<c> name=<name> role=lets:architect brief-file=<this check's brief> report-file=<path>")`, append its `Member:` line to the team file `## 7`, read its verdict with `op=receive` like a `member` line, and treat it as the architect's `member` line from the next chunk - the spawn brief opens with the `CONTEXT:` line of `protocol/agents.md` `## Team mode` item 4, and a `respawn` line is announced `respawned architect - the previous one is gone`; otherwise - a `run` line, `TEAM off` or `member_busy` - the run's own `architect-{RUN}` (`op=spawn scope=run-{RUN} role=lets:architect` the first time, recording its id in `analysts`; `Skill(skill: "lets:member-run", args: "op=next scope=run-{RUN} name=architect-{RUN} id={agent_id} brief-file=<brief> report-file=<path>")` after; no model passed; `agent_gone` on it -> a fresh `architect-{RUN}-r2` (then `-r3`, ...), as Who checks says; `member_busy` on `architect-{RUN}` itself -> wait for its current round's `RECEIVED` / `GAP` (`op=receive`), then send, as Who checks does for a busy run analyst) - with a brief naming the chunk, the path and the reason and a `REPORT_FILE:` line (`report-file=` the absolute `.lets/cache/run-{TASK_ID}-{RUN}-{chunk}-architect-n{round}.md`, read with `op=receive` as the team check reads its members, never retried by agent-report; a `GAP` is shown as "no verdict", never as a yes), then show its answer and confirm:
@@ -885,7 +862,7 @@ A chunk `accepted` with any of its `### Task` headings not yet `[DONE]` -> mark 
 
 Reached from Step 5-F under `gate_policy` `at-end` or `high-only`: before completion the owner sees the finished run. The order is Run review -> Completion. Show, as the preview of the first option, a first line `Final checks on {short sha}: {results}`, then the commits in `{RUN_BASE}..HEAD` (`{RUN_BASE}` = the first chunk's `base`, as in 5-D.9 - not Step 5-F's `{start}`: `git log --format='%h %s' {RUN_BASE}..HEAD`), each with its chunk's report file, `risk`, `check`, `skeptic`, `accepted_by`, `committed_by` and any deviation it went through - a chunk with a `GAP` check or a `missing-report` is listed first and never shown as clean:
 
-The gate policy the owner picked at Start decides - this asks at every level.
+The run's gate policy decides - this asks at every level.
 
 Ask: input
 ```
@@ -993,8 +970,8 @@ comment-add task=<task-id> body-file=.lets/cache/exec-complete-<task-id>.md
 
 ## Rules
 
-- What approves code: the typed command for an inline run; for a delegated run the Start pick, or a typed `--implementers`, which prints Start as a statement (5-D.2). Nothing is spawned before that.
-- What approves a commit: the mode's grant inline (Step 4.5), the gate policy's Accept in a delegated run (5-D.5). Nothing here pushes.
+- What approves code: the `/lets:execute` the owner typed, whoever writes (5-D.2). Nothing is spawned before Start is printed.
+- What approves a commit: the typed command where the gate policy does not stop, the owner's Accept where it does, and the typed command for a pipelined run's local commits. Nothing here pushes.
 - One writer per tree: while an implementer works in this tree, this session edits no repository file, and a stop is confirmed before anything else writes.
 
 ## Output
