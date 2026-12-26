@@ -13,7 +13,7 @@ var levelsNeedles = []struct{ key, section, name, needle string }{
 	{"core", "\n## Gates\n", "a command's choice card keeps its row in AUTO MODE", "| `choice` | a command's fork; `minimal` runs its recommendation | yes | yes | no |"},
 	{"core", "\n## Gates\n", "a choice asks once after the reversible work", "A gate or a choice stops only its own action: do the reversible work first, then ask once."},
 	{"core", "### Response Footer", "the done footer follows done's variant", "| `/lets:done` ran | its Step 9 |"},
-	{"execute", "## Step 4.5: Choose Execution Mode", "minimal runs the recommended mode", "(at `minimal` ask nothing: run Straight-through, the recommendation, and say so in one line):\n\nAsk: choice\n"},
+
 	{"execute", "**Under `--auto` (inline runs only", "an unnamed new file halts an --auto run", "nobody can answer unattended, so that commit is a halt: write the `blocked` marker, fire the execute-blocked notify (body = the new paths) and stop, uncommitted."},
 	{"done", "### Team worktree: promote to Standing knowledge", "team knowledge is proposed, never written", "the strongest (at most 3) are proposed, never written - one line each, `Proposed for .lets/teams/{callsign}.md ## 9:"},
 	{"review", "### For PR Mode (github or bitbucket):", "a review comment consults the PR gates", "Ask: gate own-pr-reply / Ask: gate outward - the comment is a public post in the owner's name, published at once. On the task's own PR (its head is this task's branch) it is `own-pr-reply`: it asks at `strict` / `standard`; at `minimal` no question - post it and name it in one line. On any other PR it is `outward` and asks at every level."},

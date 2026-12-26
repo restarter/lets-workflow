@@ -120,17 +120,14 @@ func delegatedContractProblems(f map[string]string) []string {
 
 	exec := f["execute"]
 	picker := sectionSpan(exec, "## Step 4.5: Choose Execution Mode")
-	if n := strings.Count(picker, `{ label: "`); n != 4 {
-		add(fmt.Sprintf("the Step 4.5 picker must offer exactly 4 options, found %d", n))
+	// lets-20q63: two choices, no question; the writer goes by place unless a flag names it.
+	if picker == "" || strings.Contains(picker, "AskUserQuestion(") {
+		add("Step 4.5 must ask no run-mode question")
 	}
-	if !strings.Contains(picker, `label: "Implementers"`) {
-		add("the Step 4.5 picker must offer the Implementers locus")
-	}
-	if !strings.Contains(picker, "is REFUSED") {
-		add("Step 4.5 must refuse --auto together with --implementers / --team")
-	}
-	if !strings.Contains(picker, "**Team worktree - Implementers by default (lets-sn4li).**") || !strings.Contains(picker, "asks no run-mode question: the run is **Implementers**") {
-		add("Step 4.5: bare /lets:execute in a team worktree runs Implementers without the picker (lets-sn4li)")
+	for _, need := range []string{"`--solo` - this session, in a team worktree too", "**Implementers** in a team worktree", "Both -> REFUSED", "`--auto` with `--implementers` is REFUSED", "**One writer first:** while an implementer of this tree is listed `running`", "resume it, or take over here", "mark `[DONE]` only the tasks whose commits are on this branch", "an unfinished run record of this task (no `finished_at`) -> **Implementers**", "-> stop before anything starts with one line: `use --gate per-commit`"} {
+		if !strings.Contains(picker, need) {
+			add("Step 4.5 must pick the writer by flag or place, never two writers: " + need)
+		}
 	}
 	if strings.Contains(exec, `Skill(skill: "lets:team"`) {
 		add("execute.md must not route into /lets:team's Agent Teams backend (lets-7dwc1)")
@@ -364,9 +361,7 @@ func delegatedContractProblems(f map[string]string) []string {
 	}
 
 	// parallel shape and isolated groups (Task 10)
-	if !strings.Contains(picker, "**`--parallel`**") || !strings.Contains(picker, "it needs `--implementers`") || !strings.Contains(picker, "under `--auto` it is REFUSED") {
-		add("--parallel must need --implementers and be refused under --auto")
-	}
+
 	for _, need := range []string{"The shape is never inferred", "**Files-disjoint gate across groups:**", "file-disjoint is not independence"} {
 		if !strings.Contains(split, need) {
 			add("Step 4.6 must declare parallel groups behind a files-disjoint gate: " + need)
@@ -404,9 +399,7 @@ func delegatedContractProblems(f map[string]string) []string {
 		add("an isolated replacement must integrate from the last reported commit_sha, never the branch tip")
 	}
 	// pipelined run (Task 10b)
-	if !strings.Contains(picker, "**`--pipelined`** fixes the commit policy `pipelined`") || strings.Count(picker, "under `--auto` it is REFUSED") < 2 {
-		add("--pipelined must need --implementers and be refused under --auto")
-	}
+
 	if !strings.Contains(sectionSpan(exec, "## Step 4.7: Launch plan (proposal)"), "the run's commit policy, `pipelined` or `lead`, which the Start preview names") || !strings.Contains(startGate, "record `commit_policy: pipelined`") {
 		add("the Start preview must name the commit policy, and Start records commit_policy: pipelined")
 	}
@@ -597,7 +590,12 @@ func TestMemberRun(t *testing.T) {
 		name, key, old, repl, want string
 		n                          int
 	}{
-		{"picker loses Implementers", "execute", `label: "Implementers"`, `label: "Implementer"`, "Implementers locus", 1},
+		{"the run-mode question returns", "execute", "Two choices, no question.", "AskUserQuestion(", "ask no run-mode question", 1},
+		{"--solo gives way to the team", "execute", "`--solo` - this session, in a team worktree too", "`--solo` - run-scoped implementers", "pick the writer", 1},
+		{"--solo starts over a writer", "execute", "while an implementer of this tree is listed `running`, a run in this session stops", "a run in this session starts", "never two writers", 1},
+		{"take over drops a landed-later chunk", "execute", "mark `[DONE]` only the tasks whose commits are on this branch", "mark every committed task `[DONE]`", "never two writers", 1},
+		{"--step runs without stops", "execute", "-> stop before anything starts with one line: `use --gate per-commit`", "-> the line adds `use --gate per-commit`", "never two writers", 1},
+		{"--solo has no way past a stopped run", "execute", "resume it, or take over here", "resume it", "never two writers", 1},
 		{"correct spawns", "skill", "SendMessage(", "Agent(", "Correct must", 1},
 		{"status after the send", "skill", "1. `ListAgents`, before every message.", "1. Check the member before every message.", "before every SendMessage", 1},
 		{"execute back on the old skill", "execute", `Skill(skill: "lets:member-run", args: "op=spawn`, "Skill(skill: \"lets:implementer" + "-run\", args: \"op=spawn", "not its predecessor", 1},
@@ -618,8 +616,8 @@ func TestMemberRun(t *testing.T) {
 		{"5-D.4 dismisses the team member", "execute", "Execute never dismisses a team group's member", "Execute dismisses a team group's member at the end", "never dismisses a team group's member", 1},
 		{"the group drops team", "execute", `"dismissed": false, "team": null, "agent_branch"`, `"dismissed": false, "agent_branch"`, "must carry team", 1},
 		{"completion dismisses the team member", "execute", "A group whose `team` is set is never dismissed here", "A group whose `team` is set is dismissed here", "never dismisses a team group's member", 1},
-		{"--team alias returns", "execute", "`--implementers` (Implementers),", "`--implementers` (Implementers) - `--team` is a deprecated alias,", "the --team alias is removed", 1},
-		{"--team returns as a plain flag", "execute", "`--implementers` (Implementers),", "`--implementers` / `--team` (Implementers),", "the --team alias is removed", 1},
+		{"--team alias returns", "execute", "`--implementers` - implementer agents:", "`--implementers` (`--team` is a deprecated alias) - implementer agents:", "the --team alias is removed", 1},
+		{"--team returns as a plain flag", "execute", "`--implementers` - implementer agents:", "`--implementers` / `--team` - implementer agents:", "the --team alias is removed", 1},
 		{"solo becomes a default allocation", "execute", "The main group's agent is `impl-{RUN}`, in this tree", "By default one implementer works in this tree", "never a default allocation", 1},
 		{"Start gate loses Change the launch plan", "execute", `{ label: "Change the launch plan", `, `{ label: "Adjust", `, "Change the launch plan", 1},
 		{"record drops dismissed", "execute", `"dismissed": false, `, "", "dismissed", 1},
@@ -628,7 +626,7 @@ func TestMemberRun(t *testing.T) {
 		{"addendum heading dropped", "execute", "`## Allowlist addendum`", "`## Extra paths`", "addendum", -1},
 		{"a recorded id is never tried", "execute", "otherwise the idle row's path by `id={agent_id}`", "otherwise", "judge liveness by the recorded id", 1},
 		{"dismissed member messaged", "execute", "A member recorded `dismissed` is never messaged.", "A member recorded `dismissed` is asked to report.", "never message a dismissed member", 1},
-		{"parallel allowed alone", "execute", "it needs `--implementers`", "it runs alone", "--parallel must need", 1},
+
 		{"groups inferred", "execute", "The shape is never inferred", "The shape is inferred", "declare parallel groups", 1},
 		{"isolated brief loses CALLER_TOPLEVEL", "execute", "CALLER_TOPLEVEL: {git rev-parse", "TOPLEVEL: {git rev-parse", "CALLER_TOPLEVEL", 1},
 		{"no revert on reject", "execute", "first takes its patch back out: `lets integrate --revert --patch {patch_path}", "first takes its patch back out: `git checkout -- {patch_path}", "reverted on a reject", 1},
@@ -650,7 +648,7 @@ func TestMemberRun(t *testing.T) {
 		{"cleanup forces the remove", "execute", "then `git worktree remove {agent_worktree_path}` - plain", "then `git worktree remove --force {agent_worktree_path}` - plain", "dismiss first", 1},
 		{"replacement integrates the tip", "execute", "`--from` the chunk's recorded `commit_sha`, never the branch tip", "`--from` the branch tip", "commit_sha", 1},
 		{"commit guard only checks the caller", "agent", "still equals the path you verified at spawn", "is not the caller's", "verified at spawn", 1},
-		{"pipelined allowed under auto", "execute", "and under `--auto` it is REFUSED.", "and under `--auto` it is allowed.", "--pipelined must need", 1},
+
 		{"review reads the tree", "execute", "the review block is `git show {commit_sha}`", "the review block is `git diff HEAD`", "reviewed by sha", 1},
 		{"a stopped chunk's own correction waits forever", "execute", "at once when this chunk is the one it is on", "never at once", "once its agent is free", 1},
 		{"a second correction replaces a due report", "execute", "at once when this chunk is the one it is on and no report of it is due", "at once when this chunk is the one it is on", "once its agent is free", 1},
@@ -872,8 +870,8 @@ func gatePolicyProblems(exec string) []string {
 	add := func(s string) { p = append(p, s) }
 
 	picker := sectionSpan(exec, "## Step 4.5: Choose Execution Mode")
-	if !strings.Contains(picker, "`--gate <per-commit|high-only|at-end>`") || !strings.Contains(picker, "under `--auto` any value other than `per-commit` is REFUSED") {
-		add("--gate must name the three values and be refused under --auto unless per-commit")
+	if !strings.Contains(picker, "`--gate <per-commit|high-only|at-end>`") || !strings.Contains(picker, "under `--auto` any `--gate` value other than `at-end` is REFUSED") {
+		add("--gate must name the three values and be refused under --auto unless at-end")
 	}
 	if n := strings.Count(exec, "| gate_policy | risk |"); n != 1 {
 		add(fmt.Sprintf("the gate policy must dispatch from exactly one table, found %d", n))
@@ -972,7 +970,7 @@ func TestExecuteGatePolicy(t *testing.T) {
 	}
 
 	mutants := []struct{ name, old, repl, want string }{
-		{"--gate allowed under --auto", "under `--auto` any value other than `per-commit` is REFUSED", "under `--auto` any value is accepted", "refused under --auto"},
+		{"--gate allowed under --auto", "under `--auto` any `--gate` value other than `at-end` is REFUSED", "under `--auto` any value is accepted", "refused under --auto"},
 		{"second dispatch table", "**Accept dispatch - the ONE table.**", "| gate_policy | risk |\n**Accept dispatch - the ONE table.**", "exactly one table"},
 		{"skeptic skipped for at-end high", "| `at-end` | high / missing | yes | yes |", "| `at-end` | high / missing | yes | no |", "skeptic must run"},
 		{"CHECK skipped", "| `high-only` | low | yes | no |", "| `high-only` | low | no | no |", "CHECK must run"},

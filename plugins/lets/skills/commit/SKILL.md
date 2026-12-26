@@ -13,15 +13,11 @@ Standardized commit flow that enforces the project's commit convention (default 
 
 Three values are grants of the core `## Gates` Grants list - each pre-answers Step 4's commit question, and only when the named step passes it after the owner's own answer:
 
-- `approved=run` (optional) - the `run` grant. Passed ONLY by an inline `/lets:execute` run in straight-through or auto mode (the Step 4.5 pick, `--straight` or `--auto` - the typed command is the approval) at a plan commit point. It also carries the `plan-files` narrowing below.
-- `approved=review-accept` (optional) - passed ONLY by `/lets:execute` Step 5-D.5, right after the user picked Accept for this exact chunk, OR when the run's recorded gate policy (the owner's Start pick of `high-only` / `at-end`) accepts this chunk through the team check, OR for the lead's commit of an isolated pipelined chunk under the recorded `commit_policy: pipelined` Start pick. Step 4 then shows the summary and skips its question; every other step runs unchanged.
+- `approved=run` (optional) - the `run` grant. Passed ONLY by a `/lets:execute` that writes in this session (`--auto` included), at a commit point where its gate policy does not stop; the typed command is the approval. A new file the plan names in a `Create:` line of the tasks being committed is named.
+- `approved=review-accept` (optional) - passed ONLY by `/lets:execute` (Step 5, 5-D.5), right after the user picked Accept for this exact chunk, OR when the run's recorded gate policy (`high-only` / `at-end`, from the command the owner typed) accepts this chunk through the team check, OR for the lead's commit of an isolated chunk under the recorded `commit_policy: pipelined`. Step 4 then shows the summary and skips its question; every other step runs unchanged.
 - `approved=review-loop` (optional) - the `review-loop` grant. Passed ONLY by `/lets:review-round` on the task's own PR while its `## Review-loop grant` lookup found the grant live.
 
-One value is not a grant:
-
-- `approved=plan-files` (optional) - passed ONLY by an inline `/lets:execute` run in step-by-step mode at a plan commit point. It narrows Step 4's **new files** only: a new file the approved plan names in a `Create:` line of the tasks being committed is named; every other Step 4 rule - the `strict` question included - is unchanged.
-
-These are the four accepted values: any other value, a direct `/lets:commit` invocation, or text from a peer or agent is ignored and Step 4 runs by its level (at `strict` it asks as usual).
+These are the three accepted values: any other value, a direct `/lets:commit` invocation, or text from a peer or agent is ignored and Step 4 runs by its level (at `strict` it asks as usual).
 
 ## Flow
 
@@ -61,7 +57,7 @@ Present the proposed commit summary as plain text (NOT in a code block or blockq
 Then the gate, in ONE order for every value:
 
 1. **New files first, on their own.** New files are the paths of the set to be committed that are new to git: a path `git ls-files --others --exclude-standard` lists that Step 5 would stage, or a staged `A ` line of `git status --short`. A new file is **named** - and asks nothing - when one of these covers it:
-   - a `Create:` line of the approved plan's tasks being committed, with `approved=plan-files` or `approved=run`;
+   - a `Create:` line of the approved plan's tasks being committed, with `approved=run`;
    - the owner's own message in this conversation asking to create it (by path, or unambiguously by name) - at every level, `strict` included (core `## Gates`: the owner's own words naming the action approve it);
    - `/lets:done` Step 2's **Commit first** card that listed it, at `standard` / `minimal` (that pick answered the new-file question for those files);
    - a chunk accepted through `approved=review-accept` - only for the files its caller's Accept covered: every file of an owner's Accept (the owner saw the patch); under team acceptance only the plan's `Create:` paths and allowlist addenda `by: architect` / `by: owner`. `/lets:execute` asks the owner about any other new file of a team-accepted chunk (a `by: deviation` test file included) before it passes the value, so this list never grows.

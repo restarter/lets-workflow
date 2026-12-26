@@ -12,19 +12,19 @@ import (
 
 // lets-x2z9a: a grant pre-answers gate rows the owner already answered, so the
 // list of grants is closed. grantsProblems pins it on the plugin text:
-//   - every `approved=` value anywhere in plugin text is one of the four the
-//     commit skill accepts (three grants and the non-grant `plan-files`);
+//   - every `approved=` value anywhere in plugin text is one of the three the
+//     commit skill accepts;
 //   - the core Grants bullet holds exactly the four grant names, and each names
 //     only rows of the core table that are not yes / yes / yes (no grant may
 //     cover a row that asks at every level);
 //   - commit Step 4 runs the new-file check before any grant and keeps its four
 //     sources of a named file, so a grant never commits a file nobody named;
-//   - /lets:execute passes the run grant only for straight-through and auto,
-//     and plan-files for step-by-step.
+//   - /lets:execute passes the run grant only where its gate policy does not
+//     stop, and review-accept after the owner's Accept.
 //
 // It reads only its argument, so TestGrants feeds it in-memory mutants.
 
-var grantsApprovedValues = map[string]bool{"run": true, "plan-files": true, "review-accept": true, "review-loop": true}
+var grantsApprovedValues = map[string]bool{"run": true, "review-accept": true, "review-loop": true}
 
 var grantsNames = []string{"review-accept", "review-loop", "run", "standing"}
 
@@ -43,7 +43,7 @@ const (
 )
 
 var grantsNewFileCases = []struct{ name, needle string }{
-	{"a plan-named file", "a `Create:` line of the approved plan's tasks being committed, with `approved=plan-files` or `approved=run`"},
+	{"a plan-named file", "a `Create:` line of the approved plan's tasks being committed, with `approved=run`"},
 	{"an owner-named file", "the owner's own message in this conversation asking to create it"},
 	{"an owner-named file counts at strict too", "the owner's own message in this conversation asking to create it (by path, or unambiguously by name) - at every level, `strict` included"},
 	{"the owner's words naming the commit approve it at strict", "At `strict` the owner's own words in this turn naming this commit (\"commit this\", \"commit the fix\") approve it: no question, `strict` included - the question stays when either the commit or a new file is not named."},
@@ -55,9 +55,8 @@ var grantsNewFileCases = []struct{ name, needle string }{
 
 // execute: which value each mode passes.
 var grantsExecuteCases = []struct{ name, section, needle string }{
-	{"--auto passes run", "", "commit at each plan commit point through `Skill(skill: \"lets:commit\", args: \"approved=run\")` WITHOUT re-asking - the `run` grant"},
-	{"straight-through passes run", "**Handle response (sets the mode that Step 5 obeys):**", "- **Straight-through** -> Step 5; implement all tasks with NO per-task pause and commit at each plan commit point through `Skill(skill: \"lets:commit\", args: \"approved=run\")`"},
-	{"step-by-step passes plan-files", "**Handle response (sets the mode that Step 5 obeys):**", "- **Step-by-step** -> Step 5; implement one task, pause for user review before the next, and commit through `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")`"},
+	{"no stop passes run", "", "- **The gate policy does not stop here** (`at-end`; `high-only` on Risk low) -> `Skill(skill: \"lets:commit\", args: \"approved=run\")`."},
+	{"an owner's Accept passes review-accept", "", "**Accept** -> `Skill(skill: \"lets:commit\", args: \"approved=review-accept\")`."},
 	{"a team-accepted deviation test file still asks", "", "Under `accepted_by: team`, a new path of the chunk (untracked, or a staged addition) that is neither in the plan's `Create:` lines nor an allowlist addendum `by: architect` / `by: owner` - a `by: deviation` test file included - was named by nobody: before staging, Ask: gate commit-new-file"},
 	{"pipelined / isolated: the owner answers before the implementer commits the file", "", "In a `pipelined` run or an isolated group the path arrives uncommitted (`Path added: <path> (uncommitted - awaiting the owner)`): the implementer commits nothing outside its allowlist, so before any amendment, Ask: gate commit-new-file"},
 	{"pipelined: no move-on while the path waits", "", "A report whose `**Deviation (resolved)**` names an uncommitted path does not move on: the owner's answer above comes first."},
@@ -132,7 +131,7 @@ func grantsProblems(f map[string]string) []string {
 	for _, k := range keys {
 		for _, m := range grantsApprovedRe.FindAllStringSubmatch(f[k], -1) {
 			if !grantsApprovedValues[m[1]] {
-				add(k + ": `approved=" + m[1] + "` is not one of the four values the commit skill accepts (run, plan-files, review-accept, review-loop)")
+				add(k + ": `approved=" + m[1] + "` is not one of the three values the commit skill accepts (run, review-accept, review-loop)")
 			}
 		}
 	}
@@ -189,8 +188,8 @@ func grantsProblems(f map[string]string) []string {
 			add("skills/commit/SKILL.md Step 4: " + c.name + " - missing: " + c.needle)
 		}
 	}
-	if !strings.Contains(sectionSpan(f["skills/commit/SKILL.md"], "## Arguments"), "These are the four accepted values") {
-		add("skills/commit/SKILL.md Arguments: the four accepted values must be stated as a closed list")
+	if !strings.Contains(sectionSpan(f["skills/commit/SKILL.md"], "## Arguments"), "These are the three accepted values") {
+		add("skills/commit/SKILL.md Arguments: the three accepted values must be stated as a closed list")
 	}
 
 	// 4. execute: who passes what
@@ -246,20 +245,19 @@ func TestGrants(t *testing.T) {
 	}
 
 	mutants := []struct{ name, key, old, repl, want string }{
-		{"an unknown approved= value", "commands/execute.md", `args: "approved=run")` + "` WITHOUT re-asking - the", `args: "approved=everything")` + "` WITHOUT re-asking - the", "`approved=everything` is not one of the four"},
+		{"an unknown approved= value", "commands/execute.md", "args: \"approved=run\")`.", "args: \"approved=everything\")`.", "`approved=everything` is not one of the three"},
 		{"a fifth grant", "rules/lets-rules.md", "; `standing` (", "; `skip-all` (any panel) -> `confirm`; `standing` (", "closed list must be exactly"},
 		{"a grant over merge", "rules/lets-rules.md", "-> `peer-send` at `strict`", "-> `merge`", "covers `merge`, a row that asks at every level"},
 		{"a grant over a missing row", "rules/lets-rules.md", "-> `peer-send` at `strict`", "-> `anything`", "not a row of the table"},
 		{"the grant before the new-file check", "skills/commit/SKILL.md", grantsNewFileFirst, "3. **New files last.**", "new-file check must run first"},
-		{"a plan-named file loses its source", "skills/commit/SKILL.md", "with `approved=plan-files` or `approved=run`;", "with `approved=plan-files`;", "a plan-named file"},
+		{"a plan-named file loses its source", "skills/commit/SKILL.md", "tasks being committed, with `approved=run`;", "tasks being committed;", "a plan-named file"},
 		{"an owner-named file loses its source", "skills/commit/SKILL.md", "the owner's own message in this conversation asking to create it", "the owner's message", "an owner-named file"},
 		{"an owner-named file asks at strict", "skills/commit/SKILL.md", "- at every level, `strict` included (core `## Gates`", ", at `standard` / `minimal` (core `## Gates`", "counts at strict too"},
 		{"strict asks despite the owner's words", "skills/commit/SKILL.md", " At `strict` the owner's own words in this turn naming this commit", " At `strict` it asks even when the owner's words name this commit", "naming the commit approve it at strict"},
 		{"a card-approved file loses its source", "skills/commit/SKILL.md", "`/lets:done` Step 2's **Commit first** card that listed it", "a card", "a card-approved file"},
 		{"a grant commits an unnamed file", "skills/commit/SKILL.md", "Any other new file asks at every level (`gate commit-new-file`), whatever the grant", "Any other new file asks unless a grant is set", "a genuinely unnamed file"},
-		{"the closed list opened", "skills/commit/SKILL.md", "These are the four accepted values", "These are some accepted values", "closed list"},
-		{"straight-through loses the run grant", "commands/execute.md", "with NO per-task pause and commit at each plan commit point through `Skill(skill: \"lets:commit\", args: \"approved=run\")`", "with NO per-task pause and commit at each plan commit point through `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")`", "straight-through passes run"},
-		{"step-by-step gets the run grant", "commands/execute.md", "pause for user review before the next, and commit through `Skill(skill: \"lets:commit\", args: \"approved=plan-files\")`", "pause for user review before the next, and commit through `Skill(skill: \"lets:commit\", args: \"approved=run\")`", "step-by-step passes plan-files"},
+		{"the closed list opened", "skills/commit/SKILL.md", "These are the three accepted values", "These are some accepted values", "closed list"},
+		{"a stop commits without the Accept", "commands/execute.md", "**Accept** -> `Skill(skill: \"lets:commit\", args: \"approved=review-accept\")`.", "**Accept** -> `Skill(skill: \"lets:commit\", args: \"approved=run\")`.", "an owner's Accept passes review-accept"},
 		{"a team-accepted deviation file commits unasked", "commands/execute.md", " - a `by: deviation` test file included - was named by nobody: before staging, Ask: gate commit-new-file", " - a `by: deviation` test file included - is committed", "a team-accepted deviation test file still asks"},
 		{"a plan Create file asks", "commands/execute.md", "that is neither in the plan's `Create:` lines nor an allowlist addendum", "that is not an allowlist addendum", "a team-accepted deviation test file still asks"},
 		{"pipelined commits the file before the owner", "commands/execute.md", "the implementer commits nothing outside its allowlist, so before any amendment, Ask: gate commit-new-file", "the implementer commits it", "pipelined / isolated: the owner answers"},
