@@ -34,6 +34,10 @@ func executeChecksProblems(exec string) []string {
 		add("an all-[DONE] plan without settled final checks must go to Step 5-F")
 	}
 
+	if !strings.Contains(exec, "add it to the plan as a fix task, `**Risk:** high` (Step 6 **A correction in words**)") {
+		add("a final-check fix of this session must be a task of the plan")
+	}
+
 	// 2. A chunk brief never carries a project-wide gate.
 	brief := between(exec, "The brief, `.lets/cache/chunk-", "REPORT_FILE: {absolute")
 	if !strings.Contains(brief, "\nCHUNK CHECKS: ") {
@@ -251,6 +255,7 @@ func TestExecuteChecks_Mutants(t *testing.T) {
 		{"the brief gains FINAL CHECKS", "Never run a FINAL CHECKS command", "FINAL CHECKS:\nmake lint\nNever run a FINAL CHECKS command", "never carry FINAL CHECKS"},
 		{"the brief drops the FINAL CHECKS prohibition", "Never run a FINAL CHECKS command", "Run what you like", "forbid running a FINAL CHECKS command"},
 		{"Step 5-F drops the same-set rule", "the head's failures are the same set as the baseline's", "the head's failures name no new path", "compare failure sets"},
+		{"a check fix belongs to no task", "add it to the plan as a fix task, ", "fix it here, ", "must be a task of the plan"},
 		{"an unchecked run is called done", "line whose sha is HEAD -> Step 5-F", "line -> Step 5-F", "without settled final checks"},
 		{"Step 5-F drops inconclusive", "is inconclusive -> treated", "is ignored -> treated", "compare failure sets"},
 		{"Step 4 drops the deferred line", "Print ONE line per deferred item - `deferred to 5-F: <command> from Task N` -", "Say nothing -", "deferred to 5-F"},

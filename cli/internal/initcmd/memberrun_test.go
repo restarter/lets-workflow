@@ -941,7 +941,7 @@ func gatePolicyProblems(exec string) []string {
 	}
 	// lets-20q63: a printed summary, no Accept card; the record outlives the run for a correction.
 	summary := between(exec, "## Step 6: Record Completion", "```bash")
-	for _, need := range []string{"**Final summary (both writers).** Print, ask nothing:", "is never shown as clean", "**A correction in words** after it.", "neither the plan nor the owner named -> Ask: gate commit-new-file first", "nothing here pushes", "\nHead: {short sha}\nCommits:\n", "\nDeviations: ", "\nFinal checks: ", "\nOpen points: "} {
+	for _, need := range []string{"**Final summary (both writers).** Print, ask nothing:", "is never shown as clean", "**A correction in words** after it.", "first add the fix to the end of the plan file as `### Task F<n>: {the fix}`", "neither the plan nor the owner named -> Ask: gate commit-new-file first", "nothing here pushes", "\nHead: {short sha}\nCommits:\n", "\nDeviations: ", "\nFinal checks: ", "\nOpen points: "} {
 		if !strings.Contains(summary, need) {
 			add("Step 6 must print the final summary for both writers: " + need)
 		}
@@ -986,6 +986,7 @@ func TestExecuteGatePolicy(t *testing.T) {
 		{"scope guardian dropped", "### 5-D.8 Scope guardian (`at-end` and `high-only`)", "### 5-D.8 Wrap-up", "5-D.8 scope guardian"},
 		{"a REQUIRED proposal slips by", "**An open REQUIRED scope proposal stops here.**", "**Proposals go on.**", "REQUIRED scope proposal"},
 		{"a gap looks clean", "is never shown as clean.", "is listed last.", "print the final summary"},
+		{"a late fix belongs to no task", "first add the fix to the end of the plan file as `### Task F<n>: {the fix}`", "edit here", "print the final summary"},
 		{"the summary loses its form", "\nOpen points: ", "\nNotes: ", "print the final summary"},
 		{"the record blocks the next run", "otherwise delete the record and go on as if there were none", "otherwise resume it", "a finished run's record"},
 		{"extension point lost", "a new policy is a new row, never a new code path", "a new policy gets its own step", "new row"},
