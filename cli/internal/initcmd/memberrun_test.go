@@ -493,6 +493,13 @@ func delegatedContractProblems(f map[string]string) []string {
 	if !strings.Contains(status, "A failing Verify is never `complete`") {
 		add("implementer.md must forbid complete with a failing Verify")
 	}
+	// lets-20q63: a red or unfinished chunk is never committed, tests run once per written
+	// chunk, and a deferred test is never reported as passed.
+	for _, need := range []string{"**Commit only a `complete` chunk.**", "Write the whole chunk first.", "`Result: deferred` - never as passed"} {
+		if !strings.Contains(agent, need) {
+			add("implementer.md must state the lets-20q63 rule: " + need)
+		}
+	}
 	if !strings.Contains(agent, "An AMENDMENT that changes nothing (a report nudge, resend or rehydration) means write the report only: no re-run of Verify beyond what its text asks, and in `pipelined` / `isolated` mode no commit and no fixup.") {
 		add("implementer.md must treat a report-only amendment (nudge, resend, rehydration) as write-the-report-only: no extra Verify, no commit, no fixup")
 	}
@@ -646,6 +653,9 @@ func TestMemberRun(t *testing.T) {
 		{"spawn loses REPORT_FILE", "skill", `\nREPORT_FILE: {report-file}"`, `"`, "REPORT_FILE line", 1},
 		{"next keeps an earlier REPORT_FILE", "skill", `\nREPORT_FILE: {report-file}\n` + roundFileNote + `"`, `\nREPORT_FILE: {report-file}"`, "replaces any earlier one", 1},
 		{"the note rejoins the REPORT_FILE line", "skill", `\nREPORT_FILE: {report-file}\n` + roundFileNote + `"`, `\nREPORT_FILE: {report-file} - ` + roundFileNote + `"`, "replaces any earlier one", 1},
+		{"an unfinished chunk is committed", "agent", "**Commit only a `complete` chunk.**", "**Commit every chunk.**", "Commit only a `complete` chunk", 1},
+		{"tests run while editing", "agent", "Write the whole chunk first.", "Test as you go.", "Write the whole chunk first", 1},
+		{"a deferred test passes", "agent", "`Result: deferred` - never as passed", "`Result: pass`", "`Result: deferred`", 1},
 		{"a report-only amendment commits", "agent", "and in `pipelined` / `isolated` mode no commit and no fixup.", "and in `pipelined` / `isolated` mode a fixup as usual.", "report-only amendment", 1},
 		{"the nudge goes back to op=next", "execute", `args: "op=correct scope=run-{RUN} name={agent} id={agent_id} correct-file=<that file> report-file={path}")`, `args: "op=next scope=run-{RUN} name={agent} id={agent_id} brief-file=<that file> report-file={path}")`, "never op=next", 1},
 		{"the resend goes back to op=next", "execute", "`member-run` `op=correct` with it as `correct-file=`", "`member-run` `op=next` with it", "never op=next", 1},
