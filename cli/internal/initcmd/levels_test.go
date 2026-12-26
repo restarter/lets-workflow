@@ -14,6 +14,10 @@ var levelsNeedles = []struct{ key, section, name, needle string }{
 	{"core", "\n## Gates\n", "a choice asks once after the reversible work", "A gate or a choice stops only its own action: do the reversible work first, then ask once."},
 	{"core", "### Response Footer", "the done footer follows done's variant", "| `/lets:done` ran | its Step 9 |"},
 
+	{"execute", "## Step 1: Active Task Detection", "a trunk-mode run goes on at minimal", "an active task on this branch is the owner's trunk-mode pick -> **Continue here**"},
+	{"execute", "## Step 4.5", "a typed gate holds on a resumed run", "On a resumed delegated run a typed `--gate` replaces the record's `gate_policy`"},
+	{"execute", "**Progress tracking:**", "a stopped chunk is never taken for done", "`[DONE]` means committed: append it to the `### Task N:` heading of each task of a chunk in the plan file right after the chunk's commit, never before"},
+	{"execute", "**Progress tracking:**", "a stopped chunk's diff never rides in the next commit", "Uncommitted changes in the files of the first chunk without `[DONE]` are its unfinished or stopped work: finish it, then its checks and its stop above, before any other task"},
 	{"execute", "**Under `--auto` (inline runs only", "an unnamed new file halts an --auto run", "nobody can answer unattended, so that commit is a halt: write the `blocked` marker, fire the execute-blocked notify (body = the new paths) and stop, uncommitted."},
 	{"done", "### Team worktree: promote to Standing knowledge", "team knowledge is proposed, never written", "the strongest (at most 3) are proposed, never written - one line each, `Proposed for .lets/teams/{callsign}.md ## 9:"},
 	{"review", "### For PR Mode (github or bitbucket):", "a review comment consults the PR gates", "Ask: gate own-pr-reply / Ask: gate outward - the comment is a public post in the owner's name, published at once. On the task's own PR (its head is this task's branch) it is `own-pr-reply`: it asks at `strict` / `standard`; at `minimal` no question - post it and name it in one line. On any other PR it is `outward` and asks at every level."},
