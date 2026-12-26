@@ -1,6 +1,6 @@
 # Parallel work
 
-Three ways to get more than one thing done at a time: **`/lets:team run`** opens one visible LETS session per task, **`/lets:worktree`** gives you separate directories so you can drive several sessions yourself, and **parallel implementers** (`/lets:execute --implementers --parallel`) split ONE task's plan across agents.
+Three ways to get more than one thing done at a time: **`/lets:team run`** opens one visible LETS session per task, **`/lets:worktree`** gives you separate directories so you can drive several sessions yourself, and **parallel implementers** (`/lets:execute --implementers`) split ONE task's plan across agents.
 
 ## `/lets:team run` — one session per task
 
@@ -46,7 +46,7 @@ Members only ever talk to the lead.
 
 ## Parallel implementers inside one task
 
-**`/lets:team` or delegated `/lets:execute`?** Team takes several *tracker tasks* and runs each in its own session. Delegated `/lets:execute --implementers` takes one *plan* on this branch: by default ONE persistent implementer works through it chunk by chunk, and you (or the team check, under the gate policy you pick at Start) accept each chunk before it is committed. With `--parallel`, you declare file-disjoint groups of chunks and each group gets its own implementer in an isolated worktree; `lets integrate` lands each finished chunk in your tree as one verified patch - never a merge, never `reset --hard`. File-disjoint is not independence: a chunk that calls code another group adds belongs in the same group. Details: **[plan-execute.md](plan-execute.md)**.
+**`/lets:team` or delegated `/lets:execute`?** Team takes several *tracker tasks* and runs each in its own session. Delegated `/lets:execute --implementers` takes one *plan* on this branch: a main implementer works through it chunk by chunk, committing locally unless `--gate per-commit`, and up to two independent groups of chunks run beside it, each with its own implementer in an isolated worktree; you or the team check review every chunk. `lets integrate` lands each finished chunk of such a group in your tree as one verified patch - never a merge, never `reset --hard`. File-disjoint is not independence: a chunk that calls code another group adds belongs in the same group. Details: **[plan-execute.md](plan-execute.md)**.
 
 ## `/lets:worktree` — parallel terminals
 

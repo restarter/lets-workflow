@@ -485,7 +485,7 @@ Internal subcommand. Renders the Claude Code statusline; the project's `.claude/
 
 ## lets integrate
 
-Lands one chunk of an isolated implementer's branch in the caller's tree as ONE staged patch (`internal/integratecmd/`, `//go:build unix`), for `/lets:execute --parallel`. Never a merge, never `reset --hard`, never a commit - the lead commits.
+Lands one chunk of an isolated implementer's branch in the caller's tree as ONE staged patch (`internal/integratecmd/`, `//go:build unix`), for the extra groups of a parallel `/lets:execute` run. Never a merge, never `reset --hard`, never a commit - the lead commits.
 
 ```bash
 lets integrate --from <commit-ish> --since <commit> --run <run> --chunk <chunk> [--json]
