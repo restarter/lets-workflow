@@ -23,7 +23,7 @@ A snapshot is a recovery-grade record of the session: what was done, what remain
 
 `.lets/` is gitignored, so snapshots are **local**: a teammate on another machine, or you on another laptop, recover from the task's comments alone.
 
-**Banking a snapshot mid-session.** `/lets:end --session` and `/lets:note --session` (aliases `--snapshot`, `--pre-compact`, `--compact` - one path, four spellings) write the same snapshot and nothing else: no settlement, no commit or push offers, and the session keeps going. Use it before a `/compact`, or any time a long session holds state you would not want to lose.
+**Banking a snapshot mid-session.** `/lets:end --session` and `/lets:note --session` (aliases `--snapshot`, `--pre-compact`, `--compact` - one path, four spellings; `/lets:compact` is the short form of `/lets:note --pre-compact`) write the same snapshot and nothing else: no settlement, no commit or push offers, and the session keeps going. Use it before a `/compact`, or any time a long session holds state you would not want to lose.
 
 ## Commit ranges carry a trust level
 
