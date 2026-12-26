@@ -34,6 +34,12 @@ func executeChecksProblems(exec string) []string {
 		add("an all-[DONE] plan without settled final checks must go to Step 5-F")
 	}
 
+	if !strings.Contains(step4, "A fix that comes later writes its own lines before its work starts") {
+		add("a late fix must defer its own tests by name, or they never run")
+	}
+	if !strings.Contains(exec, "append `[DONE]` to its heading in the plan file; a caller task whose every command is deferred counts as run") {
+		add("a caller task that has run must be marked in the plan")
+	}
 	if !strings.Contains(exec, "add it to the plan as a fix task, `**Risk:** high` (Step 6 **A correction in words**)") {
 		add("a final-check fix of this session must be a task of the plan")
 	}
@@ -260,6 +266,8 @@ func TestExecuteChecks_Mutants(t *testing.T) {
 		{"deferred tests never run", "every test command deferred from a task or chunk", "nothing else", "must run every test --tests-at-end deferred"},
 		{"deferred tests skip the re-run", "the deferred tests included", "once more", "must run every test --tests-at-end deferred"},
 		{"Step 5-F drops the same-set rule", "the head's failures are the same set as the baseline's", "the head's failures name no new path", "compare failure sets"},
+		{"a late fix's test is never run", "A fix that comes later writes its own lines before its work starts", "A fix that comes later defers its tests", "must defer its own tests"},
+		{"a caller task runs twice", "append `[DONE]` to its heading in the plan file; a caller task", "go on; a caller task", "must be marked in the plan"},
 		{"a check fix belongs to no task", "add it to the plan as a fix task, ", "fix it here, ", "must be a task of the plan"},
 		{"an unchecked run is called done", "line whose sha is HEAD -> Step 5-F", "line -> Step 5-F", "without settled final checks"},
 		{"Step 5-F drops inconclusive", "is inconclusive -> treated", "is ignored -> treated", "compare failure sets"},
