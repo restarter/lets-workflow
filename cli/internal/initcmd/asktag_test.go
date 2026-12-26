@@ -71,14 +71,14 @@ var askTagRunToEnd = []struct{ file, from, to string }{
 var askTagRunToEndKept = map[string]bool{"gate merge": true, "gate commit-new-file": true, "input": true}
 
 // askTagDestroySites are skipped by the run-to-end pin by name and pinned here:
-// each region of execute.md must carry its `gate destroy` tag, and the cleanup
-// must say what minimal does.
+// each region of execute.md must carry its `gate destroy` tag, and completion
+// must keep the worktrees without asking.
 var askTagDestroySites = []struct{ name, from, to string }{
 	{"the Discard recovery asks at every level", "- **Discard it and replace**", "\n- **Keep it and stop**"},
-	{"the isolated cleanup asks at strict / standard", "**Isolated groups' worktrees.**", "\n## Step 6: "},
+	{"the isolated cleanup asks at every level", "**Isolated groups' worktrees.**", "\n## Step 6: "},
 }
 
-const askTagCleanupMinimal = "At `minimal` the completion does not stop on this question: it skips the cleanup, finishes the run, and reports each kept worktree and branch"
+const askTagCleanupMinimal = "asks nothing: it keeps the worktree and the branch"
 
 func askTagIsFence(line string) bool {
 	return strings.HasPrefix(strings.TrimSpace(line), "```")
@@ -321,7 +321,7 @@ func TestAskTagRunToEnd_Mutants(t *testing.T) {
 		{"an outward ask alone on the review-round path", "commands/review-round.md", "Ask: gate own-pr-reply / Ask: gate outward", "Ask: gate outward", "commands/review-round.md tags `gate outward`"},
 		{"a destroy ask on the review-round path", "commands/review-round.md", "Ask: choice", "Ask: gate destroy", "commands/review-round.md tags `gate destroy`"},
 		{"the Discard recovery untagged", "commands/execute.md", "-> Ask: gate destroy - ask in words.", "-> ask in words.", "the Discard recovery asks at every level"},
-		{"the cleanup untagged", "commands/execute.md", "Equal -> Ask: gate destroy - it asks", "Equal -> it asks", "the isolated cleanup asks at strict / standard"},
+		{"the cleanup untagged", "commands/execute.md", "Equal -> Ask: gate destroy - it asks", "Equal -> it asks", "the isolated cleanup asks at every level"},
 		{"the cleanup asks at minimal", "commands/execute.md", askTagCleanupMinimal, "At `minimal` it asks too", "skipped and reported at minimal"},
 		{"a destroy ask elsewhere on the execute path", "commands/execute.md", "Ask: input\n", "Ask: gate destroy\n", "commands/execute.md tags `gate destroy`"},
 	} {

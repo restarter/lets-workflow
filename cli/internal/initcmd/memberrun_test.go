@@ -279,7 +279,7 @@ func delegatedContractProblems(f map[string]string) []string {
 		add("the label auto-commit low-risk must appear nowhere")
 	}
 	record := sectionSpan(exec, "### 5-D.3 Run record")
-	for _, field := range []string{"gate_policy", "risk", "base", "agent_branch", "agent_worktree_path", "picked_sha", "patch_path", "accepted_by", "committed_by", "integrated_source", "allowlist_amendments", "waits_for", "correct_pending", "fixes", "run_base", "known_commits"} {
+	for _, field := range []string{"gate_policy", "risk", "base", "agent_branch", "agent_worktree_path", "picked_sha", "patch_path", "accepted_by", "committed_by", "integrated_source", "allowlist_amendments", "waits_for", "correct_pending", "fixes", "run_base", "known_commits", "finished_at"} {
 		if !strings.Contains(record, `"`+field+`":`) {
 			add("the run record must list " + field)
 		}
@@ -664,7 +664,7 @@ func TestMemberRun(t *testing.T) {
 		{"record loses waits_for", "execute", `"waits_for": [], `, "", "waits_for", 1},
 		{"record loses review_sha", "execute", `"review_sha": null, `, "", "review_sha", 1},
 		{"interactive rebase", "agent", "no amend, no rebase, no reset", "no amend, `git rebase -i` to tidy, no reset", "rebase -i", 1},
-		{"autosquash restored", "execute", "the 5-D.8 run review accepted -> clean up,", "the 5-D.8 run review accepted -> `git rebase --autosquash --no-autostash {start}`, clean up,", "--autosquash", 1},
+		{"autosquash restored", "execute", "5-D.8 passed -> read", "5-D.8 passed -> `git rebase --autosquash --no-autostash {start}`, read", "--autosquash", 1},
 		{"pipelined row back on --fixup", "agent", "an ordinary commit, never `--fixup`", "`git commit --fixup=<that sha>`", "pipelined with an ordinary commit", 1},
 		{"isolated row loses --fixup", "agent", "a correction is a `git commit --fixup=<that sha>`", "a correction is a new commit", "isolated with --fixup", 1},
 		{"amendment loses its message", "execute", "carries the fix's COMMIT MESSAGE", "carries nothing", "corrected by an ordinary commit", 1},
@@ -932,15 +932,22 @@ func gatePolicyProblems(exec string) []string {
 			add("in a team worktree the team check must route through member-run op=route (fallback=run) before the run's own explorer / skeptic: " + need)
 		}
 	}
-	const runReview = "### 5-D.8 Run review (`at-end` and `high-only`)"
-	rr := sectionSpan(exec, runReview)
-	if rr == "" || strings.Index(exec, runReview) > strings.Index(exec, "### 5-D.9 Completion") {
-		add("the 5-D.8 run review for at-end and high-only must precede the 5-D.9 Completion")
+	const guardian = "### 5-D.8 Scope guardian (`at-end` and `high-only`)"
+	if at := strings.Index(exec, guardian); at < 0 || at > strings.Index(exec, "### 5-D.9 Completion") {
+		add("the 5-D.8 scope guardian must precede the 5-D.9 Completion")
 	}
-	for _, need := range []string{`label: "Accept run`, `label: "Correct"`, `label: "Stop"`, "`op=next`", "git revert", "Nothing here pushes"} {
-		if !strings.Contains(rr, need) {
-			add("the 5-D.8 run review must carry " + need)
+	if !strings.Contains(sectionSpan(exec, guardian), "**An open REQUIRED scope proposal stops here.**") {
+		add("5-D.8 must stop on an open REQUIRED scope proposal")
+	}
+	// lets-20q63: a printed summary, no Accept card; the record outlives the run for a correction.
+	summary := between(exec, "## Step 6: Record Completion", "```bash")
+	for _, need := range []string{"**Final summary (both writers).** Print, ask nothing:", "is never shown as clean", "**A correction in words** after it.", "neither the plan nor the owner named -> Ask: gate commit-new-file first", "nothing here pushes", "\nHead: {short sha}\nCommits:\n", "\nDeviations: ", "\nFinal checks: ", "\nOpen points: "} {
+		if !strings.Contains(summary, need) {
+			add("Step 6 must print the final summary for both writers: " + need)
 		}
+	}
+	if !strings.Contains(exec, "otherwise delete the record and go on as if there were none") {
+		add("a finished run's record is deleted by the next /lets:execute, not by completion")
 	}
 	record := sectionSpan(exec, "### 5-D.3 Run record")
 	for _, need := range []string{`"gate_policy": "at-end"`, "the resolved value the typed command approved", "`accepted_by` is `owner` or `team`", `"committed_by":`} {
@@ -976,7 +983,11 @@ func TestExecuteGatePolicy(t *testing.T) {
 		{"a row marked default returns", "| `per-commit` | any |", "| `per-commit` (default) | any |", "marked (default)"},
 		{"record keeps a fixed default", `"gate_policy": "at-end"`, `"gate_policy": "per-commit"`, "the run record must hold"},
 		{"at-end no longer halts", "**Hard stops and deviations halt at once in every policy**", "**Deviations wait for the run review**", "Hard stops"},
-		{"run review dropped", "### 5-D.8 Run review (`at-end` and `high-only`)", "### 5-D.8 Wrap-up", "5-D.8 run review"},
+		{"scope guardian dropped", "### 5-D.8 Scope guardian (`at-end` and `high-only`)", "### 5-D.8 Wrap-up", "5-D.8 scope guardian"},
+		{"a REQUIRED proposal slips by", "**An open REQUIRED scope proposal stops here.**", "**Proposals go on.**", "REQUIRED scope proposal"},
+		{"a gap looks clean", "is never shown as clean.", "is listed last.", "print the final summary"},
+		{"the summary loses its form", "\nOpen points: ", "\nNotes: ", "print the final summary"},
+		{"the record blocks the next run", "otherwise delete the record and go on as if there were none", "otherwise resume it", "a finished run's record"},
 		{"extension point lost", "a new policy is a new row, never a new code path", "a new policy gets its own step", "new row"},
 		{"skeptic pinned to a model", "`role=lets:skeptic`", "`role=lets:skeptic model=opus`", "pins a model"},
 		{"team read from worktree.team", "the top-level `team` field set", "`worktree.team` set", "top-level team"},
@@ -1022,8 +1033,8 @@ var deviationNeedles = []struct{ key, section, name, needle string }{
 	{"execute", "", "the tree check reads the amended allowlist", "every listed path must be in the chunk's (amended) allowlist"},
 	{"execute", "", "Accept stages the amended allowlist", "stage exactly the chunk's amended allowlist paths"},
 	{"execute", "", "recovery reads the amended allowlist", "lists only paths of the chunk's amended allowlist"},
-	{"execute", "### 5-D.9 Completion", "cleanup is gate destroy at every level", "Equal -> Ask: gate destroy - it asks at every level: at `strict` / `standard` ask in words, naming the branch and the worktree; only on the user's yes"},
-	{"execute", "### 5-D.9 Completion", "minimal skips the cleanup and reports it", "At `minimal` the completion does not stop on this question: it skips the cleanup, finishes the run, and reports each kept worktree and branch with the commands that remove it"},
+	{"execute", "### 5-D.9 Completion", "cleanup is gate destroy at every level", "Equal -> Ask: gate destroy - it asks at every level, in words, naming the branch and the worktree; only on the user's yes"},
+	{"execute", "### 5-D.9 Completion", "completion keeps the worktrees and reports them", "asks nothing: it keeps the worktree and the branch, and the summary names each with the commands that remove it"},
 	{"agent", "", "the implementer fixes, notes, continues", "**Fix, note, continue** (the core rules' deviation stop, at every level)"},
 	{"agent", "", "the implementer adds only the test file", "The test file is the ONLY path you may add yourself."},
 	{"agent", "", "pipelined / isolated: the implementer never commits the test file", "**In `pipelined` / `isolated` mode never commit it:** commit only the paths YOU MAY WRITE ONLY lists, leave the test file uncommitted in the tree"},
@@ -1092,8 +1103,8 @@ func TestMemberRunDeviation(t *testing.T) {
 		{"an unrelated path is accepted", "execute", "it stays outside the allowlist and is refused.", "it is amended in too.", "an unrelated path is still refused"},
 		{"isolated checks ignore the amendment", "execute", "every changed path is in the chunk's amended allowlist", "every changed path is in the chunk's allowlist", "isolated source commits read the amended allowlist"},
 		{"Accept stages the original list", "execute", "stage exactly the chunk's amended allowlist paths", "stage exactly the chunk's allowlist paths", "Accept stages the amended allowlist"},
-		{"minimal removes the worktree unasked", "execute", "it skips the cleanup, finishes the run, and reports each kept worktree and branch", "it removes the worktree and the branch without asking", "minimal skips the cleanup"},
-		{"cleanup asks only at strict", "execute", "Equal -> Ask: gate destroy - it asks at every level:", "Equal -> it asks at `strict` only:", "cleanup is gate destroy at every level"},
+		{"completion removes the worktree unasked", "execute", "it keeps the worktree and the branch, and the summary names each", "it removes the worktree and the branch, and the summary names each", "completion keeps the worktrees"},
+		{"cleanup asks only at strict", "execute", "Equal -> Ask: gate destroy - it asks at every level,", "Equal -> it asks at `strict` only:", "cleanup is gate destroy at every level"},
 		{"pipelined implementer commits the test file", "agent", "**In `pipelined` / `isolated` mode never commit it:**", "**In `pipelined` / `isolated` mode commit it with the chunk:**", "never commits the test file"},
 		{"the test file committed without the owner", "agent", "An AMENDMENT that names the path as owner-approved adds it to YOU MAY WRITE ONLY; only then commit it", "Commit it at once", "only after an owner-approved amendment"},
 		{"the implementer adds any path", "agent", "The test file is the ONLY path you may add yourself.", "You may add any path you need.", "the implementer adds only the test file"},

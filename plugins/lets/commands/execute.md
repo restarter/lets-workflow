@@ -391,7 +391,7 @@ Run every `FINAL CHECKS` command (Step 4), and the CHUNK CHECKS of every landed 
 - **fail, pre-existing** - judged by running that same check once at `{start}` in the baseline worktree (**Baseline** below) - never a checkout in the task tree. Compare the failure SETS, read from the two outputs (failing test names, lint findings - no parser): pre-existing only when the head's failures are the same set as the baseline's -> reported as `pre-existing` with its output; never fixed here, never a stop. Any failure present only at the head is caused by the run. A baseline of `none`, or one that cannot run (setup, dependencies, build), is inconclusive -> treated as caused by the run, and the report names the check and why the baseline could not run.
 - **fail, caused by the run** -> fix it, then run the FULL `FINAL CHECKS` list again on the new head:
   - inline: an own failure - fix it inside the plan, add a `**Deviation:**` note under the last task, commit it as a `Risk: high` chunk under the gate policy (Step 5);
-  - delegated: this session writes no code - the failure output becomes a fix chunk `f<n>` built as 5-D.8 **Correct** builds one (allowlist = the paths the fix names, chosen by the lead from the failure and the files the run's commits changed, `risk: high`, `op=next`), under the run's gate policy.
+  - delegated: this session writes no code - the failure output becomes a fix chunk `f<n>` built as Step 6 **A correction in words** builds one (allowlist = the paths the fix names, chosen by the lead from the failure and the files the run's commits changed, `risk: high`, `op=next`), under the run's gate policy.
   - A fix that changes the plan's approach is a deviation stop; the same check failing a third time is the 3-failures stop; under `--auto` an unfixable failure is a hard stop (blocked marker + notify).
 
 **Baseline.** Both paths: `{start}` here = the `BASELINE` this block prints - computed again on every run, never taken from context or the run record, and never `HEAD`: a resumed run's `HEAD`, and a first chunk's `base` after a re-plan, already hold the run's own commits. Earlier commits of the same branch count as the run's. `{PLAN_USED}` is the plan this run executes, as in Step 6.
@@ -429,7 +429,7 @@ Afterwards `git worktree remove --force` on exactly that path: a check leaves un
 
 `FINAL CHECKS` is `none found` -> one line `Final checks: none found`, and go on.
 
-Print a progress line per check (`## Progress and time`). Delegated: write the record's `final` after every check and before a fix chunk is sent - `head`; `results` (`{check, result}`, `result` = `pass`, `pre-existing` or `failed`), emptied first whenever `head` changes; and `attempts` (per check, only failures caused by the run, kept across heads, for the 3-failures stop). Then: inline -> Step 6. Delegated -> 5-D.8's Run review gate (`at-end` / `high-only`), whose preview lists these results first, or 5-D.9 (`per-commit`).
+Print a progress line per check (`## Progress and time`). Delegated: write the record's `final` after every check and before a fix chunk is sent - `head`; `results` (`{check, result}`, `result` = `pass`, `pre-existing` or `failed`), emptied first whenever `head` changes; and `attempts` (per check, only failures caused by the run, kept across heads, for the 3-failures stop). Settled (every check passes or is pre-existing, or there is none) -> append `Final checks: settled on {short sha}` to the plan file; a resumed run reads it (Step 4). Then: inline -> Step 6. Delegated -> 5-D.8 (`at-end` / `high-only`) or 5-D.9 (`per-commit`).
 
 ## Step 5-D: Delegated run (Implementers)
 
@@ -485,7 +485,7 @@ Before the first spawn, write `.lets/cache/delegated-run-{TASK_ID}.json` (`.lets
   "gate_policy": "at-end",
   "approval": "/lets:execute --implementers",
   "commit_policy": "pipelined",
-  "run_base": null, "known_commits": [], "started_at": null, "final_started_at": null, "final_done_at": null,
+  "run_base": null, "known_commits": [], "started_at": null, "final_started_at": null, "final_done_at": null, "finished_at": null,
   "final": { "head": null, "results": [], "attempts": {} },
   "model": null,
   "caller": [ { "task": 0, "state": "pending" } ],
@@ -647,9 +647,9 @@ Default: `per-commit` at `strict`, `at-end` at `standard` / `minimal`; `--gate` 
 |---|---|---|---|---|---|---|
 | `per-commit` | any | yes | yes on high / missing | owner (Review gate) | lead | at every chunk |
 | `high-only` | high / missing | yes | yes | owner (Review gate) | lead | at this chunk |
-| `high-only` | low | yes | no | team | lead | only on a deviation; the 5-D.8 run review |
-| `at-end` | high / missing | yes | yes | team | lead | the 5-D.8 run review |
-| `at-end` | low | yes | no | team | lead | the 5-D.8 run review |
+| `high-only` | low | yes | no | team | lead | only on a deviation |
+| `at-end` | high / missing | yes | yes | team | lead | only on a deviation |
+| `at-end` | low | yes | no | team | lead | only on a deviation |
 
 This is the ACCEPT route of `protocol/roles.md`; the `Risk:` label is this command's depth rule, not the CLAIM bar.
 
@@ -657,7 +657,7 @@ The table is the extension point: a new policy is a new row, never a new code pa
 
 - **owner** -> Render review and the status gate below, the domain findings shown with the skeptic's (Correct folds them into the fix chunk); its Accept records `accepted_by: owner`.
 - **team** -> every verdict clean (`check: clean`, `skeptic: confirmed` where it ran, every required `domain` verdict `confirmed`) - a pending domain verdict blocks automatic acceptance like a pending skeptic one -> compute `patch_sha` as Render review does, without a gate, then the Accept steps below with `accepted_by: team`: the command the owner typed is the approval for that commit. A finding the lead can fix inside the plan and the chunk's amended allowlist - a domain finding included -> Correct, with the lead writing the AMENDMENT, and the team check - domain roles included - runs again on the next report. A finding the team cannot settle inside the plan - a skeptic or domain finding included - and a domain `GAP` are a deviation: Render review and the `deviation-stopped` gate, now.
-- **Hard stops and deviations halt at once in every policy**, `at-end` included: a `deviation-stopped` or `blocked` report, a failed tree check, an unresolvable finding or a hard stop (lets-rules `## AUTO MODE`) goes to the owner's gate now, never to the run review.
+- **Hard stops and deviations halt at once in every policy**, `at-end` included: a `deviation-stopped` or `blocked` report, a failed tree check, an unresolvable finding or a hard stop (lets-rules `## AUTO MODE`) goes to the owner's gate now, never to the final summary.
 
 Present it in the gate itself - the block below is the `preview` of the status gate's first option, because a tool result is shown collapsed and prose before a gate is skipped in practice - under the agent's name, the name this run spawned it under, never a name the agent wrote about itself - with the report verbatim and then the full patch (`git diff HEAD`, then each untracked file):
 
@@ -768,7 +768,7 @@ A request to stop - or to edit code - while a chunk is `running` or `correcting`
 
 ### 5-D.7 Recovery (a run record exists)
 
-Read the record. Its `plan` is not this run's plan -> ask whether to resume that run or discard its record (deleting the record file changes no code).
+Read the record. `finished_at` set -> that run is over: the owner's message names a fix -> Step 6 **A correction in words**; otherwise delete the record and go on as if there were none. Its `plan` is not this run's plan -> ask whether to resume that run or discard its record (deleting the record file changes no code).
 
 **Liveness comes from the recorded id**, never from the record's phase: `ListAgents` only says busy (`running`); a member is gone only when a send to its recorded `agent_id` returns `agent_gone` - a completed member drops out of `ListAgents` and still resumes. A record written before ids were kept (no `agent_id`) -> its agents count as gone when not listed. A member recorded `dismissed` is never messaged. Implementers keep this command's own record-based path (the 5-D.5 `nudged` flag, the resend and rehydration through `op=correct`, and the round rule of 5-D.5's Correct) - `op=receive` is used only for the analysts (Who checks, the anchor check, the allowlist architect), so one round never has two nudge stores.
 
@@ -856,41 +856,17 @@ HEAD anywhere else, anything staged, or a path outside the chunk's amended allow
 
 A chunk `accepted` with any of its `### Task` headings not yet `[DONE]` -> mark the missing ones; nothing else. Never present a replacement as the same agent, and never discard a diff without the separate confirmation above.
 
-### 5-D.8 Run review (`at-end` and `high-only`)
+### 5-D.8 Scope guardian (`at-end` and `high-only`)
 
-**Scope guardian.** Before the question, one run analyst `pragmatist-{RUN}` through member-run, as `explorer-{RUN}` / `skeptic-{RUN}`: `Skill(skill: "lets:member-run", args: "op=route command=execute roles=pragmatist fallback=run")`. Input: the `{RUN_BASE}..HEAD` diff, the plan path and `{scope_block: judge}` (`lets:scope-block`, `plan=` the run's plan). The hand-over is a brief file `.lets/cache/pragmatist-{TASK_ID}-{RUN}.md` with its own `REPORT_FILE:` line, and the report is `.lets/cache/run-{TASK_ID}-{RUN}-pragmatist-n{round}.md` (`{round}` = 0, one more each time this review returns after a fix chunk); the member-run call passes the same absolute path as `report-file=`. The route's answer is sent and read as 5-D.5 **Who checks** does for the skeptic: a `member` line -> `op=next scope=<callsign> name=<name> id=<agentId>`; a `spawn` line -> `op=spawn scope=<c> name=<name> role=lets:pragmatist brief-file=<brief> report-file=<path>` (append its `Member:` line to the team file `## 7`); a `run` line -> `op=spawn scope=run-{RUN}` the first time, `op=next scope=run-{RUN} name=pragmatist-{RUN} id={agent_id}` after; then `op=receive` on every notification, READ EVERY REPORT IN FULL. A `GAP` is shown in the preview as `no report`, never as clean. It checks the run for drift from the plan, machinery nobody asked for and a required part dropped; its findings join the preview as one "Pragmatist" row. It is recorded under `analysts` like the others (`agent_id`, `dismissed`), so 5-D.7 recovery and dismiss see it. Only here - `at-end` / `high-only` runs; per-commit runs never reach this step.
+Reached from Step 5-F, before completion: one run analyst `pragmatist-{RUN}` through member-run, as `explorer-{RUN}` / `skeptic-{RUN}`: `Skill(skill: "lets:member-run", args: "op=route command=execute roles=pragmatist fallback=run")`. Input: the `{RUN_BASE}..HEAD` diff, the plan path and `{scope_block: judge}` (`lets:scope-block`, `plan=` the run's plan). The hand-over is a brief file `.lets/cache/pragmatist-{TASK_ID}-{RUN}.md` with its own `REPORT_FILE:` line, and the report is `.lets/cache/run-{TASK_ID}-{RUN}-pragmatist-n{round}.md` (`{round}` = 0, one more each time this review returns after a fix chunk); the member-run call passes the same absolute path as `report-file=`. The route's answer is sent and read as 5-D.5 **Who checks** does for the skeptic: a `member` line -> `op=next scope=<callsign> name=<name> id=<agentId>`; a `spawn` line -> `op=spawn scope=<c> name=<name> role=lets:pragmatist brief-file=<brief> report-file=<path>` (append its `Member:` line to the team file `## 7`); a `run` line -> `op=spawn scope=run-{RUN}` the first time, `op=next scope=run-{RUN} name=pragmatist-{RUN} id={agent_id}` after; then `op=receive` on every notification, READ EVERY REPORT IN FULL. A `GAP` is shown in the final summary as `no report`, never as clean. It checks the run for drift from the plan, machinery nobody asked for and a required part dropped; its findings go into the final summary as one "Pragmatist" row. It is recorded under `analysts` like the others (`agent_id`, `dismissed`), so 5-D.7 recovery and dismiss see it. Only here - `at-end` / `high-only` runs; per-commit runs never reach this step.
 
-Reached from Step 5-F under `gate_policy` `at-end` or `high-only`: before completion the owner sees the finished run. The order is Run review -> Completion. Show, as the preview of the first option, a first line `Final checks on {short sha}: {results}`, then the commits in `{RUN_BASE}..HEAD` (`{RUN_BASE}` = the first chunk's `base`, as in 5-D.9 - not Step 5-F's `{start}`: `git log --format='%h %s' {RUN_BASE}..HEAD`), each with its chunk's report file, `risk`, `check`, `skeptic`, `accepted_by`, `committed_by` and any deviation it went through - a chunk with a `GAP` check or a `missing-report` is listed first and never shown as clean:
-
-The run's gate policy decides - this asks at every level.
-
-Ask: input
-```
-AskUserQuestion(
-  questions=[{
-    question: "The run is done: {N} commit(s), {T} accepted by the team. Accept the run?",
-    header: "Run review",
-    options: [
-      { label: "Accept run (Recommended)", description: "Finish the run; nothing is pushed - that is /lets:done", preview: "{the run review table}" },
-      { label: "Correct", description: "A fix chunk goes to the implementer; this review returns after it" },
-      { label: "Stop", description: "The commits stay, local and unpushed; the run ends here" }
-    ],
-    multiSelect: false
-  }]
-)
-```
-
-- **Accept run** -> 5-D.9.
-- **Correct** -> Ask: input - ask in words what to fix; it becomes a fix chunk (`f1`, `f2`, ... in the record, allowlist = the paths the fix names, `risk` as the owner says, missing = high) with its own brief, sent to the group's agent with `op=next` - the same flow, 5-D.4 and 5-D.5 under the run's gate policy - then this review again.
-- **Stop** -> the commits stay, local and unpushed. Ask: input - Offer a revert of a named commit as `git revert --no-edit <sha>` (a new commit, nothing rewritten), run only on the owner's yes. The record stays; nothing is pushed.
-
-Nothing here pushes - that is `/lets:done`'s job.
+**An open REQUIRED scope proposal stops here.** Ask: input - ask in words, with its consequence, its evidence and the smallest change, marked `REQUIRED (lead-checked, not verified)`: keep the scope, or change it. A yes is a plan change - `Skill(skill: "lets:plan")`; a no is recorded in the summary. Everything else goes to the summary, not to a question.
 
 ### 5-D.9 Completion
 
-Reached from Step 5-F, or from 5-D.8: every chunk `accepted` and landed, every caller task `done`, Step 5-F settled (every check passes or is pre-existing), and - under `at-end` / `high-only` - the 5-D.8 run review accepted -> clean up, read the record's `plan` and `run_base` (an old record: the first chunk's `base`) - they are Step 6's `{PLAN_USED}` and `{RUN_BASE}` - then delete `.lets/cache/delegated-run-{TASK_ID}.json` and go to Step 6. The order is Run review -> Completion. Before deleting the record, compose `{RUN_TIMES}` = `execute {Start -> last accept}; chunks c1 9m, c2 14m, ...; final checks {d}` (inline Step 5 composes the same string from its own timestamps) and `{FINAL_RESULTS}` from Step 5-F. A group whose `team` is set is never dismissed here: the team's implementer stays idle (`protocol/roles.md` `## Team flow`), and the record is deleted as for any run.
+Reached from Step 5-F, or from 5-D.8: every chunk `accepted` and landed, every caller task `done`, Step 5-F settled (every check passes or is pre-existing), and - under `at-end` / `high-only` - 5-D.8 passed -> read the record's `plan` and `run_base` (an old record: the first chunk's `base`) - they are Step 6's `{PLAN_USED}` and `{RUN_BASE}` - then dismiss the temporary implementers, record `finished_at` and go to Step 6. The record stays, so a correction still finds the main implementer; the next `/lets:execute` deletes it. Before Step 6 compose `{RUN_TIMES}` = `execute {Start -> last accept}; chunks c1 9m, c2 14m, ...; final checks {d}` (inline Step 5 composes the same string from its own timestamps) and `{FINAL_RESULTS}` from Step 5-F. A group whose `team` is set is never dismissed here: the team's implementer stays idle (`protocol/roles.md` `## Team flow`), and so does a run-scoped main implementer.
 
-**Isolated groups' worktrees.** For each isolated group, compare its `integrated_source` with the tip of its `agent_branch` (`git rev-parse {agent_branch}`). Not equal, or the branch is gone -> remove nothing; say which commits were never integrated (`git log --oneline {integrated_source}..{agent_branch}`). Equal -> Ask: gate destroy - it asks at every level: at `strict` / `standard` ask in words, naming the branch and the worktree; only on the user's yes, each a separate command, in this order:
+**Isolated groups' worktrees.** Completion does step 1 below for each temporary group and asks nothing: it keeps the worktree and the branch, and the summary names each with the commands that remove it (those of steps 2 and 3). Steps 2 and 3 run only when the owner asks for the cleanup. For each group compare its `integrated_source` with the tip of its `agent_branch` (`git rev-parse {agent_branch}`). Not equal, or the branch is gone -> remove nothing; say which commits were never integrated (`git log --oneline {integrated_source}..{agent_branch}`). Equal -> Ask: gate destroy - it asks at every level, in words, naming the branch and the worktree; only on the user's yes, each a separate command, in this order:
 
 1. `member-run` `op=dismiss` FIRST, `id=<the group's agent_id>` - read the id, then record `dismissed: true` and `agent_id: null` in ONE record write, then the call; its stop must be confirmed, so the agent can commit nothing more.
 2. Compare `integrated_source` with `git rev-parse {agent_branch}` again, then `git worktree remove {agent_worktree_path}` - plain, never with `--force`: a failure (a dirty agent tree) stops the cleanup here, and it is not retried.
@@ -898,9 +874,23 @@ Reached from Step 5-F, or from 5-D.8: every chunk `accepted` and landed, every c
 
 Any mismatch at step 2 or 3 -> remove nothing more and list the unintegrated commits.
 
-At `minimal` the completion does not stop on this question: it skips the cleanup, finishes the run, and reports each kept worktree and branch with the commands that remove it (`git worktree remove {agent_worktree_path}`, then `git branch -D {agent_branch}`); a later explicit cleanup asks, at every level.
-
 ## Step 6: Record Completion
+
+**Final summary (both writers).** Print, ask nothing:
+
+```
+Run **{task title}** (`{TASK_ID}`): {done | done with open points}
+Head: {short sha}
+Commits:
+- {sha} {subject} - {chunk}, Risk {risk}, written by {agent | this session}, check {verdicts | not checked}, accepted by {owner | team | -}{, corrected by {sha}}
+Deviations: {one line each | none}
+Final checks: {each command and its result; a test deferred by --tests-at-end is named as such}
+Open points: {one line each | none}
+```
+
+A chunk with a `GAP` or a missing report comes first and is never shown as clean. The commits are `{RUN_BASE}..HEAD` (a run in this session: from its first commit); a chunk this session wrote is `not checked`. Open points: pre-existing failures, a REQUIRED proposal the owner declined, RECOMMENDED proposals, the Pragmatist's findings, each kept temporary worktree with its remove commands. Last line: `Nothing is pushed. Something to change - say it here.`
+
+**A correction in words** after it. Delegated: a fix chunk (`f1`, `f2`, ... in the record, `finished_at` cleared, allowlist = the paths the fix names, `risk` as the owner says, missing = high, HEAD added to `known_commits`; a new path in it that neither the plan nor the owner named -> Ask: gate commit-new-file first) to the main implementer with `op=next` and its own brief, through 5-D.4 and 5-D.5 under the run's gate policy. A run in this session: edit here and commit as Step 5 says. Then Step 5-F and this summary again. Undoing a commit is `git revert --no-edit <sha>` - a new commit, on the owner's word, added to `known_commits`; nothing here pushes.
 
 After implementation is complete (all plan tasks done). **Under `--auto`:** write the `done` pipeline-state marker (the Pipeline-state marker helper, phase `done`) so the statusline / a watcher sees the run finished.
 
