@@ -86,6 +86,7 @@ var rolesTeamFlowRequired = []string{
 	"section 6 paragraph, written by an older LETS, is history",
 	"never at `/lets:start`",
 	"runs every git write",
+	"in a pipelined `/lets:execute` run the implementer commits its own chunks locally",
 	"| any domain role |",
 	"respawned on first need",
 	"without being a choice",

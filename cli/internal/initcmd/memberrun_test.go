@@ -272,8 +272,8 @@ func delegatedContractProblems(f map[string]string) []string {
 	if spawnAt < 0 || nextAt < 0 || nextAt < spawnAt || !strings.Contains(dispatch, "`impl-{RUN}`") {
 		add("5-D.4 must spawn the persistent impl-{RUN} once and hand every later chunk over with op=next")
 	}
-	if !strings.Contains(dispatch, "the shape the 4.7 proposal usually picks") || soloByDefault.MatchString(exec) {
-		add("the solo shape must be worded as the one the 4.7 proposal usually picks, never a default allocation")
+	if !strings.Contains(dispatch, "The main group's agent is `impl-{RUN}`, in this tree") || soloByDefault.MatchString(exec) {
+		add("5-D.4 must name the main group's agent, never a default allocation")
 	}
 	if !strings.Contains(dispatch, "`agent_gone`") || !strings.Contains(dispatch, "visibly new name") {
 		add("an agent_gone on op=next must go to the 5-D.7 replacement under a visibly new name")
@@ -303,9 +303,9 @@ func delegatedContractProblems(f map[string]string) []string {
 			add("every group of the run record must carry " + field)
 		}
 	}
-	// lets-huhsd K6: in a team worktree the solo group's agent is the team's implementer -
+	// lets-huhsd K6, lets-20q63: in a team worktree the main group's agent is the team's implementer -
 	// routed before the group's first spawn, recorded with `team`, never dismissed by execute.
-	teamImpl := between(exec, "**The team's implementer** (solo shape", "Every call passes `report-file=`")
+	teamImpl := between(exec, "**The team's implementer** (the main group)", "Every call passes `report-file=`")
 	if !strings.Contains(teamImpl, "Before the group's first spawn, "+executeTeamImplRoute) || !strings.Contains(teamImpl, "record `agent: <c>-<name>`, `agent_id`, `team: <c>`") {
 		add("5-D.4: the team's implementer is routed before the group's first spawn and recorded with team: <c> (lets-huhsd)")
 	}
@@ -620,7 +620,7 @@ func TestMemberRun(t *testing.T) {
 		{"completion dismisses the team member", "execute", "A group whose `team` is set is never dismissed here", "A group whose `team` is set is dismissed here", "never dismisses a team group's member", 1},
 		{"--team alias returns", "execute", "`--implementers` (Implementers),", "`--implementers` (Implementers) - `--team` is a deprecated alias,", "the --team alias is removed", 1},
 		{"--team returns as a plain flag", "execute", "`--implementers` (Implementers),", "`--implementers` / `--team` (Implementers),", "the --team alias is removed", 1},
-		{"solo becomes a default allocation", "execute", "the shape the 4.7 proposal usually picks", "by default one implementer", "usually picks", 1},
+		{"solo becomes a default allocation", "execute", "The main group's agent is `impl-{RUN}`, in this tree", "By default one implementer works in this tree", "never a default allocation", 1},
 		{"Start gate loses Change the launch plan", "execute", `{ label: "Change the launch plan", `, `{ label: "Adjust", `, "Change the launch plan", 1},
 		{"record drops dismissed", "execute", `"dismissed": false, `, "", "dismissed", 1},
 		{"integrated_source moves on a report", "execute", "it moves only after the lead's commit", "it moves on each report", "only after the lead's commit", 1},

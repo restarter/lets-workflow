@@ -97,7 +97,7 @@ func teamModeExecuteProblems(exec string) []string {
 	// lets-huhsd K6: the solo group's agent in a team worktree is the team's implementer -
 	// routed roles=implementer fallback=run, spawned with CONTEXT:, stopped when busy, a gone
 	// member recorded before recovery, and the replacement routed again (a respawn).
-	impl := between(exec, "**The team's implementer** (solo shape", "Every call passes `report-file=`")
+	impl := between(exec, "**The team's implementer** (the main group)", "Every call passes `report-file=`")
 	for _, need := range []string{
 		"op=route command=execute roles=implementer fallback=run",
 		"a `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=spawn scope=<c> name=<name> role=lets:implementer ",
