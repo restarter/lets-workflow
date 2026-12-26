@@ -45,7 +45,7 @@ If invoked with an explicit `<task-id>` argument and it is not already the activ
 
 **If on `$LETS_MERGE_BRANCH`** — `/lets:execute` usually expects a feature branch.
 
-**Under `--auto`: REFUSE, do NOT show the soft-gate.** Autonomous editing of the merge-branch must never be auto-authorized — trunk-mode is a deliberate human opt-in (via the take-task picker), and an unattended session cannot answer an `AskUserQuestion`. Write the `blocked` marker, fire the execute-blocked notify ("Execute blocked — needs a feature branch"), and stop. A human re-runs on a feature branch, or opts into trunk-mode interactively (without `--auto`). `--auto` speeds an *authorized* path; it is not authorization to start editing `$LETS_MERGE_BRANCH`.
+**Under `--auto`: REFUSE, do NOT show the soft-gate.** Autonomous editing of the merge-branch must never be auto-authorized — trunk-mode is a deliberate human opt-in (via the take-task picker), and an unattended session cannot answer an `AskUserQuestion`. Write the `blocked` marker, fire the execute-blocked notify (body: `needs a feature branch`), and stop. A human re-runs on a feature branch, or opts into trunk-mode interactively (without `--auto`). `--auto` speeds an *authorized* path; it is not authorization to start editing `$LETS_MERGE_BRANCH`.
 
 Without `--auto`, soft-gate before proceeding - a `choice`: `{LETS_GATES}` is `strict` or `standard` (or missing) -> the card below; `minimal` -> no card: an active task on this branch is the owner's trunk-mode pick -> **Continue here**; none -> **Take a branch**; say which in one line.
 
@@ -333,7 +333,7 @@ Progress: {id} {done <sha> | accepted <sha> | round <n> sent | final check <cmd>
 
 **Times.** `date +%s` at the execute start, at each task / chunk start and end, and around Step 5-F. The `{anchor}` is the task's start, the first that exists: the branch's creation (its oldest reflog entry) -> `branch created`; else the task's oldest plan file (`.lets/plans/{date}-{HHMM}-{task-id}-plan*.md`) -> `plan start`; else the execute start -> `execute start`. The line always names its anchor; a value no longer in context is left out, never guessed. A branch checked out from a remote stamps the checkout, not the task start; no reflog (`core.logAllRefUpdates=false`, older than 90 days) falls through to the next anchor; on the merge branch (trunk mode) the reflog is skipped - its oldest entry is the clone, not the task. Never a session's start time (task-state session fields) - that is not the task's start.
 
-**Tell the owner the run stopped.** Every question to the owner in Step 5, Step 5-F and Step 5-D, every halt under `--auto` and the final summary is preceded by one notification, in interactive runs too. Skip it when the owner's own message or pick led straight there, with no agent report and no final check in between.
+**Tell the owner the run stopped.** Every question to the owner in Step 5, Step 5-F and Step 5-D, every stop there that asks nothing (the run cannot go on by itself), every halt under `--auto` and the final summary is preceded by one notification, in interactive runs too. Skip it only when the owner's own message or pick led straight there: no edit, no commit, no agent report and no check in between.
 
 ```bash
 lets notify --cwd "$(git rev-parse --show-toplevel)" --title '{task title} ({TASK_ID}): execute waits for you' --body '{what it asks, one line}' --json 2>/dev/null || true
@@ -392,7 +392,7 @@ AskUserQuestion(
 - **Re-plan** -> stop; invoke `Skill(skill: "lets:plan")`.
 - **Cancel** -> stop, return to the user.
 - **Ask orchestrator** -> execution stays stopped; `Skill(skill: "lets:orc", args: "verb=ask footer=none text=Task {N}: expected {X}, actual {Y}. Which way?")`. After the reply is relayed, show this Deviation gate again without that option. A peer's answer never adapts the plan by itself - the user picks.
-- **Under `--auto`** (unattended - cannot ask): a deviation is a HARD-STOP. Write the `blocked` marker, fire the execute-blocked notify (`--title 'Execute blocked — plan deviation'`, body = the one-line expected vs actual), and halt. Never adapt silently.
+- **Under `--auto`** (unattended - cannot ask): a deviation is a HARD-STOP. Write the `blocked` marker, fire the execute-blocked notify (the same title as every blocked stop, body = the one-line expected vs actual), and halt. Never adapt silently.
 
 The plan file provides the roadmap; the typed command and `## Gates` provide the gates.
 
@@ -866,7 +866,7 @@ HEAD anywhere else, anything staged, or a path outside the chunk's amended allow
 
 **Nothing left but the final checks** (every chunk `accepted` and landed, every caller task `done`) -> when `final.head` equals `git rev-parse HEAD`, `results` holds every command Step 5-F runs and none is `failed`, do not run them again: take `{FINAL_RESULTS}` from `final.results` and go where Step 5-F goes next. Otherwise, also without `final` -> Step 5-F, `attempts` kept.
 
-A chunk `accepted` with any of its `### Task` headings not yet `[DONE]` -> mark the missing ones; nothing else. Never present a replacement as the same agent, and never discard a diff without the separate confirmation above.
+A chunk `accepted`, or a caller task `done`, with any of its `### Task` headings not yet `[DONE]` in the plan -> mark the missing ones, also right after **Mark it done**; nothing else. Never present a replacement as the same agent, and never discard a diff without the separate confirmation above.
 
 ### 5-D.8 Scope guardian (`at-end` and `high-only`)
 
