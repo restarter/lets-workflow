@@ -411,7 +411,7 @@ func delegatedContractProblems(f map[string]string) []string {
 		add("the Start preview must name the commit policy, and Start records commit_policy: pipelined")
 	}
 	pipe := between(review, "**Pipelined run (`commit_policy: pipelined`) - review by sha.**", "Check the real tree")
-	for _, need := range []string{"the review block is `git show {commit_sha}`", "commit them as your mode's row says", "carries the fix's COMMIT MESSAGE", "a commit the record already holds", "at once when this chunk is the one it is on", "send it when the agent is free. Once", "**Accept makes no commit**", "`git revert --no-edit <sha>`", "never a reset"} {
+	for _, need := range []string{"the review block is `git show {commit_sha}`", "commit them as your mode's row says", "carries the fix's COMMIT MESSAGE", "a commit the record already holds", "at once when this chunk is the one it is on and no report of it is due", "send it when the agent is free. Once", "**Accept makes no commit**", "`git revert --no-edit <sha>`", "never a reset"} {
 		if !strings.Contains(pipe, need) {
 			add("a pipelined chunk must be reviewed by sha, corrected by an ordinary commit once its agent is free, and never reset: " + need)
 		}
@@ -653,6 +653,7 @@ func TestMemberRun(t *testing.T) {
 		{"pipelined allowed under auto", "execute", "and under `--auto` it is REFUSED.", "and under `--auto` it is allowed.", "--pipelined must need", 1},
 		{"review reads the tree", "execute", "the review block is `git show {commit_sha}`", "the review block is `git diff HEAD`", "reviewed by sha", 1},
 		{"a stopped chunk's own correction waits forever", "execute", "at once when this chunk is the one it is on", "never at once", "once its agent is free", 1},
+		{"a second correction replaces a due report", "execute", "at once when this chunk is the one it is on and no report of it is due", "at once when this chunk is the one it is on", "once its agent is free", 1},
 		{"a correction lands in a running round", "execute", "send it when the agent is free. Once", "send it now. Once", "once its agent is free", 1},
 		{"any parent passes", "execute", "a commit the record already holds", "any commit", "reviewed by sha", 1},
 		{"landing after the next chunk", "execute", "land every temporary commit in `to_land`", "note every temporary commit", "a free implementer", 1},
