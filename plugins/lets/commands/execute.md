@@ -569,6 +569,7 @@ BASE: {base sha}
 {isolated only, and only in the group's FIRST brief:}
 CALLER_TOPLEVEL: {git rev-parse --show-toplevel of this session}
 MAIN_ROOT: {main_root from lets worktree info --json}
+{isolated only, in every brief:}
 NEARBY: {the files the main group changes next to these and what it changes there, or none} - never edit them
 TEAM KNOWLEDGE: {the entries of the team file's `## 9` that bear on these files, verbatim, or none}
 {isolated or pipelined, in every brief:}
