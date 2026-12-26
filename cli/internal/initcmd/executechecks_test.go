@@ -30,7 +30,7 @@ func executeChecksProblems(exec string) []string {
 	}
 
 	// lets-20q63: a run cut off before Step 5-F settled is never called done.
-	if !strings.Contains(step4, "no `Final checks: settled on <sha>` line whose sha is HEAD -> Step 5-F") || !strings.Contains(exec, "append `Final checks: settled on {short sha}` to the plan file") {
+	if !strings.Contains(step4, "no `Final checks: settled on <sha>` line whose sha is HEAD -> Step 5-F") || !strings.Contains(exec, "add `Final checks: settled on {short sha}` to the plan file, above its closing REMINDER line") {
 		add("an all-[DONE] plan without settled final checks must go to Step 5-F")
 	}
 
