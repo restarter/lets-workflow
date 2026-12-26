@@ -116,7 +116,7 @@ Then, inside the Claude Code session:
 | `/lets:backlog` | Backlog review (multi-agent, `--workflow` = off-context) + `--fast` quick no-agent pulse + interactive cleanup triage |
 | `/lets:plan` | Structured planning - explore codebase, design architecture, write plan (`--fast` = orchestrator-only, no subagents; `--idea` = concept document, no code) |
 | `/lets:plan-workflow` | PREVIEW - autonomous planning via a Dynamic Workflow: goal + rubric up front, off-context, you approve at the end (`--fast` = lean budget) |
-| `/lets:execute` | Execute plan from `/lets:plan` - `--solo` (this session writes) or `--implementers` (a persistent agent commits chunk after chunk, independent groups beside it in isolated worktrees); the default goes by place, and `--gate` says where it stops for you |
+| `/lets:execute` | Execute plan from `/lets:plan` - `--solo` (this session writes) or `--implementers` (a persistent agent works chunk after chunk, independent groups beside it in isolated worktrees); the default goes by place, and `--gate` says where it stops for you |
 | `/lets:team` | Team management - `run` several tasks at once (one visible session per task, any launcher), `create` / `disband` a standing team, `spawn` / `dismiss` / `roster` its members, `status`, `stop` |
 | `/lets:worktree` | Create/manage worktrees for parallel sessions |
 | `/lets:statusline` | Manage & persist statusline appearance - light/dark, compact, hidden rows |
@@ -234,7 +234,7 @@ A LETS session runs a loop: start, work, commit, finish.
 
 **Plan** (`/lets:plan`) - codebase exploration with dynamically-scaled explorer agents, then architecture design with expert evaluation. Small project? One explorer. Large monorepo? Usually up to 10, each mapping a different area (more asks you to confirm). Want a quick talk-through instead? `/lets:plan --fast` skips the subagent phases and plans collaboratively in-session.
 
-**Execute** (`/lets:execute`) - implements the plan. Typing the command is your approval, and it asks nothing first. This session writes the code (`--solo`), or implementer agents do (`--implementers`, the default in a team worktree): one persistent agent commits chunk after chunk, with independent groups beside it in isolated worktrees, every chunk checked. `--gate` says where it stops for you (its default follows `LETS_GATES`), and it ends in a printed summary. No surprises.
+**Execute** (`/lets:execute`) - implements the plan. Typing the command is your approval; it asks only when the plan no longer fits the code or the tree is not clean. This session writes the code (`--solo`), or implementer agents do (`--implementers`, the default in a team worktree): one persistent agent works chunk after chunk, with independent groups beside it in isolated worktrees, every chunk checked. `--gate` says where it stops for you (its default follows `LETS_GATES`), and it ends in a printed summary. No surprises.
 
 **Research** (`/lets:research`) - unlike `/lets:opinion` (project-grounded judgment, no web) or `/lets:ask` (a quick model-knowledge consult), this answers an external or technical question with a CITED synthesis: it searches the web, fetches the best sources, and a cross-check pass flags single-source, contradicted, or stale claims before presenting. The deliverable is a sourced answer with a Sources list and an as-of date. `--workflow` runs it off-context; `--project` grounds findings against this repo.
 ### Code review

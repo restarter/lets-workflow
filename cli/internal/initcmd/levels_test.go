@@ -20,6 +20,7 @@ var levelsNeedles = []struct{ key, section, name, needle string }{
 	{"execute", "## Step 4: Plan Validation", "a check task is not marked unrun", "a task that names no file is never marked here, it runs."},
 	{"execute", "- **It stops here** (`per-commit`;", "a session that dies at the card leaves the line", "first add the line `Stopped for review` under the chunk's first task in the plan file"},
 	{"execute", "**Progress tracking:**", "a Stop outlives a changed gate", "a chunk marked `Stopped for review` shows its card whatever the gate policy now is"},
+	{"execute", "## Step 4.5", "a resume without --gate keeps the owner's stops", "without one the record's `gate_policy` stays"},
 	{"execute", "**Progress tracking:**", "a stopped chunk is never taken for done", "`[DONE]` means committed: append it to the `### Task N:` heading of each task of a chunk in the plan file right after the chunk's commit, never before"},
 	{"execute", "**Progress tracking:**", "a stopped chunk's diff never rides in the next commit", "Uncommitted changes in the files of the first chunk without `[DONE]` are its unfinished or stopped work: finish it, then its checks and its stop above, before any other task"},
 	{"execute", "**Under `--auto` (inline runs only", "an unnamed new file halts an --auto run", "nobody can answer unattended, so that commit is a halt: write the `blocked` marker, fire the execute-blocked notify (body = the new paths) and stop, uncommitted."},
