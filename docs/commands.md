@@ -16,6 +16,7 @@ Every `/lets:*` command, grouped. For the day-to-day flow see **[workflow.md](wo
 | `/lets:peer` | `/lets:peer <name> <ask\|ping\|read\|tell\|who> [text]` — the alias of `/lets:orc` with a named target. |
 | `/lets:hub` | Orca addon (`LETS_LAUNCHER=orca`): lists the orchestrators of every project Orca knows, asks a stopped one a read-only question through a narrowed headless fork (plan mode, Read/Grep/Glob, no MCP), and wakes one in a visible Orca terminal for anything that needs its gates. |
 | `/lets:note` | Add a note to the active task — a decision, gotcha, fact, or reference. `/lets:note <free text>` uses the text directly; bare `/lets:note` asks for the note type. `--session` (same aliases) writes the same recovery snapshot `/lets:end` does, without ending anything. `--team [text]` (in a team worktree) writes a decision into the team file's Decisions or a fact into its Standing knowledge, for the next task of the team. |
+| `/lets:compact` | Save a session snapshot before you type `/compact` — the alias of `/lets:note --pre-compact`. It does not compact. |
 
 See **[tasks.md](tasks.md)** for the task lifecycle.
 
