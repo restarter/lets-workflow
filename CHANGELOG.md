@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+- **`/lets:compact` (lets-zevb3).** An alias of `/lets:note --pre-compact`: it saves the session snapshot before you type `/compact`. It does not compact.
+
+### Fixed
+- **The PR watch ends when the PR is merged or closed (lets-4i9aq).** The loop checks the PR state on every read, the first one included, before it compares anything, so a merged PR no longer leaves a background loop polling for days. A loop armed before this update keeps its old code - stop it by hand.
+
 ## [0.14.0] - 2026-12-25
 
 ### Changed
