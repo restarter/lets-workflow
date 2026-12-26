@@ -422,6 +422,12 @@ func delegatedContractProblems(f map[string]string) []string {
 	if !strings.Contains(review, "Record the chunk's `base` again = `git rev-parse HEAD` now") {
 		add("an integrated chunk's base must be the tree it lands on")
 	}
+	if !strings.Contains(review, "A finding marked `recurring cause` is not patched again") {
+		add("the chunk-check loop must stop on a recurring cause (lets-20q63)")
+	}
+	if strings.Count(exec, "lets notify --cwd ") != 1 {
+		add("execute.md must notify the owner of a stop, in one place (lets-20q63)")
+	}
 	isoPipe := between(pipe, "- **Isolated group.**", "- **Correct** ->")
 	srcAt := strings.Index(isoPipe, "1. **Check the source commits**")
 	intAt := strings.Index(isoPipe, "2. **Integrate**")
@@ -653,6 +659,8 @@ func TestMemberRun(t *testing.T) {
 		{"a stopped chunk's own correction waits forever", "execute", "at once when this chunk is the one it is on", "never at once", "once its agent is free", 1},
 		{"a second correction replaces a due report", "execute", "at once when this chunk is the one it is on and no report of it is due", "at once when this chunk is the one it is on", "once its agent is free", 1},
 		{"a correction lands in a running round", "execute", "send it when the agent is free. Once", "send it now. Once", "once its agent is free", 1},
+		{"a recurring cause is patched again", "execute", "is not patched again", "is patched again", "stop on a recurring cause", 1},
+		{"the owner is not told", "execute", "\nlets notify --cwd ", "\ntrue ", "must notify the owner", 1},
 		{"any parent passes", "execute", "a commit the record already holds", "any commit", "reviewed by sha", 1},
 		{"landing after the next chunk", "execute", "land every temporary commit in `to_land`", "note every temporary commit", "a free implementer", 1},
 		{"a stopped chunk counts as free", "execute", "it left nothing uncommitted, and", "and", "defined once", 1},
