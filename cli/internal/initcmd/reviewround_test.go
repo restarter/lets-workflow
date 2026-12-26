@@ -1,6 +1,8 @@
 package initcmd
 
 import (
+	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -162,6 +164,104 @@ func TestReviewRound(t *testing.T) {
 				}
 			}
 			t.Errorf("mutant produced no problem containing %q - that guard cannot fail", m.want)
+		})
+	}
+}
+
+// prWatchStubs writes a gh that reports the PR state in $STATE, and a sleep that
+// succeeds once ($RAN marks it): a loop that does not exit prints "polled again"
+// and ends, so it can neither hang the test nor pass for one that exited.
+func prWatchStubs(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"gh":    "#!/bin/sh\ncase \"$1 $2\" in 'pr view') echo \"state $STATE \" ;; 'pr checks') echo 'no checks reported' ;; esac\n",
+		"sleep": "#!/bin/sh\n[ -e \"$RAN\" ] && { echo 'polled again'; exit 1; }\n: > \"$RAN\"\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// prWatchProblems runs pr-watch.md's example loop against the stubs.
+func prWatchProblems(t *testing.T, shell, stubs, src string) []string {
+	t.Helper()
+	_, rest, _ := strings.Cut(src, "```bash\n")
+	loop, _, ok := strings.Cut(rest, "\n```")
+	if !ok {
+		t.Fatal("pr-watch.md: the example fence was not found")
+	}
+	run := func(state, prev string) string {
+		script := strings.NewReplacer(
+			"<owner>/<repo>", "o/r", "<n>", "7", "<session6>", "abc123",
+			"<baseline ids from Arm, one per line>", "",
+			"<baseline states from Arm, or empty on a first arm>", prev,
+			"<this file's absolute path>", "/p/pr-watch.md",
+		).Replace(loop)
+		args := []string{"-c", script}
+		if filepath.Base(shell) == "zsh" {
+			args = []string{"-f", "-c", script} // no ~/.zshenv: it can put the real gh before the stub
+		}
+		cmd := exec.Command(shell, args...)
+		cmd.Env = []string{"PATH=" + stubs + ":/usr/bin:/bin", "STATE=" + state, "RAN=" + filepath.Join(t.TempDir(), "ran")}
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("the example loop failed: %v\n%s", err, out)
+		}
+		return string(out)
+	}
+	var p []string
+	for _, c := range []struct{ state, prev string }{
+		{"MERGED", ""}, {"CLOSED", ""}, {"MERGED", "state MERGED "},
+	} {
+		want := "SNAPSHOT\n\n" + c.prev + "\nLETS-WATCH PR #7 github:o/r - handle per /p/pr-watch.md\nstate " + c.state + "\nSNAPSHOT\n"
+		if out := run(c.state, c.prev); !strings.HasPrefix(out, want) || strings.Contains(out, "polled again") {
+			p = append(p, "a "+c.state+" PR (baseline "+c.prev+") does not end the loop on its first read:\n"+out)
+		}
+	}
+	if out := run("OPEN", ""); strings.Contains(out, "LETS-WATCH") || !strings.Contains(out, "polled again") {
+		p = append(p, "an OPEN PR ended the loop:\n"+out)
+	}
+	check, compare := strings.Index(src, "in MERGED|CLOSED)"), strings.Index(src, "# compare new against base")
+	if check < 0 || compare < 0 || check > compare {
+		p = append(p, "the state check must come before the comparison")
+	}
+	return p
+}
+
+// TestPRWatchTerminalState (lets-4i9aq): MERGED / CLOSED ends the watch on any
+// read, whatever the baseline is. Run with -count=1.
+func TestPRWatchTerminalState(t *testing.T) {
+	src := readPlugin(t, filepath.Join("protocol", "pr-watch.md"))
+	stubs := prWatchStubs(t)
+	for _, shell := range []string{"bash", "zsh"} {
+		t.Run(shell, func(t *testing.T) {
+			bin, err := exec.LookPath(shell)
+			if err != nil {
+				t.Skip(shell + " not on PATH")
+			}
+			for _, problem := range prWatchProblems(t, bin, stubs, src) {
+				t.Error(problem)
+			}
+			start := strings.Index(src, "  st=$(")
+			if start < 0 {
+				t.Fatal("pr-watch.md: the state check was not found")
+			}
+			n := strings.Index(src[start:], "  esac\n")
+			if n < 0 {
+				t.Fatal("pr-watch.md: the end of the state check was not found")
+			}
+			block := src[start : start+n+len("  esac\n")]
+			dropped := strings.Replace(src, block, "", 1)
+			moved := strings.Replace(dropped, "  prev=$new;", block+"  prev=$new;", 1)
+			noExit := strings.Replace(src, `"$new"; exit 0 ;;`, `"$new" ;;`, 1)
+			for name, mutant := range map[string]string{"dropped": dropped, "moved after the comparison": moved, "no exit": noExit} {
+				if len(prWatchProblems(t, bin, stubs, mutant)) == 0 {
+					t.Errorf("mutant %q passed", name)
+				}
+			}
 		})
 	}
 }
