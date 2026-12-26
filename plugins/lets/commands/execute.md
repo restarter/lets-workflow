@@ -168,7 +168,7 @@ Quick check before running:
 
 1. Read the plan file
 2. Extract file paths from `Create:` and `Modify:` sections
-3. Every task is `[DONE]` -> the owner's message names a fix -> Step 6 **A correction in words**; an unfinished run record -> resume it (5-D.7; with `--solo` Step 4.5 asks); no `Final checks: settled on <sha>` line whose sha is HEAD -> Step 5-F, after the check lists below; otherwise say that the plan is done and stop. Otherwise, for tasks not marked `[DONE]`: check that each `Modify:` target exists or an earlier task creates it
+3. No unfinished run record, and a chunk without `[DONE]` has its commit on the branch already (its plan commit subject and the `Task:` footer) -> mark its tasks `[DONE]` now; it is never run again. Then: every task is `[DONE]` -> the owner's message names a fix -> Step 6 **A correction in words**; an unfinished run record -> resume it (5-D.7; with `--solo` Step 4.5 asks); no `Final checks: settled on <sha>` line whose sha is HEAD -> Step 5-F, after the check lists below; otherwise say that the plan is done and stop. Otherwise, for tasks not marked `[DONE]`: check that each `Modify:` target exists or an earlier task creates it
 4. For tasks not marked `[DONE]`: check that no `Create:` target already exists
 
 **If all OK:**
@@ -347,7 +347,7 @@ The typed `/lets:execute` is the code-write approval: no plan mode, no second pl
 Run every task in plan order, to the end. Read the current state of the files the plan references (to detect drift) before the first edit. A chunk is the tasks up to the next commit point; its Risk is Step 4.6's (missing = high). Commit only at the plan's commit points, after the chunk's checks:
 
 - **The gate policy does not stop here** (`at-end`; `high-only` on Risk low) -> `Skill(skill: "lets:commit", args: "approved=run")`.
-- **It stops here** (`per-commit`; `high-only` on Risk high or missing) -> 5-D.5's `complete` Review card, "This session" in place of `{agent}` and the full patch as its preview. **Accept** -> `Skill(skill: "lets:commit", args: "approved=review-accept")`. **Correct** -> Ask: input - ask in words, edit, show the card again. **Stop** -> nothing more is edited and the diff stays uncommitted; `/lets:execute` reopens this review.
+- **It stops here** (`per-commit`; `high-only` on Risk high or missing) -> 5-D.5's `complete` Review card, "This session" in place of `{agent}` and the full patch as its preview. **Accept** -> `Skill(skill: "lets:commit", args: "approved=review-accept")`. **Correct** -> Ask: input - ask in words, edit, show the card again. **Stop** -> nothing more is edited and the diff stays uncommitted; `/lets:execute --solo` reopens this review.
 
 No explorer or skeptic checks a chunk this session wrote.
 
@@ -790,7 +790,7 @@ AskUserQuestion(
 )
 ```
 
-**Several groups.** Each row below applies per chunk, with its own group's agent. What a group's `to_land` holds is still to land: a patch of it left staged by the interruption comes out first (`lets integrate --revert --patch {patch_path} --json`), then it lands as usual; nothing to apply means it had landed - record it. A landing commit made but not yet recorded is found first, by the `committing` row's check. A `correct_pending` amendment is sent when its agent is free. In the main group of a pipelined run a gone agent may have committed before it reported: before the Replacement gate run the `committing` row's check from the last recorded commit - one matching commit -> record it (`commit_sha`, or `corrections[]`), the report as a `GAP`, `phase: review`; run its CHUNK CHECKS here and give that output to the team check in place of the report - the `review` row's rehydration is not for this case. A record without a field named here reads it as empty, and a run keeps the `commit_policy` it recorded.
+**Several groups.** Each row below applies per chunk, with its own group's agent. What a group's `to_land` holds is still to land: a patch of it left staged by the interruption comes out first (`lets integrate --revert --patch {patch_path} --json`), then it lands as usual; nothing to apply means it had landed - record it. A landing commit made but not yet recorded is found first, by the `committing` row's check. A `correct_pending` amendment is sent when its agent is free. In the main group of a pipelined run a gone agent may have committed before it reported: before the Replacement gate run the `committing` row's check from the last recorded commit - one matching commit -> record it (`commit_sha`, or `corrections[]`), the report as a `GAP`, `phase: review`; run its CHUNK CHECKS here and give that output to the team check in place of the report - the `review` row's rehydration is not for this case. A record without a field named here reads it as empty, and a run keeps the `commit_policy` it recorded (a typed `--gate` changes it for the chunks not sent yet, Step 4.5; a chunk already sent keeps the one it was sent under).
 
 Then, for each chunk not `accepted`, in plan order:
 

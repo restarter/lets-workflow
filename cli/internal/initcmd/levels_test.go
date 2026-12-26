@@ -16,6 +16,7 @@ var levelsNeedles = []struct{ key, section, name, needle string }{
 
 	{"execute", "## Step 1: Active Task Detection", "a trunk-mode run goes on at minimal", "an active task on this branch is the owner's trunk-mode pick -> **Continue here**"},
 	{"execute", "## Step 4.5", "a typed gate holds on a resumed run", "On a resumed delegated run a typed `--gate` replaces the record's `gate_policy`"},
+	{"execute", "## Step 4: Plan Validation", "a committed chunk is never run again", "No unfinished run record, and a chunk without `[DONE]` has its commit on the branch already (its plan commit subject and the `Task:` footer) -> mark its tasks `[DONE]` now; it is never run again."},
 	{"execute", "**Progress tracking:**", "a stopped chunk is never taken for done", "`[DONE]` means committed: append it to the `### Task N:` heading of each task of a chunk in the plan file right after the chunk's commit, never before"},
 	{"execute", "**Progress tracking:**", "a stopped chunk's diff never rides in the next commit", "Uncommitted changes in the files of the first chunk without `[DONE]` are its unfinished or stopped work: finish it, then its checks and its stop above, before any other task"},
 	{"execute", "**Under `--auto` (inline runs only", "an unnamed new file halts an --auto run", "nobody can answer unattended, so that commit is a halt: write the `blocked` marker, fire the execute-blocked notify (body = the new paths) and stop, uncommitted."},
