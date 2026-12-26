@@ -1,6 +1,6 @@
 ---
 description: Execute implementation plan from /lets:plan - inline, or delegated to named implementer subagents you review and correct
-argument-hint: "[task-id|plan-path] [--status] [--solo|--implementers] [--gate per-commit|high-only|at-end]"
+argument-hint: "[task-id|plan-path] [--status] [--solo|--implementers] [--gate per-commit|high-only|at-end] [--tests-at-end]"
 ---
 
 # Execute Plan
@@ -207,6 +207,8 @@ AskUserQuestion(
 
 **Checks the plan already names.** A plan task or Verify command that is a `FINAL CHECKS` command is deferred to Step 5-F - it runs once there, not in the task or chunk; a caller task made only of final checks is satisfied by Step 5-F. Print ONE line per deferred item - `deferred to 5-F: <command> from Task N` - never drop a plan's check silently. A targeted Verify (the touched files or packages) stays per task / chunk.
 
+**Tests at the end.** With `--tests-at-end`, or the owner asking for it in words, every command that runs tests is deferred to Step 5-F the same way, targeted ones included; a build, a lint of the touched files or a grep stays in the task or chunk. Write each one as `Deferred: <command>` under its task in the plan file: Step 5-F and a resumed run read those lines, not the flag.
+
 Every check runs in its check mode; a target that rewrites files (a formatter in write mode) is never a check. No CI workflow and no rule -> each list reads `none found`, and the printed launch plan's warnings (delegated) or the Step 5 summary (inline) say so.
 
 ## Step 4.5: Choose Execution Mode
@@ -216,6 +218,8 @@ Two choices, no question.
 **Who writes the code.** `--solo` - this session, in a team worktree too. `--implementers` - implementer agents: Step 4.6, Step 4.7, then Step 5-D. Neither typed -> an unfinished run record of this task (no `finished_at`) -> **Implementers**, which resumes it (5-D.7); else by place: **Implementers** in a team worktree (`lets worktree info --json` -> the top-level `team` field set), this session (Step 5) elsewhere. Both -> REFUSED with one line. Who edits in a team worktree is `protocol/roles.md` `## Team flow`; a typed `--solo` is the owner's word to edit here. **One writer first:** while an implementer of this tree is listed `running`, a run in this session stops with one line: wait for it, or stop it (5-D.6). Over an unfinished run record with no running writer, show what it holds (accepted, committed but not accepted, uncommitted, not landed) and Ask: input - ask in words: resume it, or take over here. Take over -> stop every implementer still running (5-D.6), land what each `to_land` holds, mark `[DONE]` only the tasks whose commits are on this branch, record `finished_at`, and write the rest here, from the uncommitted changes when there are any.
 
 **Where the owner stops the run.** **`--gate <per-commit|high-only|at-end>`**, for both writers, over the level's default (`per-commit` at `strict`, `at-end` at `standard` / `minimal`): `per-commit` - before every commit is taken; `high-only` - at a Risk high or unmarked chunk; `at-end` - at no chunk. On a resumed delegated run a typed `--gate` replaces the record's `gate_policy`, and with it `commit_policy`, for the chunks not sent yet; without one the record's stay. Everything else runs to the end; a stop that needs the owner sends one notification (`## Progress and time`).
+
+**`--tests-at-end`** defers every test to Step 5-F, for both writers (Step 4).
 
 **`--auto`** is `--solo` for the autonomous pipeline (`## --auto mode`). `--auto` with `--implementers` is REFUSED, and under `--auto` any `--gate` value other than `at-end` is REFUSED, each with one line.
 
@@ -299,7 +303,7 @@ It names seven choices, each with a one-line reason:
 | Isolation | which implementers run isolated (every temporary group) and which run in the task worktree |
 | Model | the model of the implementers spawned in this run: the owner's word, else the `model` cell of the team's implementer row, else `sonnet`. A team implementer already live keeps its own - say so when the owner named another |
 | Integration order | the order in which chunks land in the task branch |
-| Pipelined | whether an implementer starts its next chunk before the previous one is accepted - the run's commit policy, `pipelined` or `lead`, which the printed plan names: `pipelined` under `at-end` and `high-only`, `lead` under `per-commit`. The Why names each chunk that waits |
+| Pipelined | whether an implementer starts its next chunk before the previous one is accepted - the run's commit policy, `pipelined` or `lead`, which the printed plan names: `pipelined` under `at-end` and `high-only`, `lead` under `per-commit`. The Why names each chunk that waits, and with `--tests-at-end` that a hold then rests on reading, not on tests |
 | Gate policy | the level's default (`{LETS_GATES}`: `strict` -> `per-commit`, `standard` / `minimal` -> `at-end`) unless `--gate` sets one: `per-commit` (your Review gate before every commit), `high-only` (your gate on Risk high or missing only) or `at-end` (the team flow accepts, you read the final summary) - 5-D.5 dispatches on it |
 | Overrides | which choices the owner's words or `--gate` fixed |
 
@@ -386,12 +390,12 @@ The plan file provides the roadmap; the typed command and `## Gates` provide the
 
 ## Step 5-F: Final checks (both paths)
 
-Run every `FINAL CHECKS` command (Step 4), and the CHUNK CHECKS of every landed temporary chunk that none of them covers, once, from the repository root, on the final head - name `git rev-parse --short HEAD` with the results - and record its start and end (`## Progress and time`). Per check:
+Run every `FINAL CHECKS` command (Step 4), and the CHUNK CHECKS of every landed temporary chunk that none of them covers, once, from the repository root, on the final head - name `git rev-parse --short HEAD` with the results - and record its start and end (`## Progress and time`). Also run every test command deferred from a task or chunk (the plan's `Deferred:` lines), once, and list each by its command; one that a `FINAL CHECKS` command already covers is reported under that command. Per check:
 - **pass** -> its line in the result.
 - **fail, pre-existing** - judged by running that same check once at `{start}` in the baseline worktree (**Baseline** below) - never a checkout in the task tree. Compare the failure SETS, read from the two outputs (failing test names, lint findings - no parser): pre-existing only when the head's failures are the same set as the baseline's -> reported as `pre-existing` with its output; never fixed here, never a stop. Any failure present only at the head is caused by the run. A baseline of `none`, or one that cannot run (setup, dependencies, build), is inconclusive -> treated as caused by the run, and the report names the check and why the baseline could not run.
-- **fail, caused by the run** -> fix it, then run the FULL `FINAL CHECKS` list again on the new head:
+- **fail, caused by the run** -> fix it, then run the FULL list again on the new head, the deferred tests included:
   - inline: an own failure - add it to the plan as a fix task, `**Risk:** high` (Step 6 **A correction in words**), and run that task under the gate policy (Step 5);
-  - delegated: this session writes no code - the failure output becomes a fix chunk `f<n>` built as Step 6 **A correction in words** builds one (allowlist = the paths the fix names, chosen by the lead from the failure and the files the run's commits changed, `risk: high`, `op=next`), under the run's gate policy.
+  - delegated: this session writes no code - the failure output becomes a fix chunk `f<n>` built as Step 6 **A correction in words** builds one (allowlist = the paths the fix names, chosen by the lead from the failure and the files the run's commits changed, `risk: high`, `op=next`), under the run's gate policy. It goes to the main implementer and names the chunk the failure comes from (the deferred command's task, or the chunk that changed the failing file); its CHUNK CHECKS hold the failed command, also under `--tests-at-end`.
   - A fix that changes the plan's approach is a deviation stop; the same check failing a third time is the 3-failures stop; under `--auto` an unfixable failure is a hard stop (blocked marker + notify).
 
 **Baseline.** Both paths: `{start}` here = the `BASELINE` this block prints - computed again on every run, never taken from context or the run record, and never `HEAD`: a resumed run's `HEAD`, and a first chunk's `base` after a re-plan, already hold the run's own commits. Earlier commits of the same branch count as the run's. `{PLAN_USED}` is the plan this run executes, as in Step 6.
@@ -427,7 +431,7 @@ git worktree add --detach "$W" '{start}'
 
 Afterwards `git worktree remove --force` on exactly that path: a check leaves untracked files there, and this run created it, detached, with no commits.
 
-`FINAL CHECKS` is `none found` -> one line `Final checks: none found`, and go on.
+`FINAL CHECKS` is `none found` and nothing else is due here -> one line `Final checks: none found`, and go on.
 
 Print a progress line per check (`## Progress and time`). Delegated: write the record's `final` after every check and before a fix chunk is sent - `head`; `results` (`{check, result}`, `result` = `pass`, `pre-existing` or `failed`), emptied first whenever `head` changes; and `attempts` (per check, only failures caused by the run, kept across heads, for the 3-failures stop). Settled (every check passes or is pre-existing, or there is none) -> add `Final checks: settled on {short sha}` to the plan file, above its closing REMINDER line; a resumed run reads it (Step 4). Then: inline -> Step 6. Delegated -> 5-D.8 (`at-end` / `high-only`) or 5-D.9 (`per-commit`).
 
@@ -549,7 +553,7 @@ REPORT: fill in exactly this skeleton and write it to REPORT_FILE (last line REP
 Command: `...`
 Output:
 (raw output)
-Result: `pass`
+Result: `pass` (`deferred` for a DEFERRED VERIFY command)
 **Tree**
 Before: `...`
 After: `...`
@@ -635,7 +639,7 @@ For each untracked path, show it as a patch: `git diff --no-index -- /dev/null "
 
 **Who checks.** `Skill(skill: "lets:member-run", args: "op=route command=execute roles=explorer,skeptic fallback=run")` per chunk check on a `Risk: high` or unmarked chunk - plus the roster domain roles whose area the chunk touches (**Domain** below) - and `roles=explorer` alone on a `Risk: low` chunk - a route never names a role the chunk does not run, so a `spawn` line never spawns one; in a team worktree (`lets worktree info --json` -> the top-level `team` field set; it is not inside the `worktree` object) route finds the standing team's members, outside one it answers `TEAM off` and every role takes the `run` line. The first `member` line of each role -> `member-run` `op=next scope=<callsign> name=<name> id=<agentId>`; a chunk check is ONE item, so further `member` lines of that role get nothing and are not messaged (`protocol/agents.md` `## Team mode` item 3 deals a single item to the first line), and the role-keyed report path below stays unique. A `spawn` line -> `Skill(skill: "lets:member-run", args: "op=spawn scope=<c> name=<name> role=lets:<role> brief-file=<this check's brief> report-file=<path>")`, append its `Member:` line to the team file `## 7`, read its verdict with `op=receive` like a `member` line, and treat it as that role's `member` line from the next chunk. The spawn brief opens with the `CONTEXT:` line of `protocol/agents.md` `## Team mode` item 4; a `respawn` line is announced `respawned <role> - the previous one is gone`. A `run` line -> the run's own `explorer-{RUN}` / `skeptic-{RUN}`: `member-run` `op=spawn scope=run-{RUN}` the first time, recording its id in `analysts`; after that `Skill(skill: "lets:member-run", args: "op=next scope=run-{RUN} name=explorer-{RUN} id={agent_id} brief-file=<brief> report-file=<path>")` and `Skill(skill: "lets:member-run", args: "op=next scope=run-{RUN} name=skeptic-{RUN} id={agent_id} brief-file=<brief> report-file=<path>")`. `agent_gone` on a run analyst's `op=next` (its id no longer resolves - a new lead session) -> record its `agent_id: null`, spawn a fresh one under a new name (`explorer-{RUN}-r2`, `skeptic-{RUN}-r2`, then `-r3`, ...) with `op=spawn scope=run-{RUN}`, and record its name and id in `analysts` - the check brief is complete on its own. Every hand-over is a brief file naming the chunk's brief, the saved report and the saved patch, with its own `REPORT_FILE:` line; the member-run call passes the same absolute path as `report-file=` - `.lets/cache/run-{TASK_ID}-{RUN}-{chunk}-{member}-n{round}.md` (`{member}` = `explorer`, `skeptic` or a domain `<role>`). Each verdict is read with `Skill(skill: "lets:member-run", args: "op=receive scope=<the line's scope> name=<name> id=<agentId> brief-file=<that brief> report-file=<that path>")` on every notification from the member - READ EVERY REPORT IN FULL - passing `dismissed` when the member is recorded dismissed now (a team member line: a `Dismissed: <name>` line by this lead session in the team file's `## 7. Current task`; a run analyst: `analysts.<role>.dismissed`): `RECEIVED` -> that file IS the verdict; `WAITING` / `NUDGED` -> end the turn; peek, one nudge and collect `retry=no` run inside `op=receive`. A member-run member is never retried by agent-report - that re-dispatch would bypass member-run, go unrecorded in the run record and start a second agent beside a live one. `member_busy` on a `member` line (something outside this run woke the team member - execute does not own that round) -> send the check to the run's own analyst instead (`fallback=run`). `member_busy` on a run analyst (pipelined runs and parallel groups can overlap two chunk checks) -> record `queued` as that check's value and send it when that analyst's current round returns `RECEIVED` or `GAP` (`op=receive`), chunk order kept; a queued check is not a gate, and 5-D.7 Recovery sends a `queued` check on resume. A `GAP` is a failed check, never a pass: under `at-end` it halts as a deviation, under `per-commit` / `high-only` it is shown at the Review gate. No model is passed for either role: a team member runs on its roster row's model, otherwise the explorer on its own `sonnet` pin and the skeptic on the session model.
 
-- **CHECK** - every policy, every Risk. The explorer (`role=lets:explorer`) checks the patch against the brief: every step done, nothing beyond it, the report's CHUNK CHECKS output present and passing. Record `check`: `clean`, or its findings.
+- **CHECK** - every policy, every Risk. The explorer (`role=lets:explorer`) checks the patch against the brief: every step done, nothing beyond it, the report's CHUNK CHECKS output present and passing, each DEFERRED VERIFY command listed as deferred and never as passed. Record `check`: `clean`, or its findings.
 - **Skeptic** - Risk high or missing, every policy. The skeptic (`role=lets:skeptic`) tries to refute the patch against the brief. Record `skeptic`: `confirmed`, or its findings. Risk low -> `skeptic: not-run`.
 - **Domain** - Risk high or missing, in a team worktree. The lead adds to the route's `roles=` every roster domain role (`protocol/agents.md` `## Team mode` item 8) whose concern the chunk's files or brief touch - judged as review picks lenses by diff area, no `area` column (a Dockerfile -> devops, an auth path -> security); none relevant -> the route is `explorer,skeptic`. Each added role is handled exactly like the skeptic line: the first `member` line gets the one item, a `spawn` line spawns it (with its `CONTEXT:` line, as above), a `run` line or `member_busy` -> the run's own `<role>-{RUN}` analyst as for the skeptic (recorded under `analysts.<role>`). Its brief asks it to refute the patch from its area; report path `.lets/cache/run-{TASK_ID}-{RUN}-{chunk}-<role>-n{round}.md`, read with `op=receive`. Record `domain.<role>`: `confirmed`, its findings, or `GAP` - `queued` while a busy run analyst holds that check back, as for the skeptic. A `Risk: low` chunk gets no domain check - the branch review covers it. NITs are listed, not gated. The accept table gains no row.
 
@@ -673,7 +677,7 @@ The stat is validation; the patch is what the user reviews. Record `patch_sha` -
 
 - **Orchestrator offer** - when it applies (the Orchestrator offer protocol, Act shape; load `Skill(skill: "lets:protocol-orchestrator-offer")` here unless its text is in your current context; not loaded -> no offer), add as the last option `{ label: "Ask orchestrator", description: "Stay at this gate; /lets:orc ask with the report and the patch" }`
 
-**`complete`, every Verify `pass`, diff check clean:** The run's gate policy decides - this asks at every level.
+**`complete`, every Verify `pass` or `deferred`, diff check clean:** The run's gate policy decides - this asks at every level.
 
 Ask: input
 ```
@@ -852,7 +856,7 @@ HEAD anywhere else, anything staged, or a path outside the chunk's amended allow
 - **Discard it and replace** -> Ask: gate destroy - ask in words, listing every file, before touching anything (destructive). On yes: `git restore --staged --worktree -- <each changed tracked allowlist path>` and `rm -- "<each untracked allowlist path>"`, check the tree is clean, then **Start a replacement**.
 - **Keep it and stop** / **Stop** -> leave the record as it is.
 
-**Nothing left but the final checks** (every chunk `accepted` and landed, every caller task `done`) -> when `final.head` equals `git rev-parse HEAD`, `results` holds every `FINAL CHECKS` command and none is `failed`, do not run them again: take `{FINAL_RESULTS}` from `final.results` and go where Step 5-F goes next. Otherwise, also without `final` -> Step 5-F, `attempts` kept.
+**Nothing left but the final checks** (every chunk `accepted` and landed, every caller task `done`) -> when `final.head` equals `git rev-parse HEAD`, `results` holds every command Step 5-F runs and none is `failed`, do not run them again: take `{FINAL_RESULTS}` from `final.results` and go where Step 5-F goes next. Otherwise, also without `final` -> Step 5-F, `attempts` kept.
 
 A chunk `accepted` with any of its `### Task` headings not yet `[DONE]` -> mark the missing ones; nothing else. Never present a replacement as the same agent, and never discard a diff without the separate confirmation above.
 

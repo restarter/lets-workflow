@@ -52,6 +52,9 @@ func executeChecksProblems(exec string) []string {
 	if final == "" || !strings.Contains(final, "once") || !strings.Contains(final, "final head") {
 		add("Step 5-F must exist and run FINAL CHECKS once on the final head")
 	}
+	if !strings.Contains(final, "every test command deferred from a task or chunk (the plan's `Deferred:` lines)") || !strings.Contains(step4, "`Deferred: <command>`") || !strings.Contains(final, "the deferred tests included") {
+		add("Step 5-F must run every test --tests-at-end deferred (lets-20q63)")
+	}
 	if !strings.Contains(final, "same set") || !strings.Contains(final, "inconclusive") {
 		add("Step 5-F must compare failure sets and treat an unrunnable baseline as inconclusive")
 	}
@@ -254,6 +257,8 @@ func TestExecuteChecks_Mutants(t *testing.T) {
 	mutants := []struct{ name, old, repl, want string }{
 		{"the brief gains FINAL CHECKS", "Never run a FINAL CHECKS command", "FINAL CHECKS:\nmake lint\nNever run a FINAL CHECKS command", "never carry FINAL CHECKS"},
 		{"the brief drops the FINAL CHECKS prohibition", "Never run a FINAL CHECKS command", "Run what you like", "forbid running a FINAL CHECKS command"},
+		{"deferred tests never run", "every test command deferred from a task or chunk", "nothing else", "must run every test --tests-at-end deferred"},
+		{"deferred tests skip the re-run", "the deferred tests included", "once more", "must run every test --tests-at-end deferred"},
 		{"Step 5-F drops the same-set rule", "the head's failures are the same set as the baseline's", "the head's failures name no new path", "compare failure sets"},
 		{"a check fix belongs to no task", "add it to the plan as a fix task, ", "fix it here, ", "must be a task of the plan"},
 		{"an unchecked run is called done", "line whose sha is HEAD -> Step 5-F", "line -> Step 5-F", "without settled final checks"},
