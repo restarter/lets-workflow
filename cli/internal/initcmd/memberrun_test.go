@@ -511,7 +511,7 @@ func delegatedContractProblems(f map[string]string) []string {
 	}
 	// lets-20q63: a red or unfinished chunk is never committed, tests run once per written
 	// chunk, and a deferred test is never reported as passed.
-	for _, need := range []string{"**Commit only a `complete` chunk.**", "Write the whole chunk first.", "`Result: deferred` - never as passed"} {
+	for _, need := range []string{"**Commit only a `complete` chunk.**", "`deviation-stopped` and `blocked` commit nothing", "Write the whole chunk first.", "and run again only what failed; still not matching", "run only the tests and checks it touches", "`Result: deferred` - never as passed"} {
 		if !strings.Contains(agent, need) {
 			add("implementer.md must state the lets-20q63 rule: " + need)
 		}
@@ -679,6 +679,9 @@ func TestMemberRun(t *testing.T) {
 		{"next keeps an earlier REPORT_FILE", "skill", `\nREPORT_FILE: {report-file}\n` + roundFileNote + `"`, `\nREPORT_FILE: {report-file}"`, "replaces any earlier one", 1},
 		{"the note rejoins the REPORT_FILE line", "skill", `\nREPORT_FILE: {report-file}\n` + roundFileNote + `"`, `\nREPORT_FILE: {report-file} - ` + roundFileNote + `"`, "replaces any earlier one", 1},
 		{"an unfinished chunk is committed", "agent", "**Commit only a `complete` chunk.**", "**Commit every chunk.**", "Commit only a `complete` chunk", 1},
+		{"a stopped chunk is committed", "agent", "`deviation-stopped` and `blocked` commit nothing", "`blocked` commits nothing", "`deviation-stopped` and `blocked` commit nothing", 1},
+		{"every test repeats after a repair", "agent", "and run again only what failed; still not matching", "and run it again; still not matching", "run again only what failed", 1},
+		{"a correction repeats every test", "agent", "run only the tests and checks it touches", "re-run every Verify of the chunk", "run only the tests and checks it touches", 1},
 		{"tests run while editing", "agent", "Write the whole chunk first.", "Test as you go.", "Write the whole chunk first", 1},
 		{"a deferred test passes", "agent", "`Result: deferred` - never as passed", "`Result: pass`", "`Result: deferred`", 1},
 		{"a report-only amendment commits", "agent", "and in `pipelined` / `isolated` mode no commit and no fixup.", "and in `pipelined` / `isolated` mode a fixup as usual.", "report-only amendment", 1},
