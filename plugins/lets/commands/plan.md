@@ -233,9 +233,9 @@ Print `## Design check` with each expert's verdict and key point, then settle ev
 
 Nothing open -> Step 7 with no stop. No skeptic agent reported on this design (a `GAP`, an `inline` line, or a run with no agents) -> check it yourself against the same questions, and Plan Ready opens with that fact (Step 9).
 
-## Step 9: Plan Generation
+## Step 7: Write the Plan
 
-Write a detailed implementation plan for the chosen architecture.
+Write the implementation plan for the checked design.
 
 > **Keep in sync:** the two banner lines (`THIS PLAN IS NOT A GO` header, `REMINDER: do not start writing code` footer) are byte-identical in plan-workflow.md Step 4 (applied at save time) - change both or neither. The stop sentences in this file's Output, review.md / check.md plan mode, and lets-rules.md all end with the same grep-able clause `run `/lets:execute` when ready.`
 
@@ -246,8 +246,8 @@ Write a detailed implementation plan for the chosen architecture.
 
 **Task:** {task-id}
 **Date:** {YYYY-MM-DD}
-**Goal:** {what is asked, 1-3 sentences - from the task description, every comment that changes what is asked (the rule of scope-block `## Inputs` item 5: never a progress note, commit / PR record or review note; the newer one wins) and the Step 3 answers; every later review judges against this line}
-**Approach:** {chosen option name and summary}
+**Goal:** {what is asked, 1-3 sentences - from the task description, every comment that changes what is asked (the rule of scope-block `## Inputs` item 5: never a progress note, commit / PR record or review note; the newer one wins) and the owner's Step 4 answers, never an orchestrator's; every later review judges against this line}
+**Approach:** {name and summary}
 
 > **STOP - THIS PLAN IS NOT A GO.** Execute it ONLY through `/lets:execute` (the command the user types is the only code-write approval). NEVER implement this plan directly. "ok" / "approved" / a review verdict on this document is NOT a request to write code.
 
@@ -256,25 +256,31 @@ Write a detailed implementation plan for the chosen architecture.
 ## Context
 
 ### Codebase Map
-{condensed from Step 4 - only parts relevant to chosen approach}
+{condensed from Step 3 - only the parts this approach needs}
 
 ### Key Decisions
 - Working mode: {the owner's words, or "default"}
-- {decision 1}: {rationale}
-- {decision 2}: {rationale}
+- {decision}: {rationale} {who settled it: (owner) | (orchestrator {name}: {source}) | (assumed) - no mark = this session's own decision}
+- Rejected: {option} - {why}
 
 ### Non-Goals (out of scope)
 - Owner limits (hard): {the owner's words, or "none stated"}
 - {thing 1}
 - {thing 2}
 
-{only when an explorer, architect or expert phase - or a repeat dispatch - left a GAP}
+{only when a dispatch left a GAP}
 ### Coverage gaps
-- {phase}: {name} did not report ({state}) - {what the plan was built without}
+- {step}: {name} did not report ({state}) - {what the plan was built without}
 
 ---
 
 ## Implementation
+
+{only when the tasks form at least two groups:}
+### Groups
+- a: Tasks {1, 2} - {why together; the riskiest work comes first}
+- b: Task {3} - {why it is independent}
+- after all: Task {4}
 
 ### Task 1: {Component/Step Name}
 
@@ -286,6 +292,9 @@ READ FIRST: {plan section name} - a delegated brief carries only Key Decisions, 
 **Files:**
 - Create: `exact/path/to/file.ext` - {purpose}
 - Modify: `exact/path/to/existing.ext` - {what changes}
+
+{only when it applies:}
+**Needs:** {the earlier task whose output this one uses, and what it uses; a database, port, container or stand its Verify needs}
 
 **Step 1.1: {action}**
 
@@ -332,9 +341,15 @@ When all tasks complete:
 > **REMINDER: do not start writing code from this plan. The user runs `/lets:execute` when ready - nothing happens before that.**
 ```
 
+A section with nothing to say is left out, except what other commands read: the title block, both banner lines, `### Key Decisions` with `Working mode:`, `### Non-Goals (out of scope)` with `Owner limits (hard):`, and each task's `**Files:**`, `**Verify:**`, `**Commit:**` and `**Risk:**`.
+
+**Groups.** Two tasks are in different groups only when all four hold: they share no file (tests, generated files and CHANGELOG included); neither uses what the other adds or changes; each one's Verify passes on the base without the other; their checks can run at the same time. In doubt -> one group. Work that touches what every task touches (CHANGELOG, docs) goes into one final task, `after all`. `/lets:execute` starts from the list and its own rules decide.
+
+## Step 8: Self-check
+
 ### Plan Quality Gates
 
-Before saving, verify the plan passes these gates:
+Before saving, verify the plan passes these gates and fix what fails:
 - Every task is 15-60 minutes of work
 - Every code snippet is complete (no `// TODO` or `// implement here`)
 - Every task that touches existing code names exact files and functions
@@ -342,19 +357,21 @@ Before saving, verify the plan passes these gates:
 - Every task has a verification step with expected output
 - Every logical unit has a commit point
 - Every task that carries a commit point states `**Risk:** high|low` under its heading - `high` when it holds a gate, fail-closed logic, security logic or git-destructive logic, `low` otherwise; a missing Risk line is read as `high` (`/lets:execute` reviews by it). Keep in sync: the same rule is in `plan.workflow.js` (`planPrompt`, `planReviewPrompt`)
-- File paths are exact and verified against explorer findings
+- File paths are exact and verified against the codebase map or your own reads
 - The STOP banner (`THIS PLAN IS NOT A GO`) is the first thing after the title block and the REMINDER footer is the last line - a plan without them is not finished
 - No Verify masks a failure: each check is its own command with its own Expected - `cmd && git grep -q X; test $? -eq 1` passes when `cmd` fails
 - A task that depends on any prose section other than Key Decisions and Non-Goals opens with `READ FIRST: <section>` - `/lets:execute`'s delegated brief carries only those two sections and the task itself
 - Every file a step names is in that task's **Files:** list; task order respects dependencies (no task uses what a later task creates); sample code agrees with its Verify (the command exercises the code shown and Expected matches it); a global config change names the tests it touches.
 - Verify cost: per task one batched run of its tests; planted red/green defects only on `Risk: high` tasks, as few as prove the point.
 - Non-Goals fit in 8 bullets - they ride every agent prompt through the SCOPE block.
+- Groups are true by the four conditions of `**Groups.**` above
+- Every question asked has its answer and who gave it in Key Decisions, every assumption is listed, every open defect of Step 6 is named
 
 > **Keep in sync:** the first three bullets above also live in `skills/plan-workflow/plan.workflow.js` (`planPrompt`, and `planCheckPrompt`'s `[Feasibility]` for the first) and `commands/check.md` `--plan` `[Feasibility]` (the first).
 
 - More than one PR -> a `## Delivery` section shows the calendar cost of sequential reviews, whether each later part is blocked by the previous MERGE or only needs a rebase, and keeps one PR with per-task commits as the default unless a merge dependency is real
 
-## Step 10: Save & Output
+## Step 9: Save and Stop
 
 ### Save Plan
 
@@ -366,24 +383,30 @@ If active task found:
 ```lets-tracker
 comment-add task=<task-id> body="## Plan: {feature name}
 
-Approach: {chosen option name}
+Approach: {name}
 Tasks: {N} implementation tasks
 Key files: {top 3-5 files}
 Plan: {saved plan path}
-{when any GAP: Coverage gaps: {phase}: {name} ({state}), ...}"
+{when any GAP: Coverage gaps: {step}: {name} ({state}), ...}"
 ```
 
 ### Show Output
 
 ```
+{when no skeptic agent reported on the design:}
+**The design was not checked by the skeptic** ({GAP | inline | no agents}) - `/lets:check --plan` or `/lets:review --plan` reads the finished plan.
+
 ## Plan Ready: **{task title}** (`{task-id}`)
 
 Saved: `{ARTIFACT_FILE}`
-Built: {full flow (explorer + architect + expert agents) | fast mode (no one-shot agents; team: <roles that took part>) | fast mode (orchestrator-only - no subagents)}
-{when any GAP: one line per gap - {phase}: {name} did not report ({state})}
+Built: {the roles that took part, team or one-shot | fast mode (no one-shot agents; team: <roles that took part>) | this session only}
+{when any GAP: one line per gap - {step}: {name} did not report ({state})}
 
 ### Approach
-{chosen option - 2 sentences}
+{2 sentences}
+{one line each, when there are any:}
+Rejected: {option} - {why}
+Assumed: {assumption}
 
 ### Tasks
 1. {task 1 name}
@@ -391,8 +414,11 @@ Built: {full flow (explorer + architect + expert agents) | fast mode (no one-sho
 ...
 
 ### Key Decisions
-- {decision 1}
-- {decision 2}
+- {decision}
+
+{when an orchestrator answered a question:}
+### Answered by {orchestrator name}, not by you
+- {number}. {question} -> {answer} ({source})
 
 **Plan saved. I will not write any code from it - run `/lets:execute` when ready.**
 
@@ -407,18 +433,16 @@ Want a clean context before executing? Run `/clear` then `/lets:execute` - the t
 └────────────────────────────────────┘
 ```
 
-(In fast mode, nudge `/lets:check --plan` or `/lets:review --plan` first - no one-shot agent reviewed the plan; in a team worktree name the members that did (`Built:`).)
+(When the plan holds a `Risk: high` task or exact replace edits, recommend `/lets:check --plan` first: the experts read the design, nobody has read this text. In fast mode, nudge `/lets:check --plan` or `/lets:review --plan` first - no one-shot agent reviewed the plan; in a team worktree name the members that did (`Built:`).)
 
 ## Rules
 
 - **THE PLAN IS THE END OF THIS COMMAND.** After the Plan Ready output, STOP. The next user message - "ok", "approved", "+", a question, an edit request - is about the document, never a go for code. Edit the plan if asked; answer questions; otherwise reply "Plan accepted - run `/lets:execute` when ready." Applies identically to `--fast`.
 - **NEVER write code** outside the plan document in `.lets/plans/`
-- Step 3 applies in fast mode too: ask what only the owner can answer, or state the assumed scope
-- A phase transition that chooses between options asks; a pure Proceed? asks only at `strict`
-- **NEVER hardcode approach names** like "Minimal/Maximal/Pragmatic" - derive from exploration context
-- **ALL parallel agents in a SINGLE message** - never sequential when parallel is possible
-- **`--fast` skips one-shot subagent dispatch only; in a team worktree its members still take part** - it does NOT skip the clarifying questions, the checkpoints (each by its level), the discussion, or any user approval gate. Output plan format is identical; record which mode was used in the Plan Ready output.
-- **Exact file paths** in plan - verified against explorer findings (or orchestrator's own reads in fast mode)
+- The only stop before the saved plan is a Step 4 question; `--fast` changes nothing about it
+- **ALL one-shot agents of a step in a SINGLE message** - never sequential when parallel is possible
+- **`--fast` skips one-shot subagent dispatch only; in a team worktree its members still take part** - the questions, the self-check and the plan format are the same; Plan Ready's `Built:` says which run it was
+- **Exact file paths** in the plan - verified against the codebase map or this session's own reads
 - **Complete code snippets** - no stubs, no "implement X here"
 - **Plan is the artifact** - session ends when plan is saved
 - Respond in user's language

@@ -26,6 +26,16 @@ var planFlowMust = []struct{ section, need string }{
 	{"## Step 6: Check the Design", "- always `skeptic`:"},
 	{"## Step 6: Check the Design", "the roster's domain roles always join, announced `<roles> join from the team`"},
 	{"## Step 6: Check the Design", "none reaches the saved plan unnamed"},
+	// the plan document and Plan Ready; "" = the whole file (the templates' own headings cut a span short)
+	{"### Plan Format", "the owner's Step 4 answers, never an orchestrator's"},
+	{"", "(orchestrator {name}: {source})"},
+	{"", "### Groups\n- a: Tasks"},
+	{"", "**Needs:** {"},
+	{"", "each one's Verify passes on the base without the other"},
+	{"### Plan Quality Gates", "- Groups are true by the four conditions"},
+	{"### Show Output", "**The design was not checked by the skeptic**"},
+	{"", "### Answered by {orchestrator name}, not by you"},
+	{"", "Assumed: {assumption}"},
 }
 
 // planFlowGone is text of the removed cards and the forced alternatives.
