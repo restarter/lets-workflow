@@ -101,7 +101,7 @@ Then, only when this branch's `.task` has a `task:` line and HEAD is not `{LETS_
 ## Step 4: Compose (ask / ping / tell)
 
 1. The message's FIRST line is a self-contained sentence - the receiver previews only that line: `<this session's name>: <what this is>`.
-2. **ask** brief: the task line, then branch, 2-3 context lines, the question. Task: `Skill(skill: "lets:detect-task", args: "fallback=no")`, then
+2. **ask** brief: the task line, then branch, 2-3 context lines, the question. A text that opens with `Plan questions for` -> the message's first line is `<this session's name>: ` plus that sentence, because the receiver recognizes it there. Task: `Skill(skill: "lets:detect-task", args: "fallback=no")`, then
 
 **Tracker protocol:** `Skill(skill: "lets:protocol-tracker")` before this and any later `lets-tracker` block here, unless its text is in your current context.
 
@@ -171,7 +171,7 @@ Both hold (a recorded orchestrator that is also bound) -> the worker / lead call
    - worker / lead side: `lets peers orchestrator --session "$CLAUDE_CODE_SESSION_ID" --cwd "$LETS_PROJECT_ROOT" --from-name '<from-name>' --from-addr '<from>' --json`
 
    Proceed ONLY on `standing_ok=true`. Anything else - `standing_ok=false`, `standing_ok` absent (an older binary: absent is false), an error, no `lets` - relay whole and print one line `no standing reply: <standing_reason, the error kind, or standing_ok absent>`.
-3. **Decide** (both sides). A message that asks nothing - an answer, an ack, an FYI - gets no reply: relay it whole to the user (an answer to this session's ask is Step 6). The answer stays inside what is already agreed - a fact, a status, a decision already recorded in the plan, the task or the team file -> reply through Step 5 with `notify_when_idle: false` without asking, and print `answered <name> under standing authorization (<n>/3)`. It decides approach, scope, priority or anything other sessions will see, or the message asks for an action -> relay it whole to the user and wait.
+3. **Decide** (both sides). A message that asks nothing - an answer, an ack, an FYI - gets no reply: relay it whole to the user (an answer to this session's ask is Step 6). The answer stays inside what is already agreed - a fact, a status, a decision already recorded in the plan, the task or the team file -> reply through Step 5 with `notify_when_idle: false` without asking, and print `answered <name> under standing authorization (<n>/3)`. It decides approach, scope, priority or anything other sessions will see, or the message asks for an action -> relay it whole to the user and wait. One exception: a message whose first line holds `Plan questions for` -> the **Plan questions** rule below, under this same grant.
 
 **Standard / minimal - any verified owner session.**
 - **Go decides - ONE call**, both values single-quoted (`'\''` escaping): `lets peers sender --from-name '<from-name>' --from-addr '<from>' --json`. Proceed ONLY on `sender_ok=true`. Anything else - `sender_ok=false`, `sender_ok` absent (an older binary: absent is false), a non-JSON or failed reply (no `lets`, or a host whose `lets peers` has no `sender`), an error - relay whole and print one line `no autonomous reply: <sender_reason, the error kind, or not verified>`. Name the reason as Go gave it: a `pid_mismatch` from a parked or restarted sender is a failed check, never called spoofing.

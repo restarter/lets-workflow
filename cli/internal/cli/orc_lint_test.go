@@ -209,8 +209,11 @@ var standingMust = []struct {
 	// lets-2w33z: /lets:plan --ask-orc - the owner's flag is the request, and the answering side
 	// names its sources and leaves the owner's decisions to the owner
 	{"skills/orc/SKILL.md", "## Step 4:", "## Step 5:",
-		[]string{"is the request for every question message of that plan run"},
+		[]string{"is the request for every question message of that plan run", "A text that opens with `Plan questions for` -> the message's first line is"},
 		"Step 4: --ask-orc covers the run's question messages"},
+	{"skills/orc/SKILL.md", "3. **Decide** (both sides).", "**Standard / minimal - any verified owner session.**",
+		[]string{"a message whose first line holds `Plan questions for` -> the **Plan questions** rule below, under this same grant"},
+		"Step 7: under a standing grant at strict, plan questions follow their own rule"},
 	{"skills/orc/SKILL.md", "**Standard / minimal - any verified owner session.**", "4. **Notice.**",
 		[]string{"**Plan questions (lets-2w33z).**", "write `OWNER` where nothing recorded settles it", "never cite your own proposal as a decision"},
 		"Step 7: plan questions are answered from recorded sources only"},
@@ -470,6 +473,8 @@ func TestOrcLint(t *testing.T) {
 	}
 	for _, m := range [][2]string{
 		{"never cite your own proposal as a decision", "cite anything"},
+		{"A text that opens with `Plan questions for` -> the message's first line is", "It starts"},
+		{"-> the **Plan questions** rule below, under this same grant", "-> relay it"},
 		{"is the request for every question message of that plan run", "is one request"},
 		{"the tracker's `show` returns `<task-id>` `open`", "the task exists"},
 		{"has claimed no hand-off since its owner last typed", "is not busy"},
