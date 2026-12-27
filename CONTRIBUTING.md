@@ -154,7 +154,7 @@ PR review:  /lets:review <PR> -> one answer posts inline + summary (+ verdict) -
 PR respond: /lets:review-round <PR> [--watch]
 ```
 
-If a plan exists from `/lets:plan`, the user runs `/lets:execute` to implement it here, or `/lets:handoff --execute --send [<tab>]` to have an agent tab of this worktree implement it - nothing else starts implementation, and the model never starts it on its own. Execute runs inline (the typed command is the code-write approval), or delegates to implementer agents (its Start gate is, and each chunk is committed only after it is accepted - by you, or by the team check under the gate policy you pick at Start: `per-commit` | `high-only` | `at-end`; the one exception is `--pipelined`, where Start approves the implementer's local commits); use `/lets:commit` at natural commit points.
+If a plan exists from `/lets:plan`, the user runs `/lets:execute` to implement it here, or `/lets:handoff --execute --send [<tab>]` to have an agent tab of this worktree implement it - nothing else starts implementation, and the model never starts it on its own. The typed command is the code-write approval, whether this session writes (`--solo`) or implementer agents do (`--implementers`); `--gate per-commit` | `high-only` | `at-end` says where it stops for the owner; use `/lets:commit` at natural commit points.
 
 Two separate lifecycles:
 - **Session:** `/lets:start` ... `/lets:end` (one conversation)
@@ -194,7 +194,7 @@ The maintained per-command table (core keeps only the flow table and the auto-tr
 | `/lets:backlog` | Planning | Backlog review (multi-agent; `--workflow` = off-context) + `--fast` quick no-agent pulse + interactive cleanup triage |
 | `/lets:plan` | Planning | Structured planning with agents - architecture + implementation plan (`--fast` = orchestrator-only, skips explorer/architect/expert subagents; `--idea` = a concept document, no code exploration, never executed) |
 | `/lets:plan-workflow` | Planning | **PREVIEW** - autonomous planning via a Dynamic Workflow (goal + rubric up front, off-context, approve at end); folds into native `/lets:plan` later (lets-jsw00); `--fast` = lean budget (~7 agents, still off-context, heavy review pass skipped, quick plan-check kept) - distinct from `/lets:plan --fast` (orchestrator-only, no subagents) |
-| `/lets:execute` | Planning | Execute plan from /lets:plan - inline, or delegated (`--implementers`): one persistent implementer by default, `--parallel` isolated groups joined by `lets integrate`, a gate policy picked at Start |
+| `/lets:execute` | Planning | Execute plan from /lets:plan - `--solo` or `--implementers` (default by place): a main implementer (pipelined unless `per-commit`) plus isolated groups joined by `lets integrate`; `--gate` for both |
 | `/lets:status` | Utility | Read-only orient snapshot - where you are, what's in flight, what's next (tracker-universal) |
 | `/lets:worktree` | Utility | Create/manage interactive worktrees for parallel work |
 | `/lets:orc` | Utility | Talk to this chat's orchestrator or a named peer session - `ask` / `ping` / `read` / `tell` / `who`, and from an orchestrator `standing on|off`; the only sender of peer messages |

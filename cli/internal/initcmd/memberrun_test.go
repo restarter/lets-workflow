@@ -120,17 +120,14 @@ func delegatedContractProblems(f map[string]string) []string {
 
 	exec := f["execute"]
 	picker := sectionSpan(exec, "## Step 4.5: Choose Execution Mode")
-	if n := strings.Count(picker, `{ label: "`); n != 4 {
-		add(fmt.Sprintf("the Step 4.5 picker must offer exactly 4 options, found %d", n))
+	// lets-20q63: two choices, no question; the writer goes by place unless a flag names it.
+	if picker == "" || strings.Contains(picker, "AskUserQuestion(") {
+		add("Step 4.5 must ask no run-mode question")
 	}
-	if !strings.Contains(picker, `label: "Implementers"`) {
-		add("the Step 4.5 picker must offer the Implementers locus")
-	}
-	if !strings.Contains(picker, "is REFUSED") {
-		add("Step 4.5 must refuse --auto together with --implementers / --team")
-	}
-	if !strings.Contains(picker, "**Team worktree - Implementers by default (lets-sn4li).**") || !strings.Contains(picker, "asks no run-mode question: the run is **Implementers**") {
-		add("Step 4.5: bare /lets:execute in a team worktree runs Implementers without the picker (lets-sn4li)")
+	for _, need := range []string{"`--solo` - this session, in a team worktree too", "**Implementers** in a team worktree", "Both -> REFUSED", "`--auto` with `--implementers` is REFUSED", "**One writer first:** while an implementer of this tree is listed `running`", "Over an unfinished run record `--solo` stops too, with one line (under `--auto` that is a halt)", "The owner says so -> 5-D.7 **Discard the run**.", "an unfinished run record of this task (no `finished_at`) -> **Implementers**", "-> stop before anything starts with one line: `use --gate per-commit`"} {
+		if !strings.Contains(picker, need) {
+			add("Step 4.5 must pick the writer by flag or place, never two writers: " + need)
+		}
 	}
 	if strings.Contains(exec, `Skill(skill: "lets:team"`) {
 		add("execute.md must not route into /lets:team's Agent Teams backend (lets-7dwc1)")
@@ -139,9 +136,7 @@ func delegatedContractProblems(f map[string]string) []string {
 	if !strings.Contains(split, "depends on something learned during the run") {
 		add("Step 4.6 must refuse a plan in which a task's execution depends on something learned during the run")
 	}
-	if !strings.Contains(exec, `preview: "{the Step 4.7 launch plan, then the Step 4.6 split table and its warnings}"`) {
-		add("the Start gate must carry the launch plan and the Step 4.6 split as its preview - Start approves the split the user sees")
-	}
+
 	if !strings.Contains(split, "**Files audit - a GATE.**") || !strings.Contains(split, "when the Files audit fails") {
 		add("Step 4.6 must run the Files audit as a gate that refuses delegation")
 	}
@@ -160,7 +155,7 @@ func delegatedContractProblems(f map[string]string) []string {
 			anchor = anchor[:end]
 		}
 	}
-	for _, need := range []string{"`file:line` anchor", "pin counter", "Verify command", "role=lets:explorer", "else this session inline", "listed in the Start preview", "adds no gate and no option"} {
+	for _, need := range []string{"`file:line` anchor", "pin counter", "Verify command", "role=lets:explorer", "else this session inline", "listed in the printed launch plan", "adds no gate and no option"} {
 		if !strings.Contains(anchor, need) {
 			add("the Step 4.6 anchor check must be a warning against BASE naming " + need)
 		}
@@ -202,10 +197,10 @@ func delegatedContractProblems(f map[string]string) []string {
 	if delegated == "" {
 		add("execute.md must carry Step 5-D")
 	} else {
-		start := strings.Index(delegated, `header: "Start work"`)
+		start := strings.Index(delegated, "then one line `Start: {the typed command}")
 		firstSpawn := strings.Index(delegated, "op=spawn")
 		if start < 0 || firstSpawn < 0 || start > firstSpawn {
-			add("Step 5-D must ask the Start gate before its first spawn")
+			add("Step 5-D must print Start before its first spawn")
 		}
 		if n := strings.Count(delegated, `header: "Review"`); n != 3 {
 			add(fmt.Sprintf("Step 5-D must ask exactly 3 Review gates (one per status), found %d", n))
@@ -272,21 +267,19 @@ func delegatedContractProblems(f map[string]string) []string {
 	if spawnAt < 0 || nextAt < 0 || nextAt < spawnAt || !strings.Contains(dispatch, "`impl-{RUN}`") {
 		add("5-D.4 must spawn the persistent impl-{RUN} once and hand every later chunk over with op=next")
 	}
-	if !strings.Contains(dispatch, "the shape the 4.7 proposal usually picks") || soloByDefault.MatchString(exec) {
-		add("the solo shape must be worded as the one the 4.7 proposal usually picks, never a default allocation")
+	if !strings.Contains(dispatch, "The main group's agent is `impl-{RUN}`, in this tree") || soloByDefault.MatchString(exec) {
+		add("5-D.4 must name the main group's agent, never a default allocation")
 	}
 	if !strings.Contains(dispatch, "`agent_gone`") || !strings.Contains(dispatch, "visibly new name") {
 		add("an agent_gone on op=next must go to the 5-D.7 replacement under a visibly new name")
 	}
 	startGate := sectionSpan(exec, "### 5-D.2 Start - the one code-write approval")
-	if n := strings.Count(startGate, `{ label: "`); n != 4 || !strings.Contains(startGate, `label: "Change the launch plan"`) {
-		add(fmt.Sprintf("the Start gate must offer exactly 4 options including Change the launch plan, found %d", n))
-	}
+
 	if strings.Contains(exec, "auto-commit low-risk") {
 		add("the label auto-commit low-risk must appear nowhere")
 	}
 	record := sectionSpan(exec, "### 5-D.3 Run record")
-	for _, field := range []string{"shape", "gate_policy", "risk", "base", "agent_branch", "agent_worktree_path", "picked_sha", "patch_path", "accepted_by", "committed_by", "integrated_source", "allowlist_amendments"} {
+	for _, field := range []string{"gate_policy", "risk", "base", "agent_branch", "agent_worktree_path", "picked_sha", "patch_path", "accepted_by", "committed_by", "integrated_source", "allowlist_amendments", "waits_for", "correct_pending", "fixes", "run_base", "known_commits", "finished_at"} {
 		if !strings.Contains(record, `"`+field+`":`) {
 			add("the run record must list " + field)
 		}
@@ -298,14 +291,14 @@ func delegatedContractProblems(f map[string]string) []string {
 			groups = groups[:end]
 		}
 	}
-	for _, field := range []string{"agent_id", "dismissed", "team"} {
+	for _, field := range []string{"agent_id", "dismissed", "team", "to_land"} {
 		if !strings.Contains(groups, `"`+field+`":`) {
 			add("every group of the run record must carry " + field)
 		}
 	}
-	// lets-huhsd K6: in a team worktree the solo group's agent is the team's implementer -
+	// lets-huhsd K6, lets-20q63: in a team worktree the main group's agent is the team's implementer -
 	// routed before the group's first spawn, recorded with `team`, never dismissed by execute.
-	teamImpl := between(exec, "**The team's implementer** (solo shape", "Every call passes `report-file=`")
+	teamImpl := between(exec, "**The team's implementer** (the main group)", "Every call passes `report-file=`")
 	if !strings.Contains(teamImpl, "Before the group's first spawn, "+executeTeamImplRoute) || !strings.Contains(teamImpl, "record `agent: <c>-<name>`, `agent_id`, `team: <c>`") {
 		add("5-D.4: the team's implementer is routed before the group's first spawn and recorded with team: <c> (lets-huhsd)")
 	}
@@ -364,12 +357,11 @@ func delegatedContractProblems(f map[string]string) []string {
 	}
 
 	// parallel shape and isolated groups (Task 10)
-	if !strings.Contains(picker, "**`--parallel`**") || !strings.Contains(picker, "it needs `--implementers`") || !strings.Contains(picker, "under `--auto` it is REFUSED") {
-		add("--parallel must need --implementers and be refused under --auto")
-	}
-	for _, need := range []string{"The shape is never inferred", "**Files-disjoint gate across groups:**", "file-disjoint is not independence"} {
+
+	// lets-20q63: parallel by default, with a fallback and a cap.
+	for _, need := range []string{"Parallel where the plan allows it.", "**Files-disjoint gate across groups:**", "file-disjoint is not independence", "`one implementer: {why}`", "At most three implementers run at once", "older than 2.45"} {
 		if !strings.Contains(split, need) {
-			add("Step 4.6 must declare parallel groups behind a files-disjoint gate: " + need)
+			add("Step 4.6 must group chunks behind a files-disjoint gate, with a fallback and a cap: " + need)
 		}
 	}
 	for _, need := range []string{"MODE: {solo | isolated | pipelined}", "CALLER_TOPLEVEL:", "MAIN_ROOT:", "BASE: {base sha}", "carry `MODE: isolated` and no base instruction"} {
@@ -400,23 +392,78 @@ func delegatedContractProblems(f map[string]string) []string {
 	if dismissAt < 0 || removeAt < dismissAt || deleteAt < removeAt || strings.Count(cleanup, "git rev-parse {agent_branch}") < 2 || !strings.Contains(cleanup, "never with `--force`") || strings.Contains(cleanup, "remove --force") {
 		add("cleanup must dismiss first, re-check the tip before the worktree remove and before the branch delete, and never force the remove")
 	}
-	if !strings.Contains(sectionSpan(exec, "### 5-D.7 Recovery (a run record exists)"), "`--from` the chunk's recorded `commit_sha`, never the branch tip") {
-		add("an isolated replacement must integrate from the last reported commit_sha, never the branch tip")
+	if !strings.Contains(sectionSpan(exec, "### 5-D.7 Recovery (a run record exists)"), "its group's `to_land`, as **When an implementer is free** says, never the branch tip") {
+		add("an isolated replacement must land only the reported commit_sha values, never the branch tip")
 	}
 	// pipelined run (Task 10b)
-	if !strings.Contains(picker, "**`--pipelined`** fixes the commit policy `pipelined`") || strings.Count(picker, "under `--auto` it is REFUSED") < 2 {
-		add("--pipelined must need --implementers and be refused under --auto")
-	}
-	if !strings.Contains(sectionSpan(exec, "## Step 4.7: Launch plan (proposal)"), "the run's commit policy, `pipelined` or `lead`, which the Start preview names") || !strings.Contains(startGate, "record `commit_policy: pipelined`") {
-		add("the Start preview must name the commit policy, and Start records commit_policy: pipelined")
+
+	if !strings.Contains(sectionSpan(exec, "## Step 4.7: Launch plan (proposal)"), "the run's commit policy, `pipelined` or `lead`, which the printed plan names") || !strings.Contains(startGate, "for the implementers' LOCAL commits") {
+		add("the launch plan must name the commit policy, and the typed command approves the local commits")
 	}
 	pipe := between(review, "**Pipelined run (`commit_policy: pipelined`) - review by sha.**", "Check the real tree")
-	for _, need := range []string{"`git show {commit_sha}`", "commit them as your mode's row says", "carries the fix's COMMIT MESSAGE", "reason `overlap`", "send the same amendment again", "**Accept makes no commit**", "`git revert --no-edit <sha>`", "never a reset"} {
+	for _, need := range []string{"the review block is `git show {commit_sha}`", "commit them as your mode's row says", "carries the fix's COMMIT MESSAGE", "a commit the record already holds", "at once when this chunk is the one it is on and no report of it is due", "send it when the agent is free, clearing the flag in the write that records `phase: correcting`. Once", "**Accept makes no commit**", "`git revert --no-edit <sha>`", "never a reset"} {
 		if !strings.Contains(pipe, need) {
-			add("a pipelined chunk must be reviewed by sha, corrected by an ordinary commit, stop on overlap and never reset: " + need)
+			add("a pipelined chunk must be reviewed by sha, corrected by an ordinary commit once its agent is free, and never reset: " + need)
 		}
 	}
-	isoPipe := between(pipe, "- **Isolated group** (with `--parallel`).", "- **Correct** ->")
+	// lets-20q63: a free implementer gets one thing, in this order; a hold is named in the split.
+	landAt, dueAt, nextChunkAt := strings.Index(pipe, "land every temporary commit in `to_land`"), strings.Index(pipe, "A correction is due for this agent"), strings.Index(pipe, "send the group's next chunk")
+	if landAt < 0 || dueAt < landAt || nextChunkAt < dueAt {
+		add("a free implementer: land temporary commits, then a due correction, then the next chunk")
+	}
+	for _, need := range []string{"Free = no report of it is due, its last chunk (if any) is `complete` or recovered (5-D.7), it left nothing uncommitted, and - for the main implementer - the record holds HEAD", "are all `accepted` or have a clean team check", "the correction is a fix task of the plan instead", "the main implementer gets it before any other pending chunk, and no caller task holds it back", "accepting it accepts both"} {
+		if !strings.Contains(pipe, need) {
+			add("a free implementer is defined once, a hold ends on a check or an Accept, a landed group's fix is a fix chunk: " + need)
+		}
+	}
+	if !strings.Contains(split, "waits for that chunk's clean team check") {
+		add("Step 4.6 must name the hold on a Risk: high chunk")
+	}
+	if !strings.Contains(review, "Record the chunk's `base` again = `git rev-parse HEAD` now") {
+		add("an integrated chunk's base must be the tree it lands on")
+	}
+	if !strings.Contains(review, "A finding marked `recurring cause` is not patched again") {
+		add("the chunk-check loop must stop on a recurring cause (lets-20q63)")
+	}
+	for _, need := range []string{"every stop there that asks nothing", "Every question to the owner from Step 4 on", "no edit, no commit, no agent report and no check command (a test, a lint, a build) in between"} {
+		if !strings.Contains(exec, need) {
+			add("a stop must never leave the owner untold: " + need)
+		}
+	}
+	// lets-20q63: an interrupted transition goes on to the right next action, not to the nearest one.
+	resumed := sectionSpan(exec, "### 5-D.7 Recovery (a run record exists)")
+	for _, need := range []string{"| `correcting` | its id not listed `running` | the amendment may never have been sent.", "this round's saved `correct-` file verbatim", "It is not the round's one nudge.", "never straight to a card", "then the Accept dispatch under the run's `gate_policy`", "then the row above for its phase", "record `review`, then the `review` row", "that an unfinished record holds no chunk for -> add it as chunk `f<n>`", "and clear `correct_pending` on the chunk its `Fixes:` names", "or leaves the run (**Discard the run** below)", "or **Discard the run** below."} {
+		if !strings.Contains(resumed, need) {
+			add("5-D.7 must take an interrupted transition to its next action: " + need)
+		}
+	}
+	if n := strings.Count(resumed, "| `running` / `correcting` |"); n != 1 {
+		add(fmt.Sprintf("5-D.7 must take an interrupted transition to its next action: only the busy row holds both running and correcting, found %d", n))
+	}
+	for _, need := range []string{"**Discard the run** - the one way to leave an unfinished run", "only on the owner's words", "No implementer may be running", "every chunk not `accepted`, with its phase and its open corrections and findings; every commit in `{RUN_BASE}..HEAD` that is neither an accepted chunk's nor in `known_commits`; for each temporary group its branch and worktree, with the commits past its `integrated_source` (none -> its `base`) and what it holds uncommitted; a caller task recorded `running` or `done` without its `[DONE]`; and the uncommitted files here", "otherwise stop: the next typed `/lets:execute` does", "Ask: input - ask in words whether to leave it all as it is", "dismiss the run's own members, never the team's", "Code, commits, branches and worktrees stay"} {
+		if !strings.Contains(resumed, need) {
+			add("a run is left only through one discard that shows what is open: " + need)
+		}
+	}
+	if !strings.Contains(exec, "added while `.lets/cache/chunk-{TASK_ID}-{RUN}-*` files of an earlier run exist") {
+		add("a new run in the same session must never reuse an earlier run's files")
+	}
+	if !strings.Contains(exec, "every task is `[DONE]` -> an unfinished run record and `--solo` -> Step 4.5 stops; the owner's message names a fix") {
+		add("--solo over an unfinished run stops before a named fix, never two writers")
+	}
+	if !strings.Contains(review, "and empty `check`, `skeptic` and `domain`") {
+		add("a correction round must not start with the earlier round's verdicts")
+	}
+	if !strings.Contains(review, "`tests in {agent}'s worktree: {passed | deferred to Step 5-F | not run}` - they are not run again here") {
+		add("a landed chunk's tests must not run twice, nor pass unrun")
+	}
+	if !strings.Contains(exec, "or a caller task `done`, with any of its") {
+		add("a caller task marked done must be marked in the plan too")
+	}
+	if strings.Count(exec, "lets notify --cwd ") != 1 {
+		add("execute.md must notify the owner of a stop, in one place (lets-20q63)")
+	}
+	isoPipe := between(pipe, "- **Isolated group.**", "- **Correct** ->")
 	srcAt := strings.Index(isoPipe, "1. **Check the source commits**")
 	intAt := strings.Index(isoPipe, "2. **Integrate**")
 	stagedAt := strings.Index(isoPipe, "3. **Check the staged paths**")
@@ -445,8 +492,8 @@ func delegatedContractProblems(f map[string]string) []string {
 			}
 		}
 	}
-	if !strings.Contains(rows["solo"], "NEVER") || !strings.Contains(rows["pipelined"], "an ordinary commit, never `--fixup`") || !strings.Contains(rows["pipelined"], "carries its COMMIT MESSAGE") || !strings.Contains(rows["isolated"], "a correction is a `git commit --fixup=<that sha>`") || !strings.Contains(rows["pipelined"], "reason `overlap`") || !strings.Contains(rows["pipelined"], "NEVER push") || !strings.Contains(rows["pipelined"], "only in this mode and `isolated`") {
-		add("implementer.md must commit only in the pipelined and isolated rows - pipelined with an ordinary commit, isolated with --fixup - with the overlap stop")
+	if !strings.Contains(rows["solo"], "NEVER") || !strings.Contains(rows["pipelined"], "an ordinary commit, never `--fixup`") || !strings.Contains(rows["pipelined"], "carries its COMMIT MESSAGE") || !strings.Contains(rows["isolated"], "a correction is a `git commit --fixup=<that sha>`") || !strings.Contains(rows["pipelined"], "NEVER push") || !strings.Contains(rows["pipelined"], "only in this mode and `isolated`") {
+		add("implementer.md must commit only in the pipelined and isolated rows - pipelined with an ordinary commit, isolated with --fixup")
 	}
 
 	for _, key := range []string{"execute", "agent"} {
@@ -492,6 +539,13 @@ func delegatedContractProblems(f map[string]string) []string {
 	}
 	if !strings.Contains(status, "A failing Verify is never `complete`") {
 		add("implementer.md must forbid complete with a failing Verify")
+	}
+	// lets-20q63: a red or unfinished chunk is never committed, tests run once per written
+	// chunk, and a deferred test is never reported as passed.
+	for _, need := range []string{"**Commit only a `complete` chunk.**", "`deviation-stopped` and `blocked` commit nothing", "when an AMENDMENT then brings the chunk to `complete`, make the chunk's commit", "Write the whole chunk first.", "and run again only what failed; still not matching", "run only the tests and checks it touches", "`Result: deferred` - never as passed"} {
+		if !strings.Contains(agent, need) {
+			add("implementer.md must state the lets-20q63 rule: " + need)
+		}
 	}
 	if !strings.Contains(agent, "An AMENDMENT that changes nothing (a report nudge, resend or rehydration) means write the report only: no re-run of Verify beyond what its text asks, and in `pipelined` / `isolated` mode no commit and no fixup.") {
 		add("implementer.md must treat a report-only amendment (nudge, resend, rehydration) as write-the-report-only: no extra Verify, no commit, no fixup")
@@ -574,7 +628,12 @@ func TestMemberRun(t *testing.T) {
 		name, key, old, repl, want string
 		n                          int
 	}{
-		{"picker loses Implementers", "execute", `label: "Implementers"`, `label: "Implementer"`, "Implementers locus", 1},
+		{"the run-mode question returns", "execute", "Two choices, no question.", "AskUserQuestion(", "ask no run-mode question", 1},
+		{"--solo gives way to the team", "execute", "`--solo` - this session, in a team worktree too", "`--solo` - run-scoped implementers", "pick the writer", 1},
+		{"--solo starts over a writer", "execute", "while an implementer of this tree is listed `running`, a run in this session stops", "a run in this session starts", "never two writers", 1},
+		{"--solo writes over an unfinished run", "execute", "Over an unfinished run record `--solo` stops too, with one line", "Over an unfinished run record `--solo` goes on, with one line", "never two writers", 1},
+		{"--step runs without stops", "execute", "-> stop before anything starts with one line: `use --gate per-commit`", "-> the line adds `use --gate per-commit`", "never two writers", 1},
+		{"--solo has no way past a stopped run", "execute", "The owner says so -> 5-D.7 **Discard the run**.", "", "never two writers", 1},
 		{"correct spawns", "skill", "SendMessage(", "Agent(", "Correct must", 1},
 		{"status after the send", "skill", "1. `ListAgents`, before every message.", "1. Check the member before every message.", "before every SendMessage", 1},
 		{"execute back on the old skill", "execute", `Skill(skill: "lets:member-run", args: "op=spawn`, "Skill(skill: \"lets:implementer" + "-run\", args: \"op=spawn", "not its predecessor", 1},
@@ -595,18 +654,21 @@ func TestMemberRun(t *testing.T) {
 		{"5-D.4 dismisses the team member", "execute", "Execute never dismisses a team group's member", "Execute dismisses a team group's member at the end", "never dismisses a team group's member", 1},
 		{"the group drops team", "execute", `"dismissed": false, "team": null, "agent_branch"`, `"dismissed": false, "agent_branch"`, "must carry team", 1},
 		{"completion dismisses the team member", "execute", "A group whose `team` is set is never dismissed here", "A group whose `team` is set is dismissed here", "never dismisses a team group's member", 1},
-		{"--team alias returns", "execute", "`--implementers` (Implementers),", "`--implementers` (Implementers) - `--team` is a deprecated alias,", "the --team alias is removed", 1},
-		{"--team returns as a plain flag", "execute", "`--implementers` (Implementers),", "`--implementers` / `--team` (Implementers),", "the --team alias is removed", 1},
-		{"solo becomes a default allocation", "execute", "the shape the 4.7 proposal usually picks", "by default one implementer", "usually picks", 1},
-		{"Start gate loses Change the launch plan", "execute", `{ label: "Change the launch plan", `, `{ label: "Adjust", `, "Change the launch plan", 1},
+		{"--team alias returns", "execute", "`--implementers` - implementer agents:", "`--implementers` (`--team` is a deprecated alias) - implementer agents:", "the --team alias is removed", 1},
+		{"--team returns as a plain flag", "execute", "`--implementers` - implementer agents:", "`--implementers` / `--team` - implementer agents:", "the --team alias is removed", 1},
+		{"solo becomes a default allocation", "execute", "The main group's agent is `impl-{RUN}`, in this tree", "By default one implementer works in this tree", "never a default allocation", 1},
+
 		{"record drops dismissed", "execute", `"dismissed": false, `, "", "dismissed", 1},
 		{"integrated_source moves on a report", "execute", "it moves only after the lead's commit", "it moves on each report", "only after the lead's commit", 1},
 		{"bare integrated field", "execute", `"integrated_source": null`, `"integrated": null`, "bare integrated", 1},
 		{"addendum heading dropped", "execute", "`## Allowlist addendum`", "`## Extra paths`", "addendum", -1},
 		{"a recorded id is never tried", "execute", "otherwise the idle row's path by `id={agent_id}`", "otherwise", "judge liveness by the recorded id", 1},
 		{"dismissed member messaged", "execute", "A member recorded `dismissed` is never messaged.", "A member recorded `dismissed` is asked to report.", "never message a dismissed member", 1},
-		{"parallel allowed alone", "execute", "it needs `--implementers`", "it runs alone", "--parallel must need", 1},
-		{"groups inferred", "execute", "The shape is never inferred", "The shape is inferred", "declare parallel groups", 1},
+
+		{"parallel is opt-in again", "execute", "Parallel where the plan allows it.", "Parallel only on request.", "Parallel where the plan allows it", 1},
+		{"an unsplittable plan stops", "execute", "`one implementer: {why}`", "a refusal", "`one implementer: {why}`", 1},
+		{"parallel on an old git", "execute", "older than 2.45", "very old", "older than 2.45", 1},
+		{"no cap on implementers", "execute", "At most three implementers run at once", "Every group runs at once", "At most three", 1},
 		{"isolated brief loses CALLER_TOPLEVEL", "execute", "CALLER_TOPLEVEL: {git rev-parse", "TOPLEVEL: {git rev-parse", "CALLER_TOPLEVEL", 1},
 		{"no revert on reject", "execute", "first takes its patch back out: `lets integrate --revert --patch {patch_path}", "first takes its patch back out: `git checkout -- {patch_path}", "reverted on a reject", 1},
 		{"cleanup without the tip check", "execute", "compare its `integrated_source` with the tip of its `agent_branch`", "look at its `agent_branch`", "integrated_source is its tip", 1},
@@ -625,27 +687,73 @@ func TestMemberRun(t *testing.T) {
 		{"member-run calls lets members again", "skill", "## Step 1: Model panel", "```bash\nlets members status --scope {scope} --json\n```\n\n## Step 1: Model panel", "no lets members verb", 1},
 		{"cleanup deletes before dismissing", "execute", "1. `member-run` `op=dismiss` FIRST", "1. `member-run` `op=dismiss` last", "dismiss first", 1},
 		{"cleanup forces the remove", "execute", "then `git worktree remove {agent_worktree_path}` - plain", "then `git worktree remove --force {agent_worktree_path}` - plain", "dismiss first", 1},
-		{"replacement integrates the tip", "execute", "`--from` the chunk's recorded `commit_sha`, never the branch tip", "`--from` the branch tip", "commit_sha", 1},
+		{"replacement integrates the tip", "execute", "its group's `to_land`, as **When an implementer is free** says, never the branch tip", "the branch tip", "commit_sha", 1},
 		{"commit guard only checks the caller", "agent", "still equals the path you verified at spawn", "is not the caller's", "verified at spawn", 1},
-		{"pipelined allowed under auto", "execute", "and under `--auto` it is REFUSED.", "and under `--auto` it is allowed.", "--pipelined must need", 1},
+
 		{"review reads the tree", "execute", "the review block is `git show {commit_sha}`", "the review block is `git diff HEAD`", "reviewed by sha", 1},
-		{"overlap not stopped", "execute", "reports `blocked` with reason `overlap`", "applies it anyway", "reviewed by sha", 1},
+		{"a stopped chunk's own correction waits forever", "execute", "at once when this chunk is the one it is on", "never at once", "once its agent is free", 1},
+		{"a second correction replaces a due report", "execute", "at once when this chunk is the one it is on and no report of it is due", "at once when this chunk is the one it is on", "once its agent is free", 1},
+		{"a correction lands in a running round", "execute", "send it when the agent is free, clearing the flag", "send it now, clearing the flag", "once its agent is free", 1},
+		{"a recurring cause is patched again", "execute", "is not patched again", "is patched again", "stop on a recurring cause", 1},
+		{"a stop without a question is silent", "execute", "every stop there that asks nothing", "no other stop", "never leave the owner untold", 1},
+		{"the first solo stop is silent", "execute", "no edit, no commit, no agent report and no check command (a test, a lint, a build) in between", "no agent report and no final check in between", "never leave the owner untold", 1},
+		{"a caller task blocks the fix it waits for", "execute", ", and no caller task holds it back", "", "defined once", 1},
+		{"a stop before the run is silent", "execute", "Every question to the owner from Step 4 on", "Every question to the owner in Step 5", "never leave the owner untold", 1},
+		{"an unsent amendment is nudged", "execute", "| `correcting` | its id not listed `running` | the amendment may never have been sent.", "| `correcting` | its id not listed `running` | as `running`.", "to its next action", 1},
+		{"a nudge row takes correcting back", "execute", "| `running` | `ListAgents` shows `{agent}` idle", "| `running` / `correcting` | `ListAgents` shows `{agent}` idle", "to its next action", 1},
+		{"a resend loses the amendment", "execute", "this round's saved `correct-` file verbatim", "the resume text", "to its next action", 1},
+		{"a recovered review always asks", "execute", "never straight to a card", "straight to the card", "to its next action", 1},
+		{"a rehydrated report always asks", "execute", "then the row above for its phase", "then render the review gate from it", "to its next action", 1},
+		{"a lost commit always asks", "execute", "record `review`, then the `review` row", "record `review` and show the gate again", "to its next action", 1},
+		{"a fix is made twice after a cut-off", "execute", "and clear `correct_pending` on the chunk its `Fixes:` names", "", "to its next action", 1},
+		{"a tree the run cannot use is a dead end", "execute", "or **Discard the run** below.", "or nothing.", "to its next action", 1},
+		{"unknown commits are a dead end", "execute", ", or leaves the run (**Discard the run** below)", "", "to its next action", 1},
+		{"a fix task without a chunk is lost", "execute", "holds no chunk for -> add it as chunk `f<n>`", "holds no chunk for -> ignore it", "to its next action", 1},
+		{"a discard hides what is open", "execute", "every commit in `{RUN_BASE}..HEAD` that is neither an accepted chunk's nor in `known_commits`; ", "", "through one discard", 1},
+		{"a discard forgets a temporary worktree", "execute", " and what it holds uncommitted; a caller", "; a caller", "through one discard", 1},
+		{"a discard ends a review silently", "execute", "Ask: input - ask in words whether to leave it all as it is", "say so", "through one discard", 1},
+		{"a discard under a running writer", "execute", "No implementer may be running", "An implementer may be running", "through one discard", 1},
+		{"a discard starts the next run", "execute", "otherwise stop: the next typed `/lets:execute` does", "then start", "through one discard", 1},
+		{"a new run reads an old report", "execute", "files of an earlier run exist", "files exist or not", "never reuse an earlier run's files", 1},
+		{"--solo passes an unfinished run with a fix", "execute", "an unfinished run record and `--solo` -> Step 4.5 stops; ", "", "never two writers", 1},
+		{"a discard on the session's own idea", "execute", "only on the owner's words. No", "at any time. No", "through one discard", 1},
+		{"a new round keeps old verdicts", "execute", "and empty `check`, `skeptic` and `domain`", "", "earlier round's verdicts", 1},
+		{"a landed chunk is tested twice", "execute", "- they are not run again here", "- run them again here", "must not run twice", 1},
+		{"an unrun test passes at landing", "execute", "{passed | deferred to Step 5-F | not run}", "passed", "nor pass unrun", 1},
+		{"a caller task marked done runs again", "execute", "or a caller task `done`, with any of its", "with any of its", "must be marked in the plan too", 1},
+		{"the owner is not told", "execute", "\nlets notify --cwd ", "\ntrue ", "must notify the owner", 1},
+		{"any parent passes", "execute", "a commit the record already holds", "any commit", "reviewed by sha", 1},
+		{"landing after the next chunk", "execute", "land every temporary commit in `to_land`", "note every temporary commit", "a free implementer", 1},
+		{"a stopped chunk counts as free", "execute", "it left nothing uncommitted, and", "and", "defined once", 1},
+		{"a fixed chunk never closes", "execute", "accepting it accepts both", "it is accepted alone", "defined once", 1},
+		{"a hold never ends on an Accept", "execute", "are all `accepted` or have a clean team check", "all have a clean team check", "defined once", 1},
+		{"an integrated chunk keeps its old base", "execute", "Record the chunk's `base` again = `git rev-parse HEAD` now", "Keep the chunk's `base`", "the tree it lands on", 1},
+		{"no hold on a risky chunk", "execute", "waits for that chunk's clean team check", "goes on", "must name the hold", 1},
+		{"the group loses to_land", "execute", `, "to_land": [] }`, " }", "every group of the run record must carry to_land", 1},
+		{"record loses waits_for", "execute", `"waits_for": [], `, "", "waits_for", 1},
 		{"record loses review_sha", "execute", `"review_sha": null, `, "", "review_sha", 1},
 		{"interactive rebase", "agent", "no amend, no rebase, no reset", "no amend, `git rebase -i` to tidy, no reset", "rebase -i", 1},
-		{"autosquash restored", "execute", "the 5-D.8 run review accepted -> clean up,", "the 5-D.8 run review accepted -> `git rebase --autosquash --no-autostash {start}`, clean up,", "--autosquash", 1},
+		{"autosquash restored", "execute", "5-D.8 passed -> read", "5-D.8 passed -> `git rebase --autosquash --no-autostash {start}`, read", "--autosquash", 1},
 		{"pipelined row back on --fixup", "agent", "an ordinary commit, never `--fixup`", "`git commit --fixup=<that sha>`", "pipelined with an ordinary commit", 1},
 		{"isolated row loses --fixup", "agent", "a correction is a `git commit --fixup=<that sha>`", "a correction is a new commit", "isolated with --fixup", 1},
 		{"amendment loses its message", "execute", "carries the fix's COMMIT MESSAGE", "carries nothing", "corrected by an ordinary commit", 1},
 		{"isolated pipelined commits at once", "execute", "4. **Only then the lead's commit**", "0. **Committed by the lead at once**", "before the lead's commit", 1},
 		{"execute regains the plan-mode Fallback", "execute", "## Step 5: Run inline\n\n", "## Step 5: Run inline\n\n**Fallback:** If `EnterPlanMode` is unavailable, ask.\n\n", "still asserts", 1},
 		{"execute re-enters plan mode", "execute", "## Step 5: Run inline\n\n", "## Step 5: Run inline\n\nCall `EnterPlanMode`.\n\n", "still asserts", 1},
-		{"unscoped gate sentence returns", "rules", "`/lets:execute` (delegated: its Start pick, or a typed `--implementers`)", "`/lets:execute` (after its plan-mode approval)", "still asserts", 1},
+		{"unscoped gate sentence returns", "rules", "`/lets:execute`, `/lets:team run`", "`/lets:execute` (after its plan-mode approval)", "still asserts", 1},
 		{"a replacement keeps the old report path", "execute", "a replacement never writes an earlier generation's report", "keep the copied lines", "new generation's round-0 REPORT_FILE", 1},
 		{"the final text gates the report again", "execute", "EMPTY ones included", "non-empty ones", "EMPTY ones included", 1},
 		{"interim notifications conclude a gap", "execute", "op=peek", "op=collect", "EMPTY ones included", -1},
 		{"spawn loses REPORT_FILE", "skill", `\nREPORT_FILE: {report-file}"`, `"`, "REPORT_FILE line", 1},
 		{"next keeps an earlier REPORT_FILE", "skill", `\nREPORT_FILE: {report-file}\n` + roundFileNote + `"`, `\nREPORT_FILE: {report-file}"`, "replaces any earlier one", 1},
 		{"the note rejoins the REPORT_FILE line", "skill", `\nREPORT_FILE: {report-file}\n` + roundFileNote + `"`, `\nREPORT_FILE: {report-file} - ` + roundFileNote + `"`, "replaces any earlier one", 1},
+		{"an unfinished chunk is committed", "agent", "**Commit only a `complete` chunk.**", "**Commit every chunk.**", "Commit only a `complete` chunk", 1},
+		{"a stopped chunk is committed", "agent", "`deviation-stopped` and `blocked` commit nothing", "`blocked` commits nothing", "`deviation-stopped` and `blocked` commit nothing", 1},
+		{"a corrected chunk stays uncommitted", "agent", "make the chunk's commit with the brief's COMMIT MESSAGE", "report it", "make the chunk's commit", 1},
+		{"every test repeats after a repair", "agent", "and run again only what failed; still not matching", "and run it again; still not matching", "run again only what failed", 1},
+		{"a correction repeats every test", "agent", "run only the tests and checks it touches", "re-run every Verify of the chunk", "run only the tests and checks it touches", 1},
+		{"tests run while editing", "agent", "Write the whole chunk first.", "Test as you go.", "Write the whole chunk first", 1},
+		{"a deferred test passes", "agent", "`Result: deferred` - never as passed", "`Result: pass`", "`Result: deferred`", 1},
 		{"a report-only amendment commits", "agent", "and in `pipelined` / `isolated` mode no commit and no fixup.", "and in `pipelined` / `isolated` mode a fixup as usual.", "report-only amendment", 1},
 		{"the nudge goes back to op=next", "execute", `args: "op=correct scope=run-{RUN} name={agent} id={agent_id} correct-file=<that file> report-file={path}")`, `args: "op=next scope=run-{RUN} name={agent} id={agent_id} brief-file=<that file> report-file={path}")`, "never op=next", 1},
 		{"the resend goes back to op=next", "execute", "`member-run` `op=correct` with it as `correct-file=`", "`member-run` `op=next` with it", "never op=next", 1},
@@ -739,6 +847,7 @@ func launchPlanProblems(exec string) []string {
 	for _, choice := range []struct{ name, row string }{
 		{"Implementers", "| Implementers | how many, each by its name, and the blocks or chunks each one owns"},
 		{"Isolation", "| Isolation | which implementers run isolated"},
+		{"Model", "| Model | the model of the implementers spawned in this run: the owner's word, else the `model` cell of the team's implementer row, else `sonnet`"},
 		{"Integration order", "| Integration order | the order"},
 		{"Pipelined", "| Pipelined | whether"},
 		{"Gate policy", "| Gate policy | the level's default"},
@@ -764,22 +873,17 @@ func launchPlanProblems(exec string) []string {
 			add("the launch plan must reason from " + need)
 		}
 	}
-	if !strings.Contains(lp, "Start option's `preview`") || !strings.Contains(exec, `preview: "{the Step 4.7 launch plan`) {
-		add("the launch plan must be the Start option's preview")
+	if !strings.Contains(lp, "**The owner's words win.**") {
+		add("the launch plan must follow what the owner asked for in words")
 	}
-	if !strings.Contains(lp, "**Owner overrides.**") {
-		add("the launch plan must name the owner overrides")
-	}
-	for _, flag := range []string{"`--parallel`", "`--pipelined`", "`--gate <policy>`"} {
-		if !strings.Contains(lp, flag) {
-			add("the launch plan must name the override " + flag)
-		}
+	if !strings.Contains(lp, "`pipelined` under `at-end` and `high-only`, `lead` under `per-commit`") {
+		add("the launch plan must state the default commit policy per gate policy (lets-20q63)")
 	}
 	if !strings.Contains(lp, "not a fixed rule") || fixedAllocation.MatchString(lp) {
 		add("the launch plan must be reasoned per plan - no fixed allocation rule")
 	}
-	if !strings.Contains(lp, "**Change the launch plan**") || !strings.Contains(lp, "Nothing is spawned before Start.") {
-		add("Change the launch plan must recompute the preview and nothing may spawn before Start")
+	if !strings.Contains(lp, "Nothing is spawned before Start.") {
+		add("nothing may spawn before Start")
 	}
 	if !strings.Contains(sectionSpan(exec, "## Step 4.5: Choose Execution Mode"), "Step 4.6, Step 4.7, then Step 5-D") {
 		add("the Implementers route must pass through Step 4.7")
@@ -806,8 +910,9 @@ func TestExecuteLaunchPlan(t *testing.T) {
 		{"at-end policy dropped", "or `at-end` (", "or `after` (", "`at-end`"},
 		{"launch plan ignores the level", "`standard` / `minimal` -> `at-end`)", "`standard` / `minimal` -> `per-commit`)", "level's default"},
 		{"fixed allocation creeps in", "This is reasoning about THIS plan, not a fixed rule", "Always two implementers, not a fixed rule", "no fixed allocation"},
-		{"pipelined override dropped", "`--parallel`, `--pipelined` and `--gate <policy>`", "`--parallel`, `--pipe` and `--gate <policy>`", "`--pipelined`"},
-		{"preview loses the launch plan", `preview: "{the Step 4.7 launch plan`, `preview: "{the plan`, "Start option's preview"},
+		{"the owner's words are ignored", "**The owner's words win.**", "**Note.**", "asked for in words"},
+		{"pipelined is opt-in again", "`pipelined` under `at-end` and `high-only`, `lead` under `per-commit`", "`lead` unless asked", "default commit policy"},
+		{"the model is asked again", "else `sonnet`", "else the member-run panel", "must name Model"},
 		{"spawn before Start", "Nothing is spawned before Start.", "Spawn when ready.", "nothing may spawn"},
 	}
 	for _, m := range mutants {
@@ -832,8 +937,8 @@ func gatePolicyProblems(exec string) []string {
 	add := func(s string) { p = append(p, s) }
 
 	picker := sectionSpan(exec, "## Step 4.5: Choose Execution Mode")
-	if !strings.Contains(picker, "`--gate <per-commit|high-only|at-end>`") || !strings.Contains(picker, "under `--auto` any value other than `per-commit` is REFUSED") {
-		add("--gate must name the three values and be refused under --auto unless per-commit")
+	if !strings.Contains(picker, "`--gate <per-commit|high-only|at-end>`") || !strings.Contains(picker, "under `--auto` any `--gate` value other than `at-end` is REFUSED") {
+		add("--gate must name the three values and be refused under --auto unless at-end")
 	}
 	if n := strings.Count(exec, "| gate_policy | risk |"); n != 1 {
 		add(fmt.Sprintf("the gate policy must dispatch from exactly one table, found %d", n))
@@ -897,24 +1002,37 @@ func gatePolicyProblems(exec string) []string {
 			add("in a team worktree the team check must route through member-run op=route (fallback=run) before the run's own explorer / skeptic: " + need)
 		}
 	}
-	const runReview = "### 5-D.8 Run review (`at-end` and `high-only`)"
-	rr := sectionSpan(exec, runReview)
-	if rr == "" || strings.Index(exec, runReview) > strings.Index(exec, "### 5-D.9 Completion") {
-		add("the 5-D.8 run review for at-end and high-only must precede the 5-D.9 Completion")
+	const guardian = "### 5-D.8 Scope guardian (`at-end` and `high-only`)"
+	if at := strings.Index(exec, guardian); at < 0 || at > strings.Index(exec, "### 5-D.9 Completion") {
+		add("the 5-D.8 scope guardian must precede the 5-D.9 Completion")
 	}
-	for _, need := range []string{`label: "Accept run`, `label: "Correct"`, `label: "Stop"`, "`op=next`", "git revert", "Nothing here pushes"} {
-		if !strings.Contains(rr, need) {
-			add("the 5-D.8 run review must carry " + need)
+	if !strings.Contains(sectionSpan(exec, guardian), "**An open REQUIRED scope proposal stops here.**") {
+		add("5-D.8 must stop on an open REQUIRED scope proposal")
+	}
+	// lets-20q63: a printed summary, no Accept card; the record outlives the run for a correction.
+	summary := between(exec, "## Step 6: Record Completion", "```bash")
+	for _, need := range []string{"**Final summary (both writers).** Print, ask nothing:", "is never shown as clean", "**A correction in words** after it.", "first add the fix to the plan as `### Task F<n>: {the fix}` - after the last open `### Task F<n>`, else above the first task without `[DONE]`, else last", "A typed `--gate` applies from here on, for every writer", "Ask: gate commit-new-file first (under `--auto` that is a halt)", "neither the original plan nor the owner named -> Ask: gate commit-new-file first", "whoever writes them", "its `fixes` = the chunk its `Fixes:` names", "a new run with its own Start", "nothing here pushes", "\nHead: {short sha}\nCommits:\n", "\nDeviations: ", "\nFinal checks: ", "\nOpen points: "} {
+		if !strings.Contains(summary, need) {
+			add("Step 6 must print the final summary for both writers: " + need)
 		}
 	}
+	if !strings.Contains(exec, "A `[DONE]` caller task is recorded `state: done`") {
+		add("a caller task done before the run must not hold it")
+	}
+	if !strings.Contains(exec, "show it in the table with Owner `done`, and never dispatch or run it.") {
+		add("the split must never dispatch a [DONE] task again")
+	}
+	if !strings.Contains(exec, "otherwise delete the record and go on as if there were none") {
+		add("a finished run's record is deleted by the next /lets:execute, not by completion")
+	}
 	record := sectionSpan(exec, "### 5-D.3 Run record")
-	for _, need := range []string{`"gate_policy": "at-end"`, "the resolved value the Start pick approved", "`accepted_by` is `owner` or `team`", `"committed_by":`} {
+	for _, need := range []string{`"gate_policy": "at-end"`, "the resolved value the typed command approved", "`accepted_by` is `owner` or `team`", `"committed_by":`} {
 		if !strings.Contains(record, need) {
 			add("the run record must hold " + need)
 		}
 	}
 	if !strings.Contains(sectionSpan(exec, "### 5-D.2 Start - the one code-write approval"), "explicit, recorded approval for the lead's commits") {
-		add("Start with high-only or at-end must be the owner's recorded approval for the lead's commits")
+		add("the typed command must be the owner's recorded approval for the lead's commits")
 	}
 	return p
 }
@@ -932,7 +1050,7 @@ func TestExecuteGatePolicy(t *testing.T) {
 	}
 
 	mutants := []struct{ name, old, repl, want string }{
-		{"--gate allowed under --auto", "under `--auto` any value other than `per-commit` is REFUSED", "under `--auto` any value is accepted", "refused under --auto"},
+		{"--gate allowed under --auto", "under `--auto` any `--gate` value other than `at-end` is REFUSED", "under `--auto` any value is accepted", "refused under --auto"},
 		{"second dispatch table", "**Accept dispatch - the ONE table.**", "| gate_policy | risk |\n**Accept dispatch - the ONE table.**", "exactly one table"},
 		{"skeptic skipped for at-end high", "| `at-end` | high / missing | yes | yes |", "| `at-end` | high / missing | yes | no |", "skeptic must run"},
 		{"CHECK skipped", "| `high-only` | low | yes | no |", "| `high-only` | low | no | no |", "CHECK must run"},
@@ -941,7 +1059,21 @@ func TestExecuteGatePolicy(t *testing.T) {
 		{"a row marked default returns", "| `per-commit` | any |", "| `per-commit` (default) | any |", "marked (default)"},
 		{"record keeps a fixed default", `"gate_policy": "at-end"`, `"gate_policy": "per-commit"`, "the run record must hold"},
 		{"at-end no longer halts", "**Hard stops and deviations halt at once in every policy**", "**Deviations wait for the run review**", "Hard stops"},
-		{"run review dropped", "### 5-D.8 Run review (`at-end` and `high-only`)", "### 5-D.8 Wrap-up", "5-D.8 run review"},
+		{"scope guardian dropped", "### 5-D.8 Scope guardian (`at-end` and `high-only`)", "### 5-D.8 Wrap-up", "5-D.8 scope guardian"},
+		{"a REQUIRED proposal slips by", "**An open REQUIRED scope proposal stops here.**", "**Proposals go on.**", "REQUIRED scope proposal"},
+		{"a gap looks clean", "is never shown as clean.", "is listed last.", "print the final summary"},
+		{"a session names its own new file", "Ask: gate commit-new-file first (under `--auto` that is a halt)", "it is named now", "print the final summary"},
+		{"a late fix belongs to no task", "first add the fix to the plan as `### Task F<n>: {the fix}`", "edit here", "print the final summary"},
+		{"a delegated late fix stays out of the plan", "whoever writes them", "in a run of this session", "print the final summary"},
+		{"a second late fix takes the first one's work", "after the last open `### Task F<n>`, else above", "above", "print the final summary"},
+		{"a late fix runs after what needs it", "above the first task without `[DONE]`, else last", "last", "print the final summary"},
+		{"a late fix ignores a typed gate", "A typed `--gate` applies from here on, for every writer", "The gate stays", "print the final summary"},
+		{"a fix chunk loses its link", "its `fixes` = the chunk its `Fixes:` names", "its own risk", "print the final summary"},
+		{"a late fix has nobody to send to", "a new run with its own Start", "send it", "print the final summary"},
+		{"the summary loses its form", "\nOpen points: ", "\nNotes: ", "print the final summary"},
+		{"a finished caller task holds the run", "A `[DONE]` caller task is recorded `state: done`", "A `[DONE]` caller task stays `pending`", "must not hold it"},
+		{"a finished chunk is dispatched again", "and never dispatch or run it.", "and dispatch it.", "never dispatch a [DONE] task again"},
+		{"the record blocks the next run", "otherwise delete the record and go on as if there were none", "otherwise resume it", "a finished run's record"},
 		{"extension point lost", "a new policy is a new row, never a new code path", "a new policy gets its own step", "new row"},
 		{"skeptic pinned to a model", "`role=lets:skeptic`", "`role=lets:skeptic model=opus`", "pins a model"},
 		{"team read from worktree.team", "the top-level `team` field set", "`worktree.team` set", "top-level team"},
@@ -987,8 +1119,8 @@ var deviationNeedles = []struct{ key, section, name, needle string }{
 	{"execute", "", "the tree check reads the amended allowlist", "every listed path must be in the chunk's (amended) allowlist"},
 	{"execute", "", "Accept stages the amended allowlist", "stage exactly the chunk's amended allowlist paths"},
 	{"execute", "", "recovery reads the amended allowlist", "lists only paths of the chunk's amended allowlist"},
-	{"execute", "### 5-D.9 Completion", "cleanup is gate destroy at every level", "Equal -> Ask: gate destroy - it asks at every level: at `strict` / `standard` ask in words, naming the branch and the worktree; only on the user's yes"},
-	{"execute", "### 5-D.9 Completion", "minimal skips the cleanup and reports it", "At `minimal` the completion does not stop on this question: it skips the cleanup, finishes the run, and reports each kept worktree and branch with the commands that remove it"},
+	{"execute", "### 5-D.9 Completion", "cleanup is gate destroy at every level", "Equal -> Ask: gate destroy - it asks at every level, in words, naming the branch and the worktree; only on the user's yes"},
+	{"execute", "### 5-D.9 Completion", "completion keeps the worktrees and reports them", "asks nothing: it keeps the worktree and the branch, and the summary names each with the commands that remove it"},
 	{"agent", "", "the implementer fixes, notes, continues", "**Fix, note, continue** (the core rules' deviation stop, at every level)"},
 	{"agent", "", "the implementer adds only the test file", "The test file is the ONLY path you may add yourself."},
 	{"agent", "", "pipelined / isolated: the implementer never commits the test file", "**In `pipelined` / `isolated` mode never commit it:** commit only the paths YOU MAY WRITE ONLY lists, leave the test file uncommitted in the tree"},
@@ -1057,8 +1189,8 @@ func TestMemberRunDeviation(t *testing.T) {
 		{"an unrelated path is accepted", "execute", "it stays outside the allowlist and is refused.", "it is amended in too.", "an unrelated path is still refused"},
 		{"isolated checks ignore the amendment", "execute", "every changed path is in the chunk's amended allowlist", "every changed path is in the chunk's allowlist", "isolated source commits read the amended allowlist"},
 		{"Accept stages the original list", "execute", "stage exactly the chunk's amended allowlist paths", "stage exactly the chunk's allowlist paths", "Accept stages the amended allowlist"},
-		{"minimal removes the worktree unasked", "execute", "it skips the cleanup, finishes the run, and reports each kept worktree and branch", "it removes the worktree and the branch without asking", "minimal skips the cleanup"},
-		{"cleanup asks only at strict", "execute", "Equal -> Ask: gate destroy - it asks at every level:", "Equal -> it asks at `strict` only:", "cleanup is gate destroy at every level"},
+		{"completion removes the worktree unasked", "execute", "it keeps the worktree and the branch, and the summary names each", "it removes the worktree and the branch, and the summary names each", "completion keeps the worktrees"},
+		{"cleanup asks only at strict", "execute", "Equal -> Ask: gate destroy - it asks at every level,", "Equal -> it asks at `strict` only:", "cleanup is gate destroy at every level"},
 		{"pipelined implementer commits the test file", "agent", "**In `pipelined` / `isolated` mode never commit it:**", "**In `pipelined` / `isolated` mode commit it with the chunk:**", "never commits the test file"},
 		{"the test file committed without the owner", "agent", "An AMENDMENT that names the path as owner-approved adds it to YOU MAY WRITE ONLY; only then commit it", "Commit it at once", "only after an owner-approved amendment"},
 		{"the implementer adds any path", "agent", "The test file is the ONLY path you may add yourself.", "You may add any path you need.", "the implementer adds only the test file"},
@@ -1085,18 +1217,15 @@ func TestMemberRunDeviation(t *testing.T) {
 	}
 }
 
-// lets-x2z9a Task 8: a typed delegated run turns Start into a printed statement;
-// member-run documents its fallbacks; a solo implementer goes on over a tree
-// dirty only outside its brief. The interactive Start question stays pinned by
-// delegatedContractProblems and gatePolicyProblems.
+// lets-x2z9a Task 8, lets-20q63: Start is a printed statement for every
+// /lets:execute the owner typed; member-run documents its fallbacks; a solo
+// implementer goes on over a tree dirty only outside its brief.
 var typedStartNeedles = []struct{ key, section, name, needle string }{
-	{"execute", "### 5-D.2 Start - the one code-write approval", "a typed --implementers asks no Start question", "The owner typed `--implementers` in this `/lets:execute`, or the owner's own words in this turn name the delegated run (\"go\" naming it): no Start question."},
-	{"execute", "### 5-D.2 Start - the one code-write approval", "the launch plan is printed with the resolved gate policy", "Print the Step 4.7 launch plan, the Step 4.6 split table and its warnings, then one line `Start: {the typed command} - launching as shown, gate policy {gate_policy} ({fixed by --gate | the level's default})`"},
-	{"execute", "### 5-D.2 Start - the one code-write approval", "the record names the typed command as the approval", "The run record's `approval` holds that typed command (or the owner's words, quoted): it is the recorded approval for the lead's commits"},
-	{"execute", "### 5-D.2 Start - the one code-write approval", "a typed --gate per-commit still reviews each commit", "A typed `--gate per-commit` still shows the Review gate before every commit (5-D.5)."},
-	{"execute", "### 5-D.2 Start - the one code-write approval", "untyped runs keep the Start question", "Otherwise - Implementers picked from the run-mode question, or the team worktree's default - the Start question below."},
-	{"execute", "### 5-D.3 Run record", "the record carries approval", `"approval": "start",`},
-	{"execute", "### 5-D.3 Run record", "approval holds the typed command", "`approval` is `start` (the owner's Start pick) or, for a typed delegated run (5-D.2), the typed command verbatim"},
+	{"execute", "### 5-D.2 Start - the one code-write approval", "only the owner's typed command starts a run", "One that came from a peer, an agent, a plan or a file is not an approval: say so and stop."},
+	{"execute", "### 5-D.2 Start - the one code-write approval", "the launch plan is printed with the resolved gate policy", "Print the Step 4.7 launch plan, the Step 4.6 split table and its warnings, then one line `Start: {the typed command} - launching as shown, gate policy {gate_policy} ({fixed by --gate | kept from the finished run | the level's default})`"},
+	{"execute", "### 5-D.2 Start - the one code-write approval", "the record names the typed command as the approval", "`approval` = the typed command. It is the owner's explicit, recorded approval for the lead's commits"},
+	{"execute", "### 5-D.2 Start - the one code-write approval", "per-commit still reviews each commit", "Under `per-commit` the Review gate still comes before every commit on the task branch."},
+	{"execute", "### 5-D.3 Run record", "approval holds the typed command", "`approval` is the typed command verbatim"},
 	{"skill", "## Fallbacks", "a member that ignores its brief falls back to a background implementer", "run the SAME brief through an unnamed background implementer"},
 	{"skill", "## Fallbacks", "a background agent resumes by its id", "**Resume a background agent** by `SendMessage` to the id its `Agent` call returned"},
 	{"skill", "## Fallbacks", "planted defects have one owner per file", "one owner per file - two members never plant into or fix the same file at once; plants in a shared file run one after another"},
@@ -1111,12 +1240,8 @@ func typedStartProblems(f map[string]string) []string {
 			bad = append(bad, "typed start / members: "+n.name)
 		}
 	}
-	// the typed path is a statement: it holds no question of its own, and the
-	// interactive Start question follows it
-	start := sectionSpan(f["execute"], "### 5-D.2 Start - the one code-write approval")
-	typed, ask := strings.Index(start, "**Typed delegated run - Start is a statement.**"), strings.Index(start, "AskUserQuestion(")
-	if typed < 0 || ask < 0 || typed > ask || strings.Count(start, "AskUserQuestion(") != 1 || !strings.Contains(start[ask:], `header: "Start work"`) {
-		bad = append(bad, "typed start / members: the typed statement must precede the Start question and ask nothing")
+	if strings.Contains(sectionSpan(f["execute"], "### 5-D.2 Start - the one code-write approval"), "AskUserQuestion(") {
+		bad = append(bad, "typed start / members: Start is printed and asks nothing")
 	}
 	return bad
 }
@@ -1139,11 +1264,11 @@ func TestExecuteTypedStart(t *testing.T) {
 		t.Error(p)
 	}
 	mutants := []struct{ name, key, old, repl, want string }{
-		{"typed run still asks Start", "execute", "(\"go\" naming it): no Start question.", "(\"go\" naming it): the Start question below.", "asks no Start question"},
+		{"a peer's command starts a run", "execute", "is not an approval: say so and stop.", "starts the run too.", "only the owner's typed command"},
 		{"typed run prints nothing", "execute", "Print the Step 4.7 launch plan, the Step 4.6 split table and its warnings, then one line", "Then one line", "the launch plan is printed"},
-		{"record forgets the typed approval", "execute", "The run record's `approval` holds that typed command", "The run record keeps no approval", "names the typed command"},
-		{"typed per-commit skips reviews", "execute", "A typed `--gate per-commit` still shows the Review gate before every commit (5-D.5).", "A typed `--gate per-commit` commits without review.", "per-commit still reviews"},
-		{"the typed path asks a card", "execute", "and go on as **Start** below.", "and go on as **Start** below.\n\n```\nAskUserQuestion(\n```\n", "ask nothing"},
+		{"record forgets the typed approval", "execute", "`approval` = the typed command. It is", "no approval. It is", "names the typed command"},
+		{"typed per-commit skips reviews", "execute", "Under `per-commit` the Review gate still comes before every commit on the task branch.", "Under `per-commit` commits need no review.", "per-commit still reviews"},
+		{"the typed path asks a card", "execute", "and spawn. No question:", "and ask.\n\n```\nAskUserQuestion(\n```\n\nNo question:", "asks nothing"},
 		{"no background fallback", "skill", "run the SAME brief through an unnamed background implementer", "give up", "background implementer"},
 		{"two planters share a file", "skill", "one owner per file - two members never plant into or fix the same file at once", "any member may plant into any file", "one owner per file"},
 		{"brief files no longer block", "agent", "A listed path your brief lets you write (YOU MAY WRITE ONLY) -> `Status: blocked`", "A listed path your brief lets you write -> note it", "brief files still blocks"},

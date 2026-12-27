@@ -97,7 +97,7 @@ func teamModeExecuteProblems(exec string) []string {
 	// lets-huhsd K6: the solo group's agent in a team worktree is the team's implementer -
 	// routed roles=implementer fallback=run, spawned with CONTEXT:, stopped when busy, a gone
 	// member recorded before recovery, and the replacement routed again (a respawn).
-	impl := between(exec, "**The team's implementer** (solo shape", "Every call passes `report-file=`")
+	impl := between(exec, "**The team's implementer** (the main group)", "Every call passes `report-file=`")
 	for _, need := range []string{
 		"op=route command=execute roles=implementer fallback=run",
 		"a `spawn` line -> `Skill(skill: \"lets:member-run\", args: \"op=spawn scope=<c> name=<name> role=lets:implementer ",
@@ -136,7 +136,7 @@ func teamModeExecuteProblems(exec string) []string {
 	// their area beside the skeptic, recorded in domain:, and gate the team acceptance.
 	domain := lineStarting(exec, "- **Domain** - ")
 	for _, need := range []string{
-		"Risk high or missing, in a team worktree (not `--solo`). The lead adds to the route's `roles=` every roster domain role",
+		"Risk high or missing, in a team worktree. The lead adds to the route's `roles=` every roster domain role",
 		"none relevant -> the route is `explorer,skeptic`",
 		"Each added role is handled exactly like the skeptic line",
 		"a `run` line or `member_busy` -> the run's own `<role>-{RUN}` analyst as for the skeptic",
@@ -202,8 +202,8 @@ func teamModeExecuteProblems(exec string) []string {
 			add("no op=receive call may name an implementer - implementers keep the record-based nudge: " + m[0])
 		}
 	}
-	notRunning := lineStarting(recovery, "| `running` / `correcting` | `{agent}` not running")
-	idle := lineStarting(recovery, "| `running` / `correcting` | `ListAgents` shows `{agent}` idle")
+	notRunning := lineStarting(recovery, "| `running` | `{agent}` not running")
+	idle := lineStarting(recovery, "| `running` | `ListAgents` shows `{agent}` idle")
 	if !strings.Contains(notRunning, "\"You stopped before your report. Continue chunk {chunk} from where you stopped") {
 		add("5-D.7's not-running implementer row must nudge with the resume text")
 	}
@@ -317,7 +317,7 @@ func TestTeamModeExecute_Mutants(t *testing.T) {
 		{"replacement brief loses CONTEXT:", "opened by its `CONTEXT:` line", "opened by the task line", "Start a replacement of a team group must route again"},
 		{"replacement not recorded in the team file", "and a `Member:` line in the team file `## 7`", "only", "Start a replacement of a team group must route again"},
 		{"5-D.6 stop not recorded Dismissed:", "append `Dismissed: <bare name> (lead <session6>)` to the team file `## 7`", "say so", "records Dismissed: in the team file"},
-		{"Domain bullet loses its trigger", "Risk high or missing, in a team worktree (not `--solo`). The lead adds to the route", "Always. The lead adds to the route", "5-D.5 Domain must state"},
+		{"Domain bullet loses its trigger", "Risk high or missing, in a team worktree. The lead adds to the route", "Always. The lead adds to the route", "5-D.5 Domain must state"},
 		{"Domain bullet loses the none-relevant rule", "none relevant -> the route is `explorer,skeptic`", "none relevant -> no route", "5-D.5 Domain must state"},
 		{"Domain role not handled like the skeptic", "Each added role is handled exactly like the skeptic line", "Each added role is a one-shot", "5-D.5 Domain must state"},
 		{"Domain busy role not run-scoped", "a `run` line or `member_busy` -> the run's own `<role>-{RUN}` analyst as for the skeptic", "a `run` line or `member_busy` -> skip it", "5-D.5 Domain must state"},

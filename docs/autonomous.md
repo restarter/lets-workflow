@@ -50,7 +50,7 @@ The pipeline turns one well-described task into a spawn → plan → execute run
 - Editing the merge-branch with `--auto` is refused outright.
 - A tool failing 3× in a row, or detected fabrication, halts the run.
 
-On any hard-stop the session writes a `blocked` marker and fires an "Execute blocked — needs you" notification through `lets notify` - to the cmux sidebar, the attached tmux clients or the Orca card, whichever `LETS_LAUNCHER` names (see the table below).
+On any hard-stop the session writes a `blocked` marker and fires an "Execute blocked — needs you" notification through `lets notify` - to the cmux sidebar, the attached tmux clients or the Orca card, whichever `LETS_LAUNCHER` names (see the table below). `--auto` is `--solo` for this pipeline; an interactive `/lets:execute` sends the same kind of notification, without a marker, each time it stops for you.
 
 ### Watching N parallel sessions
 

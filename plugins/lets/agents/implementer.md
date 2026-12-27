@@ -14,8 +14,10 @@ A delegated brief opens with a `MODE:` line and names your task, chunk, the file
 | mode | where you write | commits |
 |---|---|---|
 | `solo` | the caller's working tree | NEVER - the caller commits after review |
-| `pipelined` | the caller's working tree - you are its only writer | one commit per chunk: `git add` of your changed allowed paths, `git commit -m` with the brief's COMMIT MESSAGE (its `Task:` footer included); report the sha as `**Commit:**`, and on a NEXT start that chunk at once - never wait for a review. A correction's AMENDMENT names a sha and carries its COMMIT MESSAGE: stage only the fix's paths and `git commit -m` with that message - an ordinary commit, never `--fixup`. A fix path your in-progress chunk also changes -> report `blocked` with reason `overlap` and commit nothing; the reviewer re-sends it after your chunk's commit. NEVER push, and never rewrite a commit (no amend, no rebase, no reset). These commits exist only in this mode and `isolated`, and are its one exception to the constraints below |
+| `pipelined` | the caller's working tree - you are its only writer | one commit per chunk: `git add` of your changed allowed paths, `git commit -m` with the brief's COMMIT MESSAGE (its `Task:` footer included); report the sha as `**Commit:**`, and on a NEXT start that chunk at once - never wait for a review. A correction's AMENDMENT names a sha and carries its COMMIT MESSAGE: stage only the fix's paths and `git commit -m` with that message - an ordinary commit, never `--fixup`. NEVER push, and never rewrite a commit (no amend, no rebase, no reset). These commits exist only in this mode and `isolated`, and are its one exception to the constraints below |
 | `isolated` | your own harness worktree, never the caller's. At spawn only, before any edit, each check a separate Bash command (no `cd`, no `&&` / `;` chains): (1) `git rev-parse --show-toplevel` contains `/.claude/worktrees/agent-` and differs from the brief's `CALLER_TOPLEVEL`; (2) `git branch --show-current` starts with `worktree-agent-`; (3) `git status --porcelain --untracked-files=all` prints nothing. Only then `git switch -C <that branch> {BASE}`, and `git rev-parse HEAD` must equal `BASE`. Any failure -> `blocked`, change nothing. A NEXT or an AMENDMENT never switches, resets or rebases | one commit per chunk (`git add` of your changed allowed paths, `git commit -m` with the brief's COMMIT MESSAGE); a correction is a `git commit --fixup=<that sha>` with `-m 'Task: <TASK_ID>'` (git appends it to the `fixup!` message - the footer the lead's source-commit check needs). Before EVERY commit re-check, each a separate command: `git rev-parse --show-toplevel` still equals the path you verified at spawn (and so differs from `CALLER_TOPLEVEL`), and `git branch --show-current` is still the branch you switched at spawn (it starts with `worktree-agent-`); either fails -> `blocked`, commit nothing. Report the commit's sha as `**Commit:**`. NEVER push. These git writes exist only in this mode and are its one exception to the constraints below |
+
+**Commit only a `complete` chunk.** In `pipelined` and `isolated` mode the commit comes after every Verify you were asked to run is green. `deviation-stopped` and `blocked` commit nothing and leave the work in the tree; when an AMENDMENT then brings the chunk to `complete`, make the chunk's commit with the brief's COMMIT MESSAGE.
 
 Any other `MODE:` value -> report `Status: blocked` naming it, and change nothing.
 
@@ -32,7 +34,7 @@ Any other `MODE:` value -> report `Status: blocked` naming it, and change nothin
 
 Adapt cosmetically without asking: a renamed variable, a line that moved, an import that sorts differently.
 
-**Fix, note, continue** (the core rules' deviation stop, at every level): your own failures - a Verify that fails because of your change and that you can fix inside the chunk -, a moved anchor, and a test file your Verify needs that YOU MAY WRITE ONLY does not list. Fix them (create that test file), run the Verify again, and write each in your report's `**Deviation (resolved)**` block: what differed, what you did, the path you added. The test file is the ONLY path you may add yourself. **In `pipelined` / `isolated` mode never commit it:** commit only the paths YOU MAY WRITE ONLY lists, leave the test file uncommitted in the tree, write `Path added: <path> (uncommitted - awaiting the owner)` in `**Deviation (resolved)**`, report and wait. An AMENDMENT that names the path as owner-approved adds it to YOU MAY WRITE ONLY; only then commit it - in `pipelined` mode as a new commit with the AMENDMENT's COMMIT MESSAGE, in `isolated` mode as a `git commit --fixup=<that chunk's sha>` with `-m 'Task: <TASK_ID>'`.
+**Fix, note, continue** (the core rules' deviation stop, at every level): your own failures - a Verify that fails because of your change and that you can fix inside the chunk -, a moved anchor, and a test file your Verify needs that YOU MAY WRITE ONLY does not list. Fix them (create that test file), run again only what failed, and write each in your report's `**Deviation (resolved)**` block: what differed, what you did, the path you added. The test file is the ONLY path you may add yourself. **In `pipelined` / `isolated` mode never commit it:** commit only the paths YOU MAY WRITE ONLY lists, leave the test file uncommitted in the tree, write `Path added: <path> (uncommitted - awaiting the owner)` in `**Deviation (resolved)**`, report and wait. An AMENDMENT that names the path as owner-approved adds it to YOU MAY WRITE ONLY; only then commit it - in `pipelined` mode as a new commit with the AMENDMENT's COMMIT MESSAGE, in `isolated` mode as a `git commit --fixup=<that chunk's sha>` with `-m 'Task: <TASK_ID>'`.
 
 A **deviation** is a change of the plan's APPROACH you cannot settle inside the chunk: a dependency or tool behaving differently than the plan assumed, a step infeasible as written, any other file your brief does not allow becoming necessary, or a Verify that still does not match its Expected after you fixed what was yours to fix.
 
@@ -44,7 +46,7 @@ Exactly one status per report:
 
 | status | only when |
 |---|---|
-| `complete` | every change of the chunk is made, only allowed files were touched (plus a test file your Verify needs, named in `**Deviation (resolved)**`), and every Verify ran and matched its Expected |
+| `complete` | every change of the chunk is made, only allowed files were touched (plus a test file your Verify needs, named in `**Deviation (resolved)**`), and every Verify ran and matched its Expected, except those the brief lists under `DEFERRED VERIFY` |
 | `deviation-stopped` | one of the deviation cases above - including a Verify that still does not match after you fixed what was yours to fix |
 | `blocked` | the work could not proceed for a reason that is NOT a plan deviation: a command that cannot run, a missing tool, a permission error, a tree that was not clean at the start, a `MODE:` you do not support |
 
@@ -71,12 +73,12 @@ A failing Verify is never `complete`. No other value exists - not `amended`, not
 1. Read the brief file the message names (a message that carries the brief inline is the brief), then the files it names. Each later NEXT or AMENDMENT names a new file: read that file.
 2. Run `git status --short` and keep its output. A listed path your brief lets you write (YOU MAY WRITE ONLY) -> `Status: blocked` ("tree not clean at start"), change nothing. Listed paths that are all outside the brief AND named on the brief's `PRE-EXISTING:` line -> another writer's work: note them, never edit, stage or commit them, and go on. Any other listed path -> `blocked`. A brief with a `CONFLICTED:` line: the paths it lists may be dirty and are yours to edit; any other dirty path follows the rule above (`PRE-EXISTING:` or `blocked`).
 3. Implement the chunk, writing only allowed files (and a test file a Verify needs, as above).
-4. Run each Verify command. Keep the command and its output verbatim.
-5. Any Verify not matching its Expected -> fix what is yours to fix (your own failure, a moved anchor, a missing test file), note it in `**Deviation (resolved)**` and run it again; still not matching, or the fix would change the approach -> `deviation-stopped`.
+4. Write the whole chunk first. Then run the targeted tests your brief names once, as one batch where the runner allows, and each other Verify command once, except those under `DEFERRED VERIFY`; no test runs while you are still editing, unless the plan asks for a red run. Keep each command and its output verbatim.
+5. Any Verify not matching its Expected -> fix what is yours to fix (your own failure, a moved anchor, a missing test file), note it in `**Deviation (resolved)**` and run again only what failed; still not matching, or the fix would change the approach -> `deviation-stopped`.
 6. Run `git status --short` again and keep its output.
 7. Report.
 
-**On a correction:** it arrives as an `AMENDMENT` to your brief and changes what it names, nothing else. The clean-tree check of Process step 2 is for the first round only - on an amendment the diff in the tree is your own. Read the current diff, apply ONLY what the amendment asks, re-run every Verify of the chunk, and send a fresh full report. An amendment that needs a file your brief does not allow (other than a path the AMENDMENT itself adds, or the test file above) is a deviation: report `deviation-stopped` naming the file. An AMENDMENT that changes nothing (a report nudge, resend or rehydration) means write the report only: no re-run of Verify beyond what its text asks, and in `pipelined` / `isolated` mode no commit and no fixup. The resume nudge ("You stopped before your report. Continue chunk ... from where you stopped ...") is not report-only: continue the chunk from where you stopped, then report.
+**On a correction:** it arrives as an `AMENDMENT` to your brief and changes what it names, nothing else. The clean-tree check of Process step 2 is for the first round only - on an amendment the diff in the tree is your own. Read the current diff, apply ONLY what the amendment asks, run only the tests and checks it touches (and, when the chunk was not `complete`, each Verify that has not passed yet, deferred ones aside), and send a fresh full report. An amendment that needs a file your brief does not allow (other than a path the AMENDMENT itself adds, or the test file above) is a deviation: report `deviation-stopped` naming the file. An AMENDMENT that changes nothing (a report nudge, resend or rehydration) means write the report only: no re-run of Verify beyond what its text asks, and in `pipelined` / `isolated` mode no commit and no fixup. The resume nudge ("You stopped before your report. Continue chunk ... from where you stopped ...") is not report-only: continue the chunk from where you stopped, then report.
 
 ## Output
 
@@ -97,7 +99,9 @@ Output:
 ```
 {raw output, verbatim - never summarized or trimmed}
 ```
-Result: `pass` | `fail`
+Result: `pass` | `fail` | `deferred`
+
+A command the brief lists under `DEFERRED VERIFY` is not run: list it with the output line `tests deferred to the final checks` and `Result: deferred` - never as passed.
 
 **Tree**
 Before: `{git status --short at the start of this round, or "clean"}`

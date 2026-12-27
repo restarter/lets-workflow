@@ -35,7 +35,7 @@ Every operation returns as soon as its call is issued. The member runs in the ba
 
 ## Step 1: Model panel (role=lets:implementer, no model, first spawn of the scope)
 
-The caller has already passed its Start gate - delegation is approved; this only picks the model. A `choice`: `{LETS_GATES}` is `strict` or `standard` (or missing) -> the panel below; `minimal` -> no panel: return `opus` (the recommended option) and say `Model: opus (recommended)` in one line.
+Only for a caller that passes no `model=`: `/lets:execute` resolves the model in its launch plan and always passes one. A `choice`: `{LETS_GATES}` is `strict` or `standard` (or missing) -> the panel below; `minimal` -> no panel: return `sonnet` (the recommended option) and say `Model: sonnet (recommended)` in one line.
 
 Ask: choice
 ```
@@ -44,9 +44,9 @@ AskUserQuestion(
     question: "Which model should the implementers in this run use?",
     header: "Model",
     options: [
-      { label: "Opus (Recommended)", description: "Strong at a mid price; the default for plan implementation" },
+      { label: "Sonnet (Recommended)", description: "Fast and cheap; the default for plan implementation" },
+      { label: "Opus", description: "Stronger at a mid price; for chunks that need judgment" },
       { label: "Fable", description: "Most capable; for the hardest chunks" },
-      { label: "Sonnet", description: "Cheaper and faster; good for mechanical chunks" },
       { label: "Haiku", description: "Cheapest; for small, well-specified edits" }
     ],
     multiSelect: false

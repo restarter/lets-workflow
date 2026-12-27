@@ -29,6 +29,21 @@ func executeChecksProblems(exec string) []string {
 		}
 	}
 
+	// lets-20q63: a run cut off before Step 5-F settled is never called done.
+	if !strings.Contains(step4, "no `Final checks: settled on <sha>` line whose sha is HEAD -> Step 5-F") || !strings.Contains(exec, "add `Final checks: settled on {short sha}` to the plan file, above its closing REMINDER line") {
+		add("an all-[DONE] plan without settled final checks must go to Step 5-F")
+	}
+
+	if !strings.Contains(step4, "A fix that comes later writes its own lines before its work starts") {
+		add("a late fix must defer its own tests by name, or they never run")
+	}
+	if !strings.Contains(exec, "append `[DONE]` to its heading in the plan file; a caller task whose every command is deferred counts as run") {
+		add("a caller task that has run must be marked in the plan")
+	}
+	if !strings.Contains(exec, "add it to the plan as a fix task, `**Risk:** high` (Step 6 **A correction in words**)") {
+		add("a final-check fix of this session must be a task of the plan")
+	}
+
 	// 2. A chunk brief never carries a project-wide gate.
 	brief := between(exec, "The brief, `.lets/cache/chunk-", "REPORT_FILE: {absolute")
 	if !strings.Contains(brief, "\nCHUNK CHECKS: ") {
@@ -42,6 +57,9 @@ func executeChecksProblems(exec string) []string {
 	final := between(exec, "## Step 5-F: Final checks (both paths)", "## Step 5-D")
 	if final == "" || !strings.Contains(final, "once") || !strings.Contains(final, "final head") {
 		add("Step 5-F must exist and run FINAL CHECKS once on the final head")
+	}
+	if !strings.Contains(final, "every test command deferred from a task or chunk (the plan's `Deferred:` lines)") || !strings.Contains(step4, "`Deferred: <command>`") || !strings.Contains(final, "the deferred tests included") {
+		add("Step 5-F must run every test --tests-at-end deferred (lets-20q63)")
 	}
 	if !strings.Contains(final, "same set") || !strings.Contains(final, "inconclusive") {
 		add("Step 5-F must compare failure sets and treat an unrunnable baseline as inconclusive")
@@ -71,7 +89,7 @@ func executeChecksProblems(exec string) []string {
 	if !strings.Contains(between(exec, "### 5-D.4 Dispatch", "### 5-D.5"), "under every gate policy -> Step 5-F.") {
 		add("5-D.4 must send every gate policy to Step 5-F when no item is left")
 	}
-	if !strings.Contains(between(exec, "### 5-D.8 Run review", "### 5-D.9"), "Reached from Step 5-F") {
+	if !strings.Contains(between(exec, "### 5-D.8 Scope guardian", "### 5-D.9"), "Reached from Step 5-F") {
 		add("5-D.8 must be reached from Step 5-F")
 	}
 	if !strings.Contains(between(exec, "### 5-D.9 Completion", "## Step 6"), "Step 5-F settled (every check passes or is pre-existing)") {
@@ -245,12 +263,18 @@ func TestExecuteChecks_Mutants(t *testing.T) {
 	mutants := []struct{ name, old, repl, want string }{
 		{"the brief gains FINAL CHECKS", "Never run a FINAL CHECKS command", "FINAL CHECKS:\nmake lint\nNever run a FINAL CHECKS command", "never carry FINAL CHECKS"},
 		{"the brief drops the FINAL CHECKS prohibition", "Never run a FINAL CHECKS command", "Run what you like", "forbid running a FINAL CHECKS command"},
+		{"deferred tests never run", "every test command deferred from a task or chunk", "nothing else", "must run every test --tests-at-end deferred"},
+		{"deferred tests skip the re-run", "the deferred tests included", "once more", "must run every test --tests-at-end deferred"},
 		{"Step 5-F drops the same-set rule", "the head's failures are the same set as the baseline's", "the head's failures name no new path", "compare failure sets"},
+		{"a late fix's test is never run", "A fix that comes later writes its own lines before its work starts", "A fix that comes later defers its tests", "must defer its own tests"},
+		{"a caller task runs twice", "append `[DONE]` to its heading in the plan file; a caller task", "go on; a caller task", "must be marked in the plan"},
+		{"a check fix belongs to no task", "add it to the plan as a fix task, ", "fix it here, ", "must be a task of the plan"},
+		{"an unchecked run is called done", "line whose sha is HEAD -> Step 5-F", "line -> Step 5-F", "without settled final checks"},
 		{"Step 5-F drops inconclusive", "is inconclusive -> treated", "is ignored -> treated", "compare failure sets"},
 		{"Step 4 drops the deferred line", "Print ONE line per deferred item - `deferred to 5-F: <command> from Task N` -", "Say nothing -", "deferred to 5-F"},
 		{"inline Step 5 drops its Step 5-F call", "After the last task -> Step 5-F.", "After the last task.", "inline Step 5 must go to Step 5-F"},
 		{"5-D.4 drops its Step 5-F route", "under every gate policy -> Step 5-F.", "-> 5-D.8.", "5-D.4 must send every gate policy"},
-		{"5-D.8 loses its entry", "Reached from Step 5-F under `gate_policy`", "Under `gate_policy`", "5-D.8 must be reached from Step 5-F"},
+		{"5-D.8 loses its entry", "Reached from Step 5-F, before completion:", "Before completion:", "5-D.8 must be reached from Step 5-F"},
 		{"the record drops the final result", "  \"final\": { \"head\": null, \"results\": [], \"attempts\": {} },\n", "", "hold the final checks' result"},
 		{"stale results survive a new head", ", emptied first whenever `head` changes", "", "empty the recorded results"},
 		{"recovery skips a failed check", " and none is `failed`, do not run them again", ", do not run them again", "only on a settled result"},
