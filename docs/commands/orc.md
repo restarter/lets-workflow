@@ -70,13 +70,13 @@ A worker session with a live orchestrator does not have to remember `/lets:orc`:
 
 | Shape | Where |
 |-------|-------|
-| An **"Ask orchestrator"** option in the question | `/lets:done` when requirements are missing · `/lets:execute` on plan drift and on a deviation · `/lets:plan` at the approach, architecture and evaluation gates · `/lets:backlog` triage · `/lets:review-round` when a comment has 2+ viable answers · `/lets:opinion` when the panel does not converge |
+| An **"Ask orchestrator"** option in the question | `/lets:done` when requirements are missing · `/lets:execute` on plan drift and on a deviation · `/lets:backlog` triage · `/lets:review-round` when a comment has 2+ viable answers · `/lets:opinion` when the panel does not converge |
 | One line **`/lets:orc ask`** to type yourself | under a `/lets:check` or `/lets:review` verdict that is not clean (your own work only - never a PR or `--file`) · the `/lets:plan-workflow` clarify and approve gates |
 
 Three guarantees hold everywhere:
 
 - **It only offers.** Nothing is sent until you pick the option or type the line, and what the model composed is shown first - with "Send?" at `strict`, as a statement otherwise. An unattended `--auto` run never asks on its own.
-- **The answer informs, you decide.** The reply is relayed whole, then the same question comes back without the orchestrator option. A peer's answer never adapts a plan or counts as approval.
+- **The answer informs, you decide.** The reply is relayed whole, then the same question comes back without the orchestrator option. A peer's answer never adapts a plan or counts as approval. The one exception is a draft: under `/lets:plan --ask-orc` the orchestrator's sourced answers shape the plan being written, each marked as its own, and you approve the plan by typing `/lets:execute`.
 - **Silent when there is nobody to ask.** No live orchestrator, this session is the orchestrator, or you are on the merge branch - the question looks exactly as it did before, with no note about it.
 
 A gate never grows past four options: where one was full, two near-identical options merge while the offer is shown. Two more offers are notifications, not decisions, so they are pings and follow none of the above: `/lets:done` offers to ping the orchestrator with the PR link, and `/lets:end` - when the session leaves something behind (an untracked bug, a check nobody ran) - prints one line, `Leftovers for <name>?  /lets:orc ping`. Type it and the message is built from the session snapshot that was just written, then shown to you before it goes. A session with nothing left over ends as quietly as before.

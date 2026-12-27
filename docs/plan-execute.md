@@ -10,15 +10,23 @@ For anything bigger than a quick fix, LETS splits the work in two: **`/lets:plan
 
 `/lets:plan` runs in stages:
 
-1. **Codebase exploration.** Explorer agents map the parts of the codebase the change touches — existing patterns, integration points, what's already there. The number of explorers scales with the project: a small repo gets one; a large monorepo usually gets up to ten, each mapping a different area; more than ten asks you to confirm first.
-2. **Architecture design.** With the lay of the land in hand, the plan is designed — components, data flow, build order, trade-offs. Expert agents, selected by what the plan involves (migrations, API endpoints, Docker, …), evaluate it. You choose how hard it is evaluated at a checkpoint: **Full panel** (pragmatist + the domain experts the feature calls for), **Pragmatist only** (a quick overengineering check), **Self-evaluation** (no agents - the orchestrator critiques its own design) or **Skip evaluation**.
-3. **A written plan.** The result is saved to `.lets/plans/` — a step-by-step implementation plan you can read, edit, and hand to `/lets:execute`. Every plan opens with a STOP banner: approving the plan (or a plan review) approves the document, never the code — `/lets:execute` is the only way into implementation, and Claude will not start it on its own.
+1. **Read.** The code the change touches is mapped first — existing patterns, integration points, what's already there. Claude reads it itself and sends explorer agents only when the area is large enough to split; it says which in one line.
+2. **Ask.** You get one numbered message with everything only you can answer and every real fork — options that differ in behavior, cost, risk or reversibility — each with a recommendation. "ok" takes them all. Nothing to ask means no stop: the plan lists what it assumed.
+3. **Design.** One approach, by an architect agent when the work is not small. Options that were dropped get a line each with the reason; you never see alternatives invented to fill a list.
+4. **Check.** Experts try to break the design before the plan is written: always the skeptic, the pragmatist on larger work, and security, database, qa and others by what the change touches. Claude picks them and names them. Defects are fixed in the design; a new fork comes back to you as a question.
+5. **A written plan.** The result is saved to `.lets/plans/` — a step-by-step implementation plan you can read, edit, and hand to `/lets:execute`. Every plan opens with a STOP banner: approving the plan (or a plan review) approves the document, never the code — `/lets:execute` is the only way into implementation, and Claude will not start it on its own.
+
+Independent tasks are cut into groups (`### Groups` in the plan), so `/lets:execute` can see what may run in parallel.
 
 ### `--fast` — skip the agents
 
-`/lets:plan --fast` skips the explorer and architect subagent phases and plans collaboratively in the conversation instead. Use it when you already know the codebase and just want a quick talk-through and a written plan.
+`/lets:plan --fast` is the same flow without temporary agents: Claude reads, designs and checks the design itself, in the conversation. In a standing team's worktree the team's members still take part. When no skeptic read the design, the result says so first — run `/lets:check --plan` or `/lets:review --plan` on it.
 
-Not to be confused with `/lets:plan-workflow --fast` — THAT keeps the off-context workflow but runs it lean (~7 agents); this `/lets:plan --fast` runs no subagents at all.
+Not to be confused with `/lets:plan-workflow --fast` — THAT keeps the off-context workflow but runs it lean (~7 agents).
+
+### `--ask-orc` — questions to the orchestrator first
+
+The questions come to your chat, in a team or a worker session too. With `--ask-orc` (or "ask the orchestrator" in your words) the same numbered message goes to the orchestrator session first. It answers from the task, the docs and recorded decisions, and names the source; what only you can decide comes back to you. The plan marks who answered each point, and the result lists the orchestrator's answers before you type `/lets:execute`. With no live orchestrator the questions simply come to you.
 
 ### `--idea` — capture the wish first
 

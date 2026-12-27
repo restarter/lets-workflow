@@ -319,8 +319,8 @@ AskUserQuestion(
     question: "How do you want to approach this task?",
     header: "Plan",
     options: [
-      { label: "Full plan (Recommended)", description: "/lets:plan - explorer + architect + expert agents, thorough" },
-      { label: "Fast plan", description: "/lets:plan --fast - orchestrator-only, talk it through together" },
+      { label: "Full plan (Recommended)", description: "/lets:plan - reads, asks what changes the plan, one design checked by experts" },
+      { label: "Fast plan", description: "/lets:plan --fast - the same flow without temporary agents; a team still takes part" },
       { label: "Autonomous plan", description: "/lets:plan-workflow - PREVIEW, needs the Workflow tool + a released plugin; off-context autonomous planning" },
       { label: "Work directly", description: "Small enough - skip planning, start now" }
     ],
