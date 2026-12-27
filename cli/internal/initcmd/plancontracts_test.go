@@ -14,8 +14,12 @@ var planContracts = []struct{ file, section, need string }{
 	{"agents/skeptic.md", "", "(PLAN mode excepted - it returns the caller's schema)"},
 	{"agents/skeptic.md", "", "(CHECK and PLAN modes excepted)"},
 	{"skills/member-run/SKILL.md", "## Fallbacks", "the caller goes on by its own GAP rule, with no dismiss and no replacement"},
-	{"skills/member-run/SKILL.md", "## Fallbacks", "The `implementer` -> report the failure (`GAP`, the brief it ignored) and stop."},
+	{"skills/member-run/SKILL.md", "## Fallbacks", "The standing team's `implementer` (`scope=<callsign>`) -> report the failure (`GAP`, the brief it ignored) and stop."},
 	{"protocol/agents.md", "\n## Team mode\n", "No items, no brief: a line left without an item gets no report name, no brief, no send and no spawn."},
+	{"skills/member-run/SKILL.md", "## Fallbacks", "standing or run-scoped -> return the `GAP`"},
+	{"skills/member-run/SKILL.md", "## Fallbacks", "a caller without one says in its output that this check did not happen"},
+	{"agents/skeptic.md", "### PLAN (a design before it becomes a plan)", "a refuted or UNVERIFIABLE decision (naming the missing evidence)"},
+	{"protocol/agents.md", "\n## Team mode\n", "round-robin over a role's `member` and `spawn` lines in route order"},
 }
 
 func planContractProblems(read func(string) string) []string {
