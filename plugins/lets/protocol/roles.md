@@ -40,7 +40,7 @@ A team member or an agent reached through `/lets:handoff` dispatches nothing its
 
 - Two standing-team leads talk directly through `/lets:orc` about a question that concerns only their two teams - a shared file, an interface between their tasks, a sequencing detail. Anything that changes scope, priority or another team's queue goes through the orchestrator, and the orchestrator is told the outcome of a direct exchange when that outcome is a decision.
 - Overlapping work across teams or workers is resolved by rebase, never by coordination: no file freezes, no ownership negotiated per task, no file-list exchanges. The branch that merges second rebases on `origin/<merge>` and resolves the conflicts before its PR; a semantic hazard gets one line inside that rebase (e.g. "keep the other branch's restructuring, do not reintroduce text it removed").
-- A worker bound to an orchestrator (`orc:`) asks it first through `/lets:orc ask` - a question about scope, a plan or another team's work - and asks the owner only when it stays open or the orchestrator says so (the send is `peer-send-own`: at `strict` / `standard` the owner OKs the send itself; at `minimal` it goes); a `## Gates` row still asks the owner.
+- A worker bound to an orchestrator (`orc:`) asks it first through `/lets:orc ask` - a question about scope, a plan or another team's work - and asks the owner only when it stays open or the orchestrator says so (the send is `peer-send-own`: at `strict` / `standard` the owner OKs the send itself; at `minimal` it goes); a `## Gates` row still asks the owner. `/lets:plan`'s own question message is the exception: it goes to the owner's chat, or to the orchestrator with `--ask-orc` or on the owner's words.
 
 ## Items handed over
 
@@ -55,11 +55,11 @@ A standing team's lead is the session its team file's `lead_name` names. This se
 | Role | plan | execute | check / review | done |
 |---|---|---|---|---|
 | lead | writes the plan file | briefs, reads every diff, runs the checks, commits | renders the verdict | CHANGELOG entry, the PR, the branch summary to the orchestrator, the notebook |
-| architect | designs the approaches | answers a PLAN-CHANGE mid-run | - | - |
+| architect | designs the approach | answers a PLAN-CHANGE mid-run | - | - |
 | explorer | maps the codebase | CHECK on every chunk | mechanical checks | - |
-| skeptic | checks the plan | CLAIM on a `Risk: high` chunk | verifies every finding | - |
+| skeptic | checks the design | CLAIM on a `Risk: high` chunk | verifies every finding | - |
 | implementer | - | writes every chunk | applies `--fix` edits | - |
-| any domain role | evaluates the plan; joins the moment it is spawned while the plan is not executed | checks a `Risk: high` chunk in its area beside the skeptic | a lens on a diff in its area | - |
+| any domain role | evaluates the design; joins the moment it is spawned while the plan is not executed | checks a `Risk: high` chunk in its area beside the skeptic | a lens on a diff in its area | - |
 
 A domain role in the roster joins every plan evaluation, review and opinion panel without being a choice (announced in one line); `/lets:ask <role>` goes to it first; its report is input to the lead. What each command does with a role is that command's own procedure.
 
@@ -67,7 +67,7 @@ A domain role in the roster joins every plan evaluation, review and opinion pane
 
 **Git.** The lead runs every git write - stage, commit, rebase, merge, push. In a conflict the lead stops at each one and hands the conflicted files to the implementer: the lead's brief names them on a `CONFLICTED:` line and every other dirty path on `PRE-EXISTING:`; the implementer edits only the conflicted files and runs no git write command (read-only status / diff stay allowed). Two exceptions: in a pipelined `/lets:execute` run the implementer commits its own chunks locally; under every gate policy a temporary implementer commits in its own worktree; every other git write - landing those commits included - stays the lead's.
 
-**Questions.** A question about a plan, a design, scope, a new task or another team's work goes to the orchestrator through `/lets:orc ask` first, and to the owner only when it stays open or the orchestrator says so; a `## Gates` row still asks the owner. A member never asks the owner; it writes a `FOR lead:` line.
+**Questions.** A question about a plan, a design, scope, a new task or another team's work goes to the orchestrator through `/lets:orc ask` first, and to the owner only when it stays open or the orchestrator says so; a `## Gates` row still asks the owner. `/lets:plan`'s own question message is the exception: it goes to the owner's chat, or to the orchestrator with `--ask-orc` or on the owner's words. A member never asks the owner; it writes a `FOR lead:` line.
 
 **Notebook.** The lead is the team file's only writer: a member's finding goes into its REPORT_FILE, and the lead copies what must survive into the team file or a file it lists. After `/compact` or `/clear` the lead re-reads sections 7-9 before its next dispatch.
 
