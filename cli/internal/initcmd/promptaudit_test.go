@@ -306,7 +306,7 @@ func planShapeProblems(src string) []string {
 	if j := strings.Index(shape, "\n\n"); j > 0 {
 		shape = shape[:j]
 	}
-	for _, need := range []string{"### Task N:", "**Files:**", "**Commit:**", "READ FIRST"} {
+	for _, need := range []string{"### Task N:", "**Files:**", "**Commit:**", "READ FIRST", "### Groups", "**Needs:**"} {
 		if !strings.Contains(shape, need) {
 			bad = append(bad, "plan.workflow.js: PLAN_SHAPE lost "+need)
 		}
@@ -327,6 +327,15 @@ func planShapeProblems(src string) []string {
 	}
 	if strings.Contains(src, "claudeMd") {
 		bad = append(bad, "plan.workflow.js: claudeMd is back - nothing uses it")
+	}
+	// lets-2w33z: one approach unless the fork is real, the skeptic evaluates, a lone approach survives failed judges
+	for _, banned := range []string{"Propose 2-4", "winner == null && FAST &&"} {
+		if strings.Contains(src, banned) {
+			bad = append(bad, "plan.workflow.js: still carries "+banned)
+		}
+	}
+	if !strings.Contains(src, "Propose ONE approach") || !strings.Contains(src, "[{ name: 'skeptic' }, { name: 'pragmatist' }]") {
+		bad = append(bad, "plan.workflow.js: lost the one-approach prompt or the skeptic in the default experts")
 	}
 	return bad
 }
@@ -349,6 +358,9 @@ func TestPromptAuditPlanWorkflow(t *testing.T) {
 	mut := js[:k] + strings.Replace(js[k:e], "${PLAN_SHAPE}", "", 1) + js[e:]
 	if len(planShapeProblems(mut)) == 0 {
 		t.Error("mutant: a planPrompt without ${PLAN_SHAPE} was not caught")
+	}
+	if len(planShapeProblems(strings.Replace(js, "Propose ONE approach", "Propose 2-4 approaches", 1))) == 0 {
+		t.Error("mutant: the forced 2-4 approaches back in the prompt was not caught")
 	}
 	if strings.Contains(strings.ReplaceAll(exec, "\nDEFERRED VERIFY:", "\nX:"), "\nDEFERRED VERIFY:") {
 		t.Error("mutant: a brief without the DEFERRED VERIFY: line still passes")
