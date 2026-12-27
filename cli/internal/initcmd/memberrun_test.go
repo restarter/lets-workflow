@@ -411,7 +411,7 @@ func delegatedContractProblems(f map[string]string) []string {
 	if landAt < 0 || dueAt < landAt || nextChunkAt < dueAt {
 		add("a free implementer: land temporary commits, then a due correction, then the next chunk")
 	}
-	for _, need := range []string{"Free = no report of it is due, its last chunk (if any) is `complete` or recovered (5-D.7), it left nothing uncommitted, and - for the main implementer - the record holds HEAD", "are all `accepted` or have a clean team check", "the correction is a fix chunk", "accepting it accepts both"} {
+	for _, need := range []string{"Free = no report of it is due, its last chunk (if any) is `complete` or recovered (5-D.7), it left nothing uncommitted, and - for the main implementer - the record holds HEAD", "are all `accepted` or have a clean team check", "the correction is a fix task of the plan instead", "the main implementer gets it before any other pending chunk, and no caller task holds it back", "accepting it accepts both"} {
 		if !strings.Contains(pipe, need) {
 			add("a free implementer is defined once, a hold ends on a check or an Accept, a landed group's fix is a fix chunk: " + need)
 		}
@@ -425,10 +425,31 @@ func delegatedContractProblems(f map[string]string) []string {
 	if !strings.Contains(review, "A finding marked `recurring cause` is not patched again") {
 		add("the chunk-check loop must stop on a recurring cause (lets-20q63)")
 	}
-	for _, need := range []string{"every stop there that asks nothing", "no edit, no commit, no agent report and no check in between"} {
+	for _, need := range []string{"every stop there that asks nothing", "Every question to the owner from Step 4 on", "no edit, no commit, no agent report and no check command (a test, a lint, a build) in between"} {
 		if !strings.Contains(exec, need) {
 			add("a stop must never leave the owner untold: " + need)
 		}
+	}
+	// lets-20q63: an interrupted transition goes on to the right next action, not to the nearest one.
+	resumed := sectionSpan(exec, "### 5-D.7 Recovery (a run record exists)")
+	for _, need := range []string{"| `correcting` | its id not listed `running` | the amendment may never have been sent.", "this round's saved `correct-` file verbatim", "It is not the round's one nudge.", "never straight to a card", "then the Accept dispatch under the run's `gate_policy`", "then the row above for its phase", "record `review`, then the `review` row", "an unfinished take-over wrote the task: remove it", "otherwise add it as chunk `f<n>`"} {
+		if !strings.Contains(resumed, need) {
+			add("5-D.7 must take an interrupted transition to its next action: " + need)
+		}
+	}
+	if n := strings.Count(resumed, "| `running` / `correcting` |"); n != 1 {
+		add(fmt.Sprintf("5-D.7 must take an interrupted transition to its next action: only the busy row holds both running and correcting, found %d", n))
+	}
+	for _, need := range []string{"then put into the plan what only the record knows", "findings nobody corrected become a `### Task F<n>`", "or that the record's `gate_policy` stops at, gets the line `Stopped for review`", "Only then record `finished_at`"} {
+		if !strings.Contains(exec, need) {
+			add("a take-over must move the record's open fixes into the plan first: " + need)
+		}
+	}
+	if !strings.Contains(review, "and empty `check`, `skeptic` and `domain`") {
+		add("a correction round must not start with the earlier round's verdicts")
+	}
+	if !strings.Contains(review, "add the line `tests ran in {agent}'s worktree before landing` to the review block") {
+		add("a landed chunk's tests must not run twice")
 	}
 	if !strings.Contains(exec, "or a caller task `done`, with any of its") {
 		add("a caller task marked done must be marked in the plan too")
@@ -669,7 +690,22 @@ func TestMemberRun(t *testing.T) {
 		{"a correction lands in a running round", "execute", "send it when the agent is free. Once", "send it now. Once", "once its agent is free", 1},
 		{"a recurring cause is patched again", "execute", "is not patched again", "is patched again", "stop on a recurring cause", 1},
 		{"a stop without a question is silent", "execute", "every stop there that asks nothing", "no other stop", "never leave the owner untold", 1},
-		{"the first solo stop is silent", "execute", "no edit, no commit, no agent report and no check in between", "no agent report and no final check in between", "never leave the owner untold", 1},
+		{"the first solo stop is silent", "execute", "no edit, no commit, no agent report and no check command (a test, a lint, a build) in between", "no agent report and no final check in between", "never leave the owner untold", 1},
+		{"a caller task blocks the fix it waits for", "execute", ", and no caller task holds it back", "", "defined once", 1},
+		{"a stop before the run is silent", "execute", "Every question to the owner from Step 4 on", "Every question to the owner in Step 5", "never leave the owner untold", 1},
+		{"an unsent amendment is nudged", "execute", "| `correcting` | its id not listed `running` | the amendment may never have been sent.", "| `correcting` | its id not listed `running` | as `running`.", "to its next action", 1},
+		{"a nudge row takes correcting back", "execute", "| `running` | `ListAgents` shows `{agent}` idle", "| `running` / `correcting` | `ListAgents` shows `{agent}` idle", "to its next action", 1},
+		{"a resend loses the amendment", "execute", "this round's saved `correct-` file verbatim", "the resume text", "to its next action", 1},
+		{"a recovered review always asks", "execute", "never straight to a card", "straight to the card", "to its next action", 1},
+		{"a rehydrated report always asks", "execute", "then the row above for its phase", "then render the review gate from it", "to its next action", 1},
+		{"a lost commit always asks", "execute", "record `review`, then the `review` row", "record `review` and show the gate again", "to its next action", 1},
+		{"a fix is made twice after a cut-off take-over", "execute", "an unfinished take-over wrote the task: remove it", "add it too", "to its next action", 1},
+		{"a fix task without a chunk is lost", "execute", "otherwise add it as chunk `f<n>`", "otherwise ignore it", "to its next action", 1},
+		{"a take-over drops open fixes", "execute", "then put into the plan what only the record knows", "then drop what only the record knows", "open fixes into the plan first", 1},
+		{"a take-over skips the owner's review", "execute", "or that the record's `gate_policy` stops at, gets", "gets", "open fixes into the plan first", 1},
+		{"a take-over ends the run first", "execute", "Only then record `finished_at`", "Record `finished_at`", "open fixes into the plan first", 1},
+		{"a new round keeps old verdicts", "execute", "and empty `check`, `skeptic` and `domain`", "", "earlier round's verdicts", 1},
+		{"a landed chunk is tested twice", "execute", "add the line `tests ran in {agent}'s worktree before landing` to the review block", "run its CHUNK CHECKS here", "must not run twice", 1},
 		{"a caller task marked done runs again", "execute", "or a caller task `done`, with any of its", "with any of its", "must be marked in the plan too", 1},
 		{"the owner is not told", "execute", "\nlets notify --cwd ", "\ntrue ", "must notify the owner", 1},
 		{"any parent passes", "execute", "a commit the record already holds", "any commit", "reviewed by sha", 1},
@@ -960,7 +996,7 @@ func gatePolicyProblems(exec string) []string {
 	}
 	// lets-20q63: a printed summary, no Accept card; the record outlives the run for a correction.
 	summary := between(exec, "## Step 6: Record Completion", "```bash")
-	for _, need := range []string{"**Final summary (both writers).** Print, ask nothing:", "is never shown as clean", "**A correction in words** after it.", "first add the fix as the plan's last task, above its closing REMINDER line, as `### Task F<n>: {the fix}`", "Ask: gate commit-new-file first (under `--auto` that is a halt)", "neither the plan nor the owner named -> Ask: gate commit-new-file first", "nothing here pushes", "\nHead: {short sha}\nCommits:\n", "\nDeviations: ", "\nFinal checks: ", "\nOpen points: "} {
+	for _, need := range []string{"**Final summary (both writers).** Print, ask nothing:", "is never shown as clean", "**A correction in words** after it.", "first add the fix as the plan's last task, above its closing REMINDER line, as `### Task F<n>: {the fix}`", "Ask: gate commit-new-file first (under `--auto` that is a halt)", "neither the original plan nor the owner named -> Ask: gate commit-new-file first", "whoever writes them", "or finished with every chunk `accepted`", "its `fixes` = the chunk its `Fixes:` names", "a new run with its own Start", "nothing here pushes", "\nHead: {short sha}\nCommits:\n", "\nDeviations: ", "\nFinal checks: ", "\nOpen points: "} {
 		if !strings.Contains(summary, need) {
 			add("Step 6 must print the final summary for both writers: " + need)
 		}
@@ -1013,6 +1049,10 @@ func TestExecuteGatePolicy(t *testing.T) {
 		{"a gap looks clean", "is never shown as clean.", "is listed last.", "print the final summary"},
 		{"a session names its own new file", "Ask: gate commit-new-file first (under `--auto` that is a halt)", "it is named now", "print the final summary"},
 		{"a late fix belongs to no task", "first add the fix as the plan's last task, above its closing REMINDER line, as `### Task F<n>: {the fix}`", "edit here", "print the final summary"},
+		{"a delegated late fix stays out of the plan", "whoever writes them", "in a run of this session", "print the final summary"},
+		{"a taken-over record is reopened", "or finished with every chunk `accepted`", "or finished", "print the final summary"},
+		{"a fix chunk loses its link", "its `fixes` = the chunk its `Fixes:` names", "its own risk", "print the final summary"},
+		{"a late fix has nobody to send to", "a new run with its own Start", "send it", "print the final summary"},
 		{"the summary loses its form", "\nOpen points: ", "\nNotes: ", "print the final summary"},
 		{"a finished caller task holds the run", "A `[DONE]` caller task is recorded `state: done`", "A `[DONE]` caller task stays `pending`", "must not hold it"},
 		{"a finished chunk is dispatched again", "and never dispatch or run it.", "and dispatch it.", "never dispatch a [DONE] task again"},

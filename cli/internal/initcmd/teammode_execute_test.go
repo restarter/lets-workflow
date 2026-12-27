@@ -202,8 +202,8 @@ func teamModeExecuteProblems(exec string) []string {
 			add("no op=receive call may name an implementer - implementers keep the record-based nudge: " + m[0])
 		}
 	}
-	notRunning := lineStarting(recovery, "| `running` / `correcting` | `{agent}` not running")
-	idle := lineStarting(recovery, "| `running` / `correcting` | `ListAgents` shows `{agent}` idle")
+	notRunning := lineStarting(recovery, "| `running` | `{agent}` not running")
+	idle := lineStarting(recovery, "| `running` | `ListAgents` shows `{agent}` idle")
 	if !strings.Contains(notRunning, "\"You stopped before your report. Continue chunk {chunk} from where you stopped") {
 		add("5-D.7's not-running implementer row must nudge with the resume text")
 	}
