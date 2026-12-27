@@ -124,7 +124,7 @@ func delegatedContractProblems(f map[string]string) []string {
 	if picker == "" || strings.Contains(picker, "AskUserQuestion(") {
 		add("Step 4.5 must ask no run-mode question")
 	}
-	for _, need := range []string{"`--solo` - this session, in a team worktree too", "**Implementers** in a team worktree", "Both -> REFUSED", "`--auto` with `--implementers` is REFUSED", "**One writer first:** while an implementer of this tree is listed `running`", "resume it, or take over here", "mark `[DONE]` only the tasks whose commits are on this branch", "an unfinished run record of this task (no `finished_at`) -> **Implementers**", "-> stop before anything starts with one line: `use --gate per-commit`"} {
+	for _, need := range []string{"`--solo` - this session, in a team worktree too", "**Implementers** in a team worktree", "Both -> REFUSED", "`--auto` with `--implementers` is REFUSED", "**One writer first:** while an implementer of this tree is listed `running`", "Over an unfinished run record `--solo` stops too, with one line (under `--auto` that is a halt)", "The owner says so -> 5-D.7 **Discard the run**.", "an unfinished run record of this task (no `finished_at`) -> **Implementers**", "-> stop before anything starts with one line: `use --gate per-commit`"} {
 		if !strings.Contains(picker, need) {
 			add("Step 4.5 must pick the writer by flag or place, never two writers: " + need)
 		}
@@ -432,7 +432,7 @@ func delegatedContractProblems(f map[string]string) []string {
 	}
 	// lets-20q63: an interrupted transition goes on to the right next action, not to the nearest one.
 	resumed := sectionSpan(exec, "### 5-D.7 Recovery (a run record exists)")
-	for _, need := range []string{"| `correcting` | its id not listed `running` | the amendment may never have been sent.", "this round's saved `correct-` file verbatim", "It is not the round's one nudge.", "never straight to a card", "then the Accept dispatch under the run's `gate_policy`", "then the row above for its phase", "record `review`, then the `review` row", "an unfinished take-over wrote the task: remove it", "otherwise add it as chunk `f<n>`"} {
+	for _, need := range []string{"| `correcting` | its id not listed `running` | the amendment may never have been sent.", "this round's saved `correct-` file verbatim", "It is not the round's one nudge.", "never straight to a card", "then the Accept dispatch under the run's `gate_policy`", "then the row above for its phase", "record `review`, then the `review` row", "that an unfinished record holds no chunk for -> add it as chunk `f<n>`", "and clear `correct_pending` on the chunk its `Fixes:` names", "or leaves the run (**Discard the run** below)", "or **Discard the run** below."} {
 		if !strings.Contains(resumed, need) {
 			add("5-D.7 must take an interrupted transition to its next action: " + need)
 		}
@@ -440,16 +440,22 @@ func delegatedContractProblems(f map[string]string) []string {
 	if n := strings.Count(resumed, "| `running` / `correcting` |"); n != 1 {
 		add(fmt.Sprintf("5-D.7 must take an interrupted transition to its next action: only the busy row holds both running and correcting, found %d", n))
 	}
-	for _, need := range []string{"then put into the plan what only the record knows", "findings nobody corrected become a `### Task F<n>`", "or that the record's `gate_policy` stops at, gets the line `Stopped for review`", "Only then record `finished_at`"} {
-		if !strings.Contains(exec, need) {
-			add("a take-over must move the record's open fixes into the plan first: " + need)
+	for _, need := range []string{"**Discard the run** - the one way to leave an unfinished run", "only on the owner's words", "No implementer may be running", "commits not accepted (sha), corrections and findings still open, commits not landed (sha, branch, worktree), a caller task recorded `running` or `done` without its `[DONE]`, and the uncommitted files", "otherwise stop: the next typed `/lets:execute` does", "Ask: input - ask in words whether to leave it all as it is", "dismiss the run's own members, never the team's", "Code, commits, branches and worktrees stay"} {
+		if !strings.Contains(resumed, need) {
+			add("a run is left only through one discard that shows what is open: " + need)
 		}
+	}
+	if !strings.Contains(exec, "added while `.lets/cache/chunk-{TASK_ID}-{RUN}-*` files of an earlier run exist") {
+		add("a new run in the same session must never reuse an earlier run's files")
+	}
+	if !strings.Contains(exec, "every task is `[DONE]` -> an unfinished run record and `--solo` -> Step 4.5 stops; the owner's message names a fix") {
+		add("--solo over an unfinished run stops before a named fix, never two writers")
 	}
 	if !strings.Contains(review, "and empty `check`, `skeptic` and `domain`") {
 		add("a correction round must not start with the earlier round's verdicts")
 	}
-	if !strings.Contains(review, "add the line `tests ran in {agent}'s worktree before landing` to the review block") {
-		add("a landed chunk's tests must not run twice")
+	if !strings.Contains(review, "`tests in {agent}'s worktree: {passed | deferred to Step 5-F | not run}` - they are not run again here") {
+		add("a landed chunk's tests must not run twice, nor pass unrun")
 	}
 	if !strings.Contains(exec, "or a caller task `done`, with any of its") {
 		add("a caller task marked done must be marked in the plan too")
@@ -625,9 +631,9 @@ func TestMemberRun(t *testing.T) {
 		{"the run-mode question returns", "execute", "Two choices, no question.", "AskUserQuestion(", "ask no run-mode question", 1},
 		{"--solo gives way to the team", "execute", "`--solo` - this session, in a team worktree too", "`--solo` - run-scoped implementers", "pick the writer", 1},
 		{"--solo starts over a writer", "execute", "while an implementer of this tree is listed `running`, a run in this session stops", "a run in this session starts", "never two writers", 1},
-		{"take over drops a landed-later chunk", "execute", "mark `[DONE]` only the tasks whose commits are on this branch", "mark every committed task `[DONE]`", "never two writers", 1},
+		{"--solo writes over an unfinished run", "execute", "Over an unfinished run record `--solo` stops too, with one line", "Over an unfinished run record `--solo` goes on, with one line", "never two writers", 1},
 		{"--step runs without stops", "execute", "-> stop before anything starts with one line: `use --gate per-commit`", "-> the line adds `use --gate per-commit`", "never two writers", 1},
-		{"--solo has no way past a stopped run", "execute", "resume it, or take over here", "resume it", "never two writers", 1},
+		{"--solo has no way past a stopped run", "execute", "The owner says so -> 5-D.7 **Discard the run**.", "", "never two writers", 1},
 		{"correct spawns", "skill", "SendMessage(", "Agent(", "Correct must", 1},
 		{"status after the send", "skill", "1. `ListAgents`, before every message.", "1. Check the member before every message.", "before every SendMessage", 1},
 		{"execute back on the old skill", "execute", `Skill(skill: "lets:member-run", args: "op=spawn`, "Skill(skill: \"lets:implementer" + "-run\", args: \"op=spawn", "not its predecessor", 1},
@@ -699,13 +705,20 @@ func TestMemberRun(t *testing.T) {
 		{"a recovered review always asks", "execute", "never straight to a card", "straight to the card", "to its next action", 1},
 		{"a rehydrated report always asks", "execute", "then the row above for its phase", "then render the review gate from it", "to its next action", 1},
 		{"a lost commit always asks", "execute", "record `review`, then the `review` row", "record `review` and show the gate again", "to its next action", 1},
-		{"a fix is made twice after a cut-off take-over", "execute", "an unfinished take-over wrote the task: remove it", "add it too", "to its next action", 1},
-		{"a fix task without a chunk is lost", "execute", "otherwise add it as chunk `f<n>`", "otherwise ignore it", "to its next action", 1},
-		{"a take-over drops open fixes", "execute", "then put into the plan what only the record knows", "then drop what only the record knows", "open fixes into the plan first", 1},
-		{"a take-over skips the owner's review", "execute", "or that the record's `gate_policy` stops at, gets", "gets", "open fixes into the plan first", 1},
-		{"a take-over ends the run first", "execute", "Only then record `finished_at`", "Record `finished_at`", "open fixes into the plan first", 1},
+		{"a fix is made twice after a cut-off", "execute", "and clear `correct_pending` on the chunk its `Fixes:` names", "", "to its next action", 1},
+		{"a tree the run cannot use is a dead end", "execute", "or **Discard the run** below.", "or nothing.", "to its next action", 1},
+		{"unknown commits are a dead end", "execute", ", or leaves the run (**Discard the run** below)", "", "to its next action", 1},
+		{"a fix task without a chunk is lost", "execute", "holds no chunk for -> add it as chunk `f<n>`", "holds no chunk for -> ignore it", "to its next action", 1},
+		{"a discard hides what is open", "execute", "commits not accepted (sha), corrections", "corrections", "through one discard", 1},
+		{"a discard ends a review silently", "execute", "Ask: input - ask in words whether to leave it all as it is", "say so", "through one discard", 1},
+		{"a discard under a running writer", "execute", "No implementer may be running", "An implementer may be running", "through one discard", 1},
+		{"a discard starts the next run", "execute", "otherwise stop: the next typed `/lets:execute` does", "then start", "through one discard", 1},
+		{"a new run reads an old report", "execute", "files of an earlier run exist", "files exist or not", "never reuse an earlier run's files", 1},
+		{"--solo passes an unfinished run with a fix", "execute", "an unfinished run record and `--solo` -> Step 4.5 stops; ", "", "never two writers", 1},
+		{"a discard on the session's own idea", "execute", "only on the owner's words. No", "at any time. No", "through one discard", 1},
 		{"a new round keeps old verdicts", "execute", "and empty `check`, `skeptic` and `domain`", "", "earlier round's verdicts", 1},
-		{"a landed chunk is tested twice", "execute", "add the line `tests ran in {agent}'s worktree before landing` to the review block", "run its CHUNK CHECKS here", "must not run twice", 1},
+		{"a landed chunk is tested twice", "execute", "- they are not run again here", "- run them again here", "must not run twice", 1},
+		{"an unrun test passes at landing", "execute", "{passed | deferred to Step 5-F | not run}", "passed", "nor pass unrun", 1},
 		{"a caller task marked done runs again", "execute", "or a caller task `done`, with any of its", "with any of its", "must be marked in the plan too", 1},
 		{"the owner is not told", "execute", "\nlets notify --cwd ", "\ntrue ", "must notify the owner", 1},
 		{"any parent passes", "execute", "a commit the record already holds", "any commit", "reviewed by sha", 1},
@@ -996,7 +1009,7 @@ func gatePolicyProblems(exec string) []string {
 	}
 	// lets-20q63: a printed summary, no Accept card; the record outlives the run for a correction.
 	summary := between(exec, "## Step 6: Record Completion", "```bash")
-	for _, need := range []string{"**Final summary (both writers).** Print, ask nothing:", "is never shown as clean", "**A correction in words** after it.", "first add the fix as the plan's last task, above its closing REMINDER line, as `### Task F<n>: {the fix}`", "Ask: gate commit-new-file first (under `--auto` that is a halt)", "neither the original plan nor the owner named -> Ask: gate commit-new-file first", "whoever writes them", "or finished with every chunk `accepted`", "its `fixes` = the chunk its `Fixes:` names", "a new run with its own Start", "nothing here pushes", "\nHead: {short sha}\nCommits:\n", "\nDeviations: ", "\nFinal checks: ", "\nOpen points: "} {
+	for _, need := range []string{"**Final summary (both writers).** Print, ask nothing:", "is never shown as clean", "**A correction in words** after it.", "first add the fix to the plan as `### Task F<n>: {the fix}` - above the first task without `[DONE]`, else last", "A typed `--gate` applies from here on, for every writer", "Ask: gate commit-new-file first (under `--auto` that is a halt)", "neither the original plan nor the owner named -> Ask: gate commit-new-file first", "whoever writes them", "its `fixes` = the chunk its `Fixes:` names", "a new run with its own Start", "nothing here pushes", "\nHead: {short sha}\nCommits:\n", "\nDeviations: ", "\nFinal checks: ", "\nOpen points: "} {
 		if !strings.Contains(summary, need) {
 			add("Step 6 must print the final summary for both writers: " + need)
 		}
@@ -1048,9 +1061,10 @@ func TestExecuteGatePolicy(t *testing.T) {
 		{"a REQUIRED proposal slips by", "**An open REQUIRED scope proposal stops here.**", "**Proposals go on.**", "REQUIRED scope proposal"},
 		{"a gap looks clean", "is never shown as clean.", "is listed last.", "print the final summary"},
 		{"a session names its own new file", "Ask: gate commit-new-file first (under `--auto` that is a halt)", "it is named now", "print the final summary"},
-		{"a late fix belongs to no task", "first add the fix as the plan's last task, above its closing REMINDER line, as `### Task F<n>: {the fix}`", "edit here", "print the final summary"},
+		{"a late fix belongs to no task", "first add the fix to the plan as `### Task F<n>: {the fix}`", "edit here", "print the final summary"},
 		{"a delegated late fix stays out of the plan", "whoever writes them", "in a run of this session", "print the final summary"},
-		{"a taken-over record is reopened", "or finished with every chunk `accepted`", "or finished", "print the final summary"},
+		{"a late fix runs after what needs it", "above the first task without `[DONE]`, else last", "last", "print the final summary"},
+		{"a late fix ignores a typed gate", "A typed `--gate` applies from here on, for every writer", "The gate stays", "print the final summary"},
 		{"a fix chunk loses its link", "its `fixes` = the chunk its `Fixes:` names", "its own risk", "print the final summary"},
 		{"a late fix has nobody to send to", "a new run with its own Start", "send it", "print the final summary"},
 		{"the summary loses its form", "\nOpen points: ", "\nNotes: ", "print the final summary"},
