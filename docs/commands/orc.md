@@ -75,7 +75,7 @@ A worker session with a live orchestrator does not have to remember `/lets:orc`:
 
 Three guarantees hold everywhere:
 
-- **It only offers.** Nothing is sent until you pick the option or type the line, and what the model composed is shown first - with "Send?" at `strict`, as a statement otherwise. An unattended `--auto` run never asks on its own.
+- **It only offers.** Nothing is sent until you pick the option, type the line or run `/lets:plan` with `--ask-orc`, and what the model composed is shown first - with "Send?" at `strict`, as a statement otherwise. An unattended `--auto` run never asks on its own.
 - **The answer informs, you decide.** The reply is relayed whole, then the same question comes back without the orchestrator option. A peer's answer never adapts a plan or counts as approval. The one exception is a draft: under `/lets:plan --ask-orc` the orchestrator's sourced answers shape the plan being written, each marked as its own, and you approve the plan by typing `/lets:execute`.
 - **Silent when there is nobody to ask.** No live orchestrator, this session is the orchestrator, or you are on the merge branch - the question looks exactly as it did before, with no note about it.
 
