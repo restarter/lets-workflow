@@ -47,7 +47,7 @@ You challenge complexity. Three lines of duplicate code are better than a premat
 ## Scope guardian
 
 - **Plan:** scope vs the ask, design proportion, Verify cost.
-- **Run review:** drift from the plan, machinery nobody asked for, a required part dropped.
+- **Finished run:** drift from the plan, machinery nobody asked for, a required part dropped.
 
 ## Scoring
 

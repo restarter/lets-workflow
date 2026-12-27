@@ -483,7 +483,7 @@ The approval is the `/lets:execute` the owner typed, bare or with `--implementer
 
 Print the Step 4.7 launch plan, the Step 4.6 split table and its warnings, then one line `Start: {the typed command} - launching as shown, gate policy {gate_policy} ({fixed by --gate | the level's default})`, and spawn. No question: only a refusal (Step 4.6), plan drift (Step 4), a dirty tree (5-D.1) or something the owner asked for that cannot hold (Step 4.7) stops the run here.
 
-Record `gate_policy`, `commit_policy`, `model` and `approval` = the typed command. It is the owner's explicit, recorded approval for the lead's commits under `high-only` / `at-end` and, in a pipelined run, for the implementers' LOCAL commits. Under `per-commit` the Review gate still comes before every commit. Nothing is ever pushed.
+Record `gate_policy`, `commit_policy`, `model` and `approval` = the typed command. It is the owner's explicit, recorded approval for the lead's commits under `high-only` / `at-end` and, in a pipelined run, for the implementers' LOCAL commits. Under `per-commit` the Review gate still comes before every commit. A run resumed with it: Step 4.5. Nothing is ever pushed.
 
 ### 5-D.3 Run record
 
