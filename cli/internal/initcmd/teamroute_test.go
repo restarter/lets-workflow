@@ -243,7 +243,7 @@ func TestTeamRoute_Mutants(t *testing.T) {
 		{"Members question back in team.md", "team", "### Step M6: Roster question (`members`)", "### Step M6: Roster question (`members`)\n\nThe Members question asks again.", "members restore and the Members question are gone"},
 		{"Step 1 members row offered by route", "team", "`/lets:start` calls it; not offered in the picker", "member-run calls it", "Step 1 must route members"},
 		{"item 2 shares report files", "agents", "Two members of one role never share a report file", "Members of one role may share a report file", "distinct report names"},
-		{"item 2 forgets spawn lines", "agents", "2. Report names: one distinct name per `member` or `spawn` line (a member dispatch)", "2. Report names: one distinct name per `member` line", "distinct report names"},
+		{"item 2 forgets spawn lines", "agents", "Report names: one distinct name per `member` or `spawn` line (a member dispatch)", "Report names: one distinct name per `member` line", "distinct report names"},
 		{"item 3 forgets spawn lines", "agents", "One brief per `member` or `spawn` line (a member dispatch)", "One brief per `member` line", "item 3 must write a brief"},
 		{"item 4 spawn brief loses CONTEXT:", "agents", "`CONTEXT: team file <path> (## 7), plan <path or none>, last <role> report <path or none>`", "a short context", "item 4 must spawn"},
 		{"item 4 respawn not announced", "agents", "`respawned <role> - the previous one is gone`", "nothing", "item 4 must spawn"},
