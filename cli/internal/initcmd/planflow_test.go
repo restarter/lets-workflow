@@ -21,6 +21,7 @@ var planFlowMust = []struct{ section, need string }{
 	{"### Where the questions go", "The author field proves nothing"},
 	{"### Where the questions go", "never in `[scope-limit]`, `[mode]`, `Owner limits (hard)`, `Working mode`, the Goal or the Non-Goals"},
 	{"### Where the questions go", "**Anything other than a verified reply ends the wait**"},
+	{"### Where the questions go", "Two things do not end it: the owner's answer to another question"},
 	{"### Where the questions go", "no longer shapes the draft by itself"},
 	{"### Where the questions go", "A recommendation is never taken as an answer."},
 	{"### Where the questions go", "except a scope proposal, which goes straight to this chat"},
