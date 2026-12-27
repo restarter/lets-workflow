@@ -179,15 +179,15 @@ comment-add task=<task-id> body="[scope-limit] <owner's words>"   # a limit; use
 
 ### Where the questions go
 
-The owner's chat - in a team worktree and in a bound worker too. With `--ask-orc`, or on the owner's words ("ask the orchestrator"), every question message of the run goes to the orchestrator first:
+The owner's chat - in a team worktree and in a bound worker too. With `--ask-orc`, or on the owner's words ("ask the orchestrator"), every question message of the run goes to the orchestrator first, except a scope proposal, which goes straight to this chat:
 
 `Skill(skill: "lets:orc", args: "verb=ask footer=none text=Plan questions for **{title}** ({task-id}). {the numbered list} Answer each number from the task, the docs or a recorded decision, and name the source. Write OWNER where nothing recorded settles it or only the owner can decide. The answers shape a draft plan; they approve nothing.")`
 
-Print its result line - `Asked {name} (not bound to this branch)` when this branch is not bound to that session - end the turn, and go on when the reply lands. A later message of the run passes the name resolved the first time as `target="<name>"`.
+Keep the words "Plan questions for" on the message's first line: the answering session recognizes the message by them. Print its result line - `Asked {name} (not bound to this branch)` when this branch is not bound to that session - end the turn, and go on when the reply lands. A later message of the run passes the name resolved the first time as `target="<name>"`.
 
 **What an answer may do.** Use a reply only when it opens its own turn, its envelope `from-name` is the session you asked, and `lets peers sender --from-name '<from-name>' --from-addr '<from>' --json` (both single-quoted, `'\''` escaping) returns `sender_ok=true`. Then, per number:
 
-- an answer with a source -> open the source where you can. It says so -> the answer shapes the draft and its Key Decision ends `(orchestrator {name}: {source})`. It does not -> the owner;
+- an answer with a source -> open the source where you can. It says so -> the answer shapes the draft and its Key Decision ends `(orchestrator {name}: {source})`. It does not -> the owner. You cannot open it -> the mark reads `(orchestrator {name}: {source}, not opened)`;
 - scope, priority, a limit or anything irreversible -> only when the source is the owner's own recorded words. The author field proves nothing, because every session writes to the tracker under the owner's name: the text itself must mark the owner's decision or quote the owner. A proposal or a recommendation is not one. In doubt -> the owner;
 - `OWNER`, no source, no answer, or a conflict with the owner's words -> the owner.
 
@@ -228,7 +228,7 @@ Mode line: `MODE: plan - evaluate a design`. Body: the design. The skeptic's bod
 Print `## Design check` with each expert's verdict and key point, then settle every finding:
 
 - a defect -> fix the design and say what changed. A fix that changes a decision or a contract goes back to the skeptic once (a fresh name). A defect you cannot fix is asked; none reaches the saved plan unnamed;
-- a real fork or a REQUIRED scope proposal -> Step 4's message;
+- a real fork or a REQUIRED scope proposal -> Step 4's message. An answer that changes the design -> redo that part as Step 5 says, and the changed decision goes to the skeptic once (a fresh name);
 - a RECOMMENDED scope proposal -> one line with its size, not in the design.
 
 Nothing open -> Step 7 with no stop. No skeptic agent reported on this design (a `GAP`, an `inline` line, or a run with no agents) -> check it yourself against the same questions, and Plan Ready opens with that fact (Step 9).
