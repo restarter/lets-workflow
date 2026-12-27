@@ -234,7 +234,7 @@ A LETS session runs a loop: start, work, commit, finish.
 
 **Plan** (`/lets:plan`) - codebase exploration with dynamically-scaled explorer agents, then architecture design with expert evaluation. Small project? One explorer. Large monorepo? Usually up to 10, each mapping a different area (more asks you to confirm). Want a quick talk-through instead? `/lets:plan --fast` skips the subagent phases and plans collaboratively in-session.
 
-**Execute** (`/lets:execute`) - implements the plan. Typing the command is your approval; it asks only when the plan no longer fits the code, the tree is not clean, or `--solo` meets an unfinished implementer run. This session writes the code (`--solo`), or implementer agents do (`--implementers`, the default in a team worktree): one persistent agent works chunk after chunk, with independent groups beside it in isolated worktrees, every chunk checked. `--gate` says where it stops for you (its default follows `LETS_GATES`), and it ends in a printed summary. No surprises.
+**Execute** (`/lets:execute`) - implements the plan. Typing the command is your approval; it asks no mode or start question, and stops for you where `--gate` says or when something is wrong: a deviation, a plan that no longer fits the code, a tree that is not clean. This session writes the code (`--solo`), or implementer agents do (`--implementers`, the default in a team worktree): one persistent agent works chunk after chunk, with independent groups beside it in isolated worktrees, every chunk checked. `--gate` says where it stops for you (its default follows `LETS_GATES`), and it ends in a printed summary. No surprises.
 
 **Research** (`/lets:research`) - unlike `/lets:opinion` (project-grounded judgment, no web) or `/lets:ask` (a quick model-knowledge consult), this answers an external or technical question with a CITED synthesis: it searches the web, fetches the best sources, and a cross-check pass flags single-source, contradicted, or stale claims before presenting. The deliverable is a sourced answer with a Sources list and an as-of date. `--workflow` runs it off-context; `--project` grounds findings against this repo.
 ### Code review
@@ -387,7 +387,7 @@ The README is the tour; **[docs/](docs/)** is the manual.
 |-----|--------------|
 | [installation.md](docs/installation.md) | Install the `lets` binary and the Claude Code plugin, initialize a project. Troubleshooting and uninstall. |
 | [workflow.md](docs/workflow.md) | The day-to-day loop — session lifecycle, the three ways to work, LETS boxes, how the hooks keep Claude on track. |
-| [plan-execute.md](docs/plan-execute.md) | The plan → execute flow — `/lets:plan` designs the change with codebase exploration and expert review, `/lets:execute` implements it behind approval gates. |
+| [plan-execute.md](docs/plan-execute.md) | The plan → execute flow — `/lets:plan` designs the change with codebase exploration and expert review, `/lets:execute` implements it and stops for you where `--gate` says. |
 | [code-review.md](docs/code-review.md) | Two levels of review — `/lets:check` and `/lets:review` (on a PR: inline comments and a verdict from one answer). Dynamic agent selection. |
 | [agents.md](docs/agents.md) | The 15 expert agents, what triggers each, tiered scoring, agent modes, and the actor agent. |
 | [messaging.md](docs/messaging.md) | Talking to other sessions and agents — `/lets:orc` (the repo's orchestrator and peers), `/lets:hub` (other projects), `/lets:handoff` (a brief for Codex, Antigravity or any agent, report brought back and verified). |

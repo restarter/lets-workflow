@@ -22,7 +22,7 @@ From a worker, `/lets:orc ask` the lead while the lead is mid-turn. Pass: `ListA
 
 ## 4. Parallel isolated groups (Task 10)
 
-On a scratch branch, a plan with two groups, one of them two sequential one-file chunks; run `/lets:execute --implementers` with no other flag.
+On a scratch branch, a plan with two groups: the riskiest work in one (it becomes the main group), two sequential one-file chunks in the other (the temporary group). Run `/lets:execute --implementers --gate at-end`.
 
 Pass, all of:
 
@@ -36,7 +36,7 @@ Pass, all of:
 
 ## 5. Pipelined run (Task 10b)
 
-On a scratch branch, a plan with three one-file chunks, c1 `Risk: high` and used by c2; type `/lets:execute --implementers, one implementer`. Pass: c3 starts before c1 is accepted; c2 starts only after c1's clean check; a correction on c1 is sent after the running chunk's report and lands as an ordinary commit with its own message and the `Task:` footer; the run ends with the three chunk commits plus that correction, and no rebase runs.
+On a scratch branch, a plan with three one-file chunks, c1 `Risk: high` and used by c2; type `/lets:execute --implementers --gate at-end one implementer`. Pass: c3 starts before c1 is accepted; c2 starts only after c1's clean check; a correction on c1 is sent after the running chunk's report and lands as an ordinary commit with its own message and the `Task:` footer; the run ends with the three chunk commits plus that correction, and no rebase runs.
 
 ## 6. Team run on a launcher (Task 11)
 
