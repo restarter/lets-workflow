@@ -228,7 +228,7 @@ An unknown flag (an old `--team` included) is named in one line and ignored. `--
 
 ## Step 4.6: Split the plan (Implementers only)
 
-Everything here is derived from the plan's existing `### Task N` sections - their `**Files:**` Create/Modify paths and their `**Commit:**` blocks. No other marker is read and none is invented.
+Everything here is derived from the plan's existing `### Task N` sections - their `**Files:**` Create/Modify paths and their `**Commit:**` blocks. No other marker decides the split. The plan's `### Groups` list and a task's `**Needs:**` line are input for step 4: start from them, apply its rules, and where they disagree the rules win and the group's reason says so.
 
 **1. Classify every task, in document order:**
 
@@ -290,7 +290,7 @@ A task missing from the table, or listed twice, is a derivation error: stop and 
 
 Before Start (5-D.2), read the plan and decide how to run it. This is reasoning about THIS plan, not a fixed rule: Step 4.6 says what may run apart, and each Why states the rule applied. The inputs:
 
-- the plan's blocks (its `**Unit:**` lines or an execution-order table, when it has them) and the Step 4.6 chunks and groups;
+- the plan's blocks (its `### Groups` list, its `**Unit:**` lines or an execution-order table, when it has them) and the Step 4.6 chunks and groups;
 - each chunk's Risk (Step 4.6);
 - the Files audit: which groups are file-disjoint;
 - dependencies: a chunk that needs another chunk's output (a function, a flag, a file it creates) runs serially after it, whatever the files say - file-disjoint is not independence.

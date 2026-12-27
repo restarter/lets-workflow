@@ -1,0 +1,34 @@
+package initcmd
+
+import (
+	"strings"
+	"testing"
+)
+
+// lets-2w33z: execute.md starts from the task groups a plan names while its own rules decide the
+// split, and check.md --plan checks them. planflow_test.go pins the same two literals in plan.md.
+func planGroupsProblems(exec, check string) []string {
+	var p []string
+	for _, lit := range []string{"### Groups", "**Needs:**"} {
+		if !strings.Contains(exec, lit) {
+			p = append(p, "execute.md does not read "+lit)
+		}
+	}
+	if !strings.Contains(exec, "where they disagree the rules win") {
+		p = append(p, "execute.md must keep its own rules above the plan's groups - a wrong list would put two writers on one file")
+	}
+	if !strings.Contains(check, "when the plan has `### Groups`") {
+		p = append(p, "check.md --plan [Feasibility] must check the groups")
+	}
+	return p
+}
+
+func TestPlanGroups(t *testing.T) {
+	exec, check := readPlugin(t, "commands/execute.md"), readPlugin(t, "commands/check.md")
+	for _, p := range planGroupsProblems(exec, check) {
+		t.Error(p)
+	}
+	if len(planGroupsProblems(strings.Replace(exec, "where they disagree the rules win", "follow the list", 1), check)) == 0 {
+		t.Error("mutant: an execute.md that obeys the plan's groups was not caught")
+	}
+}
