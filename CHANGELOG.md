@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-28
+
 ### Changed
 - **`/lets:execute` asks four things less and has fewer flags (lets-20q63).** Who writes: `--solo` (this session, also in a team worktree) or `--implementers`; by default implementers in a team worktree, this session elsewhere. Where it stops for you: `--gate`, now for both. The run-mode question, the Start question, the model question (Sonnet by default) and the "Accept the run?" card are gone: the launch plan and a final summary of one fixed form are printed. `--step` is now `--gate per-commit`: typing it stops before the run starts and says so; `--straight`, `--parallel` and `--pipelined` are named in one line and ignored. Instead of `--straight` type `--solo` (at `strict` with `--gate at-end`); parallel and pipelined need no flag. `--auto` now always runs `at-end` and refuses `--gate per-commit`. `--solo` used to delegate to run-scoped agents; it no longer does.
 - **A stopped or interrupted `/lets:execute` picks up where it was (lets-20q63).** `[DONE]` in the plan now means committed: a finished chunk never runs again, a chunk you stopped comes back to its review whatever `--gate` you type next, and a late fix, whoever writes it, is a task of the plan, so resuming a run never loses one. `--solo` over an unfinished implementer run stops; to leave such a run, say "discard the run": you see what is still open, and code, commits and worktrees stay. A correction cut off before it was sent is sent again, and a resumed review asks you only where `--gate` stops.
@@ -854,7 +856,8 @@ Initial release with expert agents team.
 - SessionStart hook injecting workflow rules
 - Plugin structure: commands, agents, hooks
 
-[Unreleased]: https://github.com/restarter/lets-workflow/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/restarter/lets-workflow/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/restarter/lets-workflow/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/restarter/lets-workflow/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/restarter/lets-workflow/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/restarter/lets-workflow/compare/v0.11.3...v0.12.0
