@@ -334,7 +334,7 @@ func planShapeProblems(src string) []string {
 			bad = append(bad, "plan.workflow.js: still carries "+banned)
 		}
 	}
-	if !strings.Contains(src, "Propose ONE approach") || !strings.Contains(src, "[{ name: 'skeptic' }, { name: 'pragmatist' }]") {
+	if !strings.Contains(src, "Propose ONE approach") || !strings.Contains(src, "(FAST ? [{ name: 'skeptic' }] : [{ name: 'skeptic' }, { name: 'pragmatist' }])") {
 		bad = append(bad, "plan.workflow.js: lost the one-approach prompt or the skeptic in the default experts")
 	}
 	return bad

@@ -193,7 +193,7 @@ Keep the words "Plan questions for" on the message's first line: the answering s
 
 What is left for the owner goes to this chat as one message with the original numbers. An orchestrator's answer lives in Key Decisions only - never in `[scope-limit]`, `[mode]`, `Owner limits (hard)`, `Working mode`, the Goal or the Non-Goals: every later agent reads those as the owner's words. It approves no plan and starts no code.
 
-**Anything other than a verified reply ends the wait** - nobody to ask, a bound orchestrator that is not alive (never another one in its place), a send refused or expired, a reply that failed the check, a turn that ended without one, `no idle signal` from the orc skill, any other outcome it reports: print one line why and put the open numbers to the owner's chat; the rest of the run's questions go there too. Two things do not end it: the owner's answer to another question, and "held for approval" - say so - the owner approves it in the other session or answers here. A reply that lands after that is shown whole to the owner and no longer shapes the draft by itself; the owner's answer always wins. A recommendation is never taken as an answer.
+A result line that starts `sent to` starts the wait, `delivery not reported` included. **Anything other than a verified reply ends the wait** - nobody to ask, a bound orchestrator that is not alive (never another one in its place), a send refused or expired, a reply that failed the check, the orchestrator's turn that ended without one, `no idle signal` from the orc skill, any other outcome it reports: print one line why and put the open numbers to the owner's chat; the rest of the run's questions go there too. Two things do not end it: the owner's answer to another question, and "held for approval" - say so - the owner approves it in the other session or answers here. A reply that lands after that is shown whole to the owner and no longer shapes the draft by itself; the owner's answer always wins. A recommendation is never taken as an answer.
 
 ## Step 5: Design
 
@@ -440,7 +440,7 @@ Want a clean context before executing? Run `/clear` then `/lets:execute` - the t
 
 - **THE PLAN IS THE END OF THIS COMMAND.** After the Plan Ready output, STOP. The next user message - "ok", "approved", "+", a question, an edit request - is about the document, never a go for code. Edit the plan if asked; answer questions; otherwise reply "Plan accepted - run `/lets:execute` when ready." Applies identically to `--fast`.
 - **NEVER write code** outside the plan document in `.lets/plans/`
-- The only stop before the saved plan is a Step 4 question; `--fast` changes nothing about it
+- The owner is stopped before the saved plan only for a missing goal (Step 1) or a Step 4 question; ending the turn to wait for a team member or the orchestrator is not a checkpoint. `--fast` changes nothing about it
 - **ALL one-shot agents of a step in a SINGLE message** - never sequential when parallel is possible
 - **`--fast` skips one-shot subagent dispatch only; in a team worktree its members still take part** - the questions, the self-check and the plan format are the same; Plan Ready's `Built:` says which run it was
 - **Exact file paths** in the plan - verified against the codebase map or this session's own reads

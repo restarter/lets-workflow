@@ -11,6 +11,7 @@ import (
 // TestPlanFlow_Mutants drops each one and expects a problem.
 var planFlowMust = []struct{ section, need string }{
 	{"## Dispatch", "`TEAM off` -> every role takes the fallback: a one-shot, or this session itself under `--fast`."},
+	{"## Dispatch", "roles=<the step's roles, bare> fallback=one-shot"},
 	{"## Dispatch", "`fallback=inline` under `--fast`; `--solo` adds `solo`"},
 	{"## Step 4: Ask", "**Nothing left -> no stop:**"},
 	{"## Step 4: Ask", "they differ in behavior, cost, risk or reversibility"},
@@ -19,6 +20,10 @@ var planFlowMust = []struct{ section, need string }{
 	{"### Where the questions go", "returns `sender_ok=true`"},
 	{"### Where the questions go", "its envelope `from-name` is the session you asked"},
 	{"### Where the questions go", "The author field proves nothing"},
+	{"### Where the questions go", "only when the source is the owner's own recorded words"},
+	{"### Where the questions go", "`OWNER`, no source, no answer, or a conflict with the owner's words -> the owner."},
+	{"### Where the questions go", "It approves no plan and starts no code."},
+	{"### Where the questions go", "A result line that starts `sent to` starts the wait"},
 	{"### Where the questions go", "never in `[scope-limit]`, `[mode]`, `Owner limits (hard)`, `Working mode`, the Goal or the Non-Goals"},
 	{"### Where the questions go", "**Anything other than a verified reply ends the wait**"},
 	{"### Where the questions go", "Two things do not end it: the owner's answer to another question"},
