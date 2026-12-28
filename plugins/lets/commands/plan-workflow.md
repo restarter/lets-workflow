@@ -5,9 +5,9 @@ argument-hint: "[task-id] [goal] [--fast]"
 
 # Autonomous Plan (PREVIEW workflow)
 
-**PREVIEW / experimental.** Shipped standalone so the autonomous-planning Dynamic Workflow can be dogfooded across projects and gather edits before it's folded into native `/lets:plan --workflow` (tracked in lets-jsw00). The reusable artifact is `skills/plan-workflow/plan.workflow.js`; this command is a thin dispatcher. The interactive native `/lets:plan` is untouched. Expect rough edges - report them.
+**PREVIEW / experimental.** Shipped standalone so the autonomous-planning Dynamic Workflow can be dogfooded across projects and gather edits before it's folded into native `/lets:plan --workflow` (tracked in lets-jsw00). The reusable artifact is `skills/plan-workflow/plan.workflow.js`; this command is a thin dispatcher. The interactive native `/lets:plan` is separate. Expect rough edges - report them.
 
-Autonomous whole-command planning: you give a GOAL + a RUBRIC up front; the workflow explores, proposes approaches, architects each, judges them against your rubric, evaluates the winner, and writes a plan - all off-context. You approve the plan at the end. **Steer-by-rubric + approve-at-end**, not gate-each-step.
+Autonomous whole-command planning: you give a GOAL + a RUBRIC up front; the workflow explores, proposes one approach (more only on a real fork), architects and judges it against your rubric, evaluates the winner, and writes a plan - all off-context. You approve the plan at the end. **Steer-by-rubric + approve-at-end**, not gate-each-step.
 
 > When a step says ask, load the deferred tool it names (e.g. `AskUserQuestion`); the step's `Ask:` tag and the core `## Gates` table decide whether it asks.
 
@@ -66,7 +66,7 @@ head -c 8000 "$LETS_PROJECT_ROOT/CLAUDE.md" 2>/dev/null
 Detect the active task (`detect-task` skill) for context. From goal + rubric + CLAUDE.md derive:
 - **focusAreas** - 1-5 non-overlapping areas the explorers should map (each `{name, hint}`).
 - **judges** - default `pragmatist, backend, security`. **NEVER `architect`** (it designs the approaches - judging its own work is self-preferential bias).
-- **experts** - winner evaluation panel, default `pragmatist` + any domain expert the goal implies.
+- **experts** - winner evaluation panel, default `skeptic, pragmatist` + any domain expert the goal implies; `skeptic` first, because `--fast` runs only the first.
 
 **Scope block.** Before the Workflow call build it once: `Skill(skill: "lets:scope-block", args: "task=<id or none> plan=none")`, rendered for `build+judge` (the block, then both audience lines), and pass it as `scopeBlock` in Step 3. A scope proposal never justifies diverging from the judged winner.
 
@@ -87,6 +87,7 @@ Defaults for THIS run, from the Step 2 selection:
 | `plan_reviewers` | 2 | 0 | 0 |
 | `plan_checker` | 1 | 1 | 0 |
 
+- `approaches` is a cap: the workflow proposes one approach, and more (up to the cap) only on a real fork.
 - A budget only LOWERS a stage - the script never adds agents - so each stage's max is its default here. More agents = change the Step 2 selection, not the budget.
 - Estimate: max = explorers + 1 (approach synthesis) + approaches + judges + evaluators + 1 (planner) + plan_reviewers + (1 reviser when plan_reviewers > 0) + 2 × plan_checker (checker + refiner); min = the same without the reviser and the refiner (they run only on findings).
 - Render a table `stage | count | min-max`, then `total ~N-M agents` and `model: session model` (or the chosen id).
@@ -144,9 +145,11 @@ Aggregate: `{ plan_markdown, delivered_approach, diverged_from_winner, divergenc
 
 - **Anti-silent-fail:** if `error` is set, or `plan_markdown` is null, or `counts.explorers === 0` -> surface the failure plainly, do NOT fabricate a plan; offer a re-run (optionally with an adjusted rubric).
 - **Judge<->plan divergence:** if `diverged_from_winner` is true, say so PROMINENTLY - the judged `winner` was overridden by the Plan stage after the Evaluate findings (`divergence_reason`); the plan implements `delivered_approach`, not `winner`. Do not present `winner` as the delivered design.
-- **Fast-mode cost + caveat:** if `counts.mode === 'fast'` (the `mode` field lives inside `counts` on every return - error and success alike), state the lean agent count (`## Fast mode`) AND surface two trade-offs prominently: (1) the plan got the LIGHT check only - Plan Check ran (report its `check_verdict`), but the heavy Plan Review pass was skipped (`refinement_log.review_skipped === true`); weigh your approval accordingly. (2) Only the FIRST (rubric-best-ranked) approach was architected and judged - the others in `approaches[]` were proposed but NOT evaluated; do not present them as considered-and-rejected. If `decision_log.forced === 'single-candidate'`, note the judge errored and the lone candidate was taken by fallback.
+- **Fast-mode cost + caveat:** if `counts.mode === 'fast'` (the `mode` field lives inside `counts` on every return - error and success alike), state the lean agent count (`## Fast mode`) AND surface two trade-offs prominently: (1) the plan got the LIGHT check only - Plan Check ran (report its `check_verdict`), but the heavy Plan Review pass was skipped (`refinement_log.review_skipped === true`); weigh your approval accordingly. (2) When more than one approach was proposed, only the FIRST (rubric-best-ranked) was architected and judged - the others in `approaches[]` were proposed but NOT evaluated; do not present them as considered-and-rejected.
+- **Taken without a judge:** if `decision_log.forced === 'single-candidate'` (either mode), say prominently that every judge errored and the only architected approach was taken with no vote.
+- **Design check coverage:** compare `counts.experts` with the evaluators launched (the `experts` panel, one under `--fast`, minus the budget's drops). Fewer -> say how many of them reported. `0`, for whatever reason -> the FIRST line of the output is `The design was not checked by any expert`; an empty `eval_findings` never reads as a clean check.
 - **Budget:** when `counts.budget.drops` is non-empty, print it verbatim under the decision log (every clamp and every dropped explorer, approach, judge, evaluator or reviewer). A dropped approach was proposed but never architected or judged - do not present it as considered-and-rejected. When `refinement_log.review_skip_reason` or `refinement_log.check_skip_reason` is `budget`, say that pass was skipped by the budget and weigh approval as for a fast run. When `counts.budget.model` is set, name the model the run used.
-- Save `plan_markdown` wrapped in the STOP banner. The workflow's planner/refine agents return the bare plan; the banner is applied HERE, at save time, so a refine pass can never drop it. **Keep in sync:** the two banner lines are byte-identical to `plan.md` Step 9 Plan Format - change both or neither. When a task id is known, add a `**Task:** <id>` line to the plan's title block first (the planner is not given the id; `/lets:execute`'s ownership check reads that line). Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=plan ext=md task={id}")` (same naming contract as `/lets:plan` - task-scoped, `-vN` on collision) and Write to the echoed `ARTIFACT_FILE` VERBATIM. Content = banner header line, blank line, plan_markdown, blank line, `---`, blank line, banner footer line:
+- Save `plan_markdown` wrapped in the STOP banner. The workflow's planner/refine agents return the bare plan; the banner is applied HERE, at save time, so a refine pass can never drop it. **Keep in sync:** the two banner lines are byte-identical to `plan.md` `### Plan Format` - change both or neither. When a task id is known, add a `**Task:** <id>` line to the plan's title block first (the planner is not given the id; `/lets:execute`'s ownership check reads that line). Resolve the path via `Skill(skill: "lets:artifact-path", args: "kind=plan ext=md task={id}")` (same naming contract as `/lets:plan` - task-scoped, `-vN` on collision) and Write to the echoed `ARTIFACT_FILE` VERBATIM. Content = banner header line, blank line, plan_markdown, blank line, `---`, blank line, banner footer line:
   ```
   > **STOP - THIS PLAN IS NOT A GO.** Execute it ONLY through `/lets:execute` (the command the user types is the only code-write approval). NEVER implement this plan directly. "ok" / "approved" / a review verdict on this document is NOT a request to write code.
   > **REMINDER: do not start writing code from this plan. The user runs `/lets:execute` when ready - nothing happens before that.**
@@ -166,10 +169,10 @@ The Step 2.5 panel shows the fast defaults; a budget can lower them further (e.g
 
 | Flag | What it does |
 |---|---|
-| native `/lets:plan --fast` | Orchestrator-only, NO subagents, IN-conversation talk-through. No workflow at all. |
+| native `/lets:plan --fast` | The normal in-conversation flow without one-shot agents; a team's members still take part. No workflow at all. |
 | `/lets:plan-workflow --fast` (this) | Still the off-context Dynamic Workflow chain, but lean (~1 agent/stage). Cheap workflow, not "no workflow". |
 
-**Trade-off:** fast drops panel redundancy and the deep review pass for budget - the plan still gets the quick 5-lens check, but not the 2-reviewer deep review. A single agent error at Explore or Judge aborts the run with a typed error instead of being absorbed by a panel (the standard 3-judge panel tolerates one judge erroring; fast has one judge). Exception: when there's exactly 1 architected approach and the judge errors, the run proceeds with that lone candidate and marks `decision_log.forced = 'single-candidate'` - no fabrication, fully logged. Recovery from a hard error is the re-run the dispatcher already offers. Observability: every return (success or typed-error) carries `counts.mode` (`'fast' | 'standard'`), so a failed fast run is still distinguishable from a failed standard run.
+**Trade-off:** fast drops panel redundancy and the deep review pass for budget - the plan still gets the quick 5-lens check, but not the 2-reviewer deep review. A single agent error at Explore or Judge aborts the run with a typed error instead of being absorbed by a panel (the standard 3-judge panel tolerates one judge erroring; fast has one judge). Exception, in both modes: when there's exactly 1 architected approach and every judge errors, the run proceeds with that lone candidate and marks `decision_log.forced = 'single-candidate'` - no fabrication, fully logged. Recovery from a hard error is the re-run the dispatcher already offers. Observability: every return (success or typed-error) carries `counts.mode` (`'fast' | 'standard'`), so a failed fast run is still distinguishable from a failed standard run.
 
 ## Notes
 

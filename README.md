@@ -114,7 +114,7 @@ Then, inside the Claude Code session:
 | Command | Description |
 |---------|-------------|
 | `/lets:backlog` | Backlog review (multi-agent, `--workflow` = off-context) + `--fast` quick no-agent pulse + interactive cleanup triage |
-| `/lets:plan` | Structured planning - explore codebase, design architecture, write plan (`--fast` = orchestrator-only, no subagents; `--idea` = concept document, no code) |
+| `/lets:plan` | Structured planning - read the code, ask only what changes the plan, design one approach, have experts check it, write the plan (`--fast` = no temporary agents; `--ask-orc` = questions to the orchestrator first; `--idea` = concept document, no code) |
 | `/lets:plan-workflow` | PREVIEW - autonomous planning via a Dynamic Workflow: goal + rubric up front, off-context, you approve at the end (`--fast` = lean budget) |
 | `/lets:execute` | Execute plan from `/lets:plan` - `--solo` (this session writes) or `--implementers` (a persistent agent works chunk after chunk, independent groups beside it in isolated worktrees); the default goes by place, and `--gate` says where it stops for you |
 | `/lets:team` | Team management - `run` several tasks at once (one visible session per task, any launcher), `create` / `disband` a standing team, `spawn` / `dismiss` / `roster` its members, `status`, `stop` |
@@ -171,7 +171,7 @@ LETS ships **15 specialized agents**. You don't have to pick them by hand — th
 | git-historian | Blame analysis, past-decision context, change patterns |
 | explorer | Codebase mapping, pattern discovery (used in `/lets:plan`) |
 | implementer | Full-stack implementation (used by `/lets:execute` delegated runs and a standing team's `/lets:team spawn implementer`) |
-| skeptic | Verifier, never a reviewer: tries to refute each `/lets:review` finding and cross-checks each `/lets:research` claim |
+| skeptic | Verifier, never a reviewer: tries to refute each `/lets:review` finding and the `/lets:plan` design, and cross-checks each `/lets:research` claim |
 | actor | Any expert personality loaded from a URL or local file |
 
 **Dynamic selection.** Each command analyzes the change (or the plan, or the question) and selects only the experts that matter — touch auth code and security, backend, and architect join; a pure docs update gets docs + compliance and nothing else; a full-stack feature can pull in up to 12, each focused on its domain. (`compliance` and `docs` always join a review. For plan reviews, the picks come from signals in the plan text — migrations, API endpoints, Docker configs, ….)
@@ -232,7 +232,7 @@ A LETS session runs a loop: start, work, commit, finish.
 
 **Backlog** (`/lets:backlog`) - manage the task backlog in three modes: *Review backlog* (agents analyze your task list, find patterns, suggest priorities), *`--fast`* (a quick no-agent pulse - fast context scan, then a direct conversation), and *Cleanup* (find stale tasks, duplicates, missing labels or priority, orphans and unassigned tasks). `/lets:backlog review`, `/lets:backlog --fast`, and `/lets:backlog cleanup` skip the menu. `/lets:backlog review --workflow` runs the Review fan-out off-context.
 
-**Plan** (`/lets:plan`) - codebase exploration with dynamically-scaled explorer agents, then architecture design with expert evaluation. Small project? One explorer. Large monorepo? Usually up to 10, each mapping a different area (more asks you to confirm). Want a quick talk-through instead? `/lets:plan --fast` skips the subagent phases and plans collaboratively in-session.
+**Plan** (`/lets:plan`) - reads the code (with explorer agents when the area is large), asks you one numbered message with what only you can decide - or nothing at all; a new fork found later is asked then - then designs one approach and lets experts, the skeptic always among them, try to break it before the plan is written. Alternatives appear only when the choice is real. No temporary agents? `/lets:plan --fast`.
 
 **Execute** (`/lets:execute`) - implements the plan. Typing the command is your approval; it asks no mode or start question, and stops for you where `--gate` says or when something is wrong: a deviation, a plan that no longer fits the code, a tree that is not clean. This session writes the code (`--solo`), or implementer agents do (`--implementers`, the default in a team worktree): one persistent agent works chunk after chunk, with independent groups beside it in isolated worktrees, every chunk checked. `--gate` says where it stops for you (its default follows `LETS_GATES`), and it ends in a printed summary. No surprises.
 

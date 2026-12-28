@@ -200,7 +200,7 @@ PLAN='<plan path>'; OUT='<ARTIFACT_FILE>'; TITLE='<plan title>'
 CONTRACT="$LETS_PROJECT_ROOT/.lets/cache/handoff-contract-<session6>.md"
 CLEAN="$LETS_PROJECT_ROOT/.lets/cache/handoff-plan-<session6>.md"
 # The STOP banner is the first one above the first `## ` and the REMINDER the last line - plan.md
-# Step 9, plan-workflow.md Step 4. Position, not wording alone: a plan that edits plan.md quotes the
+# Plan Format, plan-workflow.md Step 4. Position, not wording alone: a plan that edits plan.md quotes the
 # same words inside its snippets, and those stay. TestHandoffPlanFilter runs this program.
 # The whole line is field z (= 0): Claude Code replaces a dollar sign + digit with a command argument.
 awk '

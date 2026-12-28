@@ -53,9 +53,7 @@ var reportPhases = []reportPhase{
 	{"commands/opinion.md", "## Step 4: Launch Agents in Parallel", "## Step 4: Launch Agents in Parallel", true},
 	{"commands/opinion.md", "## Step 4.6: Challenge the Leading Option (Adversarial)", "## Step 4.6: Challenge the Leading Option (Adversarial)", true},
 	{"commands/ask.md", "## Step 4: Launch Agent", "## Step 5: Present Results", true},
-	{"commands/plan.md", "### Launch Explorers", "### Synthesize Codebase Map", true},
-	{"commands/plan.md", "### Architect Brief", "### Checkpoint: Architecture Review", true},
-	{"commands/plan.md", "### Dispatch Experts", "### Checkpoint: Evaluation Results", true},
+	{"commands/plan.md", "## Dispatch", "## Dispatch", true}, // Steps 3, 5 and 6 share it
 	{"commands/review-round.md", "## Step 3: Verify falsifiable claims against code", "## Step 3: Verify falsifiable claims against code", true},
 	{"skills/apply-fixes/SKILL.md", "## Design: by cause", "## Design: by cause", true},
 	{"commands/backlog.md", "### Phase 1: Explorer - Gather Context", "#### Explorer Failure Guard", true},
@@ -231,22 +229,8 @@ func agentReportProblems(f map[string]string) []string {
 	if m2 := sectionSpan(f["commands/team.md"], "### Step M2: The Whole Roster (`spawn --roster`)"); !strings.Contains(m2, reportsLine) || !strings.Contains(m2, "`## 7. Current task`") {
 		add("team.md M2 must record `Reports:` in the team file's Current task - it skips M1.5")
 	}
-	for _, h := range []string{"- **Re-explore** ->", "- **Combine** ->"} {
-		plan := f["commands/plan.md"]
-		i := strings.Index(plan, h)
-		if i < 0 {
-			add("plan.md lost its " + h + " handler")
-			continue
-		}
-		line := plan[i:]
-		if j := strings.Index(line, "\n"); j >= 0 {
-			line = line[:j]
-		}
-		for _, need := range []string{"op=add", "REPORT_FILE:", "op=collect", readInFull} {
-			if !strings.Contains(line, need) {
-				add("plan.md " + h + " repeat dispatch must carry " + need)
-			}
-		}
+	if !strings.Contains(sectionSpan(f["commands/plan.md"], "## Dispatch"), "A repeat dispatch of a role takes a fresh name") {
+		add("plan.md ## Dispatch must give a repeat dispatch a fresh report name")
 	}
 	if !strings.Contains(sectionSpan(f["commands/review.md"], "## Step 8.5: JSON Output"), `"no report"`) {
 		add("review.md Step 8.5 must write a missing lens's summary as \"no report\", never \"pass\"")
@@ -362,13 +346,13 @@ func TestAgentReport(t *testing.T) {
 		{"a consumer drops the read-in-full phrase", "commands/opinion.md", "", readInFull, "read the reports", "must carry " + readInFull, -1},
 		{"a later phase loses its collect", "commands/opinion.md", "## Step 4.6: Challenge the Leading Option (Adversarial)", "op=collect", "op=skip", "Adversarial) must carry op=collect", -1},
 		{"a later P4 template loses REPORT_FILE", "commands/review.md", "#### Pragmatist (always included)", "REPORT_FILE:", "REPORT:", "Pragmatist (always included) must hand every agent a REPORT_FILE", -1},
-		{"a consumer section loses its collect", "commands/plan.md", "### Checkpoint: Evaluation Results", "op=collect", "op=skip", "Evaluation Results must carry op=collect", -1},
+		{"a consumer section loses its collect", "commands/plan.md", "## Dispatch", "op=collect", "op=skip", "## Dispatch must carry op=collect", -1},
 		{"M2 loses the Reports write", "commands/team.md", "### Step M2: The Whole Roster (`spawn --roster`)", ", then append `Reports: <REPORT_DIR> (lead <session6>)` to the team file's `## 7. Current task`", "", "M2 must record `Reports:`", 1},
 		{"the Reports line loses its lead session", "commands/team.md", "### Step M1: One Member (`spawn <role> [name]`)", "`Reports: <REPORT_DIR> (lead <session6>)`", "`Reports: <REPORT_DIR>`", "M1 must record `Reports:`", 1},
 		{"dismiss --all dismisses before collecting", "commands/team.md", "### Step M4: Dismiss (`dismiss <name>` / `dismiss --all`)", "then `Skill(skill: \"lets:member-run\", args: \"op=dismiss scope=<c> name=<name> id=<agentId>\")` for every reachable member", "then the same call for every reachable member", "collect the members' reports before dismiss --all", 1},
 		{"a consumer that also carries op=receive drops its fallback collect", "commands/execute.md", "### 5-D.5 Review - one report at a time", "op=collect", "op=skip", "5-D.5 Review - one report at a time must carry op=collect", -1},
 		{"team M5 loses its op=receive", "commands/team.md", "### Step M5: Member reports", `args: "op=receive `, `args: "op=wait `, "Member reports must carry", 1},
-		{"a repeat dispatch loses its protocol", "commands/plan.md", "", "- **Re-explore** ->", "- **Re-explore** -> launch an explorer again\n- **Re-explored** ->", "Re-explore** -> repeat dispatch must carry", 1},
+		{"a repeat dispatch reuses its report name", "commands/plan.md", "## Dispatch", "A repeat dispatch of a role takes a fresh name", "A repeat dispatch keeps its name", "must give a repeat dispatch a fresh report name", 1},
 		{"the skill loses its single retry", "skills/agent-report/SKILL.md", "", "ONCE", "twice", "must carry ONCE", -1},
 		{"an unregistered dispatch appears", "commands/check.md", "", "\n## ", "\nTask(\n  subagent_type=\"lets:qa\",\n)\n\n## ", "unregistered", 1},
 		{"an unregistered default-subagent dispatch appears", "commands/check.md", "", "\n## ", "\nTask(\n  prompt=\"look\",\n)\n\n## ", "unregistered", 1},

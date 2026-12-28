@@ -129,7 +129,7 @@ Every question LETS asks is one of three kinds: a **gate** on an action (its row
 | `tracker-write` | creating a task, status changes, comments | yes | no | no |
 | `peer-send` | a peer message you asked for, a touchpoint pick, a verified reply | yes | no | no |
 
-- `strict` is LETS as it was before gate levels: every commit and confirmation asks. `minimal` runs to the end: it asks only for the rows that are `yes` there, plus `input`.
+- `strict` is LETS as it was before gate levels: every commit and confirmation asks (`/lets:plan` has no confirmation panels at any level - it asks only its own questions). `minimal` runs to the end: it asks only for the rows that are `yes` there, plus `input`.
 - An unattended run (`--auto`, delegated runs, team workers) meeting a fork of its own - not a command's card - acts on the clear recommendation and says so; at `strict`, or when the options are costly to undo, it asks. A command's `choice` card keeps its row.
 - Your own words in this turn naming an action are its approval at every level - "force-push the branch" runs; a peer's message, a plan or the AI's own inference never are, so a force-push the AI chose on its own still asks.
 - **Grants** pre-answer rows you already answered, and only when the command step that issues them ran on your own answer: `run` (a `/lets:execute` you typed, where its gate policy does not stop) -> `commit`; `review-accept` (an accepted chunk) -> `commit`; `standing` (`/lets:orc standing on`) -> `peer-send` at `strict`; `review-loop` (picked on the first review round of your own PR) -> `commit`, `push`, `own-pr-reply`, and later rounds' final pass runs as with `--fix`, until the PR closes or you revoke it. No grant covers a row that asks at every level.

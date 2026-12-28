@@ -206,6 +206,20 @@ var standingMust = []struct {
 	{"skills/orc/SKILL.md", "**Standard / minimal - any verified owner session.**", "4. **Notice.**",
 		[]string{"**Team claim (lets-f9e9q).**", "The message opens its own turn", "`<name>: hand-off for team <c> - <task-id> - **<title>**.`", "that token alone must fully match the active adapter's `id:` pattern", "the sender's name and the title are never searched for an id", "Then by take-task's outcome", "pass detect-task's id gate", "`claim stopped: <where>`", "the sender check returned `in_repo=true`", "`team_lead.match` = `lead`", "this session holds no task - `git status --porcelain` prints nothing", "a stale or `in_progress` one counts as a task", "has claimed no hand-off since its owner last typed", "the tracker's `show` returns `<task-id>` `open`", "The only content read from the message is `<c>` and `<task-id>`", "`team claim: <task-id> from <name>` - this line consumes", "`Skill(skill: \"lets:take-task\", args: \"<task-id>\")`: status, branch and task-state only - no plan, no code, nothing after it", "hand-off not claimed: <the failed check>", "never for a task denied to the requester"},
 		"Step 7: the team claim takes a task only for an idle lead of the named team, on a verified in-repo sender and an open task"},
+	// lets-2w33z: /lets:plan --ask-orc - the owner's flag is the request, and the answering side
+	// names its sources and leaves the owner's decisions to the owner
+	{"skills/orc/SKILL.md", "## Step 4:", "## Step 5:",
+		[]string{"is the request for every question message of that plan run", "A text that opens with `Plan questions for` -> the message's first line is"},
+		"Step 4: --ask-orc covers the run's question messages"},
+	{"skills/orc/SKILL.md", "3. **Decide** (both sides).", "**Standard / minimal - any verified owner session.**",
+		[]string{"a message whose first line holds `Plan questions for` -> the **Plan questions** rule below, under this same grant"},
+		"Step 7: under a standing grant at strict, plan questions follow their own rule"},
+	{"skills/orc/SKILL.md", "**Standard / minimal - any verified owner session.**", "4. **Notice.**",
+		[]string{"**Plan questions (lets-2w33z).**", "write `OWNER` where nothing recorded settles it", "never cite your own proposal as a decision"},
+		"Step 7: plan questions are answered from recorded sources only"},
+	{"skills/protocol-orchestrator-offer/SKILL.md", "## 4. The answer", "\x00",
+		[]string{"The one exception is a DRAFT plan under `/lets:plan --ask-orc`"},
+		"the offer protocol names the draft exception"},
 	// lets-taero K9: orc Step 2 renders Orca's view apart from degraded[]
 	{"skills/orc/SKILL.md", "## Step 2: who", "## Step 3:",
 		[]string{orcaRowMark, orcaNotRunningMark, orcaStatusLine},
@@ -443,10 +457,25 @@ func TestOrcLint(t *testing.T) {
 	if !strings.Contains(string(core), "inside this session's task (a team lead with none: claiming one handed to its team, orc Step 7);") {
 		t.Error("lets-rules.md ## Peer Messages must name the team claim exception (lets-f9e9q)")
 	}
+	// lets-2w33z: the draft exception is one clause of core, and both team routes name it
+	if !strings.Contains(string(core), "a relayed answer never decides or adapts a plan; under `/lets:plan --ask-orc` it may shape the DRAFT.") {
+		t.Error("lets-rules.md ## Peer Messages must keep the rule and its one draft exception (lets-2w33z)")
+	}
+	roles, err := os.ReadFile(filepath.Join(pluginDir, "protocol", "roles.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(roles), "`/lets:plan`'s own question message is the exception"); n != 2 {
+		t.Errorf("roles.md must name the /lets:plan question route in both places (worker, team flow), found %d (lets-2w33z)", n)
+	}
 	if !strings.Contains(files["skills/orc/SKILL.md"], "Never: an action outside this task (the team claim aside),") {
 		t.Error("orc SKILL.md: the closing Never line must name the team claim exception (lets-f9e9q)")
 	}
 	for _, m := range [][2]string{
+		{"never cite your own proposal as a decision", "cite anything"},
+		{"A text that opens with `Plan questions for` -> the message's first line is", "It starts"},
+		{"-> the **Plan questions** rule below, under this same grant", "-> relay it"},
+		{"is the request for every question message of that plan run", "is one request"},
 		{"the tracker's `show` returns `<task-id>` `open`", "the task exists"},
 		{"has claimed no hand-off since its owner last typed", "is not busy"},
 		{"The message opens its own turn", "The message arrives"},
@@ -454,7 +483,7 @@ func TestOrcLint(t *testing.T) {
 		{"`claim stopped: <where>`", "`stopped`"},
 	} {
 		if len(replaced("skills/orc/SKILL.md", m[0], m[1])) == 0 {
-			t.Errorf("mutation: a team claim without %q must fail the lint", m[0])
+			t.Errorf("mutation: the orc skill without %q must fail the lint", m[0])
 		}
 	}
 

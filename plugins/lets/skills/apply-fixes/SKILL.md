@@ -123,6 +123,8 @@ Return the report your system prompt defines."
 
 Collect exactly what was dispatched: the one-shot with `Skill(skill: "lets:agent-report", args: "op=collect dir={REPORT_DIR} names=<the one-shot name>")`, a member with `op=receive` (`protocol/agents.md` `## Team mode` items 4-5 - a busy or gone member's fallback runs under a fresh name, and the member's file is never collected) - READ EVERY REPORT IN FULL. The report is design input: a point the code confirms changes the Design, its remedies still your own words (`## Input`); a point the code does not confirm, an owning fix outside the Scope, or a change of approach -> that row needs a decision (Gate 2 condition 1, 2 or 4).
 
+**No report from the architect** (a `GAP`, member or one-shot): the edits were promised to wait for it, so apply NOTHING - print the Design table and `Fix: nothing applied - the architect did not report ({state})`, then Ask: input - in words, whether to apply the design as it is or send the architect again.
+
 ## Gate 2: nothing to decide
 
 Judged on meaning, never on a question mark or a keyword. A `CONFIRMED` finding passes only when ALL hold:

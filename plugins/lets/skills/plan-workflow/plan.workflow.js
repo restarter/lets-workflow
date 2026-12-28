@@ -1,7 +1,7 @@
 // ── META (required, pure literal) ──
 export const meta = {
   name: 'lets-plan-workflow',
-  description: 'Autonomous planning: explore, propose approaches, architect each, judge against a rubric, evaluate, synthesize a plan - all off-context',
+  description: 'Autonomous planning: explore, propose one approach (more only on a real fork), architect, judge against a rubric, evaluate, synthesize a plan - all off-context',
   phases: [
     { title: 'Explore' }, { title: 'Approaches' }, { title: 'Architect' },
     { title: 'Judge' }, { title: 'Evaluate' }, { title: 'Plan' },
@@ -14,7 +14,7 @@ const input = typeof args === 'string' ? JSON.parse(args) : (args || {})
 const { goal, rubric, scopeBlock, projectRoot } = input
 // FAST = lean off-context budget (~7 agents): collapse the upstream panels to 1 agent each and
 // skip the heavy Plan Review/Revise pass below (the quick Plan Check/Refine still runs).
-// Distinct from native /lets:plan --fast (orchestrator-only, NO subagents, in-context).
+// Distinct from native /lets:plan --fast (in-context, no one-shot agents).
 // Default (no flag) = byte-identical to standard.
 const FAST = !!input.fast
 const MODE = FAST ? 'fast' : 'standard'  // single source for counts.mode on every return (don't duplicate the ternary)
@@ -26,7 +26,7 @@ const JUDGES = (input.judges && input.judges.length)
   : (FAST ? [{ name: 'pragmatist' }] : [{ name: 'pragmatist' }, { name: 'backend' }, { name: 'security' }])
 const EXPERTS = (input.experts && input.experts.length)
   ? (FAST ? [input.experts[0]] : input.experts)
-  : [{ name: 'pragmatist' }]
+  : (FAST ? [{ name: 'skeptic' }] : [{ name: 'skeptic' }, { name: 'pragmatist' }])
 const PLAN_REVIEWERS = (input.planReviewers && input.planReviewers.length) ? input.planReviewers : [{ name: 'architect' }, { name: 'pragmatist' }]
 const PLAN_CHECKER = input.planChecker || { name: 'pragmatist' }
 
@@ -263,7 +263,7 @@ ${scopeText}
 CODEBASE MAP (from explorers):
 ${JSON.stringify(map, null, 2)}
 
-Propose 2-4 CONCRETE, DISTINCT implementation approaches grounded in this codebase (not abstract labels). Give each a stable id (A, B, C, ...), a short name, a summary, the key tradeoff, and the files it would touch. Each approach must take a meaningfully different path.${FAST ? `\n\nORDER the approaches BEST-FIRST against the RUBRIC above (the strongest-fit approach as the FIRST array element). In fast mode ONLY the first approach is architected and judged, so its ordering is the actual selection - rank deliberately.` : (CAPS.approaches != null ? `\n\nORDER the approaches BEST-FIRST against the RUBRIC above (the strongest-fit approach as the FIRST array element). Only the first ${CAPS.approaches} will be architected and judged, so the ordering is the actual selection - rank deliberately.` : '')}`
+Propose ONE approach: the one you recommend for this codebase, concrete and grounded in the map (not an abstract label). Add another, up to four in all, only on a real fork - an option that would also work here and differs in behavior, cost, risk or reversibility. A different layout or step order of the same design is not a second approach; never add one to fill the list. Give each a stable id (A, B, C, ...), a short name, a summary, the key tradeoff, and the files it would touch.${FAST ? `\n\nORDER the approaches BEST-FIRST against the RUBRIC above (the strongest-fit approach as the FIRST array element). In fast mode ONLY the first approach is architected and judged, so its ordering is the actual selection - rank deliberately.` : (CAPS.approaches != null ? `\n\nORDER the approaches BEST-FIRST against the RUBRIC above (the strongest-fit approach as the FIRST array element). Only the first ${CAPS.approaches} will be architected and judged, so the ordering is the actual selection - rank deliberately.` : '')}`
 }
 
 function archPrompt(a, map) {
@@ -324,9 +324,11 @@ const PLAN_SHAPE = `PLAN SHAPE - /lets:execute reads these markers literally, so
 - \`**Files:**\` with one \`- Create: <path>\` or \`- Modify: <path>\` item per file, or \`**Files:** none\`
 - \`**Verify:**\` with \`Run:\` and \`Expected:\`; one check per command, never \`cmd && check; test $? -eq 1\`, which passes when cmd itself fails
 - \`**Commit:**\` with the git add / git commit commands, or \`**Commit:** none\` when a later task commits this work
-- a task that depends on plan prose outside Key Decisions and Non-Goals opens with \`READ FIRST: <section>\`, because a delegated brief carries only those two sections and the task itself`
+- a task that depends on plan prose outside Key Decisions and Non-Goals opens with \`READ FIRST: <section>\`, because a delegated brief carries only those two sections and the task itself
+- \`**Needs:**\` under \`**Files:**\`, only when it applies: the earlier task whose output this one uses, or a database, port, container or stand its Verify needs
+- \`### Groups\` right under \`## Implementation\`, only when at least two groups exist: one \`- a: Tasks 1, 2 - why\` line per group, then \`- after all: Task N\`. Two tasks are in different groups only when they share no file (tests, generated files, CHANGELOG included), neither uses what the other adds or changes, each one's Verify passes on the base without the other, and their checks can run at the same time; in doubt, one group`
 
-// The Risk rule in planPrompt + planReviewPrompt: KEEP IN SYNC with plan.md Step 9 (Plan Format + Plan Quality Gates).
+// The Risk rule in planPrompt + planReviewPrompt: KEEP IN SYNC with plan.md Plan Format + Plan Quality Gates.
 function planPrompt(winnerArch, findings) {
   return `ultrathink
 
@@ -444,8 +446,8 @@ const judgeRaw = await parallel(JUDGES_RUN.map(j => () =>
   agent(judgePrompt(archs, archIds), agentOpts({ agentType: `lets:${j.name}`, label: `judge:${j.name}`, schema: JUDGE_SCHEMA }))))
 const judgeResults = judgeRaw.map((x, i) => takeProposals(x, 'judge', `judge:${JUDGES_RUN[i].name}`)).filter(Boolean)
 let { winner, decision_log } = aggregateJudges(judgeResults, archIds)
-if (winner == null && FAST && archIds.length === 1) {
-  // Fast single-candidate: the lone judge errored but there's only ONE architected approach,
+if (winner == null && archIds.length === 1) {
+  // Single candidate (either mode): every judge errored but there's only ONE architected approach,
   // so there is no choice to fabricate. Proceed with it and mark the fallback observably.
   winner = archIds[0]
   decision_log = { votes: { [winner]: 0 }, totals: { [winner]: 0 }, rationales: [], judges: 0, forced: 'single-candidate' }

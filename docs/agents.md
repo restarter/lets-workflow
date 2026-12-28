@@ -17,7 +17,7 @@ LETS ships 15 specialized agents. You don't have to pick them — the commands t
 | git-historian | Blame analysis, change patterns | Changes to existing code |
 | explorer | Codebase mapping, pattern discovery | Used during `/lets:plan` |
 | implementer | Full-stack implementation | Used by `/lets:execute` delegated runs and a standing team's `/lets:team spawn implementer` |
-| skeptic | Verifier: tries to refute findings or a claim against the code / sources, each judged on its own | The `/lets:review` verify pass, the `/lets:research` cross-check, a session decision that meets the CLAIM bar, and a standing team's `/lets:check`; never picked as a `/lets:review` lens |
+| skeptic | Verifier: tries to refute findings or a claim against the code / sources, each judged on its own | The `/lets:review` verify pass, the `/lets:research` cross-check, a session decision that meets the CLAIM bar, the design check of `/lets:plan` (not under `--fast` without a team), and a standing team's `/lets:check`; never picked as a `/lets:review` lens |
 | actor | Any personality from a URL or file | On explicit request |
 
 ## How agents work
