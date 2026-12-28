@@ -17,6 +17,14 @@ func planGroupsProblems(exec, check string) []string {
 	if !strings.Contains(exec, "where they disagree the rules win") {
 		p = append(p, "execute.md must keep its own rules above the plan's groups - a wrong list would put two writers on one file")
 	}
+	for _, need := range []string{
+		"lists `after all` is a barrier too, when the run has more than one group: it is sent once every chunk before it is accepted and landed, runs in group `a`, and does not merge the groups whose output it uses",
+		"a barrier chunk (Step 4.6 step 2) only when every chunk before it is accepted and landed",
+	} {
+		if !strings.Contains(exec, need) {
+			p = append(p, "execute.md must hold the plan's final task until every group has landed: "+need)
+		}
+	}
 	if !strings.Contains(check, "when the plan has `### Groups`") {
 		p = append(p, "check.md --plan [Feasibility] must check the groups")
 	}
@@ -30,5 +38,8 @@ func TestPlanGroups(t *testing.T) {
 	}
 	if len(planGroupsProblems(strings.Replace(exec, "where they disagree the rules win", "follow the list", 1), check)) == 0 {
 		t.Error("mutant: an execute.md that obeys the plan's groups was not caught")
+	}
+	if len(planGroupsProblems(strings.Replace(exec, "and does not merge the groups whose output it uses", "", 1), check)) == 0 {
+		t.Error("mutant: an `after all` task that merges the groups was not caught")
 	}
 }
