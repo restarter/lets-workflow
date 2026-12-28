@@ -24,7 +24,7 @@ Monorepo layout: plugin source in `plugins/lets/` subdirectory, marketplace mani
 plugins/lets/                     # Plugin payload (everything ${CLAUDE_PLUGIN_ROOT} resolves to)
 ├── .claude-plugin/plugin.json    #   Plugin manifest (Claude Code; .codex-plugin/ planned for multi-agent)
 ├── commands/                     #   Slash commands (/lets:start, /lets:done, /lets:review, etc.)
-├── agents/                       #   15 agents: experts dispatched by commands (skeptic verifies review findings, research claims and session CLAIMs)
+├── agents/                       #   15 agents: experts dispatched by commands (skeptic verifies review findings, plan designs, research claims and session CLAIMs)
 ├── skills/                       #   Reusable skills (user-facing auto-triggered + internal referenced by commands)
 ├── rules/                        #   Workflow rules (lets-rules.md) + tracker adapters (tracker-{beads,none}.md + TEMPLATE) - frontmatter-versioned, installed to .claude/rules/ by `lets init`
 ├── protocol/                     #   Lazy protocol files (worktrees, peers, handoff-lane, agents, roles, pr-watch) - Read by a command at the step that needs them
