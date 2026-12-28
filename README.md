@@ -171,7 +171,7 @@ LETS ships **15 specialized agents**. You don't have to pick them by hand — th
 | git-historian | Blame analysis, past-decision context, change patterns |
 | explorer | Codebase mapping, pattern discovery (used in `/lets:plan`) |
 | implementer | Full-stack implementation (used by `/lets:execute` delegated runs and a standing team's `/lets:team spawn implementer`) |
-| skeptic | Verifier, never a reviewer: tries to refute each `/lets:review` finding and every `/lets:plan` design, and cross-checks each `/lets:research` claim |
+| skeptic | Verifier, never a reviewer: tries to refute each `/lets:review` finding and the `/lets:plan` design, and cross-checks each `/lets:research` claim |
 | actor | Any expert personality loaded from a URL or local file |
 
 **Dynamic selection.** Each command analyzes the change (or the plan, or the question) and selects only the experts that matter — touch auth code and security, backend, and architect join; a pure docs update gets docs + compliance and nothing else; a full-stack feature can pull in up to 12, each focused on its domain. (`compliance` and `docs` always join a review. For plan reviews, the picks come from signals in the plan text — migrations, API endpoints, Docker configs, ….)
