@@ -228,6 +228,7 @@ Mode line: `MODE: plan - evaluate a design`. Body: the design. The skeptic's bod
 Print `## Design check` with each expert's verdict and key point, then settle every finding:
 
 - a defect -> fix the design and say what changed. A fix that changes a decision or a contract goes back to the skeptic once (a fresh name). A defect you cannot fix is asked; none reaches the saved plan unnamed;
+- an UNVERIFIABLE item -> get the missing evidence yourself (read, or one small check). Still open -> the claim goes to Key Decisions as `(assumed)` and into Plan Ready's `Assumed:` lines, never as a fact;
 - a real fork or a REQUIRED scope proposal -> Step 4's message. An answer that changes the design -> redo that part as Step 5 says, and the changed decision goes to the skeptic once (a fresh name);
 - a RECOMMENDED scope proposal -> one line with its size, not in the design.
 

@@ -30,6 +30,8 @@ var planFlowMust = []struct{ section, need string }{
 	{"## Step 6: Check the Design", "- always `skeptic`:"},
 	{"## Step 6: Check the Design", "the roster's domain roles always join, announced `<roles> join from the team`"},
 	{"## Step 6: Check the Design", "none reaches the saved plan unnamed"},
+	{"## Step 6: Check the Design", "the claim goes to Key Decisions as `(assumed)`"},
+	{"## Step 6: Check the Design", "No skeptic agent reported on this design (a `GAP`, an `inline` line, or a run with no agents)"},
 	{"## Step 6: Check the Design", "the changed decision goes to the skeptic once"},
 	// the plan document and Plan Ready; "" = the whole file (the templates' own headings cut a span short)
 	{"### Plan Format", "the owner's Step 4 answers, never an orchestrator's"},

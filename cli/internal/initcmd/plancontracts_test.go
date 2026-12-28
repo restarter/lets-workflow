@@ -7,7 +7,8 @@ import (
 
 // lets-2w33z: the contracts /lets:plan's design check relies on. The skeptic evaluates a whole
 // design in PLAN mode and returns the caller's schema in a workflow; a read-only member without a
-// report never stops the caller, the writer still does; a member with no item gets no brief.
+// report never stops the caller, the writer still does; a member with no item gets no brief. A
+// check the owner was promised, or relies on, that did not happen is said, never passed over.
 var planContracts = []struct{ file, section, need string }{
 	{"agents/skeptic.md", "### PLAN (a design before it becomes a plan)", "Report one verdict block per numbered item"},
 	{"agents/skeptic.md", "### PLAN (a design before it becomes a plan)", "Inside a workflow return the CALLER's schema, not VERDICT"},
@@ -15,6 +16,8 @@ var planContracts = []struct{ file, section, need string }{
 	{"agents/skeptic.md", "", "(CHECK and PLAN modes excepted)"},
 	{"skills/member-run/SKILL.md", "## Fallbacks", "the caller goes on by its own GAP rule, with no dismiss and no replacement"},
 	{"skills/member-run/SKILL.md", "## Fallbacks", "The standing team's `implementer` (`scope=<callsign>`) -> report the failure (`GAP`, the brief it ignored) and stop."},
+	{"skills/apply-fixes/SKILL.md", "## Design: by cause", "so apply NOTHING - print the Design table and `Fix: nothing applied - the architect did not report ({state})`"},
+	{"commands/plan-workflow.md", "## Step 4: On completion", "the FIRST line of the output is `The design was not checked by any expert`"},
 	{"protocol/agents.md", "\n## Team mode\n", "No items, no brief: a line left without an item gets no report name, no brief, no send and no spawn."},
 	{"skills/member-run/SKILL.md", "## Fallbacks", "standing or run-scoped -> return the `GAP`"},
 	{"skills/member-run/SKILL.md", "## Fallbacks", "a caller without one says in its output that this check did not happen"},
