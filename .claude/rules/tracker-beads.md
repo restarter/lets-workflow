@@ -1,6 +1,6 @@
 ---
 name: tracker-beads
-version: 0.11.2
+version: 0.12.0
 ---
 
 <!-- DO NOT EDIT installed copies in .claude/rules/ - managed by `lets init` / `lets update`. Edit the source in plugins/lets/rules/. -->
@@ -52,4 +52,4 @@ The store credential is shared by every worktree of the repo: each worktree gets
 
 - `stats` (used by `/lets:backlog` + the orient snapshot's optional `## Project` counts): `bd stats` gives native status/priority totals (no jq); `bd blocked` gives the dep-graph tree (native, no jq). The old per-`epic:*` label-progress bars and the jq-based priority histogram were removed with the 5-view `/lets:status` dashboards (orient unification, lets-qsgmd) — no command renders them now, so the fragile jq-over-bd-JSON control-char path is gone from the adapter.
 - `memory` (`bd remember`) and `dependencies`-write (`bd dep add`) exist in beads but no LETS command calls them, so they are not part of the neutral contract.
-- State-changing ops (`bd close`, `bd update --status`, `bd dolt push`) stay gated under AUTO MODE per the workflow rules.
+- `bd close`, `bd update --status` and `bd dolt push` ask as their core `## Gates` rows say (`close`, `tracker-write`).
