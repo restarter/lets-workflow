@@ -518,6 +518,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/protocol/agents.md` before this step unless its text
 Walk the Step 4.6 split:
 
 - **Caller task** -> wait until every group has no chunk open, record its `state: running`, run it here, now, exactly as the plan writes it - except a command Step 4 deferred to Step 5-F, which is not run here - then record `state: done` and append `[DONE]` to its heading in the plan file; a caller task whose every command is deferred counts as run.
+- **Barrier chunk** (Step 4.6 step 2: a task listed `after all`, more than one group) -> wait until every chunk before it is accepted and landed, under every commit policy and on a resumed run; then send it as a chunk, and send nothing after it before it is accepted.
 - **Chunk** -> record `base` = `git rev-parse HEAD` and `phase: running`, write its brief, hand it to its group's agent (below), and end the turn - the report arrives as the agent's message (5-D.5 says what counts as one).
 
 The SCOPE block (goal, non-goals, owner limits, working mode) is built ONCE per run, at the first 5-D.4 dispatch: `Skill(skill: "lets:scope-block", args: "task={TASK_ID} plan=<the run's plan path>")`, reused for every chunk. The brief, `.lets/cache/chunk-{TASK_ID}-{RUN}-{chunk}.md`:

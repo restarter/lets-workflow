@@ -20,6 +20,7 @@ func planGroupsProblems(exec, check string) []string {
 	for _, need := range []string{
 		"lists `after all` is a barrier too, when the run has more than one group: it is sent once every chunk before it is accepted and landed, runs in group `a`, and does not merge the groups whose output it uses",
 		"a barrier chunk (Step 4.6 step 2) only when every chunk before it is accepted and landed",
+		"- **Barrier chunk** (Step 4.6 step 2: a task listed `after all`, more than one group) -> wait until every chunk before it is accepted and landed, under every commit policy and on a resumed run",
 	} {
 		if !strings.Contains(exec, need) {
 			p = append(p, "execute.md must hold the plan's final task until every group has landed: "+need)
